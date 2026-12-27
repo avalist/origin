@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
@@ -9,6 +10,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using OpenTelemetry;
 using OpenTelemetry.Logs;
 using OpenTelemetry.Metrics;
 using OpenTelemetry.Trace;
@@ -32,6 +34,7 @@ internal sealed partial class TelemetryHost : IAsyncDisposable
     private readonly WebApplication _app;
     private readonly TextWriter _previousConsole;
     private readonly StringWriter _console;
+    private readonly OpenRequestSpans _openRequests = new();
     private bool _stopped;
 
     private TelemetryHost(WebApplication app, TextWriter previousConsole, StringWriter console)
@@ -89,6 +92,13 @@ internal sealed partial class TelemetryHost : IAsyncDisposable
             Logs = logs,
             Metrics = metrics
         };
+        // Added after the in-memory exporter, so a span counts as ended only once it is in the list.
+        app.Services.GetRequiredService<TracerProvider>().AddProcessor(host._openRequests);
+        app.Use((context, next) =>
+        {
+            host._openRequests.Add(Activity.Current!);
+            return next(context);
+        });
         app.UseApiProblems();
         MapProbes(app.MapApi());
 
@@ -105,6 +115,7 @@ internal sealed partial class TelemetryHost : IAsyncDisposable
 
         _stopped = true;
         Client.Dispose();
+        await _openRequests.WaitUntilEndedAsync();
         await _app.StopAsync();
         await _app.DisposeAsync();
         System.Console.SetOut(_previousConsole);
@@ -114,6 +125,26 @@ internal sealed partial class TelemetryHost : IAsyncDisposable
     {
         await StopAsync();
         Sink.Dispose();
+    }
+
+    /// <summary>
+    /// The test server completes a response before the host ends that request's span, and stopping the host does
+    /// not wait for it. Without this wait the server span is sometimes missing from the captured signals.
+    /// </summary>
+    private sealed class OpenRequestSpans : BaseProcessor<Activity>
+    {
+        private readonly ConcurrentDictionary<Activity, bool> _open = new();
+
+        public void Add(Activity request) => _open.TryAdd(request, true);
+
+        public override void OnEnd(Activity data) => _open.TryRemove(data, out _);
+
+        public async Task WaitUntilEndedAsync()
+        {
+            using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+            while (!_open.IsEmpty)
+                await Task.Delay(TimeSpan.FromMilliseconds(10), limit.Token);
+        }
     }
 
     private static void MapProbes(IEndpointRouteBuilder api)
