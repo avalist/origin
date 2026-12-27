@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>Origin.BuildingBlocks</RootNamespace>
+    <AssemblyName>Origin.BuildingBlocks</AssemblyName>
+  </PropertyGroup>
+</Project>
