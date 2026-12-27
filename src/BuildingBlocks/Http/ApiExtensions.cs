@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
+using Origin.BuildingBlocks.Security;
 
 namespace Origin.BuildingBlocks.Http;
 
@@ -17,6 +18,7 @@ public static class ApiExtensions
         services.ConfigureHttpJsonOptions(options => options.SerializerOptions.NumberHandling = JsonNumberHandling.Strict);
         // Development would otherwise throw where Production sets a status code. Use one path everywhere.
         services.Configure<RouteHandlerOptions>(options => options.ThrowOnBadRequest = false);
+        services.AddMetrics().AddSingleton<SecurityMetrics>();
         return services.AddExceptionHandler<ExceptionHandler>();
     }
 

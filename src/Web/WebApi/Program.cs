@@ -1,6 +1,7 @@
 using Origin.BuildingBlocks.Http;
 using Origin.BuildingBlocks.Messaging;
 using Origin.BuildingBlocks.Modules;
+using Origin.BuildingBlocks.Persistence;
 using Origin.Modules.Audit;
 using Origin.Modules.Identity;
 using Origin.ServiceDefaults;
@@ -8,6 +9,7 @@ using Origin.WebApi.Health;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.AddServiceDefaults();
+builder.Logging.HideDatabaseErrorMessages();
 builder.Services.AddHealthChecks()
     .AddCheck<PostgresReadinessCheck>("postgres", timeout: PostgresReadinessCheck.Timeout);
 

@@ -15,7 +15,7 @@ internal static partial class Rules
     [
         "Microsoft.AspNetCore", "Microsoft.EntityFrameworkCore", "Microsoft.Extensions", "Npgsql", "Amazon",
         "FluentValidation", "Origin.BuildingBlocks.Auditing", "Origin.BuildingBlocks.Http", "Origin.BuildingBlocks.Messaging",
-        "Origin.BuildingBlocks.Modules", "Origin.BuildingBlocks.Persistence"
+        "Origin.BuildingBlocks.Modules", "Origin.BuildingBlocks.Persistence", "Origin.BuildingBlocks.Security"
     ];
 
     private static readonly string[] OutOfScopeModules =
