@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>Origin.MigrationService</RootNamespace>
+    <AssemblyName>Origin.MigrationService</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <ProjectReference Include="../ServiceDefaults/ServiceDefaults.csproj" />
+    <ProjectReference Include="../../BuildingBlocks/BuildingBlocks.csproj" />
+    <ProjectReference Include="../../Modules/Identity/Identity.csproj" />
+  </ItemGroup>
+</Project>

@@ -2,12 +2,12 @@
 
 ## Project profile
 
-- Project mode and sources — brownfield for the existing static demo, and product and greenfield planning for the future platform. The founder confirmed directions in Product 0.7, Architecture 0.6, BRD 1.3 and TDD 1.3. The documents and R1 slice plan 2.1 remain drafts pending formal sign-off. See [core rules](docs/core-rules.md) for the source baseline.
-- Tracker — GitHub Issues in `avalist/origin`. Read access verified with GitHub CLI. Use actual issue numbers as registry keys and `github:#NUMBER` as the source reference. No work-item mappings exist yet.
+- Project mode and sources — brownfield. The repository holds the platform foundation from slice R1-FS01 and the existing static demo. Business features are still being planned. The founder confirmed directions in Product 0.7, Architecture 0.6, BRD 1.3 and TDD 1.3. The documents and R1 slice plan 2.1 remain drafts pending formal sign-off. See [core rules](docs/core-rules.md) for the source baseline.
+- Tracker — GitHub Issues in `avalist/origin`. Read access verified with GitHub CLI. Use actual issue numbers as registry keys and `github:#NUMBER` as the source reference. The registry in `docs/specs/_index.yaml` holds the mappings.
 - GitHub slice projection — enabled for Release 1 in `avalist/origin`. Use native parent and sub-issue relationships. No GitHub Project field is configured for this workflow.
 - Git target and workflow — `main`. Branch, review and merge rules are pending.
-- Stack and architecture — the current demo uses Node.js, static HTML/CSS and browser JavaScript. The planned platform uses Next.js/TypeScript, React/Vite portals, an ASP.NET Core modular monolith, PostgreSQL, Payload CMS and AWS. See [architecture](docs/ARCHITECTURE.md) for the planned stack and feasibility gates.
-- Verification — `node tools/build.mjs`, `node --check <file>` and `python docs/scripts/spec_index.py validate --all`. Node.js 22, Python 3.13 and PyYAML 6.0.3 verified locally. Production verification commands and CI are pending.
+- Stack and architecture — an ASP.NET Core modular monolith on .NET 11 with EF Core and PostgreSQL 17, a Next.js storefront, two React/Vite portals, and Aspire for local orchestration. Payload CMS, the background worker and AWS are planned and do not exist yet. The static demo uses dependency-free Node.js. See [README](README.md) for the layout and [architecture](docs/ARCHITECTURE.md) for the target.
+- Verification — `node tools/verify.mjs` runs every local check and names failures. Run single checks with the commands in [README](README.md). Needs .NET SDK 11.0.101, Node.js 24.24.0, Docker, Python 3.13 and PyYAML 6.0.3. CI is pending and owned by the project developer.
 - Business decision owner — Founder, as recorded in the BRD.
 - Technical decision owner — project developer.
 - Publication authority — project developer.
@@ -19,7 +19,7 @@
 
 - `cp-setup` maintains project context. `cp-pm` handles product and commercial decisions, `cp-product-design` develops business requirements, and `cp-architecture-design` develops technical design. `cp-system-review` checks cross-document consistency and routes decisions back to the owners.
 - `cp-to-stories` hands confirmed business stories to `cp-plan-stories`, which groups work and records prerequisites. `cp-to-spec` refines the selected work, `cp-implement-spec` executes the approved chunks, `cp-review` reviews the change, and `cp-pr` prepares the GitHub handoff.
-- Optional developer skills — `cp-dotnet-dev` and `cp-react-dev` are available for relevant future platform work. The static demo needs only its existing Node.js workflow.
+- Optional developer skills — `cp-dotnet-dev` and `cp-react-dev` are available for relevant future platform work. The portals use Tailwind CSS, `@origin/ui` and TanStack Query, so follow the repository over the `cp-react-dev` defaults of Ant Design and Redux. The static demo needs only its existing Node.js workflow.
 
 <!-- BEGIN COVERPRO SDLC -->
 

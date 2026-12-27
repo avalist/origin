@@ -48,7 +48,7 @@ The original table below is evidence of confirmed direction, not proof of librar
 | TDD-D16 | AWS Managed Services: ECS Fargate, RDS, S3, CloudFront | Managed infrastructure and familiar ecosystem; fixed cost/network/ops must be validated | ADR-04; BRD-VAL-08 |
 | TDD-D17 | Local + Staging + Production; GitHub Actions, Docker images, path-based CI, manual prod approval | Isolated testing and controlled promotion; multiple deployment costs | ADR-06; BRD-D24 |
 | TDD-D18 | Mandatory MFA for Operator, Roaster Owner and staff with sensitive capabilities (SR-TD05); host-only sessions, CSRF, rate limits, private evidence, secrets, audit | Reduce takeover, cross-tenant exposure and abuse; recovery procedures required | ADR-13/14; BRD-D07/16–19/22 |
-| TDD-D19 | Risk-based xUnit, Testcontainers, Vitest, Playwright, architecture tests, contract checks, mandatory CI gates | Prioritize actual correctness and security, not coverage numbers alone | BRD §§6–7/11; ADR-09 |
+| TDD-D19 | Risk-based xUnit, Testcontainers or Aspire-hosted PostgreSQL, Vitest, Playwright, architecture tests, contract checks, mandatory CI gates | Prioritize actual correctness and security, not coverage numbers alone | BRD §§6–7/11; ADR-09 |
 | TDD-D20 | OpenTelemetry, structured logs, managed monitoring, automated backup/PITR, restore drill; preliminary RPO 1h/RTO 4h | Measure recoverability; targets not guaranteed | BRD §7; ARCHITECTURE §§9/11/12 |
 
 ### 2.2 Newly confirmed technical rebaseline decisions
@@ -463,7 +463,7 @@ Risk-based verification strategy (TDD-D19):
 | Level / tool | Required focus |
 |---|---|
 | xUnit | Seller/catalogue eligibility, complaint/remedy independence, concurrent transitions, deadlines/calendars, dedup, rule invariants and problem responses |
-| xUnit + Testcontainers PostgreSQL | Real transaction, constraints, module ownership, race cases, outbox failure/retry and PG job/search behavior; do not substitute in-memory DB for integrity tests |
+| xUnit + real PostgreSQL (Testcontainers or Aspire-hosted) | Real transaction, constraints, module ownership, race cases, outbox failure/retry and PG job/search behavior; do not substitute in-memory DB for integrity tests |
 | Architecture tests | Module dependency direction, no cross-module DbContext/entity references, API versus worker composition, prohibited commerce modules/routes and private data boundaries |
 | Contract tests | Generated OpenAPI client compatibility, versioned events and blocks, Payload scoped content/preview/version, notification/email adapter, schema/migration compatibility |
 | Vitest | UI validation, errors, stale/session reset, local state, tenant-scoped query keys, accessible component behavior and pure display rules |

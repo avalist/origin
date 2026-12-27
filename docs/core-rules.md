@@ -2,7 +2,7 @@
 
 ## Project context and terminology
 
-Coffee Collective is a Thai-first discovery and marketing platform for independent coffee, tea, matcha and craft chocolate brands. R1 is Discovery Foundation, R2 is the free Marketing Pilot, and R3 is the Paid Membership Pilot. The repository currently contains a static coffee demo with sample roasters, reviews and browser-local carts. Use [DESIGN.md](../DESIGN.md) for changes to that demo's visual system.
+Coffee Collective is a Thai-first discovery and marketing platform for independent coffee, tea, matcha and craft chocolate brands. R1 is Discovery Foundation, R2 is the free Marketing Pilot, and R3 is the Paid Membership Pilot. The repository contains the platform foundation, which has no business features yet, and a static coffee demo with sample roasters, reviews and browser-local carts. Use [DESIGN.md](../DESIGN.md) for the visual system of both.
 
 ## Shared business rules
 
@@ -29,8 +29,14 @@ Coffee Collective is a Thai-first discovery and marketing platform for independe
 
 ## Engineering conventions and verification
 
+- The backend is a modular monolith on ASP.NET Core and .NET 11. Business code lives in `src/Modules`, one project per module, composed through `IModule`. Modules never reference each other, and each owns its PostgreSQL schema, internal DbContext and migrations. Only MigrationService applies migrations. Architecture tests enforce the module boundaries.
+- Business endpoints live under `/api/v1`. Every failure is an RFC 9457 problem with a stable `code` and a `traceId`, and never contains submitted values or internal details.
+- The API defines the contract. After changing it, run `npm run api:update` and commit the OpenAPI snapshot and TypeScript types. Web apps call the API only through `@origin/api-client`.
+- `src/Frontend` is an npm workspace with the Next.js storefront, two React/Vite portals, `@origin/api-client` and `@origin/ui`. Lint blocks imports between apps and between features. The storefront must work without JavaScript. Web apps make no role or permission decisions.
+- Pin exact versions in `global.json`, `Directory.Packages.props` and `src/Frontend/package-lock.json`. [R1-FS01](specs/slice-r1-fs01.md) records the accepted versions and the .NET upgrade dates.
+- Run `node tools/verify.mjs` before handing off a change. It is the only quality gate until CI exists. The [README](../README.md) lists the commands for setup, local running and single checks.
 - The demo uses dependency-free Node.js generation in `tools/build.mjs`, catalogue and trust fixtures under `tools/`, and browser HTML, CSS and JavaScript under `site/`. Run `node tools/build.mjs` to regenerate pages and data. Set `OUT` to a scratch directory for a build check, and serve `site/` over HTTP for browser checks.
-- Use `node --check <file>` for JavaScript syntax checks and `python docs/scripts/spec_index.py validate --all` for registry validation. The registry helper requires Python 3 and PyYAML. The checked-in repository has no CI workflow, package manifest or automated application test suite.
+- Use `node --check <file>` for JavaScript syntax checks and `python docs/scripts/spec_index.py validate --all` for registry validation. The registry helper requires Python 3 and PyYAML. The repository has no CI workflow.
 
 ## Tracker and workflow configuration
 

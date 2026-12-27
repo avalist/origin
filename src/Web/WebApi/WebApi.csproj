@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <RootNamespace>Origin.WebApi</RootNamespace>
+    <AssemblyName>Origin.WebApi</AssemblyName>
+  </PropertyGroup>
+  <PropertyGroup>
+    <!-- packages/api-client/scripts/api-contract.mjs turns the export on. Ordinary builds skip it. -->
+    <OpenApiGenerateDocumentsOnBuild>false</OpenApiGenerateDocumentsOnBuild>
+    <OpenApiGenerateDocumentsOptions>--file-name v1 --openapi-version OpenApi3_1</OpenApiGenerateDocumentsOptions>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
+    <PackageReference Include="Microsoft.Extensions.ApiDescription.Server" PrivateAssets="all" />
+    <PackageReference Include="Swashbuckle.AspNetCore.SwaggerUI" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../Aspire/ServiceDefaults/ServiceDefaults.csproj" />
+    <ProjectReference Include="../../BuildingBlocks/BuildingBlocks.csproj" />
+    <ProjectReference Include="../../Modules/Identity/Identity.csproj" />
+  </ItemGroup>
+</Project>

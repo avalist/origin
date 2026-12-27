@@ -1,0 +1,71 @@
+using Aspire.Hosting.ApplicationModel;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+
+var builder = DistributedApplication.CreateBuilder(args);
+
+var migratorPassword = AddPassword("business-migrator-password");
+var appPassword = AddPassword("business-app-password");
+var cmsPassword = AddPassword("cms-app-password");
+
+var postgres = builder.AddPostgres("postgres")
+    .WithImageTag("17.12")
+    .WithInitFiles("postgres")
+    .WithEnvironment("BUSINESS_MIGRATOR_PASSWORD", migratorPassword)
+    .WithEnvironment("BUSINESS_APP_PASSWORD", appPassword)
+    .WithEnvironment("CMS_APP_PASSWORD", cmsPassword);
+
+var migrationsDatabase = AddRoleConnection("businessdb-migrations", "businessdb", "business_migrator", migratorPassword);
+var businessDatabase = AddRoleConnection("businessdb", "businessdb", "business_app", appPassword);
+// The CMS application does not exist yet. Only its database and role do.
+AddRoleConnection("cmsdb", "cmsdb", "cms_app", cmsPassword);
+
+var migrations = builder.AddDotnetProject("migrations", "../MigrationService/MigrationService.csproj")
+    .WithEnvironment("DOTNET_ENVIRONMENT", builder.Environment.EnvironmentName)
+    .WithReference(migrationsDatabase)
+    .WaitFor(postgres);
+
+var api = builder.AddDotnetProject("api", "../../Web/WebApi/WebApi.csproj", options => options.LaunchProfileName = "http")
+    .WithReference(businessDatabase)
+    .WithHttpHealthCheck("/health")
+    .WaitForCompletion(migrations);
+
+AddWebApp("storefront", 3000);
+AddWebApp("roaster-portal", 3001);
+AddWebApp("system-admin", 3002);
+
+await using var app = builder.Build();
+if (builder.Configuration["StopWithInput"] == "true")
+{
+    // Lets a script stop everything cleanly on any operating system. The input also closes if the script is killed.
+    var lifetime = app.Services.GetRequiredService<IHostApplicationLifetime>();
+    _ = Task.Run(async () =>
+    {
+        await Console.In.ReadToEndAsync();
+        lifetime.StopApplication();
+    });
+}
+
+await app.RunAsync();
+
+// Packages come from `npm ci`. The apps share one lockfile, so installing once per app would conflict.
+void AddWebApp(string name, int port) =>
+    builder.AddJavaScriptApp(name, $"../../Frontend/apps/{name}")
+        .WithNpm(install: false)
+        // Each app's own configuration sets this port, so nothing sits in front of it.
+        .WithHttpEndpoint(port: port, isProxied: false)
+        .WithEnvironment("API_HTTP", api.GetEndpoint("http"))
+        .WithHttpHealthCheck("/")
+        .WaitFor(api);
+
+IResourceBuilder<ParameterResource> AddPassword(string name) =>
+    // No special characters, so the value needs no escaping in a connection string.
+    builder.AddParameter(name, new GenerateParameterDefault { MinLength = 32, Special = false }, secret: true);
+
+IResourceBuilder<ConnectionStringResource> AddRoleConnection(
+    string name, string database, string role, IResourceBuilder<ParameterResource> password)
+{
+    var endpoint = postgres.Resource.PrimaryEndpoint;
+    return builder.AddConnectionString(name, ReferenceExpression.Create(
+        $"Host={endpoint.Property(EndpointProperty.Host)};Port={endpoint.Property(EndpointProperty.Port)};Database={database};Username={role};Password={password}"));
+}

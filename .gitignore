@@ -1,0 +1,27 @@
+# .NET
+[Bb]in/
+[Oo]bj/
+TestResults/
+artifacts/
+*.user
+
+# Node.js
+node_modules/
+.next/
+next-env.d.ts
+dist/
+coverage/
+playwright-report/
+test-results/
+*.tsbuildinfo
+
+# Local configuration and secrets
+.env
+.env.*
+!.env.example
+
+# Tools
+.aspire/
+.idea/
+.vs/
+*.log

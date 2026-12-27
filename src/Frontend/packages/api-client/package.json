@@ -1,0 +1,15 @@
+{
+  "name": "@origin/api-client",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": "./src/index.ts",
+  "scripts": {
+    "typecheck": "tsc --project tsconfig.json && tsc --project tsconfig.test.json",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@oasdiff/oasdiff": "1.46.0",
+    "openapi-typescript": "7.13.0"
+  }
+}
