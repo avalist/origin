@@ -87,7 +87,7 @@ public sealed class ErrorContractTests(DatabaseFixture database) : DatabaseTest(
     }
 
     [Fact]
-    public async Task DatabaseFailureIsLoggedInFullButHidesSqlFromTheClient()
+    public async Task DatabaseFailureIsLoggedWithoutItsMessageAndHidesSqlFromTheClient()
     {
         await using var host = await StartAsync();
         await Database.DropSchemasAsync();
@@ -100,7 +100,9 @@ public sealed class ErrorContractTests(DatabaseFixture database) : DatabaseTest(
 
         var log = Assert.Single(host.Logs, entry => entry.Message.StartsWith("Unhandled exception", StringComparison.Ordinal));
         Assert.Equal(LogLevel.Error, log.Level);
-        Assert.NotNull(log.Exception);
+        Assert.Null(log.Exception);
+        Assert.Contains("Npgsql.PostgresException, SQLSTATE 42P01", log.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("relation", log.Message, StringComparison.Ordinal);
         Assert.Contains(problem.GetProperty("traceId").GetString()!, log.Message, StringComparison.Ordinal);
     }
 

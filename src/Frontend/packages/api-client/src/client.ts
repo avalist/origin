@@ -60,6 +60,11 @@ export interface ApiClientOptions {
   baseUrl?: string
   timeoutMs?: number
   fetch?: typeof globalThis.fetch
+  /**
+   * Where to read a CSRF token from, for APIs that need one. Every request that is not a GET first fetches a fresh
+   * token and sends it as a header, so a token from before a sign-in step is never reused.
+   */
+  csrfPath?: string
 }
 
 interface UntypedOptions {
@@ -99,6 +104,12 @@ async function send(
   const timeout = AbortSignal.timeout(options.timeoutMs ?? config.timeoutMs ?? DEFAULT_TIMEOUT_MS)
   const headers: Record<string, string> = { Accept: 'application/json, application/problem+json' }
   if (options.body !== undefined) headers['Content-Type'] = 'application/json'
+  // If no token can be read, the request is not sent.
+  if (config.csrfPath && method !== 'get') {
+    const { signal, timeoutMs } = options
+    const answer = await send(config, 'get', config.csrfPath, { signal, timeoutMs })
+    headers['X-CSRF-Token'] = (answer as { token: string }).token
+  }
 
   let response: Response
   let text: string

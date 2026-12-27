@@ -1,0 +1,10 @@
+{
+  "id": "admin-sign-in-failures",
+  "synthetic": true,
+  "metric": "origin.auth.sign_ins",
+  "attributes": { "outcome": "failed" },
+  "threshold": 20,
+  "windowSeconds": 300,
+  "ownerRole": "technical owner",
+  "runbook": "ops/alerts/sign-in-failures.md"
+}

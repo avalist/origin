@@ -1,0 +1,142 @@
+using System.Net;
+using Origin.WebApi.IntegrationTests.Common;
+
+namespace Origin.WebApi.IntegrationTests.Identity;
+
+public sealed class RecoveryAndSessionTests(DatabaseFixture database) : DatabaseTest(database)
+{
+    [Fact]
+    public async Task ARecoveryCodeOnlyAllowsEnrollingANewAuthenticator()
+    {
+        await using var api = new AdminApi(Database.App);
+        var user = await api.EnrolledAsync();
+        var other = await api.SignedInAsync(user);
+        var browser = await api.PasswordDoneAsync(user);
+
+        // Case, spaces and hyphens are how people retype it.
+        var typed = user.RecoveryCodes[0].ToUpperInvariant().Insert(5, "-");
+        var result = await browser.ExpectAsync(HttpStatusCode.OK, "auth/recovery-code", new { code = typed });
+
+        Assert.Equal("enrolling", result.GetProperty("stage").GetString());
+        Assert.Equal(HttpStatusCode.Unauthorized, await browser.StatusAsync("audit-records"));
+        var enrollment = await browser.GetAsync("auth/enrollment");
+        Assert.False(enrollment.GetProperty("needsPassword").GetBoolean());
+        var secret = enrollment.GetProperty("secret").GetString()!;
+        Assert.NotEqual(user.Secret, secret);
+
+        var completed = await browser.ExpectAsync(HttpStatusCode.OK, "auth/enrollment", new { code = api.Clock.Code(secret) });
+        api.Clock.Advance(TimeSpan.FromMinutes(1));
+
+        Assert.Equal(HttpStatusCode.OK, await browser.StatusAsync("audit-records"));
+        Assert.Equal(HttpStatusCode.Unauthorized, await other.StatusAsync("audit-records"));
+        var again = await api.PasswordDoneAsync(user);
+        await again.RefusedAsync(HttpStatusCode.BadRequest, "code_invalid", "auth/verify-code", new { code = api.Clock.Code(user.Secret) });
+        await again.RefusedAsync(HttpStatusCode.BadRequest, "code_invalid", "auth/recovery-code", new { code = user.RecoveryCodes[1] });
+        var replacement = completed.GetProperty("recoveryCodes")[0].GetString();
+        await again.ExpectAsync(HttpStatusCode.OK, "auth/recovery-code", new { code = replacement });
+        Assert.Equal(["operator.authenticator_enrolled", "operator.recovery_code_used"], await DatabaseFixture.QueryAsync(
+            Database.App, """
+                SELECT DISTINCT action FROM audit.records
+                WHERE action IN ('operator.authenticator_enrolled', 'operator.recovery_code_used') ORDER BY action
+                """));
+    }
+
+    [Fact]
+    public async Task AnAbandonedRecoveryLeavesTheCodeUsedAndTheOldAuthenticatorWorking()
+    {
+        await using var api = new AdminApi(Database.App);
+        var user = await api.EnrolledAsync();
+        var browser = await api.PasswordDoneAsync(user);
+        await browser.ExpectAsync(HttpStatusCode.OK, "auth/recovery-code", new { code = user.RecoveryCodes[0] });
+        await browser.GetAsync("auth/enrollment");
+        await browser.ExpectAsync(HttpStatusCode.NoContent, "auth/sign-out");
+
+        var again = await api.PasswordDoneAsync(user);
+        await again.RefusedAsync(HttpStatusCode.BadRequest, "code_invalid", "auth/recovery-code", new { code = user.RecoveryCodes[0] });
+
+        await api.SignedInAsync(user);
+    }
+
+    [Theory]
+    [InlineData("reset")]
+    [InlineData("revoke")]
+    public async Task ResetAndRevokeApplyToTheNextRequest(string command)
+    {
+        await using var api = new AdminApi(Database.App);
+        var user = await api.EnrolledAsync();
+        var browser = await api.SignedInAsync(user);
+        Assert.Equal(HttpStatusCode.OK, await browser.StatusAsync("audit-records"));
+
+        if (command == "reset")
+            await api.ManageAsync(operators => operators.ResetAsync(AdminApi.Command(user.Email), CancellationToken));
+        else
+            await api.ManageAsync(operators => operators.RevokeAsync(AdminApi.Command(user.Email), CancellationToken));
+
+        Assert.Equal(HttpStatusCode.Unauthorized, await browser.StatusAsync("audit-records"));
+        Assert.Equal(HttpStatusCode.Unauthorized, await browser.StatusAsync("auth/session"));
+        await api.Browser().RefusedAsync(HttpStatusCode.Unauthorized, "sign_in_failed", "auth/sign-in",
+            new { email = user.Email, password = user.Password });
+    }
+
+    [Fact]
+    public async Task ASessionEndsAfterThirtyIdleMinutes()
+    {
+        await using var api = new AdminApi(Database.App);
+        var browser = await api.SignedInAsync(await api.EnrolledAsync());
+
+        api.Clock.Advance(TimeSpan.FromMinutes(20));
+        Assert.Equal(HttpStatusCode.OK, await browser.StatusAsync("audit-records"));
+        api.Clock.Advance(TimeSpan.FromMinutes(20));
+        // Reading the session does not count as activity.
+        Assert.Equal(HttpStatusCode.OK, await browser.StatusAsync("auth/session"));
+        api.Clock.Advance(TimeSpan.FromMinutes(11));
+
+        Assert.Equal(HttpStatusCode.Unauthorized, await browser.StatusAsync("auth/session"));
+        Assert.Equal(HttpStatusCode.Unauthorized, await browser.StatusAsync("audit-records"));
+    }
+
+    [Fact]
+    public async Task ASessionEndsAfterEightHoursEvenWhenUsed()
+    {
+        await using var api = new AdminApi(Database.App);
+        var browser = await api.SignedInAsync(await api.EnrolledAsync());
+
+        // Sign-in left the clock one minute on, so this stops just short of eight hours.
+        foreach (var _ in Enumerable.Range(0, 19))
+        {
+            api.Clock.Advance(TimeSpan.FromMinutes(25));
+            Assert.Equal(HttpStatusCode.OK, await browser.StatusAsync("audit-records"));
+        }
+
+        api.Clock.Advance(TimeSpan.FromMinutes(5));
+
+        Assert.Equal(HttpStatusCode.Unauthorized, await browser.StatusAsync("audit-records"));
+    }
+
+    [Fact]
+    public async Task AnUnfinishedSignInExpiresAfterTenMinutes()
+    {
+        await using var api = new AdminApi(Database.App);
+        var user = await api.EnrolledAsync();
+        var browser = await api.PasswordDoneAsync(user);
+        api.Clock.Advance(TimeSpan.FromMinutes(10));
+
+        await browser.RefusedAsync(HttpStatusCode.Unauthorized, "authentication_required", "auth/verify-code",
+            new { code = api.Clock.Code(user.Secret) });
+    }
+
+    [Fact]
+    public async Task SigningOutEndsTheSessionAndIsAudited()
+    {
+        await using var api = new AdminApi(Database.App);
+        var browser = await api.SignedInAsync(await api.EnrolledAsync());
+        var token = browser.Token!;
+
+        await browser.ExpectAsync(HttpStatusCode.NoContent, "auth/sign-out");
+
+        Assert.Equal(HttpStatusCode.Unauthorized, await api.StatusWithTokenAsync(token));
+        Assert.Contains(browser.LastSetCookies, cookie => cookie.StartsWith("__Host-origin-admin=;", StringComparison.Ordinal));
+        Assert.Single(await DatabaseFixture.QueryAsync(Database.App,
+            "SELECT action FROM audit.records WHERE action = 'operator.signed_out'"));
+    }
+}

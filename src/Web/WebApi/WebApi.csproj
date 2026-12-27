@@ -17,5 +17,6 @@
     <ProjectReference Include="../../Aspire/ServiceDefaults/ServiceDefaults.csproj" />
     <ProjectReference Include="../../BuildingBlocks/BuildingBlocks.csproj" />
     <ProjectReference Include="../../Modules/Identity/Identity.csproj" />
+    <ProjectReference Include="../../Modules/Audit/Audit.csproj" />
   </ItemGroup>
 </Project>

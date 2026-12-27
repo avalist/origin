@@ -9,7 +9,9 @@ public enum ErrorType
     Forbidden,
     NotFound,
     Conflict,
-    RateLimited
+    RateLimited,
+    /// <summary>A well-formed request that is refused with its own code, such as a wrong one-time code.</summary>
+    Rejected
 }
 
 /// <summary>
@@ -35,4 +37,6 @@ public sealed record Error(ErrorType Type, string Code, string Message)
     public static Error Conflict(string code, string message) => new(ErrorType.Conflict, code, message);
 
     public static Error RateLimited(string code, string message) => new(ErrorType.RateLimited, code, message);
+
+    public static Error Rejected(string code, string message) => new(ErrorType.Rejected, code, message);
 }

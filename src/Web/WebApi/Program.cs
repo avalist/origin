@@ -1,17 +1,21 @@
 using Origin.BuildingBlocks.Http;
 using Origin.BuildingBlocks.Messaging;
 using Origin.BuildingBlocks.Modules;
+using Origin.BuildingBlocks.Persistence;
+using Origin.BuildingBlocks.Security;
+using Origin.Modules.Audit;
 using Origin.Modules.Identity;
 using Origin.ServiceDefaults;
 using Origin.WebApi.Health;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.AddServiceDefaults();
+builder.Logging.HideDatabaseErrorMessages();
 builder.Services.AddHealthChecks()
     .AddCheck<PostgresReadinessCheck>("postgres", timeout: PostgresReadinessCheck.Timeout);
 
 // Keep this list the same as the MigrationService. ModuleListTests enforces it.
-IModule[] modules = [new IdentityModule()];
+IModule[] modules = [new IdentityModule(), new AuditModule()];
 foreach (var module in modules)
     module.Register(builder);
 
@@ -22,6 +26,7 @@ builder.Services.AddOpenApi("v1");
 
 var app = builder.Build();
 app.UseApiProblems();
+app.UseApiSecurity(app.Configuration);
 
 if (app.Environment.IsDevelopment())
 {
@@ -29,7 +34,7 @@ if (app.Environment.IsDevelopment())
     app.UseSwaggerUI(options => options.SwaggerEndpoint("/openapi/v1.json", "Origin API v1"));
 }
 
-var api = app.MapApi();
+var api = app.MapApi().DenyByDefault();
 api.MapAssemblyEndpoints(typeof(Program).Assembly);
 foreach (var module in modules)
     module.MapEndpoints(api);

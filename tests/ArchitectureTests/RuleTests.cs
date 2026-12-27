@@ -1,3 +1,6 @@
+using System.Reflection;
+using System.Reflection.Emit;
+using System.Runtime.CompilerServices;
 using System.Xml.Linq;
 using Origin.ArchitectureTests.Fixtures.Broken;
 
@@ -40,6 +43,32 @@ public sealed class RuleTests
         Assert.False(Rules.HasOneDbContext([typeof(PublicEntity)]));
         Assert.False(Rules.HasOneDbContext([typeof(PublicDbContext), typeof(SecondDbContext)]));
     }
+
+    [Fact]
+    public void ReportsAnotherAssemblyThatCanSeeAuditRecords()
+    {
+        var assembly = AssemblyBuilder.DefineDynamicAssembly(new AssemblyName("Friendly"), AssemblyBuilderAccess.Run);
+        var friend = typeof(InternalsVisibleToAttribute).GetConstructor([typeof(string)])!;
+        assembly.SetCustomAttribute(new CustomAttributeBuilder(friend, ["Origin.Modules.Audit"]));
+        assembly.SetCustomAttribute(new CustomAttributeBuilder(friend, ["Origin.Modules.Identity"]));
+
+        Assert.Equal(["Origin.Modules.Identity"], Rules.UnexpectedAuditReaders(assembly));
+    }
+
+    [Theory]
+    [InlineData("SELECT * FROM audit.records", true)]
+    [InlineData("SELECT * FROM \"audit\".\"records\"", true)]
+    [InlineData("entity.ToTable(\"records\", \"audit\")", true)]
+    [InlineData("modelBuilder.MapAuditAppend(); // audit.read", false)]
+    public void ReportsSourceThatNamesTheAuditTable(string source, bool expected) =>
+        Assert.Equal(expected, Rules.NamesAuditTable(source));
+
+    [Theory]
+    [InlineData("Migrations/20260101000000_Add.Designer.cs", true)]
+    [InlineData("Migrations/IdentityDbContextModelSnapshot.cs", true)]
+    [InlineData("Migrations/20260101000000_Add.cs", false)]
+    public void SkipsOnlyGeneratedModelFiles(string path, bool expected) =>
+        Assert.Equal(expected, Rules.IsGeneratedModel(path));
 
     [Fact]
     public void ReportsOutOfScopeModules() =>

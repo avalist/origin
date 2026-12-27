@@ -35,5 +35,25 @@ public sealed class ModuleTests
         Assert.Empty(Rules.DomainDependencies(typeof(IDomainEvent).Assembly, "Origin.BuildingBlocks"));
 
     [Fact]
+    public void OnlyTheAuditModuleCanUseTheAuditRecord()
+    {
+        var buildingBlocks = typeof(IDomainEvent).Assembly;
+
+        Assert.DoesNotContain(buildingBlocks.GetExportedTypes(), type => type.Name == "AuditRecord");
+        Assert.Empty(Rules.UnexpectedAuditReaders(buildingBlocks));
+    }
+
+    [Theory]
+    [MemberData(nameof(Modules))]
+    public void OnlyTheAuditModuleNamesTheAuditTable(string name)
+    {
+        if (name != "Audit")
+        {
+            Assert.DoesNotContain(Solution.ModuleSources(name),
+                path => !Rules.IsGeneratedModel(path) && Rules.NamesAuditTable(File.ReadAllText(path)));
+        }
+    }
+
+    [Fact]
     public void NoOutOfScopeModuleExists() => Assert.Empty(Rules.OutOfScope(Solution.ModuleNames));
 }

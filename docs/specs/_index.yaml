@@ -40,14 +40,18 @@ issues:
     kind: story
     story_ref: github:#4
     story_revision: 1
-    status: unrefined
-    spec: null
-    revision: null
+    status: ready
+    spec: slice-r1-fs02.md
+    revision: 4
     depends_on:
     - '68'
     - '69'
     - '77'
     planned_slice: R1-FS02
+    dependency_revisions:
+      '68': 4
+      '69': 4
+      '77': 4
   "5":
     title: US-005 — Brand Owner Account Activation
     kind: story
@@ -823,14 +827,18 @@ issues:
     kind: technical
     story_ref: github:#69
     story_revision: 1
-    status: unrefined
-    spec: null
-    revision: null
+    status: ready
+    spec: slice-r1-fs02.md
+    revision: 4
     depends_on:
     - '66'
     - '67'
     - '102'
     planned_slice: R1-FS02
+    dependency_revisions:
+      '66': 4
+      '67': 4
+      '102': 4
   "70":
     title: TF-07 — Seller Tenant Isolation & Resource Authorization
     kind: technical
@@ -921,13 +929,16 @@ issues:
     kind: technical
     story_ref: github:#77
     story_revision: 1
-    status: unrefined
-    spec: null
-    revision: null
+    status: ready
+    spec: slice-r1-fs02.md
+    revision: 4
     depends_on:
     - '66'
     - '104'
     planned_slice: R1-FS02
+    dependency_revisions:
+      '66': 4
+      '104': 4
   "78":
     title: TF-15 — PostgreSQL Search Foundation
     kind: technical
@@ -1086,12 +1097,15 @@ issues:
     title: TSP-03 — AWS/local same-origin route, cookie, CSRF, key persistence; 1–2 pd
     kind: spike
     story_ref: github:#91
-    story_revision: 1
-    status: unrefined
-    spec: null
-    revision: null
+    story_revision: 2
+    status: ready
+    spec: slice-r1-fs02.md
+    revision: 4
     depends_on:
     - '89'
+    planned_slice: R1-FS02
+    dependency_revisions:
+      '89': 4
   "92":
     title: TSP-04 — Next SSR/cache, suspend/reinstate and race; 2 pd
     kind: spike
@@ -1201,12 +1215,15 @@ issues:
     title: TSP-14 — MFA, owner/staff revocation, recovery; 1–2 pd
     kind: spike
     story_ref: github:#102
-    story_revision: 1
-    status: unrefined
-    spec: null
-    revision: null
+    story_revision: 2
+    status: ready
+    spec: slice-r1-fs02.md
+    revision: 4
     depends_on:
     - '91'
+    planned_slice: R1-FS02
+    dependency_revisions:
+      '91': 4
   "103":
     title: TSP-15 — S3 private evidence/public media access and file safety; 2 pd
     kind: spike
@@ -1221,12 +1238,15 @@ issues:
     title: TSP-16 — OTel/redaction/alerts; 1 pd
     kind: spike
     story_ref: github:#104
-    story_revision: 1
-    status: unrefined
-    spec: null
-    revision: null
+    story_revision: 2
+    status: ready
+    spec: slice-r1-fs02.md
+    revision: 4
     depends_on:
-    - '96'
+    - '89'
+    planned_slice: R1-FS02
+    dependency_revisions:
+      '89': 4
   "105":
     title: TSP-17 — RDS PITR + CMS/S3/data protection restore; 2–3 pd
     kind: spike
