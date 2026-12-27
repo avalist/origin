@@ -1,3 +1,5 @@
 package-lock.json
 packages/api-client/openapi/v1.json
 packages/api-client/src/generated/
+dist/
+coverage/

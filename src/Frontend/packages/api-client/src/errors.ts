@@ -47,6 +47,15 @@ export class ApiConnectionError extends Error {
   }
 }
 
+/** True when repeating a read soon could work. Never use it to repeat a mutation, which may have been applied. */
+export function isTransientError(error: unknown): boolean {
+  if (error instanceof ApiConnectionError && error.kind === 'network') return true
+  return (
+    (error instanceof ApiConnectionError || error instanceof ProblemDetailsError) &&
+    [429, 502, 503, 504].includes(error.status ?? 0)
+  )
+}
+
 export function isApiProblem(value: unknown): value is ApiProblem {
   if (typeof value !== 'object' || value === null) return false
   const problem = value as Partial<Record<keyof ApiProblem, unknown>>

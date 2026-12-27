@@ -1,5 +1,5 @@
 export { createApiClient, DEFAULT_TIMEOUT_MS } from './client'
 export type { ApiClient, ApiClientOptions, RequestOptions } from './client'
-export { ApiConnectionError, ProblemDetailsError } from './errors'
+export { ApiConnectionError, isTransientError, ProblemDetailsError } from './errors'
 export type { ApiConnectionErrorKind, ApiProblem, FieldError } from './errors'
 export type { components, paths } from './generated/schema'

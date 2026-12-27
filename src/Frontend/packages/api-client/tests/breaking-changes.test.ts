@@ -15,7 +15,9 @@ let base: Document
 
 /** Starts from the real snapshot and adds a request body, which no endpoint has yet. */
 beforeAll(async () => {
-  base = JSON.parse(await readFile(new URL('../openapi/v1.json', import.meta.url), 'utf8'))
+  base = JSON.parse(
+    await readFile(new URL('../openapi/v1.json', import.meta.url), 'utf8'),
+  ) as Document
   base.components.schemas.Sample = {
     type: 'object',
     required: ['email'],

@@ -63,7 +63,7 @@ export interface ApiClientOptions {
 }
 
 interface UntypedOptions {
-  path?: Record<string, unknown>
+  path?: Record<string, string | number | boolean>
   query?: Record<string, unknown>
   body?: unknown
   signal?: AbortSignal

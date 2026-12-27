@@ -20,9 +20,11 @@ Release builds treat warnings as errors.
 ```shell
 cd src/Frontend
 npm ci
+npm run lint
 npm run format:check
 npm run typecheck
 npm test
+npm run build
 ```
 
 ## Run locally
@@ -32,6 +34,19 @@ dotnet run --project src/Aspire/AppHost
 ```
 
 This starts PostgreSQL, applies the migrations, then starts the API on `http://localhost:5018`. `/alive` and `/health` report its status. Passwords are generated for each run and the database starts empty each time. API documentation is at `/swagger` in Development only.
+
+With the API running, start a portal from `src/Frontend`:
+
+| Command | Address |
+| --- | --- |
+| `npm run dev --workspace @origin/roaster-portal` | `http://localhost:3001` |
+| `npm run dev --workspace @origin/system-admin` | `http://localhost:3002` |
+
+Each portal proxies `/api` to the API. Set `API_HTTP` to use an API at another address.
+
+## Change a portal
+
+Inside an app's `src`, `app` holds the shell and routes, `features` holds one folder per feature, and `shared` holds code that features share. Lint blocks imports between features, from `shared` into a feature, and between apps. Call the API only through `@origin/api-client`. Interface text is Thai, and colours, type and corners come from `@origin/ui`, which follows [DESIGN.md](DESIGN.md).
 
 ## Change the API
 
@@ -70,6 +85,9 @@ This rewrites the pages in `site/`. Set `OUT` to write them to another directory
 | `src/Modules` | Business modules. A module never references another module. |
 | `src/Web/WebApi` | API host |
 | `src/Frontend/packages/api-client` | OpenAPI snapshot, generated types and the typed fetch client |
+| `src/Frontend/packages/ui` | Design tokens and shared components |
+| `src/Frontend/apps/roaster-portal` | Portal for roasters |
+| `src/Frontend/apps/system-admin` | Portal for platform administrators |
 | `src/Aspire/AppHost` | Local orchestration and the database role script |
 | `src/Aspire/MigrationService` | Applies every module's migrations once, then exits |
 | `src/Aspire/ServiceDefaults` | Telemetry, health checks and HTTP resilience for .NET hosts |

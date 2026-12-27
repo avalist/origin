@@ -55,12 +55,15 @@ afterEach(() => {
 
 /** Starts a real HTTP server, so aborts, timeouts and dropped connections behave as they do in production. */
 async function serve(respond: RequestListener) {
-  server = createServer(async (request, response) => {
+  server = createServer((request, response) => {
     let body = ''
-    for await (const chunk of request) body += chunk
-    const { method, url, headers } = request
-    requests.push({ method, url, contentType: headers['content-type'], body })
-    respond(request, response)
+    request.setEncoding('utf8')
+    request.on('data', (chunk: string) => (body += chunk))
+    request.on('end', () => {
+      const { method, url, headers } = request
+      requests.push({ method, url, contentType: headers['content-type'], body })
+      respond(request, response)
+    })
   })
   await new Promise<void>((resolve) => server!.listen(0, '127.0.0.1', resolve))
   return `http://127.0.0.1:${(server.address() as AddressInfo).port}`

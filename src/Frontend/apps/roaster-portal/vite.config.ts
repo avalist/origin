@@ -1,0 +1,15 @@
+import tailwindcss from '@tailwindcss/vite'
+import react from '@vitejs/plugin-react'
+import { defineConfig } from 'vitest/config'
+
+export default defineConfig({
+  plugins: [react(), tailwindcss()],
+  server: {
+    port: 3001,
+    strictPort: true,
+    // The browser only sees its own origin. API_HTTP stays in this process and never reaches the bundle.
+    proxy: { '/api': process.env.API_HTTP ?? 'http://localhost:5018' },
+  },
+  preview: { port: 3001, strictPort: true },
+  test: { environment: 'jsdom', setupFiles: ['../../vitest.setup.ts'] },
+})
