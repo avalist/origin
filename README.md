@@ -60,6 +60,40 @@ The dashboard uses the .NET development certificate. If the browser does not tru
 
 The storefront calls the API from its server, and each portal proxies `/api` to it. To run one web app alone, use `npm run dev --workspace @origin/storefront` in `src/Frontend`, with `API_HTTP` set if the API is not on port 5018.
 
+## Sign in to the admin portal
+
+The admin portal needs an operator account, and only a command on the server can create one. The database starts empty on every run, so add the operator again after restarting AppHost.
+
+With AppHost running, in PowerShell at the repository root:
+
+```powershell
+$db = docker ps --filter "name=^postgres-" --format "{{.Names}}"
+$port = (docker port $db 5432).Split(':')[-1]
+$password = docker exec $db printenv BUSINESS_APP_PASSWORD
+$env:ConnectionStrings__businessdb = "Host=127.0.0.1;Port=$port;Database=businessdb;Username=business_app;Password=$password"
+dotnet run --project src/Tools/OperatorCli -- add --email operator@example.test --by "your name" --reason "Local development"
+```
+
+The command prints a setup code once. It works for 30 minutes. Open `http://localhost:3002/setup`, enter the email and code, add the account to an authenticator app, and choose a password of 12 to 128 characters. Keep the recovery codes.
+
+| Command | Effect |
+| --- | --- |
+| `add` | Creates an operator and prints a setup code |
+| `reset` | Removes the password, authenticator, recovery codes and sessions, and prints a new setup code |
+| `revoke` | Ends access on the next request. A revoked email cannot be added or reset again. |
+
+Each command needs `--email`, `--by` and a `--reason` of 10 to 300 characters, and each is audited. Use synthetic accounts only. Five wrong passwords or codes lock an account for 15 minutes.
+
+### API settings
+
+| Setting | Purpose |
+| --- | --- |
+| `Admin:Origin` | The admin portal's origin. Set for Development. Without it, the API refuses every request that changes something. |
+| `DataProtection:CertificatePath` and `DataProtection:CertificatePassword` | A PKCS #12 certificate that encrypts the keys behind sessions and stored authenticator secrets. Outside Development, the API does not start without it. |
+| `ForwardedHeaders:KnownProxies` | Addresses of proxies whose forwarded client address is trusted. Leave it unset when there is no proxy. |
+
+On one machine all requests reach the API from the portal's proxy, so they share the limit of 20 sign-in attempts a minute.
+
 ## Change a web app
 
 Inside an app's `src`, `app` holds the shell and routes, `features` holds one folder per feature, and `shared` holds code that features share. Lint blocks imports between features, from `shared` into a feature, and between apps. Call the API only through `@origin/api-client`. Interface text is Thai, and colours, type and corners come from `@origin/ui`, which follows [DESIGN.md](DESIGN.md).
@@ -68,7 +102,7 @@ The storefront must work without JavaScript. Get its API client from `getApi()` 
 
 ## Change the API
 
-Business endpoints live under `/api/v1`. The API defines the contract, and the TypeScript types are generated from it. Run these in `src/Frontend`:
+Business endpoints live under `/api/v1`. An endpoint needs a signed-in operator unless it says `AllowAnonymous`, and `RequirePermission` names the permission it needs. The API defines the contract, and the TypeScript types are generated from it. Run these in `src/Frontend`:
 
 | Command | Purpose |
 | --- | --- |
@@ -82,7 +116,7 @@ Every failure is an RFC 9457 problem with a stable `code` and a `traceId`. Retur
 
 ```shell
 dotnet tool restore
-dotnet ef migrations add <Name> --project src/Modules/Identity -o Infrastructure/Persistence/Migrations
+dotnet ef migrations add <Name> --project src/Modules/<Module> -o Infrastructure/Persistence/Migrations
 ```
 
 Only MigrationService applies migrations. The API's database role cannot change the schema.
@@ -99,9 +133,10 @@ This rewrites the pages in `site/`. Set `OUT` to write them to another directory
 
 | Path | Contents |
 | --- | --- |
-| `src/BuildingBlocks` | Shared domain, result, messaging, HTTP, module and persistence types |
+| `src/BuildingBlocks` | Shared domain, result, messaging, HTTP, security, auditing, module and persistence types |
 | `src/Modules` | Business modules. A module never references another module. |
 | `src/Web/WebApi` | API host |
+| `src/Tools/OperatorCli` | Server command that adds, resets and revokes operators |
 | `src/Frontend/packages/api-client` | OpenAPI snapshot, generated types and the typed fetch client |
 | `src/Frontend/packages/ui` | Design tokens and shared components |
 | `src/Frontend/apps/storefront` | Next.js storefront for customers |
@@ -112,7 +147,8 @@ This rewrites the pages in `site/`. Set `OUT` to write them to another directory
 | `src/Aspire/MigrationService` | Applies every module's migrations once, then exits |
 | `src/Aspire/ServiceDefaults` | Telemetry, health checks and HTTP resilience for .NET hosts |
 | `tests` | Automated tests, including architecture rules |
+| `ops/alerts` | Alert rules |
 | `site`, `tools` | Static demo and its generator, and `tools/verify.mjs` |
 | `docs` | Product, architecture and delivery documents |
 
-Package versions live in `Directory.Packages.props` and `src/Frontend/package-lock.json`. The current specification is [R1-FS01](docs/specs/slice-r1-fs01.md).
+Package versions live in `Directory.Packages.props` and `src/Frontend/package-lock.json`. The current specifications are [R1-FS01](docs/specs/slice-r1-fs01.md) for the platform and [R1-FS02](docs/specs/slice-r1-fs02.md) for operator access and audit.

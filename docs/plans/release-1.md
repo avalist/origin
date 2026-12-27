@@ -22,3 +22,16 @@ The project developer approved these changes. They replace the matching R1-FS01,
 - Later feature slices no longer wait for CI. Until R1-FS22 is delivered, the local verification command is the only quality gate. CI should be running before R1-FS02 starts. This is a recommendation, not a registry prerequisite.
 
 Next: `cp-to-spec R1-FS01`.
+
+## R1-FS02 replan, 2026-12-27
+
+The project developer approved these changes. They replace the matching TSP-03, TSP-14 and TSP-16 grouping, scope and prerequisites in slice plan 2.1.
+
+- TSP-03 (#91), TSP-14 (#102) and TSP-16 (#104) join R1-FS02 as nonblocking evidence items, limited to local proof with synthetic data. Their source revision is now 2. A result that changes the design sends the spec back for revision.
+- TSP-16 now depends on TSP-01 (#89) instead of TSP-08 (#96), because no worker or CMS exists yet.
+- Deferred proof moves to the items that build each part: AWS sign-in, origin and keys to TF-18 (#81), worker trace correlation to TF-09 (#72), CMS trace correlation to TF-11 (#74), and staff revocation and MFA to US-007 (#7). Their specs must include it.
+- Owner transfer stays open under BRD-VAL-01 and must be decided before the affected R1-FS04 spec. Log cost, retention and real alerts stay open under TVAL-16.
+- TSP-02 (#90) still depends on TSP-03. Its spec must check that the local proof is enough for the CMS bridge.
+- The registry now has 92 slice members and 15 standalone evidence items.
+
+Next: `cp-implement-spec R1-FS02`, starting with chunk E01 or E03.
