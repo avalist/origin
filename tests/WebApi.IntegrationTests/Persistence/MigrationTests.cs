@@ -19,9 +19,13 @@ public sealed class MigrationTests(DatabaseFixture database) : DatabaseTest(data
     public async Task EachModuleHasItsOwnSchemaAndHistoryTable()
     {
         Assert.Equal(
-            ["identity.__ef_migrations_history", "reference.__ef_migrations_history", "reference.items"],
+            [
+                "audit.__ef_migrations_history", "audit.records", "identity.__ef_migrations_history",
+                "reference.__ef_migrations_history", "reference.items"
+            ],
             await DatabaseFixture.QueryAsync(Database.Migrator, Tables));
         Assert.Single(await AppliedAsync("identity"));
+        Assert.Single(await AppliedAsync("audit"));
         Assert.Equal(2, (await AppliedAsync("reference")).Count);
     }
 
@@ -34,6 +38,7 @@ public sealed class MigrationTests(DatabaseFixture database) : DatabaseTest(data
 
         Assert.True(exitCode == 0, output);
         Assert.Single(await AppliedAsync("identity"));
+        Assert.Single(await AppliedAsync("audit"));
     }
 
     [Fact]

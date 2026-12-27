@@ -1,4 +1,6 @@
 using System.Reflection;
+using System.Runtime.CompilerServices;
+using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using Microsoft.EntityFrameworkCore;
 using NetArchTest.Rules;
@@ -7,12 +9,12 @@ using Origin.BuildingBlocks.Modules;
 namespace Origin.ArchitectureTests;
 
 /// <summary>Each rule returns its violations, so tests can also prove that a rule detects a broken example.</summary>
-internal static class Rules
+internal static partial class Rules
 {
     private static readonly string[] OutsideDomain =
     [
         "Microsoft.AspNetCore", "Microsoft.EntityFrameworkCore", "Microsoft.Extensions", "Npgsql", "Amazon",
-        "FluentValidation", "Origin.BuildingBlocks.Http", "Origin.BuildingBlocks.Messaging",
+        "FluentValidation", "Origin.BuildingBlocks.Auditing", "Origin.BuildingBlocks.Http", "Origin.BuildingBlocks.Messaging",
         "Origin.BuildingBlocks.Modules", "Origin.BuildingBlocks.Persistence"
     ];
 
@@ -41,6 +43,18 @@ internal static class Rules
     /// <summary>Each module has exactly one DbContext.</summary>
     public static bool HasOneDbContext(IEnumerable<Type> types) =>
         types.Count(type => type.IsSubclassOf(typeof(DbContext))) == 1;
+
+    /// <summary>Assemblies, other than the Audit module, that can see internal types such as the audit record.</summary>
+    public static IReadOnlyList<string> UnexpectedAuditReaders(Assembly buildingBlocks) =>
+        [.. buildingBlocks.GetCustomAttributes<InternalsVisibleToAttribute>()
+            .Select(attribute => attribute.AssemblyName)
+            .Where(name => name != "Origin.Modules.Audit")];
+
+    /// <summary>The compiler cannot see SQL or a second mapping, so this looks for them in the source text.</summary>
+    public static bool NamesAuditTable(string source) => AuditTable().IsMatch(source);
+
+    [GeneratedRegex(@"audit""?\.""?records|""records""\s*,\s*""audit""|AuditingExtensions\.(Schema|Table)", RegexOptions.IgnoreCase)]
+    private static partial Regex AuditTable();
 
     public static IReadOnlyList<string> OutOfScope(IEnumerable<string> moduleNames) =>
         [.. moduleNames.Where(name => OutOfScopeModules.Any(word => name.Contains(word, StringComparison.OrdinalIgnoreCase)))];

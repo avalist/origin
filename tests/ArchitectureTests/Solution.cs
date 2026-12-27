@@ -18,6 +18,9 @@ internal static class Solution
     public static XDocument BuildingBlocksProject { get; } =
         XDocument.Load(Path.Combine(Root, "src", "BuildingBlocks", "BuildingBlocks.csproj"));
 
+    public static IEnumerable<string> ModuleSources(string name) =>
+        Directory.GetFiles(Path.Combine(Root, "src", "Modules", name), "*.cs", SearchOption.AllDirectories);
+
     public static string ModuleNamespace(string name) => $"Origin.Modules.{name}";
 
     /// <summary>Loading fails if no host composes the module, because its assembly is then not in the output.</summary>

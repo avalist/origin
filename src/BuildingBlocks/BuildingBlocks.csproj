@@ -9,4 +9,8 @@
     <PackageReference Include="FluentValidation" />
     <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- Only the Audit module may query audit records. An architecture test keeps this the only entry. -->
+    <InternalsVisibleTo Include="Origin.Modules.Audit" />
+  </ItemGroup>
 </Project>

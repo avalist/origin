@@ -1,6 +1,7 @@
 using Origin.BuildingBlocks.Http;
 using Origin.BuildingBlocks.Messaging;
 using Origin.BuildingBlocks.Modules;
+using Origin.Modules.Audit;
 using Origin.Modules.Identity;
 using Origin.ServiceDefaults;
 using Origin.WebApi.Health;
@@ -11,7 +12,7 @@ builder.Services.AddHealthChecks()
     .AddCheck<PostgresReadinessCheck>("postgres", timeout: PostgresReadinessCheck.Timeout);
 
 // Keep this list the same as the MigrationService. ModuleListTests enforces it.
-IModule[] modules = [new IdentityModule()];
+IModule[] modules = [new IdentityModule(), new AuditModule()];
 foreach (var module in modules)
     module.Register(builder);
 
