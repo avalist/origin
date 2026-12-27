@@ -1,0 +1,526 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-26T09:20:55.471Z",
+  "title": "Design System: Coffee Collective",
+  "extensions": {
+    "colorMeta": {
+      "origin-green": {
+        "role": "primary",
+        "displayName": "Origin Green",
+        "canonical": "#21402f",
+        "tonalRamp": [
+          "#1a3225",
+          "#2f5b43",
+          "#448360",
+          "#5aaa7e",
+          "#82bf9e",
+          "#abd4bd",
+          "#d0e7da",
+          "#eef6f2"
+        ]
+      },
+      "taste-bright": {
+        "role": "primary",
+        "displayName": "Bright & Fruity",
+        "canonical": "#f0a06a",
+        "tonalRamp": [
+          "#84583a",
+          "#b1764e",
+          "#dd9362",
+          "#f2aa7a",
+          "#f4bc96",
+          "#f7cdb1",
+          "#fadfcd",
+          "#fdf1e9"
+        ]
+      },
+      "taste-bright-bg": {
+        "role": "primary",
+        "displayName": "Bright & Fruity Background",
+        "canonical": "#ffe0c7",
+        "tonalRamp": [
+          "#8c7b6d",
+          "#bca592",
+          "#ebceb7",
+          "#ffe3cd",
+          "#ffe9d7",
+          "#ffefe2",
+          "#fff5ec",
+          "#fffaf7"
+        ]
+      },
+      "taste-bright-fg": {
+        "role": "primary",
+        "displayName": "Bright & Fruity Text",
+        "canonical": "#7d3e14",
+        "tonalRamp": [
+          "#45220b",
+          "#5c2e0f",
+          "#733912",
+          "#8b532d",
+          "#a37759",
+          "#bb9a84",
+          "#d3beb0",
+          "#ece2dc"
+        ]
+      },
+      "taste-sweet": {
+        "role": "primary",
+        "displayName": "Floral & Sweet",
+        "canonical": "#d6849f",
+        "tonalRamp": [
+          "#764957",
+          "#9d6175",
+          "#c57a93",
+          "#da91a9",
+          "#e2a8bb",
+          "#eabfcd",
+          "#f1d6df",
+          "#f9edf1"
+        ]
+      },
+      "taste-sweet-bg": {
+        "role": "primary",
+        "displayName": "Floral & Sweet Background",
+        "canonical": "#fae0e8",
+        "tonalRamp": [
+          "#8a7b80",
+          "#b8a5ab",
+          "#e6ced6",
+          "#fbe3ea",
+          "#fbe9ef",
+          "#fceff3",
+          "#fdf5f7",
+          "#fefafc"
+        ]
+      },
+      "taste-sweet-fg": {
+        "role": "primary",
+        "displayName": "Floral & Sweet Text",
+        "canonical": "#8a3d5b",
+        "tonalRamp": [
+          "#4c2232",
+          "#662d43",
+          "#7f3854",
+          "#97526d",
+          "#ac768b",
+          "#c29aa9",
+          "#d8bec8",
+          "#ede2e6"
+        ]
+      },
+      "taste-smooth": {
+        "role": "primary",
+        "displayName": "Smooth & Balanced",
+        "canonical": "#8fa583",
+        "tonalRamp": [
+          "#4f5b48",
+          "#697960",
+          "#849879",
+          "#9baf90",
+          "#b0bfa7",
+          "#c5d0be",
+          "#d9e1d5",
+          "#eef2ec"
+        ]
+      },
+      "taste-smooth-bg": {
+        "role": "primary",
+        "displayName": "Smooth & Balanced Background",
+        "canonical": "#dbe4d3",
+        "tonalRamp": [
+          "#787d74",
+          "#a1a89b",
+          "#cad2c2",
+          "#dfe7d8",
+          "#e6ece0",
+          "#ecf1e8",
+          "#f3f6f0",
+          "#fafbf8"
+        ]
+      },
+      "taste-smooth-fg": {
+        "role": "primary",
+        "displayName": "Smooth & Balanced Text",
+        "canonical": "#40543a",
+        "tonalRamp": [
+          "#232e20",
+          "#2f3e2b",
+          "#3b4d35",
+          "#54664f",
+          "#788674",
+          "#9ba698",
+          "#bfc6bd",
+          "#e2e5e1"
+        ]
+      },
+      "taste-bold": {
+        "role": "primary",
+        "displayName": "Bold & Intense",
+        "canonical": "#50352f",
+        "tonalRamp": [
+          "#2c1d1a",
+          "#3b2723",
+          "#4a312b",
+          "#634b45",
+          "#83706c",
+          "#a49693",
+          "#c4bbb9",
+          "#e5e1e0"
+        ]
+      },
+      "taste-bold-bg": {
+        "role": "primary",
+        "displayName": "Bold & Intense Background",
+        "canonical": "#50352f",
+        "tonalRamp": [
+          "#2c1d1a",
+          "#3b2723",
+          "#4a312b",
+          "#634b45",
+          "#83706c",
+          "#a49693",
+          "#c4bbb9",
+          "#e5e1e0"
+        ]
+      },
+      "taste-bold-fg": {
+        "role": "primary",
+        "displayName": "Bold & Intense Text",
+        "canonical": "#f8ece4",
+        "tonalRamp": [
+          "#88827d",
+          "#b6aea8",
+          "#e5d9d2",
+          "#f9eee7",
+          "#faf2ec",
+          "#fbf5f1",
+          "#fdf9f6",
+          "#fefcfb"
+        ]
+      },
+      "ivory-cream": {
+        "role": "primary",
+        "displayName": "Ivory Cream",
+        "canonical": "#f5ede1",
+        "tonalRamp": [
+          "#3b2e11",
+          "#6b531f",
+          "#9a782d",
+          "#c79c3d",
+          "#d4b56d",
+          "#e2cd9c",
+          "#f5ede1",
+          "#f9f5eb"
+        ]
+      },
+      "ivory-cream-floor": {
+        "role": "neutral",
+        "displayName": "Ivory Cream Floor",
+        "canonical": "#e8dbc8",
+        "tonalRamp": [
+          "#382d15",
+          "#645125",
+          "#917536",
+          "#bb9849",
+          "#ccb175",
+          "#dccba2",
+          "#ece2cb",
+          "#f8f5ec"
+        ]
+      },
+      "page-ivory": {
+        "role": "neutral",
+        "displayName": "Page Ivory",
+        "canonical": "#fffdf9",
+        "tonalRamp": [
+          "#8c8b89",
+          "#bcbab7",
+          "#ebe9e5",
+          "#fffdfa",
+          "#fffefb",
+          "#fffefc",
+          "#fffefd",
+          "#fffffe"
+        ]
+      },
+      "espresso-ink": {
+        "role": "neutral",
+        "displayName": "Espresso Ink",
+        "canonical": "#2c1c14",
+        "tonalRamp": [
+          "#352118",
+          "#5f3c2b",
+          "#89573e",
+          "#b17253",
+          "#c4957d",
+          "#d7b7a7",
+          "#e9d7ce",
+          "#f7f1ed"
+        ]
+      },
+      "soft-ink": {
+        "role": "neutral",
+        "displayName": "Soft Ink",
+        "canonical": "#69543f",
+        "tonalRamp": [
+          "#30261d",
+          "#564534",
+          "#7c634b",
+          "#a18263",
+          "#b8a189",
+          "#cfbfaf",
+          "#e4dbd2",
+          "#f5f2ef"
+        ]
+      },
+      "line": {
+        "role": "neutral",
+        "displayName": "Line",
+        "canonical": "#d9ccb2",
+        "tonalRamp": [
+          "#332b19",
+          "#5c4d2e",
+          "#856f42",
+          "#ac9058",
+          "#c1ab81",
+          "#d5c6aa",
+          "#e7dfcf",
+          "#f7f4ee"
+        ]
+      },
+      "edge": {
+        "role": "neutral",
+        "displayName": "Edge",
+        "canonical": "#907a5f",
+        "tonalRamp": [
+          "#2e271e",
+          "#534637",
+          "#78664f",
+          "#9c8568",
+          "#b4a38d",
+          "#ccc1b2",
+          "#e3dcd4",
+          "#f5f3f0"
+        ]
+      },
+      "sage-mist": {
+        "role": "neutral",
+        "displayName": "Sage Mist",
+        "canonical": "#d3dac9",
+        "tonalRamp": [
+          "#282d22",
+          "#485040",
+          "#6b745f",
+          "#8f9982",
+          "#b0b9a4",
+          "#c3cbb8",
+          "#d3dac9",
+          "#eff2eb"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "ชื่อโรงคั่วและคำบอกรส"
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "หัวข้อส่วน"
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "ชื่อกาแฟ"
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "เนื้อหาและปุ่ม"
+      }
+    },
+    "shadows": [
+      {
+        "name": "bag",
+        "value": "drop-shadow(1.6cqw 2cqw 5cqw #1a0e0745)",
+        "purpose": "ถุงกาแฟ"
+      },
+      {
+        "name": "cart-bar",
+        "value": "0 10px 34px #2c1c1447, 0 0 0 1px #d9ccb2",
+        "purpose": "แถบตะกร้าลอย"
+      },
+      {
+        "name": "search-results",
+        "value": "0 14px 40px #2c1c143d, 0 0 0 1px #d9ccb2",
+        "purpose": "รายการผลค้นหาที่ลอยเหนือหน้า"
+      },
+      {
+        "name": "tooltip",
+        "value": "0 8px 24px #2c1c1438, 0 0 0 1px #d9ccb2",
+        "purpose": "คำขยายรส"
+      },
+      {
+        "name": "label",
+        "value": "0 1px 2px #0004",
+        "purpose": "ฉลากที่ติดบนถุง"
+      }
+    ],
+    "motion": [
+      {
+        "name": "backdrop-unroll",
+        "value": "850ms cubic-bezier(.16, 1, .3, 1)",
+        "purpose": "ฉากใหม่คลี่ลงเมื่อเลือกรส"
+      },
+      {
+        "name": "bag-morph",
+        "value": "600ms cubic-bezier(.16, 1, .3, 1)",
+        "purpose": "ถุงขยายไปหน้ากาแฟ"
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "two-column",
+        "value": "44rem"
+      },
+      {
+        "name": "split",
+        "value": "60rem"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "การกระทำหลัก",
+      "html": "<button class=\"ds-btn\">ใส่ตะกร้า</button>",
+      "css": ".ds-btn{display:inline-block;min-height:3rem;padding:.6rem 1.6rem;border-radius:99px;font:500 1.0625rem/1.7 Anuphan,'Noto Sans Thai',sans-serif;cursor:pointer;border:1px solid #21402f;background:#21402f;color:#fffdf9}.ds-btn:hover{background:#2f5842}.ds-btn:active{background:#182f22}.ds-btn:focus-visible{outline:2px solid #2c1c14;outline-offset:4px}"
+    },
+    {
+      "name": "Quiet Button",
+      "kind": "button",
+      "refersTo": "button-quiet",
+      "description": "การกระทำรอง",
+      "html": "<button class=\"ds-quiet\">ล้างตัวกรอง</button>",
+      "css": ".ds-quiet{display:inline-block;min-height:3rem;padding:.6rem 1.6rem;border-radius:99px;font:500 1.0625rem/1.7 Anuphan,'Noto Sans Thai',sans-serif;cursor:pointer;border:1px solid #2c1c14;background:transparent;color:#2c1c14}.ds-quiet:hover{background:#f5ede1}.ds-quiet:focus-visible{outline:2px solid #2c1c14;outline-offset:4px}"
+    },
+    {
+      "name": "Selected Option",
+      "kind": "chip",
+      "refersTo": "option-selected",
+      "description": "ขนาดหรือการบดที่เลือก",
+      "html": "<button class=\"ds-opt\" aria-pressed=\"true\">200 กรัม ฿320</button>",
+      "css": ".ds-opt{padding:.6rem 1.15rem;border:1px solid #2c1c14;border-radius:99px;background:#2c1c14;color:#fffdf9;font:400 1.0625rem/1.6 Anuphan,'Noto Sans Thai',sans-serif}.ds-opt:focus-visible{outline:2px solid #2c1c14;outline-offset:4px}"
+    },
+    {
+      "name": "Taste Word",
+      "kind": "custom",
+      "description": "คำบอกรสที่เลือกอยู่ มีเส้นลากไปหาฉาก",
+      "html": "<div class=\"ds-taste\"><span>สดชื่น</span></div>",
+      "css": ".ds-taste{padding:1.5rem;border-radius:1rem;background:#ffe0c7}.ds-taste span{display:flex;align-items:center;gap:1.5rem;color:#7d3e14;font:600 4rem/1.3 Anuphan,'Noto Sans Thai',sans-serif}.ds-taste span::after{content:\"\";flex:1;height:1px;background:currentColor}"
+    },
+    {
+      "name": "Studio Plate",
+      "kind": "card",
+      "description": "ฉากหลังถุง ผนังกับพื้นสีเดียวกันคนละน้ำหนัก ตัวอย่างเป็นรสนุ่มนวล",
+      "html": "<div class=\"ds-plate\"></div>",
+      "css": ".ds-plate{width:12rem;border-radius:.75rem;aspect-ratio:4/5;background:linear-gradient(to top,#c6d2bd 19%,#dbe4d3 calc(19% + .5px))}"
+    },
+    {
+      "name": "Cream Button on Green",
+      "kind": "button",
+      "description": "การกระทำหลักบนแผ่นเขียวของเวิร์กช็อป",
+      "html": "<div class=\"ds-ongreen\"><button class=\"ds-cream\">จองที่นั่ง</button></div>",
+      "css": ".ds-ongreen{padding:1.5rem;border-radius:1rem;background:#21402f}.ds-cream{min-height:3rem;padding:.6rem 1.6rem;border:1px solid #f5ede1;border-radius:99px;background:#f5ede1;color:#21402f;font:500 1.0625rem/1.7 Anuphan,'Noto Sans Thai',sans-serif;cursor:pointer;transition:background-color .2s}.ds-cream:hover,.ds-cream:active{background:#fff;border-color:#fff}.ds-cream:focus-visible{outline:2px solid #fffdf9;outline-offset:4px}"
+    },
+    {
+      "name": "Search Field",
+      "kind": "input",
+      "description": "ช่องค้นหาในหัวเว็บ",
+      "html": "<div class=\"ds-search\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><circle cx=\"10.5\" cy=\"10.5\" r=\"6\"/><path d=\"m15 15 5 5\"/></svg><input type=\"search\" aria-label=\"ค้นหากาแฟ\" placeholder=\"ชื่อกาแฟ รส หรือแหล่งปลูก\"></div>",
+      "css": ".ds-search{position:relative;max-width:22rem}.ds-search svg{position:absolute;left:.9rem;top:.7rem;width:1.4rem;height:1.4rem;fill:none;stroke:#2c1c14;stroke-width:1.35;stroke-linecap:round}.ds-search input{box-sizing:border-box;width:100%;height:2.75rem;padding:0 1.1rem 0 2.9rem;border:1px solid #907a5f;border-radius:99px;appearance:none;background:transparent;color:#2c1c14;font:400 1.0625rem/1.7 Anuphan,'Noto Sans Thai',sans-serif}.ds-search input::placeholder{color:#69543f;opacity:1}.ds-search input:hover{border-color:#2c1c14}.ds-search input:focus{outline:2px solid #21402f;outline-offset:-1px;border-color:transparent}"
+    },
+    {
+      "name": "Header Navigation",
+      "kind": "nav",
+      "description": "เมนูหลัก หน้าที่กำลังอยู่ขีดเส้นใต้",
+      "html": "<nav class=\"ds-nav\"><a href=\"#\" aria-current=\"page\">กาแฟ</a><a href=\"#\">โรงคั่ว</a><a href=\"#\">Process</a><a href=\"#\">วิธีชง</a></nav>",
+      "css": ".ds-nav{display:flex;gap:2rem;font:400 1.0625rem/1.7 Anuphan,'Noto Sans Thai',sans-serif}.ds-nav a{padding:.55rem 0;color:#2c1c14;text-decoration:underline transparent 1px;text-underline-offset:.45em;transition:text-decoration-color .2s}.ds-nav a:hover,.ds-nav a:active,.ds-nav [aria-current]{text-decoration-color:currentColor}.ds-nav [aria-current]{font-weight:500}.ds-nav a:focus-visible{outline:2px solid currentColor;outline-offset:4px}"
+    },
+    {
+      "name": "Events Panel Entry",
+      "kind": "custom",
+      "description": "งานที่ใกล้ถึงที่สุดบนแผ่นเวิร์กช็อป วันที่เป็นตัวเลขใหญ่",
+      "html": "<div class=\"ds-event\"><time datetime=\"2027-01-16\"><b>16</b><span>ม.ค.<br>วันเสาร์</span></time><div><h3>คั่วหม้อแรกของคุณ</h3><p>บ้านตะวันสาย เชียงราย<br>9.30–12.30 น. รับ 6 คน</p></div></div>",
+      "css": ".ds-event{display:grid;grid-template-columns:auto 1fr;gap:2rem;padding:2rem;border-radius:1rem;background:#21402f;color:#fffdf9;font:400 1.0625rem/1.7 Anuphan,'Noto Sans Thai',sans-serif}.ds-event time{display:flex;flex-direction:column;gap:.5rem;line-height:1.4}.ds-event b{font-size:6rem;font-weight:500;line-height:1;letter-spacing:-.02em}.ds-event h3{margin:0;font-size:2.5rem;font-weight:500;line-height:1.4}.ds-event p{margin:.5rem 0 0;color:#d3dac9}"
+    }
+  ],
+  "narrative": {
+    "northStar": "สี่รส สี่สี",
+    "overview": "Modern Specialty Coffee × Editorial Commerce × Quiet Luxury หน้าเว็บเริ่มจากคำถามว่าอยากได้รสไหน ไม่ใช่ถามว่าอยากจ่ายเท่าไร สีทั้งสี่ทำหน้าที่บอกรส และถุงจากหลายโรงคั่วยืนอยู่ในฉากเดียวกัน\n\nความหรูมาจากพื้นที่ว่าง ตัวอักษรใหญ่ที่ชัด และภาพที่คัดแล้ว ไม่ได้มาจากของตกแต่ง",
+    "keyCharacteristics": [
+      "ผืนสีเรียบเต็มพื้นที่แบบฉากกระดาษในสตูดิโอ",
+      "คำบอกรสเป็นตัวอักษรขนาดใหญ่ที่กดได้",
+      "ภาพถ่ายวางชิดผืนสี เหมือนหน้าคู่ในนิตยสาร",
+      "แผ่นสีและภาพมุมโค้งเล็กน้อย ปุ่มเป็นแคปซูล"
+    ],
+    "rules": [
+      {
+        "name": "The Colour Is Taste Rule",
+        "body": "สีฉากหลังถุงมาจากรสของกาแฟเสมอ ไม่ใช้เลือกตามความสวยหรือตามสีของร้าน และต้องมีคำบอกรสกำกับอย่างน้อยหนึ่งที่ในเส้นทางซื้อ",
+        "section": "colors"
+      },
+      {
+        "name": "The Shop Owns the Bag Rule",
+        "body": "สีของร้านอยู่บนถุงและฉลากเท่านั้น ปุ่มและตัวเลือกใช้สีของระบบทุกร้าน",
+        "section": "colors"
+      },
+      {
+        "name": "The Quiet Price Rule",
+        "body": "ราคาแสดงตรงไปตรงมาในหน้าร้าน หน้ากาแฟ และหน้ารวมกาแฟ ด้วยขนาดใกล้ข้อความปกติ หน้าแรกไม่แสดงราคา และไม่มีการเรียงตามราคาในทุกหน้า",
+        "section": "colors"
+      },
+      {
+        "name": "The Loopless Rule",
+        "body": "ตัวไทยไม่มีหัวทุกระดับ ผู้ใช้เลือกไว้ ห้ามเพิ่มฟอนต์มีหัวหรือฟอนต์ที่สอง",
+        "section": "typography"
+      },
+      {
+        "name": "The Firm Heading Rule",
+        "body": "หัวเรื่องใหญ่ใช้ 500 ชื่อกาแฟและรสที่เลือกใช้ 600 เนื้อหาใช้ 400 ผู้ใช้ขอให้หัวเรื่องหนา ห้ามใช้ 300",
+        "section": "typography"
+      },
+      {
+        "name": "The Studio Floor Rule",
+        "body": "ทุกฉากแบ่งผนังกับพื้นด้วยสีเดียวกันคนละน้ำหนัก และก้นถุงต้องอยู่ต่ำกว่ารอยต่อเสมอ",
+        "section": "elevation"
+      },
+      {
+        "name": "The Inset Panel Rule",
+        "body": "ผืนสีใหญ่ไม่ชนขอบจอ ร่นเข้ามาเท่ากับ `--in` เพื่อให้เห็นมุมโค้งครบ ข้อความข้างในห่างขอบแผ่นอย่างน้อย 1.25rem",
+        "section": "shapes"
+      }
+    ],
+    "dos": [
+      "Do กำหนดรสให้กาแฟทุกตัว เพราะรสเป็นตัวกำหนดสีฉาก",
+      "Do คุมมุมกล้อง ขนาดภาพ แสง และเงาของถุงให้เหมือนกันทุกร้าน",
+      "Do เขียนชื่อ รสชาติ และระดับคั่วเป็นข้อความข้างถุงเสมอ แม้ลายบนถุงจะบอกแล้ว",
+      "Do ใช้ภาพแสงธรรมชาติที่เห็นมือ เครื่อง หรือกาแฟ และลดความสดของสีให้เข้ากับห้าสีหลัก",
+      "Do ปรับโทนภาพใหม่ทุกภาพเข้าหา `pour-over.webp`: ขาวอมครีม เงาเป็นน้ำตาลไม่ใช่ดำสนิท ฟ้าและเขียวในภาพหม่นลง ต้นฉบับอยู่ใน `archive/2026-12-26-photos-before-grade`",
+      "Do ติดป้าย \"ตัวอย่าง\" บนแถบบนตราบใดที่ข้อมูลยังเป็นข้อมูลสมมติ"
+    ],
+    "donts": [
+      "Don't ใส่ดาว รีวิว ราคาขีดฆ่า ป้ายลดราคา หรือการเรียงตามราคาถูกสุด",
+      "Don't กลับไปใช้พื้นดำกับลำแสงบานเกล็ด",
+      "Don't ใช้มุมเหลี่ยมกับปุ่ม ภาพ หรือแผ่นสี และไม่ใส่เงาให้แผ่นสี",
+      "Don't ใส่ข้อความเล็กเหนือหัวข้อ",
+      "Don't วางเนื้อหายาวบนสีบอกรส"
+    ]
+  },
+  "designMdFingerprint": {
+    "algorithm": "sha256",
+    "normalization": "lf-v1",
+    "digest": "937ee99522050a62f5c0f83dc0f6e1f0cdbf0f9c747994b84ff371cace3eaaf6"
+  }
+}

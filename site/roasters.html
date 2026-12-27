@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>โรงคั่วทั้งหมด | Coffee Collective</title>
+<meta name="description" content="โรงคั่วเล็กในไทย เลือกตามรสและจังหวัด (เว็บไซต์ตัวอย่าง)">
+<meta property="og:title" content="โรงคั่วทั้งหมด | Coffee Collective">
+<meta property="og:description" content="โรงคั่วเล็กในไทย เลือกตามรสและจังหวัด (เว็บไซต์ตัวอย่าง)">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#fffdf9">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%2321402f'/%3E%3Cpath d='M9 6h14l-1 20H10Z' fill='%23efe3c8'/%3E%3C/svg%3E">
+<style>@media not (prefers-reduced-motion: reduce) { @view-transition { navigation: auto; } }</style>
+<script src="assets/arrive.js"></script>
+<link rel="stylesheet" href="assets/style.css">
+<noscript><style>.search, .toggle, .filters, .find, .found, .write, [data-add], .action [type="submit"] { display: none !important; }</style></noscript>
+</head>
+<body class="rooms-all">
+<a class="skip" href="#main">ข้ามไปเนื้อหา</a>
+<header class="top" data-top>
+<p class="brand"><a href="index.html">Coffee Collective</a><small>เว็บไซต์ตัวอย่าง</small></p>
+<nav aria-label="เมนูหลัก"><a href="coffees.html">กาแฟ</a><a href="roasters.html" aria-current="page">โรงคั่ว</a><a href="index.html#process">Process</a><a href="index.html#brew">วิธีชง</a></nav>
+<form class="search" id="search" role="search" action="coffees.html" data-search><button type="submit" aria-label="ค้นหา"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="m15 15 5 5"/></svg></button><input type="search" name="q" aria-label="ค้นหากาแฟ" placeholder="ชื่อกาแฟ รส หรือแหล่งปลูก" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" maxlength="60"><div class="hits" data-hits hidden></div></form>
+<button class="round toggle" type="button" data-search-toggle aria-expanded="false" aria-controls="search" aria-label="เปิดช่องค้นหา"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="m15 15 5 5"/></svg><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="round" href="carts.html" data-cart-link aria-label="ตะกร้า ว่าง"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8h12l1 12H5L6 8Z"/><path d="M9 10V7a3 3 0 0 1 6 0v3"/></svg><span class="count" data-count hidden></span></a>
+</header>
+<noscript><p class="note nojs">ค้นหา ตัวกรอง และตะกร้าต้องใช้ JavaScript ระหว่างนี้ยังดูกาแฟและโรงคั่วได้ทุกหน้า</p></noscript>
+<main id="main">
+<section class="catalog-page rooms-page" aria-labelledby="h-rooms"><h1 id="h-rooms">โรงคั่วทั้งหมด</h1><p>เรียงตามตัวอักษร เลือกดูจากรสที่ร้านมีหรือจังหวัดที่ร้านอยู่</p>
+<form class="find" data-rooms><fieldset><legend class="sr">รสที่ร้านมี</legend><div class="chips"><label class="chip"><input type="radio" name="taste" value="all" checked><span>ทุกรส</span></label><label class="chip f-cham" data-tip="ผลไม้ เปรี้ยวสว่าง"><input type="radio" name="taste" value="cham" aria-describedby="t-cham"><span><i class="dot f-cham"></i>สดชื่น</span></label><span id="t-cham" hidden>ผลไม้ เปรี้ยวสว่าง</span><label class="chip f-hom" data-tip="ดอกไม้ น้ำผึ้ง"><input type="radio" name="taste" value="hom" aria-describedby="t-hom"><span><i class="dot f-hom"></i>หอมหวาน</span></label><span id="t-hom" hidden>ดอกไม้ น้ำผึ้ง</span><label class="chip f-man" data-tip="ถั่ว ช็อกโกแลต"><input type="radio" name="taste" value="man" aria-describedby="t-man"><span><i class="dot f-man"></i>นุ่มนวล</span></label><span id="t-man" hidden>ถั่ว ช็อกโกแลต</span><label class="chip f-khem" data-tip="คั่วเข้ม ดาร์ก"><input type="radio" name="taste" value="khem" aria-describedby="t-khem"><span><i class="dot f-khem"></i>เข้มข้น</span></label><span id="t-khem" hidden>คั่วเข้ม ดาร์ก</span></div></fieldset><div class="narrow"><label class="pickone"><span>จังหวัด</span><select name="place"><option value="all">ทุกจังหวัด</option><option value="กรุงเทพฯ">กรุงเทพฯ</option><option value="เชียงราย">เชียงราย</option><option value="เลย">เลย</option></select></label></div></form>
+<p class="found"><span data-found>3 ร้าน</span> <button type="button" data-clear hidden>ล้างตัวกรอง</button></p>
+<ul class="rooms" data-room-list><li class="room" data-taste="cham|hom|man|khem" data-place="เชียงราย"><img src="assets/img/hands.webp" style="object-position:50% 85%" alt="" loading="lazy"><div><h2><a href="ban-tawan-sai/index.html">บ้านตะวันสาย</a></h2><p>เชียงราย</p><p class="proof"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12.3 2.8 2.8 5.4-5.9"/></svg><span>ตรวจตัวตนแล้ว (ตัวอย่าง)</span><span>4.4 จาก 5 (5 รีวิว)</span></p></div><p class="has"><span class="w"><i class="dot f-cham"></i>สดชื่น</span> <span class="w"><i class="dot f-hom"></i>หอมหวาน</span> <span class="w"><i class="dot f-man"></i>นุ่มนวล</span> <span class="w"><i class="dot f-khem"></i>เข้มข้น</span></p><p class="amount">กาแฟ 8 ตัว</p></li><li class="room" data-taste="cham|man|khem" data-place="เลย"><img src="assets/img/cupping.webp" style="object-position:60% 62%" alt="" loading="lazy"><div><h2><a href="rim-khong/index.html">ริมโขงคั่วมือ</a></h2><p>เลย</p><p class="proof"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12.3 2.8 2.8 5.4-5.9"/></svg><span>ตรวจตัวตนแล้ว (ตัวอย่าง)</span><span>4.0 จาก 5 (4 รีวิว)</span></p></div><p class="has"><span class="w"><i class="dot f-cham"></i>สดชื่น</span> <span class="w"><i class="dot f-man"></i>นุ่มนวล</span> <span class="w"><i class="dot f-khem"></i>เข้มข้น</span></p><p class="amount">กาแฟ 4 ตัว</p></li><li class="room" data-taste="cham|hom|man" data-place="กรุงเทพฯ"><img src="assets/img/blue-roastery.webp" style="object-position:56% 50%" alt="" loading="lazy"><div><h2><a href="chet-wan/index.html">โรงคั่วเจ็ดวัน</a></h2><p>กรุงเทพฯ</p><p class="proof"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12.3 2.8 2.8 5.4-5.9"/></svg><span>ตรวจตัวตนแล้ว (ตัวอย่าง)</span><span>2 รีวิว</span></p></div><p class="has"><span class="w"><i class="dot f-cham"></i>สดชื่น</span> <span class="w"><i class="dot f-hom"></i>หอมหวาน</span> <span class="w"><i class="dot f-man"></i>นุ่มนวล</span></p><p class="amount">กาแฟ 4 ตัว</p></li></ul>
+<div class="empty" data-none-rooms hidden><h2>ยังไม่มีโรงคั่วที่ตรงทั้งสองข้อ</h2><p>ลองดูทุกจังหวัด หรือเปลี่ยนรส</p><button class="btn quiet" type="button" data-clear>ล้างตัวกรอง</button></div></section>
+</main>
+<footer class="foot">
+<p class="wordmark" aria-hidden="true">Coffee Collective</p>
+<nav aria-label="โรงคั่ว"><a href="ban-tawan-sai/index.html">บ้านตะวันสาย</a><a href="rim-khong/index.html">ริมโขงคั่วมือ</a><a href="chet-wan/index.html">โรงคั่วเจ็ดวัน</a></nav>
+<p><strong>ทุกร้านในหน้านี้เป็นตัวอย่าง</strong> ชื่อร้าน กาแฟ ราคา วันคั่ว ค่าส่ง ตัวตนผู้ขาย รีวิว และเวิร์กช็อปเป็นข้อมูลสมมติ ยังสั่งซื้อจริงไม่ได้ ภาพชั่วคราวจาก <a href="https://www.pexels.com">Pexels</a></p>
+</footer>
+
+<p class="sr" role="status" data-live></p>
+<script src="assets/data-all.js"></script>
+
+<script src="assets/shop.js"></script>
+</body>
+</html>
