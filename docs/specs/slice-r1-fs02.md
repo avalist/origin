@@ -1,5 +1,5 @@
 ---
-revision: 3
+revision: 4
 core_baseline: "PRODUCT-0.7/ARCHITECTURE-0.6/BRD-1.3/TDD-1.3/R1-PLAN-2.1"
 status: ready
 planned_slice: R1-FS02
@@ -13,7 +13,7 @@ stories:
     kind: spike
     story_revision: 2
     depends_on: ["91"]
-    dependency_revisions: {"91": 3}
+    dependency_revisions: {"91": 4}
   "104":
     kind: spike
     story_revision: 2
@@ -23,16 +23,16 @@ stories:
     kind: technical
     story_revision: 1
     depends_on: ["66", "104"]
-    dependency_revisions: {"66": 4, "104": 3}
+    dependency_revisions: {"66": 4, "104": 4}
   "69":
     kind: technical
     story_revision: 1
     depends_on: ["66", "67", "102"]
-    dependency_revisions: {"66": 4, "67": 4, "102": 3}
+    dependency_revisions: {"66": 4, "67": 4, "102": 4}
   "4":
     story_revision: 1
     depends_on: ["68", "69", "77"]
-    dependency_revisions: {"68": 4, "69": 3, "77": 3}
+    dependency_revisions: {"68": 4, "69": 4, "77": 4}
 ---
 
 # R1-FS02 — Privileged access and audit
@@ -92,7 +92,7 @@ The technical owner classed the three spikes as nonblocking for approval of this
 - An operator needs a password and an authenticator code at every sign-in.
 - A session ends after 30 minutes without activity, and always after 8 hours.
 - Operators are added, reset or revoked only by a command on the server, with a reason.
-- A recovery code works once. It only allows enrolling a new authenticator.
+- A recovery code works once. It only allows enrolling a new authenticator. It stays used if that enrollment is abandoned, and the old authenticator keeps working until a new one is confirmed.
 
 ### US-004 scenarios
 
@@ -249,10 +249,12 @@ First actions: `operator.added`, `operator.reset`, `operator.revoked`, `operator
 
 Schema `identity`: users, roles and user roles from ASP.NET Core Identity, plus `sessions`, `recovery_codes`, `setup_codes` and `data_protection_keys`. Identity types stay in `Infrastructure/`, because domain types may not depend on ASP.NET Core.
 
-- A session holds its account, stage, creation, last activity, expiry and revocation. Stages are `mfa_required`, `enrolling`, `setup` and `active`. Only `active` satisfies a permission. Other stages expire after 10 minutes.
+- A session holds its account, stage, creation, last activity, expiry, revocation and, during enrollment, the unconfirmed authenticator secret, encrypted. Stages are `mfa_required`, `enrolling`, `setup` and `active`. Only `active` satisfies a permission. Other stages expire after 10 minutes.
 - Last activity is saved at most once a minute. Reading the session does not count as activity.
-- Each account stores the last accepted authenticator time step, which prevents reuse.
-- Code use, lockout counts and time steps use conditional updates, so concurrent requests cannot both succeed.
+- Each account stores its failed-attempt count, lockout end and last accepted authenticator time step. Code use and these three fields are written only by conditional updates, so concurrent requests cannot both succeed. Identity saves must not write them, because a save of an older copy would undo a count.
+- Identity stores authenticator secrets and recovery codes as plain text by default. A custom user store encrypts the secret with Data Protection. Recovery and setup codes are our own records, stored as SHA-256 hashes. Identity's recovery codes are not used.
+- Authenticator codes are checked by our own RFC 6238 check: 6 digits, 30 seconds, one step either way. A code is accepted only if its time step is later than the last accepted one. Identity's authenticator token provider accepts a code twice and across two steps either way, so it is not used.
+- Enrollment keeps the new secret on the session. A correct code saves it through the user store, because `UserManager` can only generate and save a key at once.
 
 ### 5.4 API
 
@@ -265,7 +267,7 @@ All paths start with `/api/v1/admin`.
 | `POST /auth/verify-code` | `mfa_required` | Authenticator code; starts `active` |
 | `POST /auth/recovery-code` | `mfa_required` | Uses one code; starts `enrolling` |
 | `POST /auth/setup` | None | Email and setup code; starts `setup` |
-| `GET /auth/enrollment` | `enrolling` or `setup` | Authenticator secret and URI |
+| `GET /auth/enrollment` | `enrolling` or `setup` | Authenticator secret and URI, the same for one session |
 | `POST /auth/enrollment` | `enrolling` or `setup` | Code, plus a new password in `setup`; returns 10 recovery codes once and starts `active` |
 | `GET /auth/session` | Any | Stage, email and expiry |
 | `POST /auth/sign-out` | Any | Ends the session |
@@ -279,7 +281,7 @@ All paths start with `/api/v1/admin`.
 ### 5.5 Security settings
 
 - **Password:** 12 to 128 characters, no composition rules, ASP.NET Core Identity hashing.
-- **Lockout:** 5 failures lock the account for 15 minutes. Password, authenticator and recovery failures share the count. Success at the final step resets it.
+- **Lockout:** 5 failures lock the account for 15 minutes. Password, authenticator and recovery failures share the count. Success at the final step resets it. Each attempt is counted in the database before the secret is checked, and given back if that step succeeds, so parallel guesses cannot exceed the limit. Identity's lockout methods are not used, because they lose counts from parallel requests.
 - **IP limit:** 20 authentication requests per minute per IP on each API instance. Forwarded addresses are trusted only from configured proxies.
 - **Setup code:** 128 random bits, single use, expires after 30 minutes. Interrupting setup does not use it up; completing setup does.
 - **Host separation:** the cookie name is specific to the admin portal, and admin endpoints accept unsafe requests only from the configured admin origin.
@@ -322,7 +324,7 @@ Setup code -> Enroll authenticator + password -> Recovery codes -> Admin home
 ```
 
 - All copy is Thai. Forms use React Hook Form, Zod and `@origin/ui`, with states for loading, error, expired session and rate limit.
-- Enrollment shows a QR code made in the browser and the same secret as text. The secret is never sent to another service.
+- Enrollment shows a QR code made in the browser with `qrcode.react` 4.2.0 and the same secret as text. The secret is never sent to another service.
 - Recovery codes can be copied or downloaded. The operator confirms they are saved before continuing.
 - Codes can be pasted, use `autocomplete="one-time-code"` and have no time limit in the page itself.
 - A 401 clears cached private data and returns to sign-in. The portal shows what the server reports and makes no permission decisions.
@@ -342,9 +344,9 @@ One chunk per `cp-implement-spec` run. E01 to E03 use disposable code outside th
 | E03 | Disposable telemetry checks | — | TSP-16-E01 to E04 | Marker search in exported signals; alert sample | The owner accepts the redaction and alert approach |
 | C01 | `BuildingBlocks/Auditing`, Audit module and migration, architecture rules | E03 | TF-14-TC01 to TC03, TC08 | Integration tests for rollback and database rights | Records commit with changes and the API role cannot alter them |
 | C02 | `ServiceDefaults`, `BuildingBlocks/Http/ExceptionHandler.cs`, WebApi log filters, metrics, `ops/alerts`, telemetry tests | E03, C01 | TF-14-TC07 | Marker tests that force database and parsing errors, and search exported logs, traces, metrics and console output; correlation and alert tests | No marker appears in any exported signal or console output |
-| C03 | Identity tables, keys, `IOperatorAdministration`, OperatorCli, OperatorCli log filters | E02, C01 | TF-06-TC08, TC09, TC11 | Command, storage and startup tests | Operators can be added, reset and revoked with audit records |
-| C04 | Sessions, auth endpoints, CSRF, throttling, authorization, audit search, API contract | C02, C03 | TF-06-TC01 to TC07, TC10; TF-14-TC04 to TC06; API side of US-004-AC01 to AC09 | Integration tests with a fake clock and concurrent requests; `api:check`; `api:compat` | Every bypass attempt is denied through the API |
-| C05 | `api-client` CSRF support, admin `session` and `setup` features | C04 | Portal side of US-004-AC01 to AC05 and AC08; TF-06-TC04 | Lint, types, Vitest and build | Each flow and error state works accessibly |
+| C03 | Identity tables (`Microsoft.AspNetCore.Identity.EntityFrameworkCore` 11.0.1), encrypting user store, keys, `IOperatorAdministration`, OperatorCli, OperatorCli log filters | E02, C01 | TF-06-TC08, TC09, TC11 | Command, storage and startup tests | Operators can be added, reset and revoked with audit records |
+| C04 | Sessions, auth endpoints, authenticator code check, atomic attempt counting, pending enrollment secret, CSRF, throttling, authorization, audit search, API contract | C02, C03 | TF-06-TC01 to TC07, TC10; TF-14-TC04 to TC06; API side of US-004-AC01 to AC09 | Integration tests with a fake clock and concurrent requests, including code reuse and parallel guesses; `api:check`; `api:compat` | Every bypass attempt is denied through the API |
+| C05 | `api-client` CSRF support, admin `session` and `setup` features, `qrcode.react` | C04 | Portal side of US-004-AC01 to AC05 and AC08; TF-06-TC04 | Lint, types, Vitest and build | Each flow and error state works accessibly |
 | C06 | AppHost synthetic operator, Playwright flows, `verify.mjs`, README, `docs/core-rules.md` | C05 | US-004-AC01 to AC09; recheck all | Full section 7 run from a clean checkout | Every criterion passes together |
 
 E01 and E03 can run in either order. Owner decisions follow E01, E02 and E03. Integration checkpoints follow C04 (secure API) and C06 (everything).
@@ -378,6 +380,8 @@ For browser tests, AppHost adds a synthetic operator only in Development and onl
 
 9. TSP-03 is accepted. The portals stay on `localhost`, and TSP-03-E02 covers unsafe requests only. Retail Firefox and Safari were not tested.
 10. TSP-16 is accepted with the redaction changes in §5.7. Database error messages are not available in API logs. The Aspire dashboard and CloudWatch were not tested.
+11. TSP-14 is accepted. ASP.NET Core Identity is kept with the changes in §5.3 and §5.5. Enrollment and sign-in passed with Google Authenticator and Microsoft Authenticator.
+12. An abandoned recovery enrollment leaves the recovery code used.
 
 ### Approval
 
@@ -386,6 +390,8 @@ The technical owner approved revision 1, including its criteria, design and chun
 The technical owner approved revision 2 on 2026-12-27. It records the E01 decision and narrows TSP-03-E02.
 
 The technical owner approved revision 3 on 2026-12-27. It records the E03 decision and changes the telemetry design and the scope of C02 and C03.
+
+The technical owner approved revision 4 on 2026-12-27, and confirmed that the founder accepts the recovery rule in item 12. It records the E02 decision and changes the sign-in design and the scope of C03 to C05.
 
 ### Risks
 

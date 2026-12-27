@@ -42,7 +42,7 @@ issues:
     story_revision: 1
     status: ready
     spec: slice-r1-fs02.md
-    revision: 3
+    revision: 4
     depends_on:
     - '68'
     - '69'
@@ -50,8 +50,8 @@ issues:
     planned_slice: R1-FS02
     dependency_revisions:
       '68': 4
-      '69': 3
-      '77': 3
+      '69': 4
+      '77': 4
   "5":
     title: US-005 — Brand Owner Account Activation
     kind: story
@@ -829,7 +829,7 @@ issues:
     story_revision: 1
     status: ready
     spec: slice-r1-fs02.md
-    revision: 3
+    revision: 4
     depends_on:
     - '66'
     - '67'
@@ -838,7 +838,7 @@ issues:
     dependency_revisions:
       '66': 4
       '67': 4
-      '102': 3
+      '102': 4
   "70":
     title: TF-07 — Seller Tenant Isolation & Resource Authorization
     kind: technical
@@ -931,14 +931,14 @@ issues:
     story_revision: 1
     status: ready
     spec: slice-r1-fs02.md
-    revision: 3
+    revision: 4
     depends_on:
     - '66'
     - '104'
     planned_slice: R1-FS02
     dependency_revisions:
       '66': 4
-      '104': 3
+      '104': 4
   "78":
     title: TF-15 — PostgreSQL Search Foundation
     kind: technical
@@ -1100,7 +1100,7 @@ issues:
     story_revision: 2
     status: ready
     spec: slice-r1-fs02.md
-    revision: 3
+    revision: 4
     depends_on:
     - '89'
     planned_slice: R1-FS02
@@ -1218,12 +1218,12 @@ issues:
     story_revision: 2
     status: ready
     spec: slice-r1-fs02.md
-    revision: 3
+    revision: 4
     depends_on:
     - '91'
     planned_slice: R1-FS02
     dependency_revisions:
-      '91': 3
+      '91': 4
   "103":
     title: TSP-15 — S3 private evidence/public media access and file safety; 2 pd
     kind: spike
@@ -1241,7 +1241,7 @@ issues:
     story_revision: 2
     status: ready
     spec: slice-r1-fs02.md
-    revision: 3
+    revision: 4
     depends_on:
     - '89'
     planned_slice: R1-FS02
