@@ -1,0 +1,42 @@
+# Core rules
+
+## Project context and terminology
+
+Coffee Collective is a Thai-first discovery and marketing platform for independent coffee, tea, matcha and craft chocolate brands. R1 is Discovery Foundation, R2 is the free Marketing Pilot, and R3 is the Paid Membership Pilot. The repository currently contains a static coffee demo with sample roasters, reviews and browser-local carts. Use [DESIGN.md](../DESIGN.md) for changes to that demo's visual system.
+
+## Shared business rules
+
+| Rule ID | Shared rule | Source |
+| --- | --- | --- |
+| PD-04 | Purchases go through the brand's verified external channel. Merchandise checkout, orders, payments and fulfillment are deferred. | [Product 0.7 §§3, 7, 9](PRODUCT.md) |
+| PD-09 | Keep organic relevance independent of payment. Clearly label sponsored placement when campaigns are enabled. | [Product 0.7 §§4, 9](PRODUCT.md) |
+| PD-10 | Consumer access is free throughout the MVP. | [Product 0.7 §3](PRODUCT.md) |
+| PD-22 | Invite brands for onboarding and require separate approval for brands, listings and campaigns in their applicable releases. | [Product 0.7 §§7, 9, 11](PRODUCT.md) |
+| BR-05 | Keep complaint and remedy outcomes separate, with traceable decisions and controlled evidence access. | [Product 0.7 §§2, 9](PRODUCT.md) |
+| BR-06 | Preserve complaint access across membership changes. | [Product 0.7 §§5, 9](PRODUCT.md) |
+| PD-26 | Count outbound clicks as purchase intent. Measure monthly qualified engagement as distinct qualifying consumer–brand pairs. Guest measurement depends on approved privacy and deduplication rules. | [BRD 1.3 §6](BRD.md), [TDD 1.3 §8](TDD.md) |
+
+## Architecture, security and integration constraints
+
+| Rule ID | Shared constraint | Source |
+| --- | --- | --- |
+| AP-D01 | Keep business authority in a modular monolith. Use separate Business and CMS databases on the initially shared PostgreSQL instance per environment. | [Architecture 0.6 §§1.2, 2](ARCHITECTURE.md) |
+| TDD-PD01 | Use shared relational catalogue fields, typed category attributes and allowlisted query projections. | [TDD 1.3 §§2, 4.2](TDD.md) |
+| AP-D08 | Use current authoritative eligibility and exact approved revision across public surfaces, including governed media. Recheck restrictions, freshness and stage approval at the serving boundary. | [TDD 1.3 §§4.3, 5, 13.5](TDD.md) |
+| TDD-PD03 | Separate private evidence from public media. Keep governed media behind current eligibility checks, with no direct origin or cache bypass. | [TDD 1.3 §§4.4, 5, 7](TDD.md) |
+| SR-PD03 | Recovery starts with public and sensitive capabilities held closed until reconciliation and authorized reopening. | [TDD 1.3 §9.3](TDD.md) |
+| SR-PD04 | Use synthetic data for internal checks. Require explicit stage approval for real onboarding, public capabilities and later paid activation. | [BRD 1.3 §10.1](BRD.md), [TDD 1.3 §13.5](TDD.md) |
+
+## Engineering conventions and verification
+
+- The demo uses dependency-free Node.js generation in `tools/build.mjs`, catalogue and trust fixtures under `tools/`, and browser HTML, CSS and JavaScript under `site/`. Run `node tools/build.mjs` to regenerate pages and data. Set `OUT` to a scratch directory for a build check, and serve `site/` over HTTP for browser checks.
+- Use `node --check <file>` for JavaScript syntax checks and `python docs/scripts/spec_index.py validate --all` for registry validation. The registry helper requires Python 3 and PyYAML. The checked-in repository has no CI workflow, package manifest or automated application test suite.
+
+## Tracker and workflow configuration
+
+See the project profile in [AGENTS.md](../AGENTS.md) and the [spec registry contract](specs/README.md). The registry uses actual tracker work-item IDs; the R1 plan's proposed identifiers stay in the planning document until confirmed and mapped.
+
+## Source baseline
+
+- [Product 0.7](PRODUCT.md) and [Architecture 0.6](ARCHITECTURE.md) record founder-confirmed direction. [BRD 1.3](BRD.md) and [TDD 1.3](TDD.md) record detailed R1 drafts. Formal sign-off, evidence closure, implementation and launch approval remain pending.
+- The current demo's carts and sample reviews describe implemented demo behavior. Production direction defers those capabilities. The architecture document still cites BRD/TDD 1.1 and an earlier plan baseline in its scope summary, while [R1 plan 2.1](Coffee-Collective-R1-Integrated-Feature-Slice-Plan-Rev2.1.md) explicitly traces to BRD/TDD 1.3. Reconcile those source references with the owners before approving affected specifications.

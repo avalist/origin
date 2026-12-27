@@ -1,0 +1,1265 @@
+schema_version: 1
+issues:
+  "1":
+    title: US-001 — Consumer Registration & Email Verification
+    kind: story
+    story_ref: github:#1
+    story_revision: 1
+    status: unrefined
+    spec: null
+    revision: null
+    depends_on:
+    - '68'
+    - '76'
+    planned_slice: R1-FS15
+  "2":
+    title: US-002 — Consumer Sign-in & Sign-out
+    kind: story
+    story_ref: github:#2
+    story_revision: 1
+    status: unrefined
+    spec: null
+    revision: null
+    depends_on:
+    - '1'
+    planned_slice: R1-FS15
+  "3":
+    title: US-003 — Account Recovery
+    kind: story
+    story_ref: github:#3
+    story_revision: 1
+    status: unrefined
+    spec: null
+    revision: null
+    depends_on:
+    - '68'
+    - '76'
+    planned_slice: R1-FS15
+  "4":
+    title: US-004 — Operator Secure Access & MFA
+    kind: story
+    story_ref: github:#4
+    story_revision: 1
+    status: unrefined
+    spec: null
+    revision: null
+    depends_on:
+    - '68'
+    - '69'
+    - '77'
+    planned_slice: R1-FS02
+  "5":
+    title: US-005 — Brand Owner Account Activation
+    kind: story
+    story_ref: github:#5
+    story_revision: 1
+    status: unrefined
+    spec: null
+    revision: null
+    depends_on:
+    - '70'
+    - '8'
+    planned_slice: R1-FS04
+  "6":
+    title: US-006 — Brand Staff Invitation & Delegated Permissions
+    kind: story
+    story_ref: github:#6
+    story_revision: 1
+    status: unrefined
+    spec: null
+    revision: null
+    depends_on:
+    - '5'
+    planned_slice: R1-FS04
+  "7":
+    title: US-007 — Staff Access Revocation & Sensitive Capability MFA
+    kind: story
+    story_ref: github:#7
+    story_revision: 1
+    status: unrefined
+    spec: null
+    revision: null
+    depends_on:
+    - '6'
+    planned_slice: R1-FS04
+  "8":
+    title: US-008 — Operator Invites Brand
+    kind: story
+    story_ref: github:#8
+    story_revision: 1
+    status: unrefined
+    spec: null
+    revision: null
+    depends_on:
+    - '76'
+    - '85'
+    - '4'
+    planned_slice: R1-FS04
+  "9":
+    title: US-009 — Brand Submits Business Profile & Verification Evidence
+    kind: story
+    story_ref: github:#9
+    story_revision: 1
+    status: unrefined
+    spec: null
+    revision: null
+    depends_on:
+    - '71'
+    - '5'
+    planned_slice: R1-FS05
+  "10":
+    title: US-010 — Brand Accepts Versioned Seller Agreement
+    kind: story
+    story_ref: github:#10
+    story_revision: 1
+    status: unrefined
+    spec: null
+    revision: null
+    depends_on:
+    - '5'
+    planned_slice: R1-FS05
+  "11":
+    title: US-011 — Operator Reviews & Approves Brand
+    kind: story
+    story_ref: github:#11
+    story_revision: 1
+    status: unrefined
+    spec: null
+    revision: null
+    depends_on:
+    - '9'
+    - '10'
+    planned_slice: R1-FS05
+  "12":
+    title: US-012 — Brand Corrects Rejected Verification Information
+    kind: story
+    story_ref: github:#12
+    story_revision: 1
+    status: unrefined
+    spec: null
+    revision: null
+    depends_on:
+    - '11'
+    planned_slice: R1-FS05
+  "13":
+    title: US-013 — Verified Seller Profile & Verification Badge
+    kind: story
+    story_ref: github:#13
+    story_revision: 1
+    status: unrefined
+    spec: null
+    revision: null
+    depends_on:
+    - '11'
+    planned_slice: R1-FS05
+  "14":
+    title: US-014 — External Purchase Channel Verification
+    kind: story
+    story_ref: github:#14
+    story_revision: 1
+    status: unrefined
+    spec: null
+    revision: null
+    depends_on:
+    - '9'
+    planned_slice: R1-FS05
+  "15":
+    title: US-015 — Operator Manages Category Taxonomy
+    kind: story
+    story_ref: github:#15
+    story_revision: 1
+    status: unrefined
+    spec: null
+    revision: null
+    depends_on:
+    - '4'
+    planned_slice: R1-FS06
+  "16":
+    title: US-016 — Brand Creates & Edits Product
+    kind: story
+    story_ref: github:#16
+    story_revision: 1
+    status: unrefined
+    spec: null
+    revision: null
+    depends_on:
+    - '94'
+    - '11'
+    - '15'
+    planned_slice: R1-FS06
+  "17":
+    title: US-017 — Brand Manages Product Variants & Prices
+    kind: story
+    story_ref: github:#17
+    story_revision: 1
+    status: unrefined
+    spec: null
+    revision: null
+    depends_on:
+    - '16'
+    planned_slice: R1-FS06
+  "18":
+    title: US-018 — Brand Classifies Product Taste Profile
+    kind: story
+    story_ref: github:#18
+    story_revision: 1
+    status: unrefined
+    spec: null
+    revision: null
+    depends_on:
+    - '16'
+    planned_slice: R1-FS06
+  "19":
+    title: US-019 — Brand Manages Product Availability
+    kind: story
+    story_ref: github:#19
+    story_revision: 1
+    status: unrefined
+    spec: null
+    revision: null
+    depends_on:
+    - '16'
+    planned_slice: R1-FS06
+  "20":
+    title: US-020 — Brand Publishes & Unpublishes Product
+    kind: story
+    story_ref: github:#20
+    story_revision: 1
+    status: unrefined
+    spec: null
+    revision: null
+    depends_on:
+    - '84'
+    - '32'
+    - '33'
+    planned_slice: R1-FS10
+  "21":
+    title: US-021 — Brand Customizes Storefront Theme
+    kind: story
+    story_ref: github:#21
+    story_revision: 1
+    status: unrefined
+    spec: null
+    revision: null
+    depends_on:
+    - '74'
+    - '11'
+    planned_slice: R1-FS08
+  "22":
+    title: US-022 — Brand Manages Storefront Content Blocks
+    kind: story
+    story_ref: github:#22
+    story_revision: 1
+    status: unrefined
+    spec: null
+    revision: null
+    depends_on:
+    - '21'
+    planned_slice: R1-FS08
+  "23":
+    title: US-023 — Brand Previews & Publishes Storefront
+    kind: story
+    story_ref: github:#23
+    story_revision: 1
+    status: unrefined
+    spec: null
+    revision: null
+    depends_on:
+    - '22'
+    - '32'
+    - '34'
+    planned_slice: R1-FS12
+  "24":
+    title: US-024 — Consumer Views Public Brand Storefront
+    kind: story
+    story_ref: github:#24
+    story_revision: 1
+    status: unrefined
+    spec: null
+    revision: null
+    depends_on:
+    - '79'
+    - '84'
+    - '13'
+    - '23'
+    planned_slice: R1-FS12
+  "25":
+    title: US-025 — Operator Publishes Editorial Articles
+    kind: story
+    story_ref: github:#25
+    story_revision: 1
+    status: unrefined
+    spec: null
+    revision: null
+    depends_on:
+    - '84'
+    - '34'
+    planned_slice: R1-FS14
+  "26":
+    title: US-026 — Operator Manages Featured Products, Brands & Collections
+    kind: story
+    story_ref: github:#26
+    story_revision: 1
+    status: unrefined
+    spec: null
+    revision: null
+    depends_on:
+    - '24'
+    - '25'
+    - '55'
+    planned_slice: R1-FS14
+  "27":
+    title: US-027 — Consumer Discovers Products by Taste
+    kind: story
+    story_ref: github:#27
+    story_revision: 1
+    status: unrefined
+    spec: null
+    revision: null
+    depends_on:
+    - '78'
+    - '79'
+    planned_slice: R1-FS13
+  "28":
+    title: US-028 — Consumer Searches & Filters Products
+    kind: story
+    story_ref: github:#28
+    story_revision: 1
+    status: unrefined
+    spec: null
+    revision: null
+    depends_on:
+    - '27'
+    planned_slice: R1-FS13
+  "29":
+    title: US-029 — Consumer Views Product Details
+    kind: story
+    story_ref: github:#29
+    story_revision: 1
+    status: unrefined
+    spec: null
+    revision: null
+    depends_on:
+    - '79'
+    - '55'
+    planned_slice: R1-FS12
+  "30":
+    title: US-030 — Consumer Visits Verified External Purchase Channel
+    kind: story
+    story_ref: github:#30
+    story_revision: 1
+    status: unrefined
+    spec: null
+    revision: null
+    depends_on:
+    - '14'
+    - '29'
+    planned_slice: R1-FS12
+  "31":
+    title: US-031 — Consumer Discovers Brands & Editorial Collections
+    kind: story
+    story_ref: github:#31
+    story_revision: 1
+    status: unrefined
+    spec: null
+    revision: null
+    depends_on:
+    - '26'
+    planned_slice: R1-FS14
+  "32":
+    title: US-032 — Operator Suspends or Terminates Seller
+    kind: story
+    story_ref: github:#32
+    story_revision: 1
+    status: unrefined
+    spec: null
+    revision: null
+    depends_on:
+    - '75'
+    planned_slice: R1-FS09
+  "33":
+    title: US-033 — Operator Suspends Product
+    kind: story
+    story_ref: github:#33
+    story_revision: 1
+    status: unrefined
+    spec: null
+    revision: null
+    depends_on:
+    - '75'
+    planned_slice: R1-FS09
+  "34":
+    title: US-034 — Operator Suppresses Storefront or Editorial Content
+    kind: story
+    story_ref: github:#34
+    story_revision: 1
+    status: unrefined
+    spec: null
+    revision: null
+    depends_on:
+    - '75'
+    planned_slice: R1-FS09
+  "35":
+    title: US-035 — Operator Issues Warning & Records Enforcement History
+    kind: story
+    story_ref: github:#35
+    story_revision: 1
+    status: unrefined
+    spec: null
+    revision: null
+    depends_on:
+    - '11'
+    planned_slice: R1-FS09
+  "36":
+    title: US-036 — Brand Submits Enforcement Appeal
+    kind: story
+    story_ref: github:#36
+    story_revision: 1
+    status: unrefined
+    spec: null
+    revision: null
+    depends_on:
+    - '32'
+    - '33'
+    - '34'
+    planned_slice: R1-FS18
+  "37":
+    title: US-037 — Operator Reviews Appeal & Executes Reinstatement
+    kind: story
+    story_ref: github:#37
+    story_revision: 1
+    status: unrefined
+    spec: null
+    revision: null
+    depends_on:
+    - '36'
+    planned_slice: R1-FS18
+  "38":
+    title: US-038 — Guest Submits Complaint & Verifies Email
+    kind: story
+    story_ref: github:#38
+    story_revision: 1
+    status: unrefined
+    spec: null
+    revision: null
+    depends_on:
+    - '68'
+    - '71'
+    - '76'
+    - '85'
+    planned_slice: R1-FS17
+  "39":
+    title: US-039 — Registered Consumer Submits & Tracks Complaint
+    kind: story
+    story_ref: github:#39
+    story_revision: 1
+    status: unrefined
+    spec: null
+    revision: null
+    depends_on:
+    - '2'
+    - '38'
+    planned_slice: R1-FS17
+  "40":
+    title: US-040 — Operator Triages Complaint & Marks Urgency
+    kind: story
+    story_ref: github:#40
+    story_revision: 1
+    status: unrefined
+    spec: null
+    revision: null
+    depends_on:
+    - '4'
+    - '38'
+    planned_slice: R1-FS17
+  "41":
+    title: US-041 — Operator Requests Evidence & Coordinates Seller Response
+    kind: story
+    story_ref: github:#41
+    story_revision: 1
+    status: unrefined
+    spec: null
+    revision: null
+    depends_on:
+    - '11'
+    - '40'
+    planned_slice: R1-FS17
+  "42":
+    title: US-042 — Operator Records Complaint Decision & Remedy Outcome
+    kind: story
+    story_ref: github:#42
+    story_revision: 1
+    status: unrefined
+    spec: null
+    revision: null
+    depends_on:
+    - '41'
+    planned_slice: R1-FS17
+  "43":
+    title: US-043 — Operator Monitors SLA, Escalates & Closes Complaint
+    kind: story
+    story_ref: github:#43
+    story_revision: 1
+    status: unrefined
+    spec: null
+    revision: null
+    depends_on:
+    - '32'
+    - '33'
+    - '34'
+    - '42'
+    planned_slice: R1-FS17
+  "44":
+    title: US-044 — Consumer Favorites Product
+    kind: story
+    story_ref: github:#44
+    story_revision: 1
+    status: unrefined
+    spec: null
+    revision: null
+    depends_on:
+    - '2'
+    - '29'
+    planned_slice: R1-FS16
+  "45":
+    title: US-045 — Consumer Follows Brand
+    kind: story
+    story_ref: github:#45
+    story_revision: 1
+    status: unrefined
+    spec: null
+    revision: null
+    depends_on:
+    - '2'
+    - '24'
+    planned_slice: R1-FS16
+  "46":
+    title: US-046 — Consumer Views & Manages Saved Products and Brands
+    kind: story
+    story_ref: github:#46
+    story_revision: 1
+    status: unrefined
+    spec: null
+    revision: null
+    depends_on:
+    - '44'
+    - '45'
+    planned_slice: R1-FS16
+  "47":
+    title: US-047 — Operator Measures Qualified Consumer–Brand Engagement & External Intent
+    kind: story
+    story_ref: github:#47
+    story_revision: 1
+    status: unrefined
+    spec: null
+    revision: null
+    depends_on:
+    - '86'
+    planned_slice: R1-FS19
+  "48":
+    title: US-048 — Brand Views Own Aggregate Performance Dashboard
+    kind: story
+    story_ref: github:#48
+    story_revision: 1
+    status: unrefined
+    spec: null
+    revision: null
+    depends_on:
+    - '47'
+    planned_slice: R1-FS19
+  "49":
+    title: US-049 — Operator Views Platform & Governance Statistics
+    kind: story
+    story_ref: github:#49
+    story_revision: 1
+    status: unrefined
+    spec: null
+    revision: null
+    depends_on:
+    - '35'
+    - '37'
+    - '43'
+    - '47'
+    - '61'
+    - '62'
+    planned_slice: R1-FS19
+  "50":
+    title: US-050 — Operator Manages Unified Action Queue & Notification Failures
+    kind: story
+    story_ref: github:#50
+    story_revision: 1
+    status: unrefined
+    spec: null
+    revision: null
+    depends_on:
+    - '12'
+    - '37'
+    - '43'
+    - '55'
+    - '61'
+    planned_slice: R1-FS18
+  "51":
+    title: US-051 — Brand Submits Product Listing for Review
+    kind: story
+    story_ref: github:#51
+    story_revision: 1
+    status: unrefined
+    spec: null
+    revision: null
+    depends_on:
+    - '17'
+    - '18'
+    - '19'
+    planned_slice: R1-FS07
+  "52":
+    title: US-052 — Operator Reviews & Approves Listing Revision
+    kind: story
+    story_ref: github:#52
+    story_revision: 1
+    status: unrefined
+    spec: null
+    revision: null
+    depends_on:
+    - '51'
+    planned_slice: R1-FS07
+  "53":
+    title: US-053 — Brand Corrects Listing & Tracks Review
+    kind: story
+    story_ref: github:#53
+    story_revision: 1
+    status: unrefined
+    spec: null
+    revision: null
+    depends_on:
+    - '52'
+    planned_slice: R1-FS07
+  "54":
+    title: US-054 — Brand Confirms Current Listing Freshness & Bulk Confirms
+    kind: story
+    story_ref: github:#54
+    story_revision: 1
+    status: unrefined
+    spec: null
+    revision: null
+    depends_on:
+    - '20'
+    planned_slice: R1-FS10
+  "55":
+    title: US-055 — Brand Receives Freshness Reminders & Stale Listings Hide
+    kind: story
+    story_ref: github:#55
+    story_revision: 1
+    status: unrefined
+    spec: null
+    revision: null
+    depends_on:
+    - '54'
+    planned_slice: R1-FS10
+  "56":
+    title: US-056 — Consumer Discovers Related Products
+    kind: story
+    story_ref: github:#56
+    story_revision: 1
+    status: unrefined
+    spec: null
+    revision: null
+    depends_on:
+    - '28'
+    - '29'
+    planned_slice: R1-FS13
+  "57":
+    title: US-057 — Consumer Discovers New Releases
+    kind: story
+    story_ref: github:#57
+    story_revision: 1
+    status: unrefined
+    spec: null
+    revision: null
+    depends_on:
+    - '28'
+    - '29'
+    planned_slice: R1-FS13
+  "58":
+    title: US-058 — Brand Publishes Short Brand Updates & Restock Announcements
+    kind: story
+    story_ref: github:#58
+    story_revision: 1
+    status: unrefined
+    spec: null
+    revision: null
+    depends_on:
+    - '23'
+    - '63'
+    planned_slice: R1-FS16
+  "59":
+    title: US-059 — Consumer Reads Following Feed
+    kind: story
+    story_ref: github:#59
+    story_revision: 1
+    status: unrefined
+    spec: null
+    revision: null
+    depends_on:
+    - '45'
+    - '57'
+    - '58'
+    planned_slice: R1-FS16
+  "60":
+    title: US-060 — Brand Shares Eligible Discoverable Product & Brand Pages
+    kind: story
+    story_ref: github:#60
+    story_revision: 1
+    status: unrefined
+    spec: null
+    revision: null
+    depends_on:
+    - '87'
+    planned_slice: R1-FS14
+  "61":
+    title: US-061 — Operator Coordinates Product Safety Take-down & Recall
+    kind: story
+    story_ref: github:#61
+    story_revision: 1
+    status: unrefined
+    spec: null
+    revision: null
+    depends_on:
+    - '84'
+    - '33'
+    - '41'
+    planned_slice: R1-FS18
+  "62":
+    title: US-062 — Operator Controls Authorized Stage Activities & Incident Pause
+    kind: story
+    story_ref: github:#62
+    story_revision: 1
+    status: unrefined
+    spec: null
+    revision: null
+    depends_on:
+    - '85'
+    - '4'
+    planned_slice: R1-FS03
+  "63":
+    title: US-063 — Brand Updates Approved Listing Price & Availability
+    kind: story
+    story_ref: github:#63
+    story_revision: 1
+    status: unrefined
+    spec: null
+    revision: null
+    depends_on:
+    - '55'
+    planned_slice: R1-FS10
+  "64":
+    title: TF-01 — Monorepo, Project Structure & Engineering Conventions
+    kind: technical
+    story_ref: github:#64
+    story_revision: 1
+    status: unrefined
+    spec: null
+    revision: null
+    depends_on:
+    - '89'
+    planned_slice: R1-FS01
+  "65":
+    title: TF-02 — Modular Monolith, Vertical Slice & CQRS Foundation
+    kind: technical
+    story_ref: github:#65
+    story_revision: 1
+    status: unrefined
+    spec: null
+    revision: null
+    depends_on:
+    - '80'
+    planned_slice: R1-FS01
+  "66":
+    title: TF-03 — PostgreSQL, EF Core, Module Schema & Migration
+    kind: technical
+    story_ref: github:#66
+    story_revision: 1
+    status: unrefined
+    spec: null
+    revision: null
+    depends_on:
+    - '65'
+    planned_slice: R1-FS01
+  "67":
+    title: TF-04 — REST API, Problem Details & Generated Client
+    kind: technical
+    story_ref: github:#67
+    story_revision: 1
+    status: unrefined
+    spec: null
+    revision: null
+    depends_on:
+    - '65'
+    planned_slice: R1-FS01
+  "68":
+    title: TF-05 — React/Next.js Frontend Foundation & Design System
+    kind: technical
+    story_ref: github:#68
+    story_revision: 1
+    status: unrefined
+    spec: null
+    revision: null
+    depends_on:
+    - '67'
+    planned_slice: R1-FS01
+  "69":
+    title: TF-06 — Identity, Authentication, Session & MFA Foundation
+    kind: technical
+    story_ref: github:#69
+    story_revision: 1
+    status: unrefined
+    spec: null
+    revision: null
+    depends_on:
+    - '66'
+    - '67'
+    - '102'
+    planned_slice: R1-FS02
+  "70":
+    title: TF-07 — Seller Tenant Isolation & Resource Authorization
+    kind: technical
+    story_ref: github:#70
+    story_revision: 1
+    status: unrefined
+    spec: null
+    revision: null
+    depends_on:
+    - '69'
+    planned_slice: R1-FS04
+  "71":
+    title: TF-08 — Public Media & Private Evidence Storage
+    kind: technical
+    story_ref: github:#71
+    story_revision: 1
+    status: unrefined
+    spec: null
+    revision: null
+    depends_on:
+    - '70'
+    - '103'
+    planned_slice: R1-FS05
+  "72":
+    title: TF-09 — Hangfire Worker & Background Processing
+    kind: technical
+    story_ref: github:#72
+    story_revision: 1
+    status: unrefined
+    spec: null
+    revision: null
+    depends_on:
+    - '69'
+    - '95'
+    planned_slice: R1-FS03
+  "73":
+    title: TF-10 — Transactional Outbox & Durable Integration
+    kind: technical
+    story_ref: github:#73
+    story_revision: 1
+    status: unrefined
+    spec: null
+    revision: null
+    depends_on:
+    - '72'
+    - '96'
+    planned_slice: R1-FS03
+  "74":
+    title: TF-11 — Payload CMS Integration & Version Contract
+    kind: technical
+    story_ref: github:#74
+    story_revision: 1
+    status: unrefined
+    spec: null
+    revision: null
+    depends_on:
+    - '71'
+    - '73'
+    - '90'
+    planned_slice: R1-FS08
+  "75":
+    title: TF-12 — Authoritative Visibility & Cache Enforcement
+    kind: technical
+    story_ref: github:#75
+    story_revision: 1
+    status: unrefined
+    spec: null
+    revision: null
+    depends_on:
+    - '74'
+    - '92'
+    - '52'
+    planned_slice: R1-FS09
+  "76":
+    title: TF-13 — Notification & Email Provider Foundation
+    kind: technical
+    story_ref: github:#76
+    story_revision: 1
+    status: unrefined
+    spec: null
+    revision: null
+    depends_on:
+    - '73'
+    - '98'
+    planned_slice: R1-FS03
+  "77":
+    title: TF-14 — Audit Trail & Operational Telemetry
+    kind: technical
+    story_ref: github:#77
+    story_revision: 1
+    status: unrefined
+    spec: null
+    revision: null
+    depends_on:
+    - '66'
+    - '104'
+    planned_slice: R1-FS02
+  "78":
+    title: TF-15 — PostgreSQL Search Foundation
+    kind: technical
+    story_ref: github:#78
+    story_revision: 1
+    status: unrefined
+    spec: null
+    revision: null
+    depends_on:
+    - '55'
+    planned_slice: R1-FS13
+  "79":
+    title: TF-16 — First-party Usage Event & Qualified Metric Contract Foundation
+    kind: technical
+    story_ref: github:#79
+    story_revision: 1
+    status: unrefined
+    spec: null
+    revision: null
+    depends_on:
+    - '73'
+    - '85'
+    - '97'
+    planned_slice: R1-FS11
+  "80":
+    title: TF-17 — CI/CD, Automated Tests & Quality Gates
+    kind: technical
+    story_ref: github:#80
+    story_revision: 1
+    status: unrefined
+    spec: null
+    revision: null
+    depends_on:
+    - '64'
+    - '101'
+    planned_slice: R1-FS01
+  "81":
+    title: TF-18 — AWS Staging & Deployment Foundation
+    kind: technical
+    story_ref: github:#81
+    story_revision: 1
+    status: unrefined
+    spec: null
+    revision: null
+    depends_on:
+    - '80'
+    - '100'
+    planned_slice: R1-FS20
+  "82":
+    title: TF-19 — Backup, Restore & Incident Recovery
+    kind: technical
+    story_ref: github:#82
+    story_revision: 1
+    status: unrefined
+    spec: null
+    revision: null
+    depends_on:
+    - '81'
+    - '85'
+    planned_slice: R1-FS20
+  "83":
+    title: TF-20 — Launch Controls & Production Deployment
+    kind: technical
+    story_ref: github:#83
+    story_revision: 1
+    status: unrefined
+    spec: null
+    revision: null
+    depends_on:
+    - '106'
+    - '107'
+    planned_slice: R1-FS21
+  "84":
+    title: TF-21 — Authoritative Governed Media Delivery
+    kind: technical
+    story_ref: github:#84
+    story_revision: 1
+    status: unrefined
+    spec: null
+    revision: null
+    depends_on:
+    - '88'
+    - '75'
+    planned_slice: R1-FS09
+  "85":
+    title: TF-22 — Stage Capability & Approval Record Foundation
+    kind: technical
+    story_ref: github:#85
+    story_revision: 1
+    status: unrefined
+    spec: null
+    revision: null
+    depends_on:
+    - '69'
+    - '77'
+    planned_slice: R1-FS03
+  "86":
+    title: TF-23 — Qualified Pair & Reporting Aggregation
+    kind: technical
+    story_ref: github:#86
+    story_revision: 1
+    status: unrefined
+    spec: null
+    revision: null
+    depends_on:
+    - '28'
+    - '30'
+    - '44'
+    - '45'
+    planned_slice: R1-FS19
+  "87":
+    title: TF-24 — SEO Visibility, Canonical & Sitemap Contracts
+    kind: technical
+    story_ref: github:#87
+    story_revision: 1
+    status: unrefined
+    spec: null
+    revision: null
+    depends_on:
+    - '29'
+    - '31'
+    planned_slice: R1-FS14
+  "88":
+    title: CSP-SEO — Governed SEO/media prototype; 1–2 pd proposed
+    kind: spike
+    story_ref: github:#88
+    story_revision: 1
+    status: unrefined
+    spec: null
+    revision: null
+    depends_on:
+    - '92'
+  "89":
+    title: TSP-01 — Runtime/SDK/EF/Npgsql/Node compatibility; 1–2 pd
+    kind: spike
+    story_ref: github:#89
+    story_revision: 1
+    status: unrefined
+    spec: null
+    revision: null
+    depends_on: []
+  "90":
+    title: TSP-02 — Payload tenancy + delegated auth/version/preview; 2–3 pd
+    kind: spike
+    story_ref: github:#90
+    story_revision: 1
+    status: unrefined
+    spec: null
+    revision: null
+    depends_on:
+    - '91'
+    - '103'
+  "91":
+    title: TSP-03 — AWS/local same-origin route, cookie, CSRF, key persistence; 1–2 pd
+    kind: spike
+    story_ref: github:#91
+    story_revision: 1
+    status: unrefined
+    spec: null
+    revision: null
+    depends_on:
+    - '89'
+  "92":
+    title: TSP-04 — Next SSR/cache, suspend/reinstate and race; 2 pd
+    kind: spike
+    story_ref: github:#92
+    story_revision: 1
+    status: unrefined
+    spec: null
+    revision: null
+    depends_on:
+    - '90'
+    - '96'
+  "93":
+    title: TSP-05 — OpenAPI → generated TS, Problem Details/version check; 1 pd
+    kind: spike
+    story_ref: github:#93
+    story_revision: 1
+    status: unrefined
+    spec: null
+    revision: null
+    depends_on:
+    - '89'
+  "94":
+    title: TSP-06 — Thai/English PostgreSQL relevance/filter load; 2 pd
+    kind: spike
+    story_ref: github:#94
+    story_revision: 1
+    status: unrefined
+    spec: null
+    revision: null
+    depends_on:
+    - '89'
+  "95":
+    title: TSP-07 — Hangfire + PG storage and worker; 1–2 pd
+    kind: spike
+    story_ref: github:#95
+    story_revision: 1
+    status: unrefined
+    spec: null
+    revision: null
+    depends_on:
+    - '89'
+  "96":
+    title: TSP-08 — Outbox crash/replay/duplicate ordering; 2 pd
+    kind: spike
+    story_ref: github:#96
+    story_revision: 1
+    status: unrefined
+    spec: null
+    revision: null
+    depends_on:
+    - '95'
+  "97":
+    title: TSP-09 — Analytics privacy and aggregate accuracy; 1–2 pd
+    kind: spike
+    story_ref: github:#97
+    story_revision: 1
+    status: unrefined
+    spec: null
+    revision: null
+    depends_on:
+    - '96'
+  "98":
+    title: TSP-10 — Email adapter, delivery, bounce/retry, notice privacy; 1 pd
+    kind: spike
+    story_ref: github:#98
+    story_revision: 1
+    status: unrefined
+    spec: null
+    revision: null
+    depends_on:
+    - '96'
+  "99":
+    title: TSP-11 — PostgreSQL shared-instance resource/isolation; 1–2 pd
+    kind: spike
+    story_ref: github:#99
+    story_revision: 1
+    status: unrefined
+    spec: null
+    revision: null
+    depends_on:
+    - '90'
+    - '95'
+  "100":
+    title: TSP-12 — AWS region/network/origins and pricing/operational feasibility; 2 pd
+    kind: spike
+    story_ref: github:#100
+    story_revision: 1
+    status: unrefined
+    spec: null
+    revision: null
+    depends_on:
+    - '99'
+  "101":
+    title: TSP-13 — GitHub Actions/path dependencies, migration/rollback; 1–2 pd
+    kind: spike
+    story_ref: github:#101
+    story_revision: 1
+    status: unrefined
+    spec: null
+    revision: null
+    depends_on:
+    - '93'
+  "102":
+    title: TSP-14 — MFA, owner/staff revocation, recovery; 1–2 pd
+    kind: spike
+    story_ref: github:#102
+    story_revision: 1
+    status: unrefined
+    spec: null
+    revision: null
+    depends_on:
+    - '91'
+  "103":
+    title: TSP-15 — S3 private evidence/public media access and file safety; 2 pd
+    kind: spike
+    story_ref: github:#103
+    story_revision: 1
+    status: unrefined
+    spec: null
+    revision: null
+    depends_on:
+    - '89'
+  "104":
+    title: TSP-16 — OTel/redaction/alerts; 1 pd
+    kind: spike
+    story_ref: github:#104
+    story_revision: 1
+    status: unrefined
+    spec: null
+    revision: null
+    depends_on:
+    - '96'
+  "105":
+    title: TSP-17 — RDS PITR + CMS/S3/data protection restore; 2–3 pd
+    kind: spike
+    story_ref: github:#105
+    story_revision: 1
+    status: unrefined
+    spec: null
+    revision: null
+    depends_on:
+    - '82'
+    - '37'
+    - '43'
+    - '47'
+    - '59'
+    - '60'
+    - '61'
+    - '62'
+  "106":
+    title: TSP-18 — Load/accessibility/sizing and staffing; 2–3 pd
+    kind: spike
+    story_ref: github:#106
+    story_revision: 1
+    status: unrefined
+    spec: null
+    revision: null
+    depends_on:
+    - '81'
+    - '7'
+    - '46'
+    - '48'
+    - '49'
+    - '50'
+    - '56'
+    - '59'
+    - '60'
+  "107":
+    title: TSP-19 — Governance/security integrated threat and acceptance proof; 2–3 pd
+    kind: spike
+    story_ref: github:#107
+    story_revision: 1
+    status: unrefined
+    spec: null
+    revision: null
+    depends_on:
+    - '105'
+    - '3'
+    - '7'
+    - '39'
+    - '46'
+    - '48'
+    - '49'
+    - '50'
+    - '53'
