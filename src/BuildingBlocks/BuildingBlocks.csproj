@@ -3,4 +3,8 @@
     <RootNamespace>Origin.BuildingBlocks</RootNamespace>
     <AssemblyName>Origin.BuildingBlocks</AssemblyName>
   </PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="FluentValidation" />
+  </ItemGroup>
 </Project>

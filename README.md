@@ -16,6 +16,14 @@ dotnet test --configuration Release
 
 Release builds treat warnings as errors.
 
+## Run the API
+
+```shell
+dotnet run --project src/Web/WebApi
+```
+
+The API listens on `http://localhost:5018`. `/alive` and `/health` report its status.
+
 ## Static demo
 
 ```shell
@@ -28,8 +36,11 @@ This rewrites the pages in `site/`. Set `OUT` to write them to another directory
 
 | Path | Contents |
 | --- | --- |
-| `src/BuildingBlocks` | Shared domain and result types |
-| `tests` | Automated tests |
+| `src/BuildingBlocks` | Shared domain, result, messaging and module types |
+| `src/Modules` | Business modules. A module never references another module. |
+| `src/Web/WebApi` | API host |
+| `src/Aspire/ServiceDefaults` | Telemetry, health checks and HTTP resilience for .NET hosts |
+| `tests` | Automated tests, including architecture rules |
 | `site`, `tools` | Static demo and its generator |
 | `docs` | Product, architecture and delivery documents |
 
