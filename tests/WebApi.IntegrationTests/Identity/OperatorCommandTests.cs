@@ -40,6 +40,15 @@ public sealed partial class OperatorCommandTests(DatabaseFixture database) : Dat
     }
 
     [Fact]
+    public async Task TheCommandRunsInDevelopment()
+    {
+        var (exitCode, _, errors) = await CliProcess.RunInAsync(
+            "Development", Database.App, CancellationToken, "add", "--email", Email, "--by", By, "--reason", Reason);
+
+        Assert.True(exitCode == 0, errors);
+    }
+
+    [Fact]
     public async Task ResetRemovesEveryWayInAndIssuesANewCode()
     {
         var first = await AddAsync();

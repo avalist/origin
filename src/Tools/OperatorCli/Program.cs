@@ -23,6 +23,10 @@ try
     builder.Logging.AddConsole(options => options.LogToStandardErrorThreshold = LogLevel.Trace);
     builder.Logging.SetMinimumLevel(LogLevel.Warning);
     builder.Logging.HideDatabaseErrorMessages();
+    // The module also registers the API's sign-in services, which need a web host. This command never resolves
+    // them, so the check of every registration that Development turns on is off.
+    builder.ConfigureContainer(new DefaultServiceProviderFactory(
+        new ServiceProviderOptions { ValidateScopes = true }));
     var identity = new IdentityModule();
     identity.Register(builder);
     builder.Services.AddMessaging(identity.Assembly);
