@@ -16,4 +16,7 @@ public interface IModule
     void Register(IHostApplicationBuilder builder);
 
     void MapEndpoints(IEndpointRouteBuilder endpoints);
+
+    /// <summary>Applies the module's migrations. Only the MigrationService calls this, with the migration role.</summary>
+    Task MigrateAsync(string connectionString, CancellationToken cancellationToken);
 }

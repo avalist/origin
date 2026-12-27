@@ -758,12 +758,12 @@ issues:
     story_revision: 1
     status: ready
     spec: slice-r1-fs01.md
-    revision: 3
+    revision: 4
     depends_on:
     - '89'
     planned_slice: R1-FS01
     dependency_revisions:
-      '89': 3
+      '89': 4
   "65":
     title: TF-02 — Modular Monolith, Vertical Slice & CQRS Foundation
     kind: technical
@@ -771,12 +771,12 @@ issues:
     story_revision: 1
     status: ready
     spec: slice-r1-fs01.md
-    revision: 3
+    revision: 4
     depends_on:
     - '64'
     planned_slice: R1-FS01
     dependency_revisions:
-      '64': 3
+      '64': 4
   "66":
     title: TF-03 — PostgreSQL, EF Core, Module Schema & Migration
     kind: technical
@@ -784,12 +784,12 @@ issues:
     story_revision: 1
     status: ready
     spec: slice-r1-fs01.md
-    revision: 3
+    revision: 4
     depends_on:
     - '65'
     planned_slice: R1-FS01
     dependency_revisions:
-      '65': 3
+      '65': 4
   "67":
     title: TF-04 — REST API, Problem Details & Generated Client
     kind: technical
@@ -797,14 +797,14 @@ issues:
     story_revision: 1
     status: ready
     spec: slice-r1-fs01.md
-    revision: 3
+    revision: 4
     depends_on:
     - '65'
     - '93'
     planned_slice: R1-FS01
     dependency_revisions:
-      '65': 3
-      '93': 3
+      '65': 4
+      '93': 4
   "68":
     title: TF-05 — React/Next.js Frontend Foundation & Design System
     kind: technical
@@ -812,12 +812,12 @@ issues:
     story_revision: 1
     status: ready
     spec: slice-r1-fs01.md
-    revision: 3
+    revision: 4
     depends_on:
     - '67'
     planned_slice: R1-FS01
     dependency_revisions:
-      '67': 3
+      '67': 4
   "69":
     title: TF-06 — Identity, Authentication, Session & MFA Foundation
     kind: technical
@@ -1067,7 +1067,7 @@ issues:
     story_revision: 1
     status: ready
     spec: slice-r1-fs01.md
-    revision: 3
+    revision: 4
     depends_on: []
     planned_slice: R1-FS01
     dependency_revisions: {}
@@ -1110,12 +1110,12 @@ issues:
     story_revision: 1
     status: ready
     spec: slice-r1-fs01.md
-    revision: 3
+    revision: 4
     depends_on:
     - '89'
     planned_slice: R1-FS01
     dependency_revisions:
-      '89': 3
+      '89': 4
   "94":
     title: TSP-06 — Thai/English PostgreSQL relevance/filter load; 2 pd
     kind: spike

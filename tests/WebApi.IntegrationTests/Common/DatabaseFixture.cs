@@ -1,0 +1,82 @@
+using Aspire.Hosting;
+using Aspire.Hosting.ApplicationModel;
+using Aspire.Hosting.Testing;
+using Npgsql;
+using Origin.BuildingBlocks.Modules;
+using Origin.Modules.Identity;
+using Origin.WebApi.IntegrationTests.ReferenceModule;
+
+[assembly: AssemblyFixture(typeof(Origin.WebApi.IntegrationTests.Common.DatabaseFixture))]
+
+namespace Origin.WebApi.IntegrationTests.Common;
+
+/// <summary>Starts only PostgreSQL from the real AppHost, so tests use the same image, roles and init script.</summary>
+public sealed class DatabaseFixture : IAsyncLifetime
+{
+    private DistributedApplication _app = null!;
+
+    public string App { get; private set; } = null!;
+
+    public string Migrator { get; private set; } = null!;
+
+    public string Cms { get; private set; } = null!;
+
+    internal static IReadOnlyList<IModule> Modules { get; } = [new IdentityModule(), new ReferenceTestModule()];
+
+    public async ValueTask InitializeAsync()
+    {
+        var builder = await DistributedApplicationTestingBuilder.CreateAsync<Projects.AppHost>();
+        foreach (var resource in builder.Resources.Where(resource =>
+                     resource is not (PostgresServerResource or ParameterResource or ConnectionStringResource)).ToList())
+        {
+            builder.Resources.Remove(resource);
+        }
+
+        _app = await builder.BuildAsync();
+        using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(2));
+        await _app.StartAsync(timeout.Token);
+        await _app.ResourceNotifications.WaitForResourceHealthyAsync("postgres", timeout.Token);
+
+        App = await ConnectionStringAsync("businessdb", timeout.Token);
+        Migrator = await ConnectionStringAsync("businessdb-migrations", timeout.Token);
+        Cms = await ConnectionStringAsync("cmsdb", timeout.Token);
+    }
+
+    public ValueTask DisposeAsync() => _app.DisposeAsync();
+
+    /// <summary>Removes every module schema. The migration role can do this because it owns them.</summary>
+    public Task DropSchemasAsync() =>
+        ExecuteAsync(Migrator, "DROP SCHEMA IF EXISTS identity CASCADE; DROP SCHEMA IF EXISTS reference CASCADE");
+
+    public async Task ResetAsync()
+    {
+        await DropSchemasAsync();
+        foreach (var module in Modules)
+            await module.MigrateAsync(Migrator, TestContext.Current.CancellationToken);
+    }
+
+    public static async Task ExecuteAsync(string connectionString, string sql)
+    {
+        await using var connection = new NpgsqlConnection(connectionString);
+        await connection.OpenAsync(TestContext.Current.CancellationToken);
+        await using var command = new NpgsqlCommand(sql, connection);
+        await command.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
+    }
+
+    public static async Task<IReadOnlyList<string>> QueryAsync(string connectionString, string sql)
+    {
+        await using var connection = new NpgsqlConnection(connectionString);
+        await connection.OpenAsync(TestContext.Current.CancellationToken);
+        await using var command = new NpgsqlCommand(sql, connection);
+        await using var reader = await command.ExecuteReaderAsync(TestContext.Current.CancellationToken);
+        var rows = new List<string>();
+        while (await reader.ReadAsync(TestContext.Current.CancellationToken))
+            rows.Add(reader.GetString(0));
+
+        return rows;
+    }
+
+    private async Task<string> ConnectionStringAsync(string name, CancellationToken cancellationToken) =>
+        await _app.GetConnectionStringAsync(name, cancellationToken)
+            ?? throw new InvalidOperationException($"AppHost has no connection string '{name}'.");
+}

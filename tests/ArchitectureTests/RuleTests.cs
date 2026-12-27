@@ -35,6 +35,13 @@ public sealed class RuleTests
     }
 
     [Fact]
+    public void ReportsAMissingOrSecondDbContext()
+    {
+        Assert.False(Rules.HasOneDbContext([typeof(PublicEntity)]));
+        Assert.False(Rules.HasOneDbContext([typeof(PublicDbContext), typeof(SecondDbContext)]));
+    }
+
+    [Fact]
     public void ReportsOutOfScopeModules() =>
         Assert.Equal(["CampaignTools", "Membership"], Rules.OutOfScope(["CampaignTools", "Identity", "Membership"]));
 }

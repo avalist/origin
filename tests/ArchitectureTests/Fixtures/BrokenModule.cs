@@ -7,6 +7,8 @@ namespace Origin.ArchitectureTests.Fixtures.Broken
 {
     public sealed class PublicDbContext : DbContext;
 
+    internal sealed class SecondDbContext : DbContext;
+
     public sealed class PublicEntity : Entity<int>;
 
     internal sealed class InternalEntity : Entity<int>;

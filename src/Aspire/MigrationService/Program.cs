@@ -1,0 +1,25 @@
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
+using Origin.BuildingBlocks.Modules;
+using Origin.BuildingBlocks.Persistence;
+using Origin.MigrationService;
+using Origin.Modules.Identity;
+using Origin.ServiceDefaults;
+
+var builder = Host.CreateApplicationBuilder(args);
+builder.AddServiceDefaults();
+
+// Keep this list the same as the API. ModuleListTests enforces it.
+IModule[] modules = [new IdentityModule()];
+var connectionString = builder.Configuration.GetRequiredConnectionString(ModuleDatabase.MigrationsConnectionName);
+
+using var host = builder.Build();
+await host.StartAsync();
+
+var logger = host.Services.GetRequiredService<ILogger<MigrationRunner>>();
+var stopping = host.Services.GetRequiredService<IHostApplicationLifetime>().ApplicationStopping;
+var succeeded = await new MigrationRunner(modules, connectionString, logger).RunAsync(stopping);
+
+await host.StopAsync(CancellationToken.None);
+return succeeded ? 0 : 1;

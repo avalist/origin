@@ -1,5 +1,6 @@
 using System.Reflection;
 using System.Xml.Linq;
+using Microsoft.EntityFrameworkCore;
 using NetArchTest.Rules;
 using Origin.BuildingBlocks.Modules;
 
@@ -36,6 +37,10 @@ internal static class Rules
             .That().ResideInNamespaceStartingWith($"{root}.Domain")
             .ShouldNot().HaveDependencyOnAny([.. OutsideDomain, $"{root}.Features", $"{root}.Infrastructure"])
             .GetResult().FailingTypeNames ?? []];
+
+    /// <summary>Each module has exactly one DbContext.</summary>
+    public static bool HasOneDbContext(IEnumerable<Type> types) =>
+        types.Count(type => type.IsSubclassOf(typeof(DbContext))) == 1;
 
     public static IReadOnlyList<string> OutOfScope(IEnumerable<string> moduleNames) =>
         [.. moduleNames.Where(name => OutOfScopeModules.Any(word => name.Contains(word, StringComparison.OrdinalIgnoreCase)))];

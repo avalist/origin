@@ -1,5 +1,5 @@
 ---
-revision: 3
+revision: 4
 core_baseline: "PRODUCT-0.7/ARCHITECTURE-0.6/BRD-1.3/TDD-1.3/R1-PLAN-2.1"
 status: ready
 planned_slice: R1-FS01
@@ -13,32 +13,32 @@ stories:
     kind: spike
     story_revision: 1
     depends_on: ["89"]
-    dependency_revisions: {"89": 3}
+    dependency_revisions: {"89": 4}
   "64":
     kind: technical
     story_revision: 1
     depends_on: ["89"]
-    dependency_revisions: {"89": 3}
+    dependency_revisions: {"89": 4}
   "65":
     kind: technical
     story_revision: 1
     depends_on: ["64"]
-    dependency_revisions: {"64": 3}
+    dependency_revisions: {"64": 4}
   "66":
     kind: technical
     story_revision: 1
     depends_on: ["65"]
-    dependency_revisions: {"65": 3}
+    dependency_revisions: {"65": 4}
   "67":
     kind: technical
     story_revision: 1
     depends_on: ["65", "93"]
-    dependency_revisions: {"65": 3, "93": 3}
+    dependency_revisions: {"65": 4, "93": 4}
   "68":
     kind: technical
     story_revision: 1
     depends_on: ["67"]
-    dependency_revisions: {"67": 3}
+    dependency_revisions: {"67": 4}
 ---
 
 # R1-FS01 — Engineering foundation
@@ -234,7 +234,7 @@ Root namespace: `Origin`, as in `Origin.Modules.Identity` and `Origin.WebApi`. A
 - An init script under `AppHost/postgres` creates the roles and databases, and revokes `CONNECT` from `PUBLIC` on both. AppHost and the integration fixture use the same script. Passwords come from Aspire secret parameters.
 - MigrationService connects as `business_migrator`, the API as `business_app`. Connection string names are `businessdb-migrations` and `businessdb`.
 - Use snake_case naming and one `__ef_migrations_history` table per module schema, as nexio does.
-- MigrationService applies modules in list order and relies on EF Core's migration lock for concurrent runners. TF-03-TC05 proves this rather than assuming it.
+- MigrationService applies modules in list order and holds one PostgreSQL advisory lock for each module's whole migration run. EF Core's own migration lock is not enough: in C03, two concurrent runners using only that lock tried to add the same column twice. TF-03-TC05 proves the advisory lock.
 - Application rollback is preferred when the schema is compatible. Down migrations are proven for the reference module only. This slice makes no production recovery claim.
 
 ### 5.4 API and errors
@@ -384,6 +384,10 @@ E01, integration tests and AppHost need Docker running in Linux container mode. 
 
 9. Use `openapi-typescript` 7.13.0 and `@oasdiff/oasdiff` 1.46.0 with the severity override in section 5.4. This accepts the TSP-05 result and completes E02.
 
+### Confirmed after C03 on 2026-12-27
+
+10. Protect concurrent migration runners with the advisory lock in section 5.3 instead of relying on EF Core's lock.
+
 ### Approval
 
 The technical owner approved revision 1, including its criteria, design and chunk plan, on 2026-12-27. This approval does not accept any evidence result. E01 and E02 each need their own decision.
@@ -391,6 +395,8 @@ The technical owner approved revision 1, including its criteria, design and chun
 Revision 2 records the technical owner's decision on E01, made on 2026-12-27. It changes versions only. Scope, criteria and the chunk plan are unchanged.
 
 Revision 3 records the technical owner's decision on E02, made on 2026-12-27. It adds the contract tools, the severity override and two API conventions. Scope, criteria and the chunk plan are unchanged.
+
+Revision 4 records the technical owner's decision on migration locking, made on 2026-12-27. It changes the locking design in section 5.3 only. Scope, criteria and the chunk plan are unchanged.
 
 ### Risks
 

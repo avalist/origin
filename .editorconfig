@@ -1375,3 +1375,8 @@ dotnet_diagnostic.IL3001.severity = warning
 
 # S1481: Unused local variables should be removed
 dotnet_diagnostic.S1481.severity = warning
+
+# EF Core generates migrations, including their class names.
+[**/Migrations/*.cs]
+generated_code = true
+dotnet_diagnostic.S101.severity = none
