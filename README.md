@@ -35,18 +35,21 @@ dotnet run --project src/Aspire/AppHost
 
 This starts PostgreSQL, applies the migrations, then starts the API on `http://localhost:5018`. `/alive` and `/health` report its status. Passwords are generated for each run and the database starts empty each time. API documentation is at `/swagger` in Development only.
 
-With the API running, start a portal from `src/Frontend`:
+With the API running, start a web app from `src/Frontend`:
 
 | Command | Address |
 | --- | --- |
+| `npm run dev --workspace @origin/storefront` | `http://localhost:3000` |
 | `npm run dev --workspace @origin/roaster-portal` | `http://localhost:3001` |
 | `npm run dev --workspace @origin/system-admin` | `http://localhost:3002` |
 
-Each portal proxies `/api` to the API. Set `API_HTTP` to use an API at another address.
+The storefront calls the API from its server, and each portal proxies `/api` to it. Set `API_HTTP` to use an API at another address.
 
-## Change a portal
+## Change a web app
 
 Inside an app's `src`, `app` holds the shell and routes, `features` holds one folder per feature, and `shared` holds code that features share. Lint blocks imports between features, from `shared` into a feature, and between apps. Call the API only through `@origin/api-client`. Interface text is Thai, and colours, type and corners come from `@origin/ui`, which follows [DESIGN.md](DESIGN.md).
+
+The storefront must work without JavaScript. Get its API client from `getApi()` in a server component, which fetches for each request and never caches. Do not put main content behind `loading.tsx` or Suspense, because streamed content stays hidden without JavaScript.
 
 ## Change the API
 
@@ -86,6 +89,7 @@ This rewrites the pages in `site/`. Set `OUT` to write them to another directory
 | `src/Web/WebApi` | API host |
 | `src/Frontend/packages/api-client` | OpenAPI snapshot, generated types and the typed fetch client |
 | `src/Frontend/packages/ui` | Design tokens and shared components |
+| `src/Frontend/apps/storefront` | Next.js storefront for customers |
 | `src/Frontend/apps/roaster-portal` | Portal for roasters |
 | `src/Frontend/apps/system-admin` | Portal for platform administrators |
 | `src/Aspire/AppHost` | Local orchestration and the database role script |

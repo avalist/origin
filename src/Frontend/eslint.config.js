@@ -1,4 +1,5 @@
 import js from '@eslint/js'
+import next from '@next/eslint-plugin-next'
 import reactHooks from 'eslint-plugin-react-hooks'
 import { defineConfig, globalIgnores } from 'eslint/config'
 import globals from 'globals'
@@ -6,7 +7,7 @@ import tseslint from 'typescript-eslint'
 import importBoundaries from './scripts/import-boundaries.mjs'
 
 export default defineConfig([
-  globalIgnores(['**/dist', '**/coverage', '**/generated']),
+  globalIgnores(['**/dist', '**/coverage', '**/generated', '**/.next', '**/next-env.d.ts']),
   js.configs.recommended,
   {
     files: ['**/*.{js,mjs}'],
@@ -21,6 +22,11 @@ export default defineConfig([
         tsconfigRootDir: import.meta.dirname,
       },
     },
+  },
+  {
+    files: ['apps/storefront/**/*.{ts,tsx}'],
+    extends: [next.configs['core-web-vitals']],
+    settings: { next: { rootDir: 'apps/storefront' } },
   },
   {
     files: ['{apps,packages}/**/*.{ts,tsx}'],
