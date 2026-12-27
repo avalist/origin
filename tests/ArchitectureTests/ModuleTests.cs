@@ -48,7 +48,10 @@ public sealed class ModuleTests
     public void OnlyTheAuditModuleNamesTheAuditTable(string name)
     {
         if (name != "Audit")
-            Assert.DoesNotContain(Solution.ModuleSources(name), path => Rules.NamesAuditTable(File.ReadAllText(path)));
+        {
+            Assert.DoesNotContain(Solution.ModuleSources(name),
+                path => !Rules.IsGeneratedModel(path) && Rules.NamesAuditTable(File.ReadAllText(path)));
+        }
     }
 
     [Fact]

@@ -1,5 +1,6 @@
 using System.Reflection;
 using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using Origin.BuildingBlocks.Modules;
 using Origin.BuildingBlocks.Persistence;
@@ -15,6 +16,7 @@ public sealed class AuditModule : IModule
     {
         ArgumentNullException.ThrowIfNull(builder);
         builder.Services.AddModuleDbContext<AuditDbContext>(builder.Configuration, AuditDbContext.Schema);
+        builder.Services.TryAddSingleton(TimeProvider.System);
     }
 
     public void MapEndpoints(IEndpointRouteBuilder endpoints) => endpoints.MapAssemblyEndpoints(Assembly);

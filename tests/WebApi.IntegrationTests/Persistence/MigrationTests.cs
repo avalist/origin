@@ -21,10 +21,13 @@ public sealed class MigrationTests(DatabaseFixture database) : DatabaseTest(data
         Assert.Equal(
             [
                 "audit.__ef_migrations_history", "audit.records", "identity.__ef_migrations_history",
+                "identity.data_protection_keys", "identity.recovery_codes", "identity.role_claims", "identity.roles",
+                "identity.sessions", "identity.setup_codes", "identity.user_claims", "identity.user_logins",
+                "identity.user_roles", "identity.user_tokens", "identity.users",
                 "reference.__ef_migrations_history", "reference.items"
             ],
             await DatabaseFixture.QueryAsync(Database.Migrator, Tables));
-        Assert.Single(await AppliedAsync("identity"));
+        Assert.Equal(2, (await AppliedAsync("identity")).Count);
         Assert.Single(await AppliedAsync("audit"));
         Assert.Equal(2, (await AppliedAsync("reference")).Count);
     }
@@ -37,7 +40,7 @@ public sealed class MigrationTests(DatabaseFixture database) : DatabaseTest(data
         var (exitCode, output) = await MigrationProcess.RunAsync(Database.Migrator, CancellationToken);
 
         Assert.True(exitCode == 0, output);
-        Assert.Single(await AppliedAsync("identity"));
+        Assert.Equal(2, (await AppliedAsync("identity")).Count);
         Assert.Single(await AppliedAsync("audit"));
     }
 
@@ -64,7 +67,7 @@ public sealed class MigrationTests(DatabaseFixture database) : DatabaseTest(data
             MigrationProcess.RunAsync(Database.Migrator, CancellationToken));
 
         Assert.All(results, result => Assert.True(result.ExitCode == 0, result.Output));
-        Assert.Single(await AppliedAsync("identity"));
+        Assert.Equal(2, (await AppliedAsync("identity")).Count);
     }
 
     [Fact]
@@ -81,7 +84,7 @@ public sealed class MigrationTests(DatabaseFixture database) : DatabaseTest(data
                     await module.MigrateAsync(Database.Migrator, CancellationToken);
             }, CancellationToken)));
 
-            Assert.Single(await AppliedAsync("identity"));
+            Assert.Equal(2, (await AppliedAsync("identity")).Count);
             Assert.Equal(2, (await AppliedAsync("reference")).Count);
         }
     }

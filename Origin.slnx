@@ -23,6 +23,9 @@
     <Project Path="src/Modules/Audit/Audit.csproj" />
     <Project Path="src/Modules/Identity/Identity.csproj" />
   </Folder>
+  <Folder Name="/src/Tools/">
+    <Project Path="src/Tools/OperatorCli/OperatorCli.csproj" />
+  </Folder>
   <Folder Name="/src/Web/">
     <Project Path="src/Web/WebApi/WebApi.csproj" />
   </Folder>

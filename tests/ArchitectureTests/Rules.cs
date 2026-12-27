@@ -50,6 +50,13 @@ internal static partial class Rules
             .Select(attribute => attribute.AssemblyName)
             .Where(name => name != "Origin.Modules.Audit")];
 
+    /// <summary>
+    /// A module that appends audit records has the excluded table in the model files that EF Core generates.
+    /// Migrations themselves stay checked, so one cannot touch the table by hand.
+    /// </summary>
+    public static bool IsGeneratedModel(string path) =>
+        path.EndsWith(".Designer.cs", StringComparison.Ordinal) || path.EndsWith("ModelSnapshot.cs", StringComparison.Ordinal);
+
     /// <summary>The compiler cannot see SQL or a second mapping, so this looks for them in the source text.</summary>
     public static bool NamesAuditTable(string source) => AuditTable().IsMatch(source);
 

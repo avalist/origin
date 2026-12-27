@@ -11,6 +11,7 @@ internal sealed class GetPlatformStatusEndpoint : IEndpoint
 
     public static void MapEndpoint(IEndpointRouteBuilder endpoints) =>
         endpoints.MapGet("/platform/status", () => TypedResults.Ok(Status))
+            .AllowAnonymous()
             .WithName("GetPlatformStatus")
             .WithTags("Platform");
 }

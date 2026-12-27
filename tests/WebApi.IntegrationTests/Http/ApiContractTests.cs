@@ -8,12 +8,19 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 
+using Origin.WebApi.IntegrationTests.Common;
+
 namespace Origin.WebApi.IntegrationTests.Http;
 
 /// <summary>Checks the real API host. These requests never reach the database.</summary>
-public sealed class ApiContractTests
+public sealed class ApiContractTests : IDisposable
 {
     private static readonly string[] OutsideTheContract = ["/health", "/alive"];
+
+    /// <summary>Outside Development the API starts only with a certificate for its keys.</summary>
+    private readonly TestCertificate _certificate = new();
+
+    public void Dispose() => _certificate.Dispose();
 
     [Fact]
     public async Task PlatformStatusExposesOnlyItsNameAndVersion()
@@ -66,8 +73,10 @@ public sealed class ApiContractTests
         }
     }
 
-    private static WebApplicationFactory<WebApi::Program> CreateFactory(string environment) =>
+    private WebApplicationFactory<WebApi::Program> CreateFactory(string environment) =>
         new WebApplicationFactory<WebApi::Program>().WithWebHostBuilder(builder => builder
             .UseEnvironment(environment)
+            .UseSetting("DataProtection:CertificatePath", _certificate.Path)
+            .UseSetting("DataProtection:CertificatePassword", _certificate.Password)
             .UseSetting("ConnectionStrings:businessdb", "Host=127.0.0.1;Port=1;Database=unused;Username=unused"));
 }

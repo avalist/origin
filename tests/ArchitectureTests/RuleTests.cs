@@ -63,6 +63,13 @@ public sealed class RuleTests
     public void ReportsSourceThatNamesTheAuditTable(string source, bool expected) =>
         Assert.Equal(expected, Rules.NamesAuditTable(source));
 
+    [Theory]
+    [InlineData("Migrations/20260101000000_Add.Designer.cs", true)]
+    [InlineData("Migrations/IdentityDbContextModelSnapshot.cs", true)]
+    [InlineData("Migrations/20260101000000_Add.cs", false)]
+    public void SkipsOnlyGeneratedModelFiles(string path, bool expected) =>
+        Assert.Equal(expected, Rules.IsGeneratedModel(path));
+
     [Fact]
     public void ReportsOutOfScopeModules() =>
         Assert.Equal(["CampaignTools", "Membership"], Rules.OutOfScope(["CampaignTools", "Identity", "Membership"]));
