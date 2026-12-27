@@ -73,6 +73,21 @@ public sealed class MessagingTests
     }
 
     [Fact]
+    public void ValidationMessagesNeverRepeatSubmittedValues()
+    {
+        new ServiceCollection().AddMessaging(typeof(MessagingTests).Assembly);
+        var validator = new InlineValidator<Detail>();
+        validator.RuleFor(detail => detail.FirstLine).InclusiveBetween("a", "b");
+        validator.RuleFor(detail => detail.FirstLine).NotEqual(detail => detail.FirstLine);
+        validator.RuleFor(detail => detail.FirstLine).Null().WithMessage("Unexpected '{PropertyValue}'");
+        validator.RuleFor(detail => detail.FirstLine).MaximumLength(1).WithMessage("Use one character");
+
+        var messages = validator.Validate(new Detail("marker-value")).Errors.Select(failure => failure.ErrorMessage);
+
+        Assert.Equal(["The value is not valid", "The value is not valid", "The value is not valid", "Use one character"], messages);
+    }
+
+    [Fact]
     public async Task ValidationRunsBeforeTheHandlerAndReportsCamelCasePaths()
     {
         await using var provider = CreateProvider();

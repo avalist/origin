@@ -1,7 +1,12 @@
 using FluentValidation;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
+using Origin.BuildingBlocks.Http;
 using Origin.BuildingBlocks.Messaging;
+using Origin.BuildingBlocks.Modules;
 using Origin.BuildingBlocks.Results;
 using Origin.WebApi.IntegrationTests.ReferenceModule.Domain;
 using Origin.WebApi.IntegrationTests.ReferenceModule.Infrastructure;
@@ -38,4 +43,14 @@ internal sealed class CreateItemHandler(ReferenceDbContext context) : ICommandHa
 
         return item.Id;
     }
+}
+
+internal sealed class CreateItemEndpoint : IEndpoint
+{
+    public static void MapEndpoint(IEndpointRouteBuilder endpoints) =>
+        endpoints.MapPost("/reference/items", async (CreateItemCommand command, ISender sender, CancellationToken cancellationToken) =>
+            (await sender.Send(command, cancellationToken))
+                .ToHttpResult(id => TypedResults.Created($"{ApiExtensions.BasePath}/reference/items/{id}", id)))
+            .Produces<Guid>(StatusCodes.Status201Created)
+            .ProducesProblems(StatusCodes.Status400BadRequest, StatusCodes.Status409Conflict);
 }

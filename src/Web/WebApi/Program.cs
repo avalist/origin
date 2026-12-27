@@ -1,3 +1,4 @@
+using Origin.BuildingBlocks.Http;
 using Origin.BuildingBlocks.Messaging;
 using Origin.BuildingBlocks.Modules;
 using Origin.Modules.Identity;
@@ -16,10 +17,22 @@ foreach (var module in modules)
 
 builder.Services.AddMessaging([.. modules.Select(module => module.Assembly)]);
 
-var app = builder.Build();
+builder.Services.AddApiConventions();
+builder.Services.AddOpenApi("v1");
 
+var app = builder.Build();
+app.UseApiProblems();
+
+if (app.Environment.IsDevelopment())
+{
+    app.MapOpenApi();
+    app.UseSwaggerUI(options => options.SwaggerEndpoint("/openapi/v1.json", "Origin API v1"));
+}
+
+var api = app.MapApi();
+api.MapAssemblyEndpoints(typeof(Program).Assembly);
 foreach (var module in modules)
-    module.MapEndpoints(app);
+    module.MapEndpoints(api);
 
 app.MapDefaultEndpoints();
 

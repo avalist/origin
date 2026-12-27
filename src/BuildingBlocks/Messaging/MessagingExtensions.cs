@@ -19,6 +19,9 @@ public static class MessagingExtensions
         if (assemblies.Length == 0)
             throw new ArgumentException("Supply at least one assembly to scan for message handlers and validators.", nameof(assemblies));
 
+        // FluentValidation has only process-wide settings.
+        ValidatorOptions.Global.MessageFormatterFactory = static () => new SafeMessageFormatter();
+
         foreach (var implementation in assemblies.Distinct()
                      .SelectMany(assembly => assembly.DefinedTypes)
                      .Where(type => type.IsClass && !type.IsAbstract && !type.ContainsGenericParameters)

@@ -1,5 +1,10 @@
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
+using Origin.BuildingBlocks.Http;
 using Origin.BuildingBlocks.Messaging;
+using Origin.BuildingBlocks.Modules;
 using Origin.BuildingBlocks.Results;
 using Origin.WebApi.IntegrationTests.ReferenceModule.Infrastructure;
 
@@ -20,4 +25,13 @@ internal sealed class GetItemHandler(ReferenceDbContext context) : IQueryHandler
 
         return item is null ? Error.NotFound("item_not_found", "The item does not exist") : item;
     }
+}
+
+internal sealed class GetItemEndpoint : IEndpoint
+{
+    public static void MapEndpoint(IEndpointRouteBuilder endpoints) =>
+        endpoints.MapGet("/reference/items/{id:guid}", async (Guid id, ISender sender, CancellationToken cancellationToken) =>
+            (await sender.Send(new GetItemQuery(id), cancellationToken)).ToHttpResult(item => TypedResults.Ok(item)))
+            .Produces<ItemResponse>()
+            .ProducesProblems(StatusCodes.Status404NotFound);
 }
