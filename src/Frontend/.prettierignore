@@ -3,5 +3,7 @@ packages/api-client/openapi/v1.json
 packages/api-client/src/generated/
 dist/
 coverage/
+playwright-report/
+test-results/
 .next/
 next-env.d.ts

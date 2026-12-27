@@ -7,7 +7,15 @@ import tseslint from 'typescript-eslint'
 import importBoundaries from './scripts/import-boundaries.mjs'
 
 export default defineConfig([
-  globalIgnores(['**/dist', '**/coverage', '**/generated', '**/.next', '**/next-env.d.ts']),
+  globalIgnores([
+    '**/dist',
+    '**/coverage',
+    '**/playwright-report',
+    '**/test-results',
+    '**/generated',
+    '**/.next',
+    '**/next-env.d.ts',
+  ]),
   js.configs.recommended,
   {
     files: ['**/*.{js,mjs}'],
@@ -18,7 +26,7 @@ export default defineConfig([
     extends: [tseslint.configs.recommendedTypeChecked, reactHooks.configs.flat.recommended],
     languageOptions: {
       parserOptions: {
-        project: ['./{apps,packages}/*/tsconfig*.json'],
+        project: ['./{apps,packages}/*/tsconfig*.json', './e2e/tsconfig.json'],
         tsconfigRootDir: import.meta.dirname,
       },
     },

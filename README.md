@@ -7,25 +7,37 @@ Platform foundation for Coffee Collective, alongside the existing static demo.
 - .NET SDK 11.0.101. `global.json` requires this exact version.
 - Node.js 24.24.0.
 - Docker, running in Linux container mode. The local database and the integration tests need it.
+- Python 3.13 with PyYAML 6.0.3, for the spec registry check only.
 
-## Build and test
-
-```shell
-dotnet build --configuration Release
-dotnet test --configuration Release
-```
-
-Release builds treat warnings as errors.
+## Set up
 
 ```shell
+dotnet restore
 cd src/Frontend
 npm ci
-npm run lint
-npm run format:check
-npm run typecheck
-npm test
-npm run build
+npx playwright install chromium
 ```
+
+On Linux, use `npx playwright install --with-deps chromium` to install the browser's system libraries too. Run `npm ci` again whenever `package-lock.json` changes.
+
+## Check everything
+
+```shell
+node tools/verify.mjs
+```
+
+This runs every check, starts and stops the local applications for the browser tests, and names each check that fails. Stop any running AppHost first. The API contract is compared with `main`; use `--base <git ref>` to choose another ref.
+
+To run one part:
+
+| Check | Command | Run in |
+| --- | --- | --- |
+| .NET build and tests | `dotnet test --configuration Release` | Repository root |
+| Frontend | `npm run lint`, `format:check`, `typecheck`, `test` or `build` | `src/Frontend` |
+| Browser tests, with AppHost running | `npm run test:e2e` | `src/Frontend` |
+| Spec registry | `python docs/scripts/spec_index.py validate --all` | Repository root |
+
+Release builds treat warnings as errors.
 
 ## Run locally
 
@@ -33,17 +45,20 @@ npm run build
 dotnet run --project src/Aspire/AppHost
 ```
 
-This starts PostgreSQL, applies the migrations, then starts the API on `http://localhost:5018`. `/alive` and `/health` report its status. Passwords are generated for each run and the database starts empty each time. API documentation is at `/swagger` in Development only.
+This starts PostgreSQL, applies the migrations, then starts the API and the web apps:
 
-With the API running, start a web app from `src/Frontend`:
-
-| Command | Address |
+| Application | Address |
 | --- | --- |
-| `npm run dev --workspace @origin/storefront` | `http://localhost:3000` |
-| `npm run dev --workspace @origin/roaster-portal` | `http://localhost:3001` |
-| `npm run dev --workspace @origin/system-admin` | `http://localhost:3002` |
+| Storefront | `http://localhost:3000` |
+| Roaster portal | `http://localhost:3001` |
+| System admin | `http://localhost:3002` |
+| API | `http://localhost:5018` |
 
-The storefront calls the API from its server, and each portal proxies `/api` to it. Set `API_HTTP` to use an API at another address.
+The Aspire dashboard shows every application's state and logs. Passwords are generated for each run and the database starts empty each time. The API reports its status at `/alive` and `/health`, and its documentation is at `/swagger` in Development only.
+
+The dashboard uses the .NET development certificate. If the browser does not trust it, run `dotnet dev-certs https --trust`, or add `--launch-profile http` to the command above.
+
+The storefront calls the API from its server, and each portal proxies `/api` to it. To run one web app alone, use `npm run dev --workspace @origin/storefront` in `src/Frontend`, with `API_HTTP` set if the API is not on port 5018.
 
 ## Change a web app
 
@@ -92,11 +107,12 @@ This rewrites the pages in `site/`. Set `OUT` to write them to another directory
 | `src/Frontend/apps/storefront` | Next.js storefront for customers |
 | `src/Frontend/apps/roaster-portal` | Portal for roasters |
 | `src/Frontend/apps/system-admin` | Portal for platform administrators |
+| `src/Frontend/e2e` | Browser smoke tests |
 | `src/Aspire/AppHost` | Local orchestration and the database role script |
 | `src/Aspire/MigrationService` | Applies every module's migrations once, then exits |
 | `src/Aspire/ServiceDefaults` | Telemetry, health checks and HTTP resilience for .NET hosts |
 | `tests` | Automated tests, including architecture rules |
-| `site`, `tools` | Static demo and its generator |
+| `site`, `tools` | Static demo and its generator, and `tools/verify.mjs` |
 | `docs` | Product, architecture and delivery documents |
 
 Package versions live in `Directory.Packages.props` and `src/Frontend/package-lock.json`. The current specification is [R1-FS01](docs/specs/slice-r1-fs01.md).

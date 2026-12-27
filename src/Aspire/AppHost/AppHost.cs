@@ -1,4 +1,5 @@
 using Aspire.Hosting.ApplicationModel;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 
 var builder = DistributedApplication.CreateBuilder(args);
@@ -24,12 +25,38 @@ var migrations = builder.AddDotnetProject("migrations", "../MigrationService/Mig
     .WithReference(migrationsDatabase)
     .WaitFor(postgres);
 
-builder.AddDotnetProject("api", "../../Web/WebApi/WebApi.csproj", options => options.LaunchProfileName = "http")
+var api = builder.AddDotnetProject("api", "../../Web/WebApi/WebApi.csproj", options => options.LaunchProfileName = "http")
     .WithReference(businessDatabase)
     .WithHttpHealthCheck("/health")
     .WaitForCompletion(migrations);
 
-await builder.Build().RunAsync();
+AddWebApp("storefront", 3000);
+AddWebApp("roaster-portal", 3001);
+AddWebApp("system-admin", 3002);
+
+await using var app = builder.Build();
+if (builder.Configuration["StopWithInput"] == "true")
+{
+    // Lets a script stop everything cleanly on any operating system. The input also closes if the script is killed.
+    var lifetime = app.Services.GetRequiredService<IHostApplicationLifetime>();
+    _ = Task.Run(async () =>
+    {
+        await Console.In.ReadToEndAsync();
+        lifetime.StopApplication();
+    });
+}
+
+await app.RunAsync();
+
+// Packages come from `npm ci`. The apps share one lockfile, so installing once per app would conflict.
+void AddWebApp(string name, int port) =>
+    builder.AddJavaScriptApp(name, $"../../Frontend/apps/{name}")
+        .WithNpm(install: false)
+        // Each app's own configuration sets this port, so nothing sits in front of it.
+        .WithHttpEndpoint(port: port, isProxied: false)
+        .WithEnvironment("API_HTTP", api.GetEndpoint("http"))
+        .WithHttpHealthCheck("/")
+        .WaitFor(api);
 
 IResourceBuilder<ParameterResource> AddPassword(string name) =>
     // No special characters, so the value needs no escaping in a connection string.

@@ -1,11 +1,12 @@
 using System.Net;
 using Aspire.Hosting;
 using Aspire.Hosting.ApplicationModel;
+using Aspire.Hosting.JavaScript;
 using Aspire.Hosting.Testing;
 
 namespace Origin.WebApi.IntegrationTests.Hosting;
 
-/// <summary>Runs the complete AppHost: PostgreSQL, then MigrationService, then the API.</summary>
+/// <summary>Runs AppHost without the web apps: PostgreSQL, then MigrationService, then the API.</summary>
 public sealed class AppHostTests
 {
     private static readonly TimeSpan Limit = TimeSpan.FromMinutes(2);
@@ -56,6 +57,10 @@ public sealed class AppHostTests
         Action<IDistributedApplicationTestingBuilder> configure, CancellationToken cancellationToken)
     {
         var builder = await DistributedApplicationTestingBuilder.CreateAsync<Projects.AppHost>(cancellationToken);
+        // The web apps need npm packages and fixed ports. The browser smoke tests cover them.
+        foreach (var webApp in builder.Resources.OfType<JavaScriptAppResource>().ToList())
+            builder.Resources.Remove(webApp);
+
         // Tests run without the dashboard, so each process would wait for a telemetry export that cannot succeed.
         foreach (var project in builder.Resources.OfType<IResourceWithEnvironment>().Where(resource => resource.Name is "migrations" or "api").ToList())
             builder.CreateResourceBuilder(project).WithEnvironment("OTEL_EXPORTER_OTLP_ENDPOINT", "");

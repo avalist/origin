@@ -6,4 +6,5 @@ export default {
   poweredByHeader: false,
   // Otherwise `next dev` writes its own instructions into an AGENTS.md file.
   agentRules: false,
+  experimental: { agentUpgrade: false },
 } satisfies NextConfig
