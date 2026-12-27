@@ -114,6 +114,42 @@ describe('requests', () => {
     expect(requests).toHaveLength(3)
   })
 
+  test('fetches a fresh CSRF token for every request that is not a read', async () => {
+    let issued = 0
+    const tokens: unknown[] = []
+    const api = createApiClient<SamplePaths>({
+      csrfPath: '/csrf',
+      baseUrl: await serve((request, response) => {
+        if (request.url !== '/csrf') tokens.push(request.headers['x-csrf-token'])
+        answer(200, { token: `token-${++issued}` })(request, response)
+      }),
+    })
+
+    await api.get('/api/v1/items')
+    await api.post('/api/v1/items', { body: { name: 'x' } })
+    await api.delete('/api/v1/items/{id}', { path: { id: '1' } })
+
+    expect(requests.map(({ method, url }) => `${method} ${url}`)).toEqual([
+      'GET /api/v1/items',
+      'GET /csrf',
+      'POST /api/v1/items',
+      'GET /csrf',
+      'DELETE /api/v1/items/1',
+    ])
+    expect(tokens).toEqual([undefined, 'token-2', 'token-4'])
+  })
+
+  test('does not send a mutation when no CSRF token can be read', async () => {
+    const api = createApiClient<SamplePaths>({
+      csrfPath: '/csrf',
+      baseUrl: await serve(answer(503, { ...problem, status: 503 })),
+    })
+
+    await failure(api.post('/api/v1/items', { body: { name: 'x' } }))
+
+    expect(requests.map(({ url }) => url)).toEqual(['/csrf'])
+  })
+
   test('returns undefined for an empty success', async () => {
     const api = createApiClient<SamplePaths>({ baseUrl: await serve(answer(204)) })
 
