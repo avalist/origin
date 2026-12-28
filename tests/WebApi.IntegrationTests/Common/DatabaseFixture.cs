@@ -40,9 +40,12 @@ public sealed class DatabaseFixture : IAsyncLifetime
     internal static IReadOnlyList<IModule> Modules { get; } = [new IdentityModule(), new AuditModule(), new OperationsModule(), new NotificationModule(),
         new SellerModule(), new ReferenceTestModule()];
 
+    /// <summary>For every test that starts AppHost. The launch profile would otherwise open the developer's own database.</summary>
+    internal static string[] AppHostArguments { get; } = ["--Postgres:KeepData=false"];
+
     public async ValueTask InitializeAsync()
     {
-        var builder = await DistributedApplicationTestingBuilder.CreateAsync<Projects.AppHost>();
+        var builder = await DistributedApplicationTestingBuilder.CreateAsync<Projects.AppHost>(AppHostArguments);
         foreach (var resource in builder.Resources.Where(resource =>
                      resource is not (PostgresServerResource or ParameterResource or ConnectionStringResource)
                      && resource.Name != "mailpit").ToList())
