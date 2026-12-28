@@ -9,6 +9,7 @@ using Origin.BuildingBlocks.Stages;
 using Origin.Modules.Audit;
 using Origin.Modules.Identity;
 using Origin.Modules.Operations;
+using Origin.Modules.Notification;
 using Origin.Modules.Seller;
 using Origin.WebApi.IntegrationTests.Common;
 
@@ -28,7 +29,7 @@ public abstract class OutboxTest(DatabaseFixture database) : DatabaseTest(databa
     private protected WebApplication BuildWorker(WorkerSettings? settings = null, Action<WebApplicationBuilder>? configure = null)
     {
         var builder = WorkerHost.CreateBuilder((settings ?? new WorkerSettings()).Arguments(Database.Worker),
-            [new IdentityModule(), new AuditModule(), new OperationsModule(), new SellerModule(), new JobsModule()]);
+            [new IdentityModule(), new AuditModule(), new OperationsModule(), new NotificationModule(), new SellerModule(), new JobsModule()]);
         configure?.Invoke(builder);
         return builder.BuildWorker();
     }

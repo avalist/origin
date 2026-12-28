@@ -40,7 +40,7 @@ public sealed class MigrationTests(DatabaseFixture database)
         Assert.Equal(3, (await AppliedAsync("identity")).Count);
         Assert.Single(await AppliedAsync("audit"));
         Assert.Equal(2, (await AppliedAsync("operations")).Count);
-        Assert.Single(await AppliedAsync("notification"));
+        Assert.Equal(2, (await AppliedAsync("notification")).Count);
         Assert.Single(await AppliedAsync("seller"));
         Assert.Equal(3, (await AppliedAsync("reference")).Count);
     }
@@ -56,7 +56,7 @@ public sealed class MigrationTests(DatabaseFixture database)
         Assert.Equal(3, (await AppliedAsync("identity")).Count);
         Assert.Single(await AppliedAsync("audit"));
         Assert.Equal(2, (await AppliedAsync("operations")).Count);
-        Assert.Single(await AppliedAsync("notification"));
+        Assert.Equal(2, (await AppliedAsync("notification")).Count);
         Assert.Single(await AppliedAsync("seller"));
     }
 

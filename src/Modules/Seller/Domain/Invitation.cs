@@ -21,22 +21,43 @@ internal sealed class Invitation
     public required string[] Rights { get; init; }
 
     /// <summary>Starts at one. Each resend raises it and replaces the link.</summary>
-    public int IssueNumber { get; init; }
+    public int IssueNumber { get; private set; }
 
-    public required byte[] TokenHash { get; init; }
+    public required byte[] TokenHash { get; set; }
 
     /// <summary>Null once the invitation has ended.</summary>
-    public string? EncryptedToken { get; init; }
+    public string? EncryptedToken { get; private set; }
 
-    public DateTimeOffset ExpiresAt { get; init; }
-    public required string Status { get; init; }
+    public DateTimeOffset ExpiresAt { get; private set; }
+    public required string Status { get; set; }
     public Guid InvitedBy { get; init; }
 
     /// <summary>Why the owner is being changed.</summary>
     public string? Reason { get; init; }
 
     public DateTimeOffset CreatedAt { get; init; }
-    public DateTimeOffset? EndedAt { get; init; }
+    public DateTimeOffset? EndedAt { get; private set; }
+
+    public const int DaysValid = 7;
+
+    public bool IsExpired(DateTimeOffset now) => ExpiresAt <= now;
+
+    /// <summary>Gives the invitation a new link, restarts its days and stops the old link.</summary>
+    public void Issue(byte[] tokenHash, string encryptedToken, DateTimeOffset now)
+    {
+        IssueNumber++;
+        TokenHash = tokenHash;
+        EncryptedToken = encryptedToken;
+        ExpiresAt = now.AddDays(DaysValid);
+    }
+
+    /// <summary>Stops the link and deletes the copy that could be sent again.</summary>
+    public void Revoke(DateTimeOffset now)
+    {
+        Status = InvitationStatus.Revoked;
+        EncryptedToken = null;
+        EndedAt = now;
+    }
 }
 
 /// <summary>One row per issue, for the daily limit.</summary>

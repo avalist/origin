@@ -16,7 +16,11 @@ internal sealed class EmailMessage
     public required string Text { get; init; }
     public required string Html { get; init; }
 
-    public static EmailMessage For(Guid id, string address, NoticeText notice)
+    /// <param name="id">The ID of the email.</param>
+    /// <param name="address">Where it goes.</param>
+    /// <param name="notice">The text.</param>
+    /// <param name="link">Shown after the text.</param>
+    public static EmailMessage For(Guid id, string address, NoticeText notice, string? link = null)
     {
         string[] paragraphs = [.. notice.Paragraphs, Footer];
         return new EmailMessage
@@ -24,17 +28,26 @@ internal sealed class EmailMessage
             Id = id,
             To = address,
             Subject = notice.Title,
-            Text = string.Join("\n\n", paragraphs) + "\n",
+            Text = string.Join("\n\n", link is null ? paragraphs : [.. notice.Paragraphs, link, Footer]) + "\n",
             Html = $"""
                 <!doctype html>
                 <html lang="th">
                 <head><meta charset="utf-8"><title>{WebUtility.HtmlEncode(notice.Title)}</title></head>
                 <body>
                 <h1 style="font-size:20px">{WebUtility.HtmlEncode(notice.Title)}</h1>
-                {string.Join('\n', paragraphs.Select(paragraph => $"<p>{WebUtility.HtmlEncode(paragraph)}</p>"))}
+                {string.Join('\n', HtmlParagraphs(notice.Paragraphs, link))}
                 </body>
                 </html>
                 """
         };
+    }
+
+    private static IEnumerable<string> HtmlParagraphs(IReadOnlyList<string> paragraphs, string? link)
+    {
+        foreach (var paragraph in paragraphs)
+            yield return $"<p>{WebUtility.HtmlEncode(paragraph)}</p>";
+        if (link is not null)
+            yield return $"""<p><a href="{WebUtility.HtmlEncode(link)}">เปิดคำเชิญ</a></p>""";
+        yield return $"<p>{WebUtility.HtmlEncode(Footer)}</p>";
     }
 }

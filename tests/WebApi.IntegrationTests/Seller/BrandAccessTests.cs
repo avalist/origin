@@ -15,6 +15,8 @@ using Origin.BuildingBlocks.Modules;
 using Origin.BuildingBlocks.Security;
 using Origin.Modules.Audit;
 using Origin.Modules.Identity;
+using Origin.Modules.Notification;
+using Origin.Modules.Operations;
 using Origin.Modules.Seller;
 using Origin.WebApi.IntegrationTests.Common;
 using Origin.WebApi.IntegrationTests.Identity;
@@ -276,7 +278,11 @@ public sealed class BrandAccessTests(DatabaseFixture database) : DatabaseTest(da
             builder.WebHost.UseTestServer();
             builder.Configuration.AddInMemoryCollection([new("ConnectionStrings:businessdb", connectionString)]);
             builder.Services.AddSingleton<TimeProvider>(api.Clock);
-            IModule[] modules = [new IdentityModule(), new AuditModule(), new SellerModule(), new ReferenceTestModule()];
+            IModule[] modules =
+            [
+                new IdentityModule(), new AuditModule(), new OperationsModule(), new NotificationModule(), new SellerModule(),
+                new ReferenceTestModule()
+            ];
             foreach (var module in modules)
                 module.Register(builder);
             builder.Services.AddMessaging([.. modules.Select(module => module.Assembly)]);

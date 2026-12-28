@@ -16,7 +16,7 @@ partial class NotificationDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261228042241_Initial";
+    public override string LastMigrationId => "20261228081615_AddInvitationEmails";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -318,7 +318,15 @@ partial class NotificationDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("uuid")
                     .HasColumnName("id");
 
-                b.Property<Guid>("NoticeId")
+                b.Property<Guid?>("InvitationId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("invitation_id");
+
+                b.Property<int?>("IssueNumber")
+                    .HasColumnType("integer")
+                    .HasColumnName("issue_number");
+
+                b.Property<Guid?>("NoticeId")
                     .HasColumnType("uuid")
                     .HasColumnName("notice_id");
 
@@ -333,7 +341,14 @@ partial class NotificationDbContextModelSnapshot : ModelSnapshot
                     .IsUnique()
                     .HasDatabaseName("ix_emails_notice_id");
 
-                b.ToTable("emails", "notification");
+                b.HasIndex("InvitationId", "IssueNumber")
+                    .IsUnique()
+                    .HasDatabaseName("ix_emails_invitation_id_issue_number");
+
+                b.ToTable("emails", "notification", t =>
+                    {
+                        t.HasCheckConstraint("ck_emails_one_kind", "(notice_id IS NOT NULL AND invitation_id IS NULL AND issue_number IS NULL) OR (notice_id IS NULL AND invitation_id IS NOT NULL AND issue_number IS NOT NULL)");
+                    });
             });
 
         modelBuilder.Entity("Origin.Modules.Notification.Domain.EmailAttempt", b =>
@@ -352,7 +367,6 @@ partial class NotificationDbContextModelSnapshot : ModelSnapshot
                     .WithOne()
                     .HasForeignKey("Origin.Modules.Notification.Domain.NoticeEmail", "NoticeId")
                     .OnDelete(DeleteBehavior.Cascade)
-                    .IsRequired()
                     .HasConstraintName("fk_emails_notices_notice_id");
             });
 #pragma warning restore 612, 618

@@ -45,6 +45,8 @@ WithRecoverySettings(builder.AddDotnetProject(
         "background-jobs", "../BackgroundJobs/BackgroundJobs.csproj", options => options.LaunchProfileName = "http"))
     // The same connection name as the API, with the worker's own login.
     .WithReference(workerDatabase, connectionName: "businessdb")
+    // Where invitation links lead. The API has it in its Development settings.
+    .WithEnvironment("Brand__Origin", "http://localhost:3001")
     // It does not wait for Mailpit, because the worker must also start while email is down.
     .WithEnvironment("Email__Provider", "smtp")
     .WithEnvironment("Email__Smtp__Host", smtp.Property(EndpointProperty.Host))

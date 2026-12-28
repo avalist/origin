@@ -4,10 +4,12 @@ using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
+using Origin.BuildingBlocks.Invitations;
 using Origin.BuildingBlocks.Modules;
 using Origin.BuildingBlocks.Outbox;
 using Origin.BuildingBlocks.Persistence;
 using Origin.BuildingBlocks.Security;
+using Origin.Modules.Seller.Features.Shared;
 using Origin.Modules.Seller.Infrastructure;
 using Origin.Modules.Seller.Infrastructure.Persistence;
 
@@ -27,6 +29,11 @@ public sealed class SellerModule : IModule
         services.AddScoped<BrandContext>();
         services.AddScoped<IBrandContext>(provider => provider.GetRequiredService<BrandContext>());
         services.AddScoped<IAuthorizationHandler, BrandAccessHandler>();
+        // Built now, so that a wrong portal address stops the host.
+        services.AddSingleton(new BrandPortal(builder.Configuration, builder.Environment));
+        services.AddSingleton<InvitationTokens>();
+        services.AddScoped<IInvitationMail, InvitationMailSource>();
+        services.AddScoped<InvitationChanges>();
         services.AddOutbox<SellerDbContext>();
         services.AddOutboxAdministration();
     }

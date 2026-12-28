@@ -26,4 +26,7 @@ public static class AuditActions
     public const string WorkReplayed = "work.replayed";
     public const string BrandRegistered = "brand.registered";
     public const string BrandChanged = "brand.changed";
+    public const string InvitationIssued = "invitation.issued";
+    public const string InvitationResent = "invitation.resent";
+    public const string InvitationRevoked = "invitation.revoked";
 }

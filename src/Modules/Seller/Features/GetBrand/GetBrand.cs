@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
 using Origin.BuildingBlocks.Http;
+using Origin.BuildingBlocks.Invitations;
 using Origin.BuildingBlocks.Messaging;
 using Origin.BuildingBlocks.Modules;
 using Origin.BuildingBlocks.Results;
@@ -13,19 +14,56 @@ using Origin.Modules.Seller.Infrastructure.Persistence;
 
 namespace Origin.Modules.Seller.Features.GetBrand;
 
-internal sealed record GetBrandQuery(Guid Id) : IQuery<Result<BrandResponse>>;
+internal sealed record GetBrandQuery(Guid Id) : IQuery<Result<BrandDetailResponse>>;
 
-internal sealed class GetBrandQueryHandler(SellerDbContext context, TimeProvider time)
-    : IQueryHandler<GetBrandQuery, Result<BrandResponse>>
+/// <summary>
+/// <c>Status</c> is <c>pending</c>, <c>expired</c>, <c>accepted</c> or <c>revoked</c>. <c>EmailStatus</c> is set
+/// while the invitation is pending or expired: <c>waiting</c>, <c>accepted_by_server</c>, <c>retrying</c>,
+/// <c>failed</c> or <c>off</c>. None of them means that the email reached anyone.
+/// </summary>
+internal sealed record OwnerInvitationResponse(
+    Guid Id, string Email, string Status, string? EmailStatus, DateTimeOffset ExpiresAt, DateTimeOffset CreatedAt)
 {
-    public async Task<Result<BrandResponse>> Handle(GetBrandQuery request, CancellationToken cancellationToken)
+    public override string ToString() => nameof(OwnerInvitationResponse);
+}
+
+/// <summary>The invitations are the 20 newest, newest first.</summary>
+internal sealed record BrandDetailResponse(
+    Guid Id, string Name, IReadOnlyList<string> Categories, string OwnerState, DateTimeOffset CreatedAt, int Version,
+    IReadOnlyList<OwnerInvitationResponse> OwnerInvitations);
+
+internal sealed class GetBrandQueryHandler(
+    SellerDbContext context, IInvitationEmailStatus emails, TimeProvider time)
+    : IQueryHandler<GetBrandQuery, Result<BrandDetailResponse>>
+{
+    public async Task<Result<BrandDetailResponse>> Handle(GetBrandQuery request, CancellationToken cancellationToken)
     {
         var brand = await context.Brands.AsNoTracking()
             .SingleOrDefaultAsync(row => row.Id == request.Id, cancellationToken);
         if (brand is null)
             return BrandError.Unknown();
 
-        return (await context.ToResponsesAsync([brand], time.GetUtcNow(), cancellationToken))[0];
+        var now = time.GetUtcNow();
+        var found = (await context.ToResponsesAsync([brand], now, cancellationToken))[0];
+        var invitations = await context.Invitations.AsNoTracking()
+            .Where(row => row.BrandId == brand.Id && row.Role == BrandRoles.Owner)
+            .OrderByDescending(row => row.CreatedAt).ThenByDescending(row => row.Id)
+            .Take(20).ToListAsync(cancellationToken);
+        var sent = await emails.FindAsync(
+            [.. invitations.Where(row => row.Status == InvitationStatus.Pending).Select(row => row.Id)],
+            cancellationToken);
+
+        return new BrandDetailResponse(
+            found.Id, found.Name, found.Categories, found.OwnerState, found.CreatedAt, found.Version,
+            [.. invitations.Select(invitation =>
+            {
+                var isPending = invitation.Status == InvitationStatus.Pending;
+                return new OwnerInvitationResponse(
+                    invitation.Id, invitation.Email,
+                    isPending && invitation.IsExpired(now) ? "expired" : invitation.Status,
+                    isPending ? sent.GetValueOrDefault((invitation.Id, invitation.IssueNumber), "waiting") : null,
+                    invitation.ExpiresAt, invitation.CreatedAt);
+            })]);
     }
 }
 
@@ -37,7 +75,7 @@ internal sealed class GetBrandEndpoint : IEndpoint
                     (await sender.Send(new GetBrandQuery(id), cancellationToken))
                         .ToHttpResult(brand => TypedResults.Ok(brand)))
             .RequirePermission(Permissions.BrandRead)
-            .Produces<BrandResponse>()
+            .Produces<BrandDetailResponse>()
             .ProducesProblems(
                 StatusCodes.Status401Unauthorized, StatusCodes.Status403Forbidden, StatusCodes.Status404NotFound)
             .WithName("GetBrand")
