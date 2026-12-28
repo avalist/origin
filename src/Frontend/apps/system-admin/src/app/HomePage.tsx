@@ -1,4 +1,5 @@
 import { Card } from '@origin/ui'
+import { Link } from 'react-router'
 import { PlatformStatus } from '../features/platform-status/PlatformStatus'
 
 export function HomePage() {
@@ -9,7 +10,9 @@ export function HomePage() {
       <PlatformStatus />
       <Card aria-labelledby="tools-heading">
         <h2 id="tools-heading">เครื่องมือ</h2>
-        <p className="mt-2">ยังไม่มีเครื่องมือให้ใช้งาน</p>
+        <Link to="/stage-controls" className="mt-2 inline-block underline">
+          ควบคุมกิจกรรม
+        </Link>
       </Card>
     </div>
   )

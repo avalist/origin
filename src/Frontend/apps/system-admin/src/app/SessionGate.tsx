@@ -7,6 +7,7 @@ import { SignInForm } from '../features/session/SignInForm'
 import { Enrollment } from '../features/setup/Enrollment'
 import { RecoveryCodes } from '../features/setup/RecoveryCodes'
 import { SetupCodeForm } from '../features/setup/SetupCodeForm'
+import { StageControls } from '../features/stage-controls/StageControls'
 import { EndSessionButton } from '../shared/EndSessionButton'
 import { ErrorAlert } from '../shared/ErrorAlert'
 import { advanceSession, useSession } from '../shared/session'
@@ -76,6 +77,7 @@ export function SessionGate() {
           }
         >
           <Route index element={<HomePage />} />
+          <Route path="stage-controls" element={<StageControls />} />
           <Route path="setup" element={<Navigate to="/" replace />} />
           <Route path="*" element={<NotFoundPage />} />
         </Route>
