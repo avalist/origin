@@ -42,6 +42,8 @@ Coffee Collective is a Thai-first discovery and marketing platform for independe
 - Logs, traces, metrics and console output never contain submitted values, secrets or database error messages.
 - The API defines the contract. After changing it, run `npm run api:update` and commit the OpenAPI snapshot and TypeScript types. Web apps call the API only through `@origin/api-client`.
 - `src/Frontend` is an npm workspace with the Next.js storefront, two React/Vite portals, `@origin/api-client`, `@origin/ui` and `@origin/account`. Lint blocks imports between apps and between features. The storefront must work without JavaScript. Web apps make no role or permission decisions.
+- Admin portal tests render the whole `<App />` and replace only the API, with `fake-api.ts`.
+- Local runs keep their database. Anything that starts AppHost for a test passes `--Postgres:KeepData=false`, so that it never touches the developer's data.
 - Pin exact versions in `global.json`, `Directory.Packages.props` and `src/Frontend/package-lock.json`. [R1-FS01](specs/slice-r1-fs01.md) records the accepted versions and the .NET upgrade dates.
 - Run `node tools/verify.mjs` before handing off a change. It is the only quality gate until CI exists. The [README](../README.md) lists the commands for setup, local running and single checks.
 - The demo uses dependency-free Node.js generation in `tools/build.mjs`, catalogue and trust fixtures under `tools/`, and browser HTML, CSS and JavaScript under `site/`. Run `node tools/build.mjs` to regenerate pages and data. Set `OUT` to a scratch directory for a build check, and serve `site/` over HTTP for browser checks.

@@ -70,15 +70,25 @@ This starts PostgreSQL and Mailpit, applies the migrations, then starts the API,
 | System admin | `http://localhost:3002` |
 | API | `http://localhost:5018` |
 
-The Aspire dashboard shows every application's state and logs, and links to Mailpit, which catches every email. Nothing is sent outside your computer. Passwords are generated for each run and the database starts empty each time. The API reports its status at `/alive` and `/health`, and its documentation is at `/swagger` in Development only.
+The Aspire dashboard shows every application's state and logs, and links to Mailpit, which catches every email. Nothing is sent outside your computer. The database is kept in the Docker volume `origin-dev-postgres`, and its generated passwords in `.aspire/secrets/origin-apphost` in your home folder. See [Local data](#local-data). The API reports its status at `/alive` and `/health`, and its documentation is at `/swagger` in Development only.
 
 The dashboard uses the .NET development certificate. If the browser does not trust it, run `dotnet dev-certs https --trust`, or add `--launch-profile http` to the command above.
 
 The storefront calls the API from its server, and each portal proxies `/api` to it. To run one web app alone, use `npm run dev --workspace @origin/storefront` in `src/Frontend`, with `API_HTTP` set if the API is not on port 5018.
 
+### Local data
+
+| To | Do |
+| --- | --- |
+| Run once with an empty database, and leave the kept one alone | `dotnet run --project src/Aspire/AppHost -- --Postgres:KeepData=false` |
+| Always start empty | Set `Postgres__KeepData` to `false` in `src/Aspire/AppHost/Properties/launchSettings.json` |
+| Delete the kept data | Stop AppHost, then `docker volume rm origin-dev-postgres` |
+
+Tests and `node tools/verify.mjs` always use an empty database of their own. The volume and the passwords belong together. If the passwords are lost, delete the volume too.
+
 ## Sign in to the admin portal
 
-The admin portal needs an operator account, and only a command on the server can create one. The database starts empty on every run, so add the operator again after restarting AppHost.
+The admin portal needs an operator account, and only a command on the server can create one. Add it once. It stays until you delete the local data.
 
 With AppHost running, in PowerShell at the repository root:
 
@@ -124,7 +134,7 @@ On one machine all requests reach the API from the portal's proxy, so they share
 
 The brand portal is for brand owners and their staff. Accounts start from an invitation:
 
-1. In the admin portal, open แบรนด์ from the home page and register the brand. Approve onboarding for it or for everyone (see below), then invite its owner. Confirm the address with the brand first, because anyone who can read that mailbox can use the link.
+1. In the admin portal, open แบรนด์ from the menu and register the brand. Approve onboarding for it or for everyone (see below), then invite its owner. Confirm the address with the brand first, because anyone who can read that mailbox can use the link.
 2. Open the invitation email in Mailpit and follow its link to set up the account with an authenticator app. The link works once and expires.
 3. The owner invites staff from the team page and chooses their rights.
 
@@ -132,9 +142,15 @@ To change the owner, invite the new one with a reason. To restore lost access, c
 
 ## Approve and pause activities
 
-A real activity, such as publishing, works only with a current approval. After signing in, open ควบคุมกิจกรรม from the home page to approve, pause, reopen or revoke one, for everyone or for one brand. The portal records what the operator enters about the founder's authorization and cannot verify it. Pausing and reopening send a notice and an email to every active operator.
+A real activity, such as publishing, works only with a current approval. In the admin portal, open ควบคุมกิจกรรม from the menu to approve, pause, reopen or revoke one, for everyone or for one brand. An approval of either is enough, and a pause of either stops the activity. To stop one brand while everyone is approved, pause that brand. The portal records what the operator enters about the founder's authorization and cannot verify it. Pausing and reopening send a notice and an email to every active operator.
 
-Failed background work has no screen yet. List it with `GET /api/v1/admin/failed-work`, and follow the [runbook](ops/alerts/failed-background-work.md) before replaying an item.
+The home page shows what needs attention. The other pages under ดูแลระบบ in the menu are:
+
+| Page | Use |
+| --- | --- |
+| การแจ้งเตือน | Read your notices and mark them as read |
+| งานที่ล้มเหลว | Find failed background work and replay one item with a reason. Follow the [runbook](ops/alerts/failed-background-work.md) first. |
+| บันทึกการตรวจสอบ | Filter the audit records. Each read is audited too. |
 
 ## Change a web app
 

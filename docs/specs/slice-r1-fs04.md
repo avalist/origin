@@ -1,5 +1,5 @@
 ---
-revision: 1
+revision: 2
 core_baseline: "PRODUCT-0.7/ARCHITECTURE-0.6/BRD-1.3/TDD-1.3/R1-PLAN-2.1"
 status: ready
 planned_slice: R1-FS04
@@ -16,15 +16,15 @@ stories:
   "5":
     story_revision: 1
     depends_on: ["70", "8"]
-    dependency_revisions: {"70": 1, "8": 1}
+    dependency_revisions: {"70": 2, "8": 2}
   "6":
     story_revision: 1
     depends_on: ["5"]
-    dependency_revisions: {"5": 1}
+    dependency_revisions: {"5": 2}
   "7":
     story_revision: 1
     depends_on: ["6"]
-    dependency_revisions: {"6": 1}
+    dependency_revisions: {"6": 2}
 ---
 
 # R1-FS04 — Brand onboarding and team access
@@ -33,10 +33,12 @@ stories:
 
 An operator registers a brand and invites its owner by email. The owner activates an account with an authenticator app, then invites staff, gives them limited rights and removes them. Nobody can see or change another brand's data.
 
+Revision 2 redesigns the admin portal, so that operators can edit records with many sections and see the work that waits for them. It adds screens for functions that R1-FS02 and R1-FS03 delivered as API only. The API, data and business rules do not change.
+
 | Item | Included outcome |
 | --- | --- |
 | TF-07 (#70) | Seller module, memberships and rights, brand sign-in, and access checks that take the brand from the server |
-| US-008 (#8) | Operator registers a brand, invites its owner and sees the invitation and email status |
+| US-008 (#8) | Operator registers a brand, invites its owner and sees the invitation and email status. Also carries the admin portal redesign: record pages, home, notices, failed work and audit records. |
 | US-005 (#5) | The invited owner activates the right brand once, with an authenticator app |
 | US-006 (#6) | The owner invites staff and sets their rights |
 | US-007 (#7) | The owner removes staff, effective on their next request. Private evidence needs a verified authenticator. |
@@ -48,7 +50,8 @@ Not included:
 - The product, storefront, complaint, report and evidence features that staff rights refer to. Test endpoints prove the rights.
 - Open sign-up, one person in several brands, and screens for owner handover by the owner.
 - Self-service password reset, changing an email address, and deleting accounts or old invitations.
-- Suspending a brand (governance slices), a notice inbox screen, AWS resources and new Playwright flows.
+- Suspending a brand (governance slices), AWS resources and new Playwright flows.
+- In the admin portal: bulk editing, sorting by column, charts, totals that the API does not give, managing operators, notice preferences, and menu items for features that do not exist yet.
 
 ### Evidence deferred to later items
 
@@ -65,11 +68,22 @@ Not included:
 | --- | --- |
 | TF-07 | TDD 1.3 §§3.2, 3.3, 4.1, 7.1; TDD-D03, D18; TVAL-04 |
 | US-008 | BRD 1.3 §6 FEAT-01, §10.1; PD-11; BRD-D06, D24; SR-PD04; BR-R1-10 |
+| US-008 admin portal | US-062 (#62), TF-10 (#73) and TF-13 (#76) in R1-FS03; TF-14 (#77) in R1-FS02; `DESIGN.md`, Back office |
 | US-005 | BRD 1.3 §6 Foundation and FEAT-01; BRD-D06, D07; BR-R1-02 |
 | US-006 | BRD 1.3 §3; BRD-D07; BR-R1-02 |
 | US-007 | BRD 1.3 §3; BRD-D07, D22; SR-TD05; staff proof deferred from TSP-14 (#102) |
 
 External prerequisites are #4, #69, #76 and #85, pinned at revision 4. All are closed in GitHub and merged to `main`.
+
+The admin portal also uses the API of #62, #73 and #77, delivered in R1-FS02 and R1-FS03 revision 4.
+
+From this revision, section 5.8 replaces these parts of earlier specs. Their approved files stay as they are:
+
+| Earlier text | Now |
+| --- | --- |
+| R1-FS02 §1: no admin screen for reading the audit trail | Section 5.8, Audit records |
+| R1-FS03 §1 and decision 6: failed work and notices are API only, and the portal gets one screen | Section 5.8, Notices and Failed work |
+| R1-FS03 §5.8: layout of the stage control screen | Section 5.8, Stage controls. The US-062 scenarios and rules still hold. |
 
 Internal order: TF-07 and US-008 → US-005 → US-006 → US-007.
 
@@ -282,6 +296,19 @@ Scenario: US-007-AC07 Owner cannot be removed here
 - **TF-07-TC09** — Approving or pausing an activity for one brand is refused if the brand does not exist. This closes the check deferred by R1-FS03.
 - **TF-07-TC10** — Existing operator sign-in, recovery and stage controls behave as before.
 
+### US-008 admin portal
+
+- **US-008-TC01** — A brand and an activity each have their own page. Every section opens for reading, and is edited and saved on its own. One form is open at a time.
+- **US-008-TC02** — The portal asks before it discards unsaved text, whether the operator opens another form, cancels or leaves the page. Closing the tab gives the browser's own warning.
+- **US-008-TC03** — When someone else changed a brand first, the form keeps what was typed and shows the newer value beside it. A field that was not touched follows the newer value. Saving again uses the newer version.
+- **US-008-TC04** — A stage change is made for the whole activity, or for one brand chosen by name or ID. The form shows the status before and after the change by the rule in R1-FS03 §3: a pause of either one wins, and otherwise an approval of either one is enough. Links with `?activity=` still open the right page.
+- **US-008-TC05** — The portal side of US-062-AC01, AC04, AC06, AC07 and AC09 still holds on the new page.
+- **US-008-TC06** — Home lists paused activities, failed work, expired owner invitations and unread notices, each with a link. A count covers only what is loaded and says so. A list that cannot be read is shown as unknown, never as no work.
+- **US-008-TC07** — An operator reads their notices, unread first, and marks one as read. The menu shows a mark while a loaded notice is unread, and keeps it if saving fails.
+- **US-008-TC08** — An operator replays one failed item at a time with a reason. An item that can no longer be replayed is explained, and the list is read again.
+- **US-008-TC09** — An operator filters audit records by event, result, actor, target and whole days in Thailand. The filters are in the address. The page changes nothing and reads again only when the operator asks, because every read is audited.
+- **US-008-TC10** — Every page works by keyboard and at 390 px without scrolling sideways. Focus moves to what opened or to the result, and every status is a word.
+
 ## 5. Solution design
 
 Paths are new unless marked existing. TDD's `SellerId` is `BrandId` in code, as in the existing `IActivityGate`.
@@ -302,7 +329,8 @@ src/
   Frontend/
     packages/account/           # sign-in and setup screens shared by both portals
     apps/roaster-portal/src/features/{invitation,team}/
-    apps/system-admin/src/features/brands/
+    apps/system-admin/src/features/{brands,stage-controls,notices,failed-work,audit-records}/
+    packages/ui/                # existing; adds the back-office frame, tables and confirmation dialog
 tests/WebApi.IntegrationTests/Seller/
 ```
 
@@ -435,18 +463,16 @@ Brand endpoints start with `/api/v1/brand`:
 
 ### 5.7 Portals
 
-`@origin/account` takes the existing sign-in, code, recovery, setup and enrollment screens, the session query and their shared parts from system-admin. Each portal passes in its own API calls and texts. The admin portal must look and behave as before.
+`@origin/account` takes the existing sign-in, code, recovery, setup and enrollment screens, the session query and their shared parts from system-admin. Each portal passes in its own API calls and texts. Admin sign-in and setup must behave as before.
 
 ```text
 Brand portal
   Link -> brand, role and address -> set up or sign in -> recovery codes -> accept -> home
   Home: brand name, role, rights                     Owner only: link to team
   Team: members [rights] [remove] | invitations, status [resend] [withdraw] | [invite]
-
-Admin portal
-  Home -> Brands: totals per category | brand, categories, owner state | [register]
-          Brand: details [edit] | brand ID | owner | invitations, email status [resend] [withdraw] | [invite]
 ```
+
+Section 5.8 describes the admin portal.
 
 - All copy is Thai. The brand portal's name changes from พอร์ทัลโรงคั่ว to พอร์ทัลแบรนด์, because it serves four categories.
 - Status uses text as well as color. Private evidence is marked as sensitive where rights are chosen.
@@ -454,8 +480,49 @@ Admin portal
 - An invited person who is signed in with another address sees both addresses and can sign out.
 - A signed-in person without a brand sees that they have no brand and whom to contact.
 - Loading, empty, error, expired session, stale version and keyboard use are covered. The portals show what the server reports and make no access decisions.
+- Both portals use the back-office look in `DESIGN.md`. The brand portal's functions do not change.
 
-### 5.8 Settings, migration and rollback
+### 5.8 Admin portal
+
+```text
+Menu
+  Home
+  Manage:  Brands | Stage controls
+  System:  Notices (mark while unread) | Failed work | Audit records
+
+Record page (brand, activity)
+  < All records
+  Name                                        [link or action]
+  Result of the last change
+  Sections     | Section          status or [edit]
+   - A         |   values, or the open form with [cancel] [save]
+   - B unsaved | Section ...
+```
+
+| Page | Path | Content |
+| --- | --- | --- |
+| Home | `/` | Work that waits, recovery hold, system status |
+| Brands | `/brands` | Totals per category, search and owner filter over loaded brands, table, [register] |
+| Brand | `/brands/{id}` | General information; owner and invitations; what the brand may do now, read-only. Links to its audit records. |
+| Stage controls | `/stage-controls` | Table of activities with status, last day and brands with their own record |
+| Activity | `/stage-controls/{activity}?brand={id}` | Status and approval; brands; history. `?brand=` opens one brand. |
+| Notices | `/notices?notice={id}` | List beside the chosen notice, [mark as read] |
+| Failed work | `/failed-work` | Table, and one replay form with a reason |
+| Audit records | `/audit-records?{filters}` | Filters, table and details of a record. Links to everything by that actor or on that target. |
+
+Endpoints used, all existing: `GET /notices`, `POST /notices/{id}/read`, `GET /failed-work`, `POST /failed-work/{module}/{id}/replay` and `GET /audit-records`, with the stage control and brand endpoints.
+
+- A feature does not import another feature. `app` joins them on the home page and the brand page, and shared parts are in `shared`.
+- The router becomes a data router, because only that kind can stop a navigation that would lose text.
+- `@origin/ui` gains `radix-ui` 1.10.1 for the confirmation dialog. It is used only before something that cannot be undone or that discards text.
+- Stage forms send the version that the operator saw when opening them, even if the page refreshed since.
+- When only a brand's own approval is revoked while the whole activity is approved, the form says that the brand keeps working and that a pause stops it.
+- `decision.ts` repeats the order of `StageDecision.cs` for the preview. The status shown after saving comes from the server.
+- Home, notices, failed work and stage controls refresh every 60 seconds. Brand lists do not. Audit records never refresh on their own.
+- The API cannot search brands by name and gives no totals of work. The pages say when more items are not loaded.
+- To roll back, deploy the earlier portal. No data or API changes with it.
+
+### 5.9 Settings, migration and rollback
 
 - `Brand:Origin` is new for the API and the worker. Without it, the API refuses unsafe brand requests and invitation emails fail with `brand_origin_missing`. Outside Development it must use HTTPS. AppHost sets `http://localhost:3001`.
 - Migrations add one schema, one column with a default, and optional columns. Existing local databases can be migrated in place.
@@ -476,9 +543,11 @@ One chunk per `cp-implement-spec` run. If the work shows that a criterion, contr
 | C07 | `packages/account`, moved from system-admin | §5.7; `SessionGate.tsx`, `shared/session.ts`, `features/{session,setup}`, `import-boundaries.mjs` | C02 | TF-07-TC10 for the admin portal | Existing `SignIn.test.tsx`, lint, types, Vitest and build | The admin portal uses the package with no change in behavior |
 | C08 | Brand portal: sign-in, invitation, home and team; adapted browser tests | §§3, 5.7; `packages/account`, `StageControls.tsx`, `fake-api.ts`, `e2e/apps.spec.ts` | C06, C07 | Portal side of US-005, US-006 and US-007 | Lint, types, Vitest and build; existing browser tests | Each flow and error state works |
 | C09 | Admin portal: brands and owner invitations, brand names in stage controls | §5.7; `StageControls.tsx`, `ChangeForm.tsx`, `queries.ts` | C05, C07 | Portal side of US-008 | Lint, types, Vitest and build | Each action, status and error state works |
-| C10 | README, `docs/core-rules.md`, `docs/ARCHITECTURE.md` where affected | §§5, 7 | C08, C09 | Recheck all | Full section 7 run from a clean checkout | Every criterion passes together |
+| C11 | Back-office parts in `@origin/ui`, data router, `shared/` form and section parts, brand page, stage control list and activity page | §§4 US-008 admin portal, 5.8; `DESIGN.md`; `StageDecision.cs`; R1-FS03 §§3, 5.4 | C09 | US-008-TC01 to TC05; TC10 for these pages | `Brands.test.tsx`, `StageControls.test.tsx`; lint, types and build | A brand and an activity can be edited section by section without losing text |
+| C12 | Grouped menu, home, notices, failed work, audit records | §§4 US-008 admin portal, 5.8; `NoticeResponse`, `FailedWorkResponse` and `AuditRecordResponse` in the API client | C11 | US-008-TC06 to TC09; TC10 for these pages | `App.test.tsx`, `Notices.test.tsx`, `FailedWork.test.tsx`, `AuditRecords.test.tsx`; lint, types and build | Each page works, including its error states |
+| C10 | README (stage controls, failed work and notices now have screens), `docs/core-rules.md`, `docs/ARCHITECTURE.md` where affected | §§5, 7 | C08, C11, C12 | Recheck all | Full section 7 run from a clean checkout | Every criterion passes together |
 
-C01 and C02 can run in either order, and so can C08 and C09. Integration checkpoints follow C05 (invite to active owner through the API), C06 (full API) and C10 (everything).
+C10 keeps its ID and stays last. C01 and C02 can run in either order, and so can C08 and C09. Integration checkpoints follow C05 (invite to active owner through the API), C06 (full API) and C10 (everything).
 
 ## 7. Verification
 
@@ -489,8 +558,11 @@ C01 and C02 can run in either order, and so can C08 and C09. Integration checkpo
 | Frontend | `npm run lint`, `format:check`, `typecheck`, `test` and `build` in `src/Frontend` | Both portals and the shared package |
 | Existing browser tests | `npm run test:e2e` in `src/Frontend` with AppHost running | Portals still load, are accessible and recover |
 | Manual check | With AppHost running, by mouse and by keyboard: register a brand, approve onboarding, invite an owner, open the link from Mailpit, activate, invite staff, change rights, remove them, change the owner | US-008-AC01, AC07; US-005-AC01; US-006-AC01, AC02; US-007-AC01 |
+| Manual admin check | With AppHost running, by mouse and by keyboard, at desktop width and 390 px: approve one brand while its activity is not approved and confirm that its invitation is sent; pause and reopen; revoke; mark a notice as read; make an email fail and replay it; filter audit records and go back | US-008-TC01, TC02, TC04 to TC10 |
 | Registry | `python docs/scripts/spec_index.py validate --all` | Spec metadata |
 | Everything | `node tools/verify.mjs` | Final check for every item |
+
+Admin portal tests render the whole `<App />` and replace only the API (`fake-api.ts`). Internal parts such as `decision.ts` have no tests of their own. These tests cannot show that the API really answers as the fake one does, or how a page looks.
 
 This slice adds no new Playwright flows, as in R1-FS03. The existing browser tests change only because the brand portal now opens on its sign-in form. The manual check result is reported in the C10 handoff.
 
@@ -503,11 +575,18 @@ This slice adds no new Playwright flows, as in R1-FS03. The existing browser tes
 3. Each brand has one owner. An operator changes the owner by inviting a new one with a reason.
 4. Lost access is restored by the audited server command after an identity check outside the system.
 
+5. The admin portal shows one record per page, with sections that are read first and edited in place. It keeps the current colors and may use shadcn/Radix for complex parts.
+6. The redesign covers only functions whose API exists: home, brands, stage controls, notices, failed work and audit records.
+7. The change stays in this slice and branch, under US-008 (#8), instead of a new slice.
+8. Admin portal tests use one seam: the whole app with a fake API.
+
 Decisions 1 to 4 settle BRD-VAL-01 and TVAL-04 for this slice only.
 
 ### Approval
 
 The technical owner approved revision 1 on 2026-12-28, including its criteria, design and chunk plan, and confirmed that the founder agrees to the business rules in section 3.
+
+The technical owner approved revision 2 on 2026-12-28. It adds the admin portal criteria, section 5.8 and chunks C11 and C12.
 
 ### Risks
 
@@ -518,5 +597,8 @@ The technical owner approved revision 1 on 2026-12-28, including its criteria, d
 - Attempts to use another brand's ID look like unknown IDs and are not audited one by one.
 - Locally, all portals share cookies because they run on `localhost`. Separate hosts are proven later in TF-18.
 - An email can arrive twice, and acceptance by the mail server does not prove that it was read.
+- The status preview in the stage form repeats a server rule in the browser. If the two drift apart, an operator could be told the wrong effect before confirming. The manual check covers the brand case.
+- Opening or filtering audit records adds an audit record each time.
+- Home can miss older work, because it counts only loaded items.
 - BRD-VAL-01 (for later slices), 02, 05, 06 and 07, VAL-27 to 29 and TVAL-03, 04, 11 and 19 stay open. This slice authorizes no real invitation, activity or data.
 - BRD 1.3 and TDD 1.3 are not formally signed off, and Architecture 0.6 cites older versions of them. Approval here accepts them as the baseline for this slice only.
