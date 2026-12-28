@@ -35,3 +35,16 @@ The project developer approved these changes. They replace the matching TSP-03, 
 - The registry now has 92 slice members and 15 standalone evidence items.
 
 Next: `cp-implement-spec R1-FS02`, starting with chunk E01 or E03.
+
+## R1-FS03 replan, 2026-12-28
+
+The project developer approved these changes and confirmed the founder's agreement. They replace the matching TF-09, TF-13, TSP-07, TSP-08 and TSP-10 grouping, scope and prerequisites in slice plan 2.1.
+
+- TSP-07 (#95), TSP-08 (#96) and TSP-10 (#98) join R1-FS03 as nonblocking evidence items, limited to local proof with synthetic data. Their source revision is now 2. A result that changes the design sends the spec back for revision.
+- Our own PostgreSQL dispatcher replaces Hangfire, which changes TDD-D12. TF-09 (#72) is now at source revision 2. Hangfire remains the fallback if TSP-07 fails.
+- TF-13 (#76) now also depends on TF-22 (#85), because pausing an activity triggers the first notices.
+- Real email providers, domains and bounces stay open under TVAL-11 and BRD-VAL-06. The full restore drill stays with TF-19 (#82) and TSP-17 (#105).
+- TSP-04 (#92), TSP-09 (#97) and TSP-11 (#99) still depend on TSP-07 or TSP-08. Their specs must check that the local proof is enough, and TSP-11 must measure our dispatcher instead of Hangfire.
+- The registry now has 95 slice members and 12 standalone evidence items.
+
+Next: `cp-implement-spec R1-FS03`, starting with chunk E01 or C01.

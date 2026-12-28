@@ -737,13 +737,16 @@ issues:
     kind: story
     story_ref: github:#62
     story_revision: 1
-    status: unrefined
-    spec: null
-    revision: null
+    status: ready
+    spec: slice-r1-fs03.md
+    revision: 4
     depends_on:
     - '85'
     - '4'
     planned_slice: R1-FS03
+    dependency_revisions:
+      '85': 4
+      '4': 4
   "63":
     title: US-063 — Brand Updates Approved Listing Price & Availability
     kind: story
@@ -863,29 +866,35 @@ issues:
     - '103'
     planned_slice: R1-FS05
   "72":
-    title: TF-09 — Hangfire Worker & Background Processing
+    title: TF-09 — Background Worker & Processing
     kind: technical
     story_ref: github:#72
-    story_revision: 1
-    status: unrefined
-    spec: null
-    revision: null
+    story_revision: 2
+    status: ready
+    spec: slice-r1-fs03.md
+    revision: 4
     depends_on:
     - '69'
     - '95'
     planned_slice: R1-FS03
+    dependency_revisions:
+      '69': 4
+      '95': 4
   "73":
     title: TF-10 — Transactional Outbox & Durable Integration
     kind: technical
     story_ref: github:#73
     story_revision: 1
-    status: unrefined
-    spec: null
-    revision: null
+    status: ready
+    spec: slice-r1-fs03.md
+    revision: 4
     depends_on:
     - '72'
     - '96'
     planned_slice: R1-FS03
+    dependency_revisions:
+      '72': 4
+      '96': 4
   "74":
     title: TF-11 — Payload CMS Integration & Version Contract
     kind: technical
@@ -917,13 +926,18 @@ issues:
     kind: technical
     story_ref: github:#76
     story_revision: 1
-    status: unrefined
-    spec: null
-    revision: null
+    status: ready
+    spec: slice-r1-fs03.md
+    revision: 4
     depends_on:
     - '73'
+    - '85'
     - '98'
     planned_slice: R1-FS03
+    dependency_revisions:
+      '73': 4
+      '85': 4
+      '98': 4
   "77":
     title: TF-14 — Audit Trail & Operational Telemetry
     kind: technical
@@ -1028,13 +1042,16 @@ issues:
     kind: technical
     story_ref: github:#85
     story_revision: 1
-    status: unrefined
-    spec: null
-    revision: null
+    status: ready
+    spec: slice-r1-fs03.md
+    revision: 4
     depends_on:
     - '69'
     - '77'
     planned_slice: R1-FS03
+    dependency_revisions:
+      '69': 4
+      '77': 4
   "86":
     title: TF-23 — Qualified Pair & Reporting Aggregation
     kind: technical
@@ -1141,25 +1158,31 @@ issues:
     depends_on:
     - '89'
   "95":
-    title: TSP-07 — Hangfire + PG storage and worker; 1–2 pd
+    title: TSP-07 — PostgreSQL dispatcher and worker; 1 pd
     kind: spike
     story_ref: github:#95
-    story_revision: 1
-    status: unrefined
-    spec: null
-    revision: null
+    story_revision: 2
+    status: ready
+    spec: slice-r1-fs03.md
+    revision: 4
     depends_on:
     - '89'
+    planned_slice: R1-FS03
+    dependency_revisions:
+      '89': 4
   "96":
     title: TSP-08 — Outbox crash/replay/duplicate ordering; 2 pd
     kind: spike
     story_ref: github:#96
-    story_revision: 1
-    status: unrefined
-    spec: null
-    revision: null
+    story_revision: 2
+    status: ready
+    spec: slice-r1-fs03.md
+    revision: 4
     depends_on:
     - '95'
+    planned_slice: R1-FS03
+    dependency_revisions:
+      '95': 4
   "97":
     title: TSP-09 — Analytics privacy and aggregate accuracy; 1–2 pd
     kind: spike
@@ -1174,12 +1197,15 @@ issues:
     title: TSP-10 — Email adapter, delivery, bounce/retry, notice privacy; 1 pd
     kind: spike
     story_ref: github:#98
-    story_revision: 1
-    status: unrefined
-    spec: null
-    revision: null
+    story_revision: 2
+    status: ready
+    spec: slice-r1-fs03.md
+    revision: 4
     depends_on:
     - '96'
+    planned_slice: R1-FS03
+    dependency_revisions:
+      '96': 4
   "99":
     title: TSP-11 — PostgreSQL shared-instance resource/isolation; 1–2 pd
     kind: spike
