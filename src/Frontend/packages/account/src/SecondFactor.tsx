@@ -4,15 +4,15 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
-import { api } from '../../shared/api'
-import { EndSessionButton } from '../../shared/EndSessionButton'
-import { ErrorAlert } from '../../shared/ErrorAlert'
-import { Page } from '../../shared/Page'
-import { refreshSession } from '../../shared/session'
+import { useAccount } from './account'
+import { EndSessionButton } from './EndSessionButton'
+import { ErrorAlert } from './ErrorAlert'
+import { Page } from './Page'
+import { refreshSession } from './session'
 
 const methods = {
   authenticator: {
-    path: '/api/v1/admin/auth/verify-code',
+    call: 'verifyCode',
     title: 'ยืนยันตัวตน',
     label: 'รหัส 6 หลักจากแอปยืนยันตัวตน',
     other: 'ใช้รหัสกู้คืน',
@@ -25,7 +25,7 @@ const methods = {
     }),
   },
   recovery: {
-    path: '/api/v1/admin/auth/recovery-code',
+    call: 'signInWithRecoveryCode',
     title: 'ใช้รหัสกู้คืน',
     label: 'รหัสกู้คืน',
     other: 'ใช้แอปยืนยันตัวตน',
@@ -47,14 +47,15 @@ export function SecondFactor() {
 }
 
 function CodeForm({ method, onSwitch }: { method: Method; onSwitch: () => void }) {
-  const { path, title, label, other, schema } = methods[method]
+  const { call, title, label, other, schema } = methods[method]
+  const { api } = useAccount()
   const client = useQueryClient()
   const { register, handleSubmit, formState } = useForm({
     resolver: zodResolver(schema),
     defaultValues: { code: '' },
   })
   const verify = useMutation({
-    mutationFn: (body: { code: string }) => api.post(path, { body }),
+    mutationFn: (body: { code: string }) => api[call](body),
     onSuccess: () => refreshSession(client),
   })
 

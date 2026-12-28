@@ -1,6 +1,6 @@
 import { isTransientError } from '@origin/api-client'
 import { MutationCache, QueryCache, QueryClient } from '@tanstack/react-query'
-import { endSession, isAuthenticationRequired } from '../shared/session'
+import { endSession, isAuthenticationRequired } from './session'
 
 /** Reads retry twice after a transient failure. Mutations never retry, because they could be applied twice. */
 export const createQueryClient = () => {

@@ -1,9 +1,10 @@
+import { AccountProvider, createQueryClient } from '@origin/account'
 import { ErrorBoundary } from '@origin/ui'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { useState } from 'react'
 import { BrowserRouter } from 'react-router'
+import { accountApi, accountTexts } from '../shared/account'
 import { CrashPage } from './CrashPage'
-import { createQueryClient } from './query-client'
 import { SessionGate } from './SessionGate'
 
 export function App() {
@@ -11,9 +12,11 @@ export function App() {
   return (
     <ErrorBoundary fallback={<CrashPage />}>
       <QueryClientProvider client={queryClient}>
-        <BrowserRouter>
-          <SessionGate />
-        </BrowserRouter>
+        <AccountProvider api={accountApi} texts={accountTexts}>
+          <BrowserRouter>
+            <SessionGate />
+          </BrowserRouter>
+        </AccountProvider>
       </QueryClientProvider>
     </ErrorBoundary>
   )

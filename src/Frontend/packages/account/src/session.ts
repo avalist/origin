@@ -1,6 +1,6 @@
 import { ProblemDetailsError, type components } from '@origin/api-client'
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
-import { api } from './api'
+import { useAccount } from './account'
 
 export type Session =
   | { signedOut: true; expired: boolean }
@@ -40,12 +40,13 @@ export const refreshSession = (client: QueryClient) =>
 
 /** The server decides what the session may do. Asking does not keep the session alive. */
 export function useSession() {
+  const { api } = useAccount()
   const client = useQueryClient()
   return useQuery({
     queryKey: sessionKey,
     queryFn: async ({ signal }): Promise<Session> => {
       try {
-        const session = await api.get('/api/v1/admin/auth/session', { signal })
+        const session = await api.session(signal)
         return { signedOut: false, ...session }
       } catch (error) {
         if (!isAuthenticationRequired(error)) throw error

@@ -4,10 +4,10 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useForm } from 'react-hook-form'
 import { Link } from 'react-router'
 import { z } from 'zod'
-import { api } from '../../shared/api'
-import { ErrorAlert } from '../../shared/ErrorAlert'
-import { Page } from '../../shared/Page'
-import { refreshSession } from '../../shared/session'
+import { useAccount } from './account'
+import { ErrorAlert } from './ErrorAlert'
+import { Page } from './Page'
+import { refreshSession } from './session'
 
 const schema = z.object({
   email: z.string().trim().min(1, 'กรุณากรอกอีเมล').max(254, 'อีเมลยาวเกินไป'),
@@ -15,13 +15,14 @@ const schema = z.object({
 })
 
 export function SignInForm({ expired }: { expired: boolean }) {
+  const { api } = useAccount()
   const client = useQueryClient()
   const { register, handleSubmit, formState } = useForm({
     resolver: zodResolver(schema),
     defaultValues: { email: '', password: '' },
   })
   const signIn = useMutation({
-    mutationFn: (body: z.infer<typeof schema>) => api.post('/api/v1/admin/auth/sign-in', { body }),
+    mutationFn: (body: z.infer<typeof schema>) => api.signIn(body),
     onSuccess: () => refreshSession(client),
   })
   const { errors } = formState

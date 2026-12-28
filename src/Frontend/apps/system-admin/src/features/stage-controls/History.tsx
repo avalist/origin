@@ -1,6 +1,6 @@
+import { ErrorAlert } from '@origin/account'
 import { Button, Card, Spinner } from '@origin/ui'
 import { useEffect, useRef } from 'react'
-import { ErrorAlert } from '../../shared/ErrorAlert'
 import { Details } from './Details'
 import { activityName, changeName, formatDate, formatTime } from './labels'
 import { useHistory, type Change } from './queries'

@@ -1,6 +1,6 @@
 import { ApiConnectionError } from '@origin/api-client'
 import { expect, test, vi } from 'vitest'
-import { createQueryClient } from './query-client'
+import { createQueryClient } from '../src/query-client'
 
 test('a mutation is sent once, even after a transient failure', async () => {
   const send = vi.fn().mockRejectedValue(new ApiConnectionError('network'))

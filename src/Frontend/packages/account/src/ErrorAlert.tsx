@@ -1,5 +1,6 @@
 import { ApiConnectionError, ProblemDetailsError } from '@origin/api-client'
 import { Alert } from '@origin/ui'
+import { useAccount } from './account'
 
 // The server gives the same answer for an unknown account, a wrong secret and a locked account.
 const messages: Record<string, string> = {
@@ -8,24 +9,25 @@ const messages: Record<string, string> = {
   rate_limited: 'มีการลองหลายครั้งเกินไป รอ 1 นาทีแล้วลองอีกครั้ง',
   csrf_invalid: 'โหลดหน้านี้ใหม่แล้วลองอีกครั้ง',
   validation_failed: 'ตรวจสอบข้อมูลที่กรอกแล้วลองอีกครั้ง',
-  stage_changed: 'สถานะของกิจกรรมเปลี่ยนไปแล้ว ตรวจสอบสถานะล่าสุดด้านบน แล้วยืนยันอีกครั้งหากยังต้องการ',
-  activity_unavailable: 'ยังบันทึกการอนุมัติไม่ได้ เพราะการตั้งค่าสภาพแวดล้อมหรือช่วงการกู้คืนไม่ถูกต้อง',
   permission_denied: 'บัญชีนี้ไม่มีสิทธิ์ทำรายการนี้',
   password_invalid: 'รหัสผ่านต้องมี 12 ถึง 128 ตัวอักษร',
 }
 
-function messageFor(error: Error) {
-  if (error instanceof ApiConnectionError) return 'ติดต่อระบบไม่ได้ รอสักครู่แล้วลองอีกครั้ง'
-  const known = error instanceof ProblemDetailsError ? messages[error.code] : undefined
-  return known ?? 'ทำรายการไม่สำเร็จ ลองอีกครั้ง'
-}
-
 export function ErrorAlert({ error, hint }: { error: Error | null; hint?: string }) {
+  const { texts } = useAccount()
   if (!error) return null
-  const unexplained = error instanceof ProblemDetailsError && !(error.code in messages)
+  const known =
+    error instanceof ProblemDetailsError
+      ? (texts.errors?.[error.code] ?? messages[error.code])
+      : undefined
+  const message =
+    error instanceof ApiConnectionError
+      ? 'ติดต่อระบบไม่ได้ รอสักครู่แล้วลองอีกครั้ง'
+      : (known ?? 'ทำรายการไม่สำเร็จ ลองอีกครั้ง')
+  const unexplained = error instanceof ProblemDetailsError && !known
   return (
     <Alert>
-      <p className="font-semibold">{messageFor(error)}</p>
+      <p className="font-semibold">{message}</p>
       {hint && <p>{hint}</p>}
       {unexplained && <p className="text-sm text-muted-foreground">รหัสอ้างอิง {error.traceId}</p>}
     </Alert>

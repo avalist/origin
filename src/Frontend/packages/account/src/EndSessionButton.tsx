@@ -1,14 +1,15 @@
 import { Button } from '@origin/ui'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { api } from './api'
+import { useAccount } from './account'
 import { ErrorAlert } from './ErrorAlert'
 import { endSession } from './session'
 
 /** Ends the session at any step, and also serves as sign-out. */
 export function EndSessionButton({ children }: { children: string }) {
+  const { api } = useAccount()
   const client = useQueryClient()
   const signOut = useMutation({
-    mutationFn: () => api.post('/api/v1/admin/auth/sign-out'),
+    mutationFn: () => api.signOut(),
     onSuccess: () => endSession(client, { expired: false }),
   })
   return (

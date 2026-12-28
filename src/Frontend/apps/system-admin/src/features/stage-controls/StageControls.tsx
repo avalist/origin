@@ -1,7 +1,7 @@
+import { ErrorAlert } from '@origin/account'
 import { Alert, Button, Spinner } from '@origin/ui'
 import { useQuery } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
-import { ErrorAlert } from '../../shared/ErrorAlert'
 import { ActivityCard } from './ActivityCard'
 import { History } from './History'
 import { controlsQuery } from './queries'

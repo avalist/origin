@@ -1,9 +1,11 @@
 import { Button, buttonVariants } from '@origin/ui'
 import { useState } from 'react'
-import { Page } from '../../shared/Page'
+import { useAccount } from './account'
+import { Page } from './Page'
 
 /** Shows the codes the one time the server returns them. */
 export function RecoveryCodes({ codes, onSaved }: { codes: string[]; onSaved: () => void }) {
+  const { texts } = useAccount()
   const [copy, setCopy] = useState<'copied' | 'failed'>()
   const [saved, setSaved] = useState(false)
   const text = codes.join('\n')
@@ -50,7 +52,7 @@ export function RecoveryCodes({ codes, onSaved }: { codes: string[]; onSaved: ()
         ฉันบันทึกรหัสกู้คืนแล้ว
       </label>
       <Button disabled={!saved} onClick={onSaved}>
-        ไปหน้าผู้ดูแลระบบ
+        {texts.afterRecoveryCodes}
       </Button>
     </Page>
   )

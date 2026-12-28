@@ -5,10 +5,10 @@ import { useMutation, useQuery } from '@tanstack/react-query'
 import { QRCodeSVG } from 'qrcode.react'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
-import { api } from '../../shared/api'
-import { EndSessionButton } from '../../shared/EndSessionButton'
-import { ErrorAlert } from '../../shared/ErrorAlert'
-import { Page } from '../../shared/Page'
+import { useAccount } from './account'
+import { EndSessionButton } from './EndSessionButton'
+import { ErrorAlert } from './ErrorAlert'
+import { Page } from './Page'
 
 type Secret = components['schemas']['EnrollmentResponse']
 export type Completed = components['schemas']['EnrollmentCompletedResponse']
@@ -33,9 +33,10 @@ const withPassword = withoutPassword
 
 /** Adds an authenticator app, and during first setup the password as well. */
 export function Enrollment({ onEnrolled }: { onEnrolled: (completed: Completed) => void }) {
+  const { api } = useAccount()
   const enrollment = useQuery({
     queryKey: ['enrollment'],
-    queryFn: ({ signal }) => api.get('/api/v1/admin/auth/enrollment', { signal }),
+    queryFn: ({ signal }) => api.enrollment(signal),
     // The secret is not kept after the page is left.
     gcTime: 0,
     staleTime: Infinity,
@@ -67,6 +68,7 @@ function EnrollmentForm({
   enrollment: Secret
   onEnrolled: (completed: Completed) => void
 }) {
+  const { api } = useAccount()
   const { needsPassword, secret, uri } = enrollment
   const { register, handleSubmit, formState } = useForm({
     resolver: zodResolver(needsPassword ? withPassword : withoutPassword),
@@ -74,8 +76,9 @@ function EnrollmentForm({
   })
   const complete = useMutation({
     mutationFn: (values: { code: string; password: string }) =>
-      api.post('/api/v1/admin/auth/enrollment', {
-        body: { code: values.code, password: needsPassword ? values.password : null },
+      api.completeEnrollment({
+        code: values.code,
+        password: needsPassword ? values.password : null,
       }),
     onSuccess: onEnrolled,
   })
