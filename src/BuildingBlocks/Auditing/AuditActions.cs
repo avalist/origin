@@ -12,4 +12,8 @@ public static class AuditActions
     public const string OperatorSignedOut = "operator.signed_out";
     public const string AccessDenied = "access.denied";
     public const string AuditRead = "audit.read";
+    public const string StageApproved = "stage.approved";
+    public const string StagePaused = "stage.paused";
+    public const string StageReopened = "stage.reopened";
+    public const string StageRevoked = "stage.revoked";
 }

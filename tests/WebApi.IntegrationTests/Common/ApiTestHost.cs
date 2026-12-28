@@ -29,7 +29,11 @@ internal sealed class ApiTestHost : IAsyncDisposable
 
     public IReadOnlyCollection<(LogLevel Level, string Message, Exception? Exception)> Logs => _logs.Entries;
 
-    public static async Task<ApiTestHost> StartAsync(string connectionString, string environment, CancellationToken cancellationToken)
+    public IServiceProvider Services => _app.Services;
+
+    /// <summary><paramref name="configure"/> can add another module that the reference endpoints use.</summary>
+    public static async Task<ApiTestHost> StartAsync(
+        string connectionString, string environment, CancellationToken cancellationToken, Action<WebApplicationBuilder>? configure = null)
     {
         var logs = new LogCollector();
         var builder = WebApplication.CreateEmptyBuilder(new WebApplicationOptions { EnvironmentName = environment });
@@ -42,6 +46,7 @@ internal sealed class ApiTestHost : IAsyncDisposable
         builder.Services.AddRouting();
         builder.Services.AddMessaging(module.Assembly);
         builder.Services.AddApiConventions();
+        configure?.Invoke(builder);
 
         var app = builder.Build();
         app.UseApiProblems();

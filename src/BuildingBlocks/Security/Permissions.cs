@@ -4,8 +4,10 @@ namespace Origin.BuildingBlocks.Security;
 public static class Permissions
 {
     public const string AuditRead = "audit.read";
+    public const string StageRead = "stage.read";
+    public const string StageManage = "stage.manage";
 
-    public static IReadOnlyList<string> All { get; } = [AuditRead];
+    public static IReadOnlyList<string> All { get; } = [AuditRead, StageRead, StageManage];
 
     /// <summary>The claim type that carries a held permission.</summary>
     public const string ClaimType = "origin:permission";

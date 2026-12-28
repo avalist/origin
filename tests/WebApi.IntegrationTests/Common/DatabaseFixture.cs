@@ -5,6 +5,7 @@ using Npgsql;
 using Origin.BuildingBlocks.Modules;
 using Origin.Modules.Audit;
 using Origin.Modules.Identity;
+using Origin.Modules.Operations;
 using Origin.WebApi.IntegrationTests.ReferenceModule;
 
 [assembly: AssemblyFixture(typeof(Origin.WebApi.IntegrationTests.Common.DatabaseFixture))]
@@ -22,7 +23,7 @@ public sealed class DatabaseFixture : IAsyncLifetime
 
     public string Cms { get; private set; } = null!;
 
-    internal static IReadOnlyList<IModule> Modules { get; } = [new IdentityModule(), new AuditModule(), new ReferenceTestModule()];
+    internal static IReadOnlyList<IModule> Modules { get; } = [new IdentityModule(), new AuditModule(), new OperationsModule(), new ReferenceTestModule()];
 
     public async ValueTask InitializeAsync()
     {
@@ -47,7 +48,7 @@ public sealed class DatabaseFixture : IAsyncLifetime
 
     /// <summary>Removes every module schema. The migration role can do this because it owns them.</summary>
     public Task DropSchemasAsync() =>
-        ExecuteAsync(Migrator, "DROP SCHEMA IF EXISTS identity, audit, reference CASCADE");
+        ExecuteAsync(Migrator, "DROP SCHEMA IF EXISTS identity, audit, operations, reference CASCADE");
 
     public async Task ResetAsync()
     {

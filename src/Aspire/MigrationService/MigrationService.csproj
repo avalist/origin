@@ -10,5 +10,6 @@
     <ProjectReference Include="../../BuildingBlocks/BuildingBlocks.csproj" />
     <ProjectReference Include="../../Modules/Identity/Identity.csproj" />
     <ProjectReference Include="../../Modules/Audit/Audit.csproj" />
+    <ProjectReference Include="../../Modules/Operations/Operations.csproj" />
   </ItemGroup>
 </Project>

@@ -27,6 +27,10 @@ var migrations = builder.AddDotnetProject("migrations", "../MigrationService/Mig
 
 var api = builder.AddDotnetProject("api", "../../Web/WebApi/WebApi.csproj", options => options.LaunchProfileName = "http")
     .WithReference(businessDatabase)
+    // Without these the API counts as being in a recovery hold. Change the period after restoring a database.
+    .WithEnvironment("Operations__Environment", "local")
+    .WithEnvironment("Operations__RecoveryHold", "off")
+    .WithEnvironment("Operations__RecoveryPeriod", "local-1")
     .WithHttpHealthCheck("/health")
     .WaitForCompletion(migrations);
 

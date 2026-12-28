@@ -1,6 +1,3 @@
-using System.Buffers.Text;
-using System.Globalization;
-using System.Text;
 using System.Text.Json;
 using FluentValidation;
 using Microsoft.AspNetCore.Builder;
@@ -43,30 +40,8 @@ internal sealed class SearchAuditRecordsValidator : AbstractValidator<SearchAudi
     public SearchAuditRecordsValidator()
     {
         RuleFor(query => query.Limit).InclusiveBetween(1, 100).WithMessage("Ask for 1 to 100 records.");
-        RuleFor(query => query.Cursor).Must(cursor => cursor is null || AuditCursor.TryRead(cursor, out _))
+        RuleFor(query => query.Cursor).Must(cursor => cursor is null || PageCursor.TryRead(cursor, out _))
             .WithErrorCode("cursor_invalid").WithMessage("The cursor is not valid.");
-    }
-}
-
-/// <summary>The position after the last record of a page. It holds nothing that the page did not show.</summary>
-internal readonly record struct AuditCursor(DateTimeOffset OccurredAt, Guid Id)
-{
-    public string Write() => Base64Url.EncodeToString(
-        Encoding.ASCII.GetBytes(string.Create(CultureInfo.InvariantCulture, $"{OccurredAt.UtcTicks}|{Id:N}")));
-
-    public static bool TryRead(string value, out AuditCursor cursor)
-    {
-        cursor = default;
-        if (value.Length > 128 || !Base64Url.IsValid(value))
-            return false;
-
-        var parts = Encoding.ASCII.GetString(Base64Url.DecodeFromChars(value)).Split('|');
-        if (parts.Length != 2 || !long.TryParse(parts[0], NumberStyles.None, CultureInfo.InvariantCulture, out var ticks)
-            || ticks > DateTime.MaxValue.Ticks || !Guid.TryParseExact(parts[1], "N", out var id))
-            return false;
-
-        cursor = new AuditCursor(new DateTimeOffset(ticks, TimeSpan.Zero), id);
-        return true;
     }
 }
 
@@ -92,7 +67,7 @@ internal sealed class SearchAuditRecordsQueryHandler(AuditDbContext context, IAc
             time);
         await context.SaveChangesAsync(cancellationToken);
 
-        var next = found.Count > limit ? new AuditCursor(page[^1].OccurredAt, page[^1].Id).Write() : null;
+        var next = found.Count > limit ? new PageCursor(page[^1].OccurredAt, page[^1].Id).Write() : null;
         return new AuditRecordPage([.. page.Select(ToResponse)], next);
     }
 
@@ -112,7 +87,7 @@ internal sealed class SearchAuditRecordsQueryHandler(AuditDbContext context, IAc
             records = records.Where(row => row.OccurredAt >= from);
         if (request.To?.ToUniversalTime() is { } to)
             records = records.Where(row => row.OccurredAt < to);
-        if (request.Cursor is { } value && AuditCursor.TryRead(value, out var cursor))
+        if (request.Cursor is { } value && PageCursor.TryRead(value, out var cursor))
         {
             records = records.Where(row => row.OccurredAt < cursor.OccurredAt
                 || (row.OccurredAt == cursor.OccurredAt && row.Id.CompareTo(cursor.Id) < 0));
