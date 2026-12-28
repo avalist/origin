@@ -147,7 +147,7 @@ function Parts({
                 <Button
                   variant="quiet"
                   size="small"
-                  aria-label="แก้ไขข้อมูลทั่วไป"
+                  aria-label="แก้ไข – ข้อมูลทั่วไป"
                   onClick={() => open('general')}
                 >
                   แก้ไข
