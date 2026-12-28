@@ -172,6 +172,26 @@ public sealed class OutboxTests(DatabaseFixture database) : OutboxTest(database)
         Assert.Equal("20 5 5", await ScalarAsync("SELECT count(*) || ' ' || min(version) || ' ' || max(version) FROM jobs.latest"));
     }
 
+    /// <summary>
+    /// With statistics from a nearly empty table, PostgreSQL can run the part that picks items once for each row.
+    /// </summary>
+    [Fact]
+    public async Task AClaimKeepsToItsLimitWhenTheTableWasNearlyEmpty()
+    {
+        await PublishAsync(JobKind.Normal);
+        await ExecuteAsync("UPDATE jobs.outbox_messages SET processed_at = now()");
+        await DatabaseFixture.ExecuteAsync(Database.Migrator, "VACUUM ANALYZE jobs.outbox_messages");
+        for (var i = 0; i < 20; i++)
+            await PublishAsync(JobKind.Wait);
+
+        await using (await HoldJobsAsync())
+        {
+            await using var worker = new Worker(Database.Worker);
+            await UntilAsync("SELECT 'claimed' FROM jobs.outbox_messages WHERE lease_until IS NOT NULL");
+            Assert.Equal("4", await ScalarAsync("SELECT count(*)::text FROM jobs.outbox_messages WHERE lease_until IS NOT NULL"));
+        }
+    }
+
     [Fact]
     public async Task OnlyOldProcessedItemsAreDeleted()
     {

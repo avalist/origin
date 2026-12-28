@@ -44,16 +44,18 @@ internal sealed class OutboxStore(IServiceScopeFactory scopes, OutboxSource sour
 
     /// <summary>
     /// Takes due items and counts an attempt for each, so that a crash counts too. Workers that ask at the same time
-    /// get different items.
+    /// get different items. MATERIALIZED makes PostgreSQL pick items only once. A plain subquery can run again for each
+    /// row, and then takes more than the limit.
     /// </summary>
     public Task<List<OutboxMessage>> ClaimAsync(bool interrupted, int count) => UseAsync((context, table) =>
         context.Set<OutboxMessage>().FromSqlRaw(
             $$"""
-            UPDATE {{table}} AS item SET lease_id = gen_random_uuid(), lease_until = clock_timestamp() + {2}, attempts = attempts + 1
-            FROM (
+            WITH due AS MATERIALIZED (
                 SELECT id FROM {{table}} WHERE {{Due}} AND {{(interrupted ? Interrupted : "lease_until IS NULL")}} AND attempts < {3}
                 ORDER BY next_attempt_at, id LIMIT {1} FOR UPDATE SKIP LOCKED
-            ) AS due
+            )
+            UPDATE {{table}} AS item SET lease_id = gen_random_uuid(), lease_until = clock_timestamp() + {2}, attempts = attempts + 1
+            FROM due
             WHERE item.id = due.id RETURNING item.*
             """, recoveryPeriod!, count, options.Lease, options.MaxAttempts).AsNoTracking().ToListAsync());
 
