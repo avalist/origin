@@ -68,6 +68,19 @@
     color-scheme: light;
     /* The focus outline must contrast with the surface behind a control. Dark panels override it. */
     --ring: var(--color-espresso-ink);
+    /* Sizes of controls and cards. console.css makes them denser for the portals. */
+    --control-height: 3rem;
+    --control-inset: 1.6rem;
+    --control-pad: 0.6rem;
+    --control-radius: var(--radius-pill);
+    --field-radius: var(--radius-pill);
+    --control-line: var(--color-espresso-ink);
+    --field-inset: 1.25rem;
+    --error: var(--color-espresso-ink);
+    --card-inset: 1.5rem;
+    @variant sm {
+      --card-inset: 2rem;
+    }
   }
   * {
     @apply border-border;

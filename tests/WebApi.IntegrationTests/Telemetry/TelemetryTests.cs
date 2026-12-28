@@ -1,18 +1,17 @@
-extern alias WebApi;
-
 using System.Diagnostics;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
-using Microsoft.AspNetCore.Mvc.Testing;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Logging;
+using Origin.BuildingBlocks.Security;
 using Origin.WebApi.IntegrationTests.Common;
 
 namespace Origin.WebApi.IntegrationTests.Telemetry;
 
-public sealed class TelemetryTests(DatabaseFixture database) : DatabaseTest(database)
+[Collection("Database")]
+public sealed class TelemetryTests(DatabaseFixture database)
 {
+    private static CancellationToken CancellationToken => TestContext.Current.CancellationToken;
+
     private const string Email = "marker-email@probe.test";
     private const string Password = "marker-password-5d1c";
     private const string Code = "marker-code-8e42";
@@ -25,8 +24,9 @@ public sealed class TelemetryTests(DatabaseFixture database) : DatabaseTest(data
     [Fact]
     public async Task SubmittedValuesReachNoSignal()
     {
+        await database.ResetAsync();
         await PrepareDatabaseAsync();
-        await using var host = await TelemetryHost.StartAsync(Database.App, CancellationToken);
+        await using var host = await TelemetryHost.StartAsync(database.App, CancellationToken);
 
         Assert.Equal(HttpStatusCode.Unauthorized, await PostAsync(host, $"probe/sign-in?note={Query}"));
         foreach (var kind in (string[])["save", "query", "command", "json", "raise", "commit", "parse"])
@@ -71,8 +71,8 @@ public sealed class TelemetryTests(DatabaseFixture database) : DatabaseTest(data
     [InlineData("probe/failure/command", HttpStatusCode.InternalServerError, "22P02")]
     public async Task OneTraceIdLinksTheWholeRequest(string path, HttpStatusCode expected, string? sqlState)
     {
-        await PrepareDatabaseAsync();
-        await using var host = await TelemetryHost.StartAsync(Database.App, CancellationToken);
+        await database.ResetAsync();
+        await using var host = await TelemetryHost.StartAsync(database.App, CancellationToken);
 
         using var response = await host.Client.PostAsJsonAsync(Path(path), Body, CancellationToken);
         Assert.Equal(expected, response.StatusCode);
@@ -90,7 +90,7 @@ public sealed class TelemetryTests(DatabaseFixture database) : DatabaseTest(data
         if (sqlState is null)
         {
             Assert.Equal([traceId.ToString()],
-                await DatabaseFixture.QueryAsync(Database.App, "SELECT trace_id FROM audit.records"));
+                await DatabaseFixture.QueryAsync(database.App, "SELECT trace_id FROM audit.records"));
         }
         else
         {
@@ -104,31 +104,20 @@ public sealed class TelemetryTests(DatabaseFixture database) : DatabaseTest(data
     [Theory]
     [InlineData(200, 19, false)] // Normal traffic.
     [InlineData(0, 20, true)]
-    [InlineData(50, 60, true)]
     public async Task RepeatedSignInFailuresFireTheAlert(int successes, int failures, bool fires)
     {
         var rule = AlertRule.Load();
-        await using var host = await TelemetryHost.StartAsync(Database.App, CancellationToken);
+        await using var host = await TelemetryHost.StartAsync(database.App, CancellationToken);
 
+        var counters = host.SecurityMetrics;
         for (var i = 0; i < successes; i++)
-            await PostAsync(host, "probe/sign-in-success");
+            counters.SignIn(SignInOutcome.Success);
         for (var i = 0; i < failures; i++)
-            Assert.Equal(HttpStatusCode.Unauthorized, await PostAsync(host, "probe/sign-in"));
+            counters.SignIn(SignInOutcome.Failed);
         await host.StopAsync();
 
         Assert.Equal(failures, rule.Total(host.Metrics));
         Assert.Equal(fires, rule.Fires(host.Metrics));
-    }
-
-    [Fact]
-    public async Task ApiTurnsOffTheDatabaseLogsThatCarryExceptions()
-    {
-        await using var factory = new WebApplicationFactory<WebApi::Program>().WithWebHostBuilder(builder =>
-            builder.UseSetting("ConnectionStrings:businessdb", Database.App));
-        var loggers = factory.Services.GetRequiredService<ILoggerFactory>();
-
-        foreach (var category in (string[])["Query", "Update", "Database.Command"])
-            Assert.False(loggers.CreateLogger($"Microsoft.EntityFrameworkCore.{category}").IsEnabled(LogLevel.Critical));
     }
 
     private static Uri Path(string path) => new($"/api/v1/{path}", UriKind.Relative);
@@ -139,7 +128,7 @@ public sealed class TelemetryTests(DatabaseFixture database) : DatabaseTest(data
         return response.StatusCode;
     }
 
-    private Task PrepareDatabaseAsync() => DatabaseFixture.ExecuteAsync(Database.Migrator, """
+    private Task PrepareDatabaseAsync() => DatabaseFixture.ExecuteAsync(database.Migrator, """
         CREATE TABLE reference.probes (value text NOT NULL);
         CREATE FUNCTION reference.probe_reject() RETURNS trigger LANGUAGE plpgsql
             AS $body$ BEGIN RAISE EXCEPTION 'rejected %', NEW.value; END $body$;

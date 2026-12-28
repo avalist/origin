@@ -17,9 +17,26 @@ public static class ApiSecurityExtensions
     /// <summary>The only origin whose unsafe requests are accepted. Without it, all of them are refused.</summary>
     public const string AdminOriginKey = "Admin:Origin";
 
+    /// <summary>The same for the brand area, whose requests come from the brand portal.</summary>
+    public const string BrandOriginKey = "Brand:Origin";
+
+    /// <summary>
+    /// The rate limit, per client address, of requests that check a secret. The Identity module defines it.
+    /// </summary>
+    public const string SecretCheckLimit = "auth";
+
     private const string KnownProxiesKey = "ForwardedHeaders:KnownProxies";
 
     private const string AdminPath = ApiExtensions.BasePath + "/admin";
+
+    private const string BrandPath = ApiExtensions.BasePath + "/brand";
+
+    /// <summary>Whether this request is in the brand area. Every other API request is in the admin area.</summary>
+    public static bool IsBrandRequest(HttpRequest request)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        return request.Path.StartsWithSegments(BrandPath, StringComparison.OrdinalIgnoreCase);
+    }
 
     /// <summary>
     /// Rate limits, sessions, permissions and cross-site request checks. Call this after
@@ -34,7 +51,8 @@ public static class ApiSecurityExtensions
         app.Use((context, next) =>
         {
             // Also covers failures, which the exception handler writes after clearing the headers.
-            if (context.Request.Path.StartsWithSegments(AdminPath, StringComparison.OrdinalIgnoreCase))
+            if (context.Request.Path.StartsWithSegments(AdminPath, StringComparison.OrdinalIgnoreCase)
+                || IsBrandRequest(context.Request))
             {
                 context.Response.OnStarting(() =>
                 {
@@ -50,10 +68,12 @@ public static class ApiSecurityExtensions
         app.UseAuthentication();
         app.UseAuthorization();
 
-        var allowedOrigin = configuration[AdminOriginKey];
+        var adminOrigin = configuration[AdminOriginKey];
+        var brandOrigin = configuration[BrandOriginKey];
         return app.Use(async (context, next) =>
         {
-            if (IsUnsafeApiRequest(context.Request) && !await IsFromAdminPortalAsync(context, allowedOrigin))
+            if (IsUnsafeApiRequest(context.Request)
+                && !await IsFromPortalAsync(context, IsBrandRequest(context.Request) ? brandOrigin : adminOrigin))
             {
                 context.RequestServices.GetRequiredService<SecurityMetrics>().CsrfRejected();
                 await Result.Failure(Error.Forbidden("csrf_invalid", "Reload the page and try again"))
@@ -87,7 +107,7 @@ public static class ApiSecurityExtensions
         && !HttpMethods.IsGet(request.Method) && !HttpMethods.IsHead(request.Method)
         && !HttpMethods.IsOptions(request.Method) && !HttpMethods.IsTrace(request.Method);
 
-    private static async Task<bool> IsFromAdminPortalAsync(HttpContext context, string? allowedOrigin) =>
+    private static async Task<bool> IsFromPortalAsync(HttpContext context, string? allowedOrigin) =>
         !string.IsNullOrEmpty(allowedOrigin)
         && string.Equals(context.Request.Headers.Origin, allowedOrigin, StringComparison.OrdinalIgnoreCase)
         && await context.RequestServices.GetRequiredService<IAntiforgery>().IsRequestValidAsync(context);

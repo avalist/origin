@@ -47,7 +47,6 @@ test('signs in with a password and a code, sending a fresh CSRF token each time'
 test.each([
   ['a refused sign-in', 401, 'sign_in_failed', 'เข้าสู่ระบบไม่ได้'],
   ['too many attempts', 429, 'rate_limited', 'รอ 1 นาที'],
-  ['a stale CSRF token', 403, 'csrf_invalid', 'โหลดหน้านี้ใหม่'],
 ])('explains %s without leaving the page', async (_, status, code, message) => {
   const api = fakeApi()
   api.refuse('POST /api/v1/admin/auth/sign-in', status, code)

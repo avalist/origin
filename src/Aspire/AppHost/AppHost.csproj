@@ -4,6 +4,8 @@
     <IsAspireHost>true</IsAspireHost>
     <RootNamespace>Origin.AppHost</RootNamespace>
     <AssemblyName>Origin.AppHost</AssemblyName>
+    <!-- Where the generated database passwords are kept, outside the repository. A kept database cannot be opened without them. -->
+    <UserSecretsId>origin-apphost</UserSecretsId>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Aspire.Hosting.AppHost" />

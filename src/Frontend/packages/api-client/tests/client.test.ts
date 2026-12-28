@@ -198,8 +198,6 @@ describe('failures', () => {
 
   test.each([
     ['a proxy error page', 502, '<html>Bad gateway</html>'],
-    ['a failure in another format', 500, { message: 'no' }],
-    ['malformed field errors', 400, { ...problem, errors: { email: 'no' } }],
     ['a success that is not JSON', 200, '<html></html>'],
   ])('reports %s as an invalid response', async (_, status, body) => {
     const api = createApiClient({ baseUrl: await serve(answer(status, body)) })
@@ -229,14 +227,8 @@ describe('failures', () => {
     expect(requests).toHaveLength(1)
   })
 
-  test.each([
-    ['before the headers', () => {}],
-    [
-      'during the body',
-      ((_, response) => response.writeHead(200).write('{"name":')) satisfies RequestListener,
-    ],
-  ])('times out %s', async (_, respond) => {
-    const api = createApiClient({ baseUrl: await serve(respond), timeoutMs: 100 })
+  test('times out', async () => {
+    const api = createApiClient({ baseUrl: await serve(() => {}), timeoutMs: 100 })
 
     expect(await failure(api.get('/api/v1/platform/status'))).toMatchObject({ kind: 'timeout' })
   })

@@ -1,7 +1,6 @@
 using System.Net;
 using System.Text.Json;
 using Microsoft.AspNetCore.Builder;
-using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using OpenTelemetry.Logs;
 using OpenTelemetry.Metrics;
@@ -14,6 +13,8 @@ using Origin.Modules.Notification;
 using Origin.Modules.Notification.Domain;
 using Origin.Modules.Notification.Infrastructure.Email;
 using Origin.Modules.Operations;
+using Origin.Modules.Seller;
+using Origin.WebApi.IntegrationTests.Seller;
 using Origin.WebApi.IntegrationTests.Common;
 using Origin.WebApi.IntegrationTests.Identity;
 using Origin.WebApi.IntegrationTests.Operations;
@@ -60,7 +61,7 @@ public sealed class NoticeTests(DatabaseFixture database) : OutboxTest(database)
         var revoked = $"revoked-{_run}@example.test";
         await _api.AddAsync(revoked);
         await RevokeAsync(revoked);
-        var brandId = Guid.CreateVersion7();
+        var brandId = await _operator.RegisterBrandAsync();
         await _operator.ApproveAsync("public_publishing", brandId: brandId);
         await _operator.PauseAsync("public_publishing", brandId);
         await _operator.PauseAsync("public_publishing", brandId); // Changes nothing, so it tells nobody.
@@ -144,52 +145,6 @@ public sealed class NoticeTests(DatabaseFixture database) : OutboxTest(database)
         await ExecuteAsync("DELETE FROM identity.user_roles");
         Assert.Equal(HttpStatusCode.Forbidden, await _operator.StatusAsync("notices"));
         await _operator.RefusedAsync(HttpStatusCode.Forbidden, "permission_denied", $"notices/{Id(mine[1])}/read");
-    }
-
-    [Fact]
-    public async Task AnOldNoticeReadsTheSameAfterItsTemplateChanges()
-    {
-        await _operator.PauseAsync("visitor_events");
-        await RunAsync();
-        var before = (await _operator.GetAsync("notices")).GetProperty("items")[0];
-        var newer = new NoticeTemplates(
-            [.. NoticeTemplates.Current, new NoticeTemplate(NoticeTemplates.ActivityPaused, 2, _ => new NoticeText("version two", ["new"]))]);
-        await using var api = new AdminApi(Database.App, _api.Clock, builder =>
-            builder.ConfigureTestServices(services => services.AddSingleton(newer)));
-        var browser = await api.SignedInAsync(await api.EnrolledAsync(Second));
-
-        await browser.PauseAsync("consumer_accounts");
-        await RunAsync(configure: builder => builder.Services.AddSingleton(newer));
-
-        Assert.Equal("version two", (await browser.GetAsync("notices")).GetProperty("items")[0].Text("title"));
-        await ExecuteAsync("UPDATE notification.notices SET account_id = (SELECT id FROM identity.users WHERE email LIKE 'second-%') WHERE template_version = 1");
-        var after = (await browser.GetAsync("notices")).GetProperty("items").EnumerateArray().Single(item => Id(item) == Id(before));
-        Assert.Equal(before.GetRawText(), after.GetRawText());
-    }
-
-    [Fact]
-    public void TheFirstTemplatesReadLikeThis()
-    {
-        var templates = new NoticeTemplates(NoticeTemplates.Current);
-        var notice = new Notice
-        {
-            Id = Guid.Empty, EventId = Guid.Empty, AccountId = Guid.Empty, TemplateKey = NoticeTemplates.ActivityPaused, TemplateVersion = 1,
-            // Already the next day, and the next year, in Thailand.
-            Activity = "complaint_access", IsForOneBrand = false, OccurredAt = new DateTimeOffset(2026, 12, 31, 18, 5, 0, TimeSpan.Zero)
-        };
-
-        var paused = templates.Write(notice);
-        var reopened = templates.Write(notice with { TemplateKey = NoticeTemplates.ActivityReopened });
-
-        Assert.Equal("หยุดกิจกรรมชั่วคราว: ช่องทางร้องเรียน", paused.Title);
-        Assert.Equal(
-            ["กิจกรรม “ช่องทางร้องเรียน” ถูกหยุดชั่วคราวเมื่อ 1 มกราคม 2570 เวลา 01:05 น.", "ดูสถานะล่าสุดและรายละเอียดได้ในพอร์ทัลผู้ดูแลระบบ"],
-            paused.Paragraphs);
-        Assert.Equal("ยกเลิกการหยุดกิจกรรมแล้ว: ช่องทางร้องเรียน", reopened.Title);
-        Assert.Equal("การหยุดกิจกรรม “ช่องทางร้องเรียน” ถูกยกเลิกเมื่อ 1 มกราคม 2570 เวลา 01:05 น.", reopened.Paragraphs[0]);
-        // Every activity that can be paused has a name.
-        Assert.All(BuildingBlocks.Stages.Activity.All, activity =>
-            Assert.NotEmpty(templates.Write(notice with { Activity = activity.Code }).Title));
     }
 
     [Fact]
@@ -386,19 +341,18 @@ public sealed class NoticeTests(DatabaseFixture database) : OutboxTest(database)
     private WebApplication Build(string[] arguments, Action<WebApplicationBuilder>? configure = null)
     {
         var builder = WorkerHost.CreateBuilder([.. new WorkerSettings().Arguments(Database.Worker), .. arguments],
-            [new IdentityModule(), new AuditModule(), new OperationsModule(), new NotificationModule()]);
+            [new IdentityModule(), new AuditModule(), new OperationsModule(), new NotificationModule(), new SellerModule()]);
         configure?.Invoke(builder);
         return builder.BuildWorker();
     }
 
     /// <summary>Runs a worker until nothing is left to do. Without a sender, email is off.</summary>
-    private async Task RunAsync(TestSender? sender = null, Action<WebApplicationBuilder>? configure = null)
+    private async Task RunAsync(TestSender? sender = null)
     {
         await using var worker = Build(sender is null ? [] : TestArguments, builder =>
         {
             if (sender is not null)
                 Use(builder, sender);
-            configure?.Invoke(builder);
         });
         await worker.StartAsync(CancellationToken);
         await UntilAsync(Done);

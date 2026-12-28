@@ -3,10 +3,12 @@ using Aspire.Hosting;
 using Aspire.Hosting.ApplicationModel;
 using Aspire.Hosting.JavaScript;
 using Aspire.Hosting.Testing;
+using Origin.WebApi.IntegrationTests.Common;
 
 namespace Origin.WebApi.IntegrationTests.Hosting;
 
 /// <summary>Runs AppHost without the web apps: PostgreSQL, then MigrationService, then the API.</summary>
+[Trait("Category", "Smoke")]
 public sealed class AppHostTests
 {
     private static readonly TimeSpan Limit = TimeSpan.FromMinutes(2);
@@ -60,7 +62,7 @@ public sealed class AppHostTests
     private static async Task<DistributedApplication> StartAsync(
         Action<IDistributedApplicationTestingBuilder> configure, CancellationToken cancellationToken)
     {
-        var builder = await DistributedApplicationTestingBuilder.CreateAsync<Projects.AppHost>(cancellationToken);
+        var builder = await DistributedApplicationTestingBuilder.CreateAsync<Projects.AppHost>(DatabaseFixture.AppHostArguments, cancellationToken);
         // The web apps need npm packages and fixed ports. The browser smoke tests cover them.
         foreach (var webApp in builder.Resources.OfType<JavaScriptAppResource>().ToList())
             builder.Resources.Remove(webApp);

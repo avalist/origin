@@ -28,12 +28,23 @@ internal static class OperatorChanges
             .ExecuteUpdateAsync(session => session.SetProperty(row => row.RevokedAt, now), cancellationToken);
     }
 
-    public static void AuditOperator(
-        this IdentityDbContext context, string action, Account account, IOperatorChange change, TimeProvider time)
+    /// <summary>Audits a server command under the kind of account it changed.</summary>
+    public static async Task AuditChangeAsync(
+        this IdentityDbContext context, string operatorAction, string brandUserAction, Account account,
+        IOperatorChange change, TimeProvider time, CancellationToken cancellationToken)
+    {
+        var area = await context.IsOperatorAsync(account.Id, cancellationToken) ? AuthArea.Admin : AuthArea.Brand;
+        var action = area == AuthArea.Admin ? operatorAction : brandUserAction;
+        context.AuditServerCommand(action, area, account, change, time);
+    }
+
+    public static void AuditServerCommand(
+        this IdentityDbContext context, string action, AuthArea area, Account account, IOperatorChange change,
+        TimeProvider time)
     {
         // The name is what the caller declared. Access to the server is the control.
         var actor = new AuditActor("server_command", change.PerformedBy.Trim());
-        var target = new AuditTarget("operator", account.Id.ToString());
+        var target = new AuditTarget(area.AccountType, account.Id.ToString());
         var entry = new AuditEntry(action, actor, target, AuditOutcome.Success) { Reason = change.Reason.Trim() };
         context.AppendAudit(entry, time);
     }

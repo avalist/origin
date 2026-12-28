@@ -1,0 +1,2 @@
+/* Tailwind skips node_modules, where npm links this package. */
+@source '.';

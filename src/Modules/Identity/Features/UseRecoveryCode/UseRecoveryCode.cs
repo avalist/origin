@@ -1,4 +1,5 @@
 using FluentValidation;
+using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
@@ -15,7 +16,12 @@ using Origin.Modules.Identity.Infrastructure.Persistence;
 
 namespace Origin.Modules.Identity.Features.UseRecoveryCode;
 
-internal sealed record UseRecoveryCodeCommand(string Code) : ICommand<Result<SessionStarted>>;
+internal sealed record UseRecoveryCodeCommand(string Code) : ICommand<Result<SessionStarted>>
+{
+    /// <summary>Set by the endpoint, never read from the request body.</summary>
+    [JsonIgnore]
+    public AuthArea Area { get; init; } = null!;
+}
 
 internal sealed class UseRecoveryCodeValidator : AbstractValidator<UseRecoveryCodeCommand>
 {
@@ -32,7 +38,7 @@ internal sealed class UseRecoveryCodeCommandHandler(
         var accountId = actor.AccountId!.Value;
         var now = time.GetUtcNow();
         if (!await context.ReserveAttemptAsync(accountId, now, cancellationToken))
-            return await RefuseAsync(accountId, "locked", cancellationToken);
+            return await RefuseAsync(request.Area, accountId, "locked", cancellationToken);
 
         await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
         await context.LockAccountAsync(accountId, cancellationToken);
@@ -43,36 +49,45 @@ internal sealed class UseRecoveryCodeCommandHandler(
         if (used != 1)
         {
             await transaction.RollbackAsync(cancellationToken);
-            return await RefuseAsync(accountId, "recovery_code_invalid", cancellationToken);
+            return await RefuseAsync(request.Area, accountId, "recovery_code_invalid", cancellationToken);
         }
 
         if (!await context.EndSessionAsync(actor.SessionId, time, cancellationToken))
             return SignInError.SessionEnded();
 
         await context.ReleaseAttemptAsync(accountId, cancellationToken);
-        var started = context.StartSession(accountId, SessionStage.Enrolling, time);
-        context.AuditAccount(AuditActions.OperatorRecoveryCodeUsed, accountId, time);
+        var started = context.StartSession(request.Area, accountId, SessionStage.Enrolling, time);
+        context.AuditAccount(request.Area, request.Area.RecoveryCodeUsed, accountId, time);
         await context.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return started;
     }
 
-    private async Task<Result<SessionStarted>> RefuseAsync(Guid accountId, string reason, CancellationToken cancellationToken)
+    private async Task<Result<SessionStarted>> RefuseAsync(
+        AuthArea area, Guid accountId, string reason, CancellationToken cancellationToken)
     {
-        await context.RecordFailureAsync(accountId, reason, time, metrics, cancellationToken);
+        await context.RecordFailureAsync(area, accountId, reason, time, metrics, cancellationToken);
         return SignInError.CodeInvalid();
     }
 }
 
 internal sealed class UseRecoveryCodeEndpoint : IEndpoint
 {
-    public static void MapEndpoint(IEndpointRouteBuilder endpoints) =>
-        endpoints.MapPost($"{AuthEndpoints.Path}/recovery-code",
+    public static void MapEndpoint(IEndpointRouteBuilder endpoints)
+    {
+        foreach (var area in AuthArea.All)
+        {
+            Map(endpoints, area);
+        }
+    }
+
+    private static void Map(IEndpointRouteBuilder endpoints, AuthArea area) =>
+        endpoints.MapPost($"{area.Path}/recovery-code",
                 async (UseRecoveryCodeCommand command, ISender sender, HttpContext context, CancellationToken cancellationToken) =>
-                    (await sender.Send(command, cancellationToken)).ToSessionResult(context))
+                    (await sender.Send(command with { Area = area }, cancellationToken)).ToSessionResult(context, area))
             .RequireAuthorization(AuthenticationSetup.MfaPending)
             .AsSecretCheck()
             .Produces<SessionStageResponse>()
-            .WithName("UseRecoveryCode")
-            .WithTags(AuthEndpoints.Tag);
+            .WithName($"{area.NamePrefix}UseRecoveryCode")
+            .WithTags(area.Tag);
 }

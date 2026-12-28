@@ -40,7 +40,8 @@ internal sealed class ResetOperatorCommandHandler(
             cancellationToken);
 
         var issued = context.IssueSetupCode(account, time);
-        context.AuditOperator(AuditActions.OperatorReset, account, request, time);
+        await context.AuditChangeAsync(
+            AuditActions.OperatorReset, AuditActions.BrandUserReset, account, request, time, cancellationToken);
         await context.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return issued;

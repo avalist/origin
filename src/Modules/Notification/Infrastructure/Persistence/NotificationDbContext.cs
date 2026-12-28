@@ -30,10 +30,14 @@ internal sealed class NotificationDbContext(DbContextOptions<NotificationDbConte
 
         modelBuilder.Entity<NoticeEmail>(email =>
         {
-            email.ToTable("emails");
+            email.ToTable("emails", table => table.HasCheckConstraint("ck_emails_one_kind",
+                "(notice_id IS NOT NULL AND invitation_id IS NULL AND issue_number IS NULL)"
+                + " OR (notice_id IS NULL AND invitation_id IS NOT NULL AND issue_number IS NOT NULL)"));
             email.Property(row => row.Id).ValueGeneratedNever();
             email.HasIndex(row => row.NoticeId).IsUnique();
-            email.HasOne<Notice>().WithOne().HasForeignKey<NoticeEmail>(row => row.NoticeId);
+            email.HasIndex(row => new { row.InvitationId, row.IssueNumber }).IsUnique();
+            email.HasOne<Notice>().WithOne().HasForeignKey<NoticeEmail>(row => row.NoticeId)
+                .OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<EmailAttempt>(attempt =>

@@ -31,7 +31,8 @@ internal sealed class RevokeOperatorCommandHandler(
         (await accounts.UpdateSecurityStampAsync(account)).EnsureSucceeded();
         await context.RemoveCodesAndSessionsAsync(account.Id, time, cancellationToken);
 
-        context.AuditOperator(AuditActions.OperatorRevoked, account, request, time);
+        await context.AuditChangeAsync(
+            AuditActions.OperatorRevoked, AuditActions.BrandUserRevoked, account, request, time, cancellationToken);
         await context.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return Result.Success();

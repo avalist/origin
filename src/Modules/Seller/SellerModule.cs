@@ -1,0 +1,47 @@
+using System.Reflection;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Hosting;
+using Origin.BuildingBlocks.Invitations;
+using Origin.BuildingBlocks.Modules;
+using Origin.BuildingBlocks.Outbox;
+using Origin.BuildingBlocks.Persistence;
+using Origin.BuildingBlocks.Security;
+using Origin.Modules.Seller.Features.Shared;
+using Origin.Modules.Seller.Infrastructure;
+using Origin.Modules.Seller.Infrastructure.Persistence;
+
+namespace Origin.Modules.Seller;
+
+public sealed class SellerModule : IModule
+{
+    public Assembly Assembly => typeof(SellerModule).Assembly;
+
+    public void Register(IHostApplicationBuilder builder)
+    {
+        ArgumentNullException.ThrowIfNull(builder);
+        var services = builder.Services;
+        services.AddModuleDbContext<SellerDbContext>(builder.Configuration, SellerDbContext.Schema);
+        services.TryAddSingleton(TimeProvider.System);
+        services.AddScoped<IBrandDirectory, BrandDirectory>();
+        services.AddScoped<BrandContext>();
+        services.AddScoped<IBrandContext>(provider => provider.GetRequiredService<BrandContext>());
+        services.AddScoped<IAuthorizationHandler, BrandAccessHandler>();
+        // Built now, so that a wrong portal address stops the host.
+        services.AddSingleton(new BrandPortal(builder.Configuration, builder.Environment));
+        services.AddSingleton<InvitationTokens>();
+        services.AddScoped<IInvitationMail, InvitationMailSource>();
+        services.AddScoped<InvitationChanges>();
+        services.AddScoped<InvitationLinks>();
+        services.AddOutbox<SellerDbContext>();
+        services.AddOutboxAdministration();
+    }
+
+    public void MapEndpoints(IEndpointRouteBuilder endpoints) => endpoints.MapAssemblyEndpoints(Assembly);
+
+    public Task MigrateAsync(string connectionString, CancellationToken cancellationToken) =>
+        ModuleDatabase.MigrateAsync<SellerDbContext>(
+            connectionString, SellerDbContext.Schema, options => new SellerDbContext(options), cancellationToken);
+}

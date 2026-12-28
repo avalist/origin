@@ -60,7 +60,7 @@ internal sealed class NoticeTemplates(IReadOnlyList<NoticeTemplate> templates)
     }
 
     // Written out because the Thai culture data differs between systems. Thailand has no daylight saving time.
-    private static string TimeV1(DateTimeOffset time)
+    internal static string TimeV1(DateTimeOffset time)
     {
         var local = time.ToOffset(TimeSpan.FromHours(7));
         return string.Create(CultureInfo.InvariantCulture,

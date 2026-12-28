@@ -95,8 +95,7 @@ public sealed class FailedWorkTests(DatabaseFixture database) : OutboxTest(datab
             SELECT concat_ws(' ', actor_type, outcome, target_type, target_id, scope_type, scope_id, reason)
             FROM audit.records WHERE action = 'work.replayed'
             """));
-        await using var worker = new Worker(Database.Worker);
-        await UntilAsync(Settled);
+        await ProcessPendingWorkAsync();
         Assert.Equal("processed 1", await StateAsync(id));
         Assert.Equal("job", await EffectsAsync(id));
     }
@@ -110,8 +109,7 @@ public sealed class FailedWorkTests(DatabaseFixture database) : OutboxTest(datab
 
         await ReplayAsync(id);
 
-        await using var worker = new Worker(Database.Worker);
-        await UntilAsync(Settled);
+        await ProcessPendingWorkAsync();
         Assert.Equal("processed 1", await StateAsync(id));
         Assert.Equal("second", await EffectsAsync(id));
     }
@@ -120,7 +118,8 @@ public sealed class FailedWorkTests(DatabaseFixture database) : OutboxTest(datab
     public async Task AReplayStillNeedsItsActivity()
     {
         var id = await FailedAsync(JobKind.NeedVisitorEvents);
-        await using var worker = new Worker(Database.Worker);
+        await using var worker = BuildWorker();
+        await worker.StartAsync(CancellationToken);
 
         await ReplayAsync(id);
         await UntilAsync(Settled);
@@ -129,6 +128,7 @@ public sealed class FailedWorkTests(DatabaseFixture database) : OutboxTest(datab
         await _operator.ApproveAsync("visitor_events");
         await ReplayAsync(id);
         await UntilAsync(Settled);
+        await worker.StopAsync(CancellationToken);
         Assert.Equal("processed 1", await StateAsync(id));
     }
 
@@ -140,8 +140,7 @@ public sealed class FailedWorkTests(DatabaseFixture database) : OutboxTest(datab
         await ReplayAsync(id);
 
         Assert.Equal("period-1", await ScalarAsync("SELECT recovery_period FROM jobs.outbox_messages"));
-        await using var worker = new Worker(Database.Worker);
-        await UntilAsync(Settled);
+        await ProcessPendingWorkAsync();
         Assert.Equal("processed 1", await StateAsync(id));
     }
 

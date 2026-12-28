@@ -1,9 +1,16 @@
 using System.Diagnostics;
+using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.Configuration;
 using Npgsql;
+using Origin.BackgroundJobs;
 using Origin.BackgroundJobs.TestWorker;
 using Origin.BuildingBlocks.Outbox;
 using Origin.BuildingBlocks.Stages;
+using Origin.Modules.Audit;
+using Origin.Modules.Identity;
+using Origin.Modules.Operations;
+using Origin.Modules.Notification;
+using Origin.Modules.Seller;
 using Origin.WebApi.IntegrationTests.Common;
 
 namespace Origin.WebApi.IntegrationTests.Outbox;
@@ -17,6 +24,22 @@ public abstract class OutboxTest(DatabaseFixture database) : DatabaseTest(databa
     {
         await InitializeAsync();
         await new JobsModule().MigrateAsync(Database.Migrator, CancellationToken);
+    }
+
+    private protected WebApplication BuildWorker(WorkerSettings? settings = null, Action<WebApplicationBuilder>? configure = null)
+    {
+        var builder = WorkerHost.CreateBuilder((settings ?? new WorkerSettings()).Arguments(Database.Worker),
+            [new IdentityModule(), new AuditModule(), new OperationsModule(), new NotificationModule(), new SellerModule(), new JobsModule()]);
+        configure?.Invoke(builder);
+        return builder.BuildWorker();
+    }
+
+    private protected async Task ProcessPendingWorkAsync()
+    {
+        await using var worker = BuildWorker();
+        await worker.StartAsync(CancellationToken);
+        await UntilAsync(Settled);
+        await worker.StopAsync(CancellationToken);
     }
 
     /// <summary>Publishes as the API would, with its login.</summary>

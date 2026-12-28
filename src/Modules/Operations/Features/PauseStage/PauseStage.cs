@@ -7,6 +7,7 @@ using Origin.BuildingBlocks.Http;
 using Origin.BuildingBlocks.Messaging;
 using Origin.BuildingBlocks.Modules;
 using Origin.BuildingBlocks.Results;
+using Origin.BuildingBlocks.Security;
 using Origin.BuildingBlocks.Stages;
 using Origin.Modules.Operations.Domain;
 using Origin.Modules.Operations.Features.Shared;
@@ -37,13 +38,15 @@ internal sealed class PauseStageValidator : AbstractValidator<PauseStageCommand>
     }
 }
 
-internal sealed class PauseStageCommandHandler(StageStore store, TimeProvider time)
+internal sealed class PauseStageCommandHandler(StageStore store, IBrandDirectory brands, TimeProvider time)
     : ICommandHandler<PauseStageCommand, Result>
 {
     public async Task<Result> Handle(PauseStageCommand request, CancellationToken cancellationToken)
     {
         if (Activity.Find(request.Activity) is not { } activity)
             return StageError.Unknown();
+        if (request.BrandId is { } brandId && !await brands.ExistsAsync(brandId, cancellationToken))
+            return StageError.BrandUnknown();
 
         // Each failed save means that another change was saved, so this ends as soon as the others do.
         while (true)

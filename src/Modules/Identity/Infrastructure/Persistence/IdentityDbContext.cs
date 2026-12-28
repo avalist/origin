@@ -58,6 +58,12 @@ internal sealed class IdentityDbContext(DbContextOptions<IdentityDbContext> opti
         {
             session.ToTable("sessions");
             session.Property(row => row.Stage).HasConversion<string>().HasMaxLength(16);
+            // Sessions from before there were two areas are operators' sessions, so the column starts as admin.
+            session.Property(row => row.Audience)
+                .HasConversion(audience => audience == SessionAudience.Brand ? "brand" : "admin",
+                    stored => stored == "brand" ? SessionAudience.Brand : SessionAudience.Admin)
+                .HasMaxLength(8)
+                .HasDefaultValue(SessionAudience.Admin);
             session.HasIndex(row => row.TokenHash).IsUnique();
             session.HasOne<Account>().WithMany().HasForeignKey(row => row.AccountId);
         });

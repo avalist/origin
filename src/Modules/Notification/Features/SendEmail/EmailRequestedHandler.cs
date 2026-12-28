@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Origin.BuildingBlocks.Invitations;
 using Origin.BuildingBlocks.Outbox;
 using Origin.BuildingBlocks.Security;
 using Origin.Modules.Notification.Domain;
@@ -20,7 +21,8 @@ internal sealed record EmailRequested(Guid AggregateId) : IIntegrationEvent
 /// </summary>
 internal sealed class EmailRequestedHandler(
     NotificationDbContext context, IOperatorDirectory operators, NoticeTemplates templates, EmailProvider provider,
-    EmailMetrics metrics, TimeProvider time)
+    EmailMetrics metrics, IInvitationMail invitations,
+    TimeProvider time)
     : IEventHandler<EmailRequested>
 {
     public async Task HandleAsync(EmailRequested integrationEvent, EventDelivery delivery, CancellationToken cancellationToken)
@@ -32,10 +34,9 @@ internal sealed class EmailRequestedHandler(
                 row => row.EmailId == email.Id && row.Result == EmailAttemptResult.Accepted, cancellationToken))
             return;
 
-        // Email was on when the notice was added.
+        // Email was on when the email was added.
         var sender = provider.Sender ?? throw new EventFailedException("email_off");
-        var notice = await context.Notices.AsNoTracking().SingleAsync(row => row.Id == email.NoticeId, cancellationToken);
-        if (await operators.FindActiveEmailAsync(notice.AccountId, cancellationToken) is not { } address)
+        if (await ComposeAsync(email, cancellationToken) is not { } message)
         {
             email.SkippedAt = time.GetUtcNow();
             return;
@@ -45,7 +46,6 @@ internal sealed class EmailRequestedHandler(
         var attempt = new EmailAttempt { Id = Guid.CreateVersion7(), EmailId = email.Id, StartedAt = time.GetUtcNow() };
         context.Add(attempt);
         await context.SaveChangesAsync(cancellationToken);
-        var message = EmailMessage.For(email.Id, address, templates.Write(notice));
 
         await delivery.EnsureLeaseAsync(cancellationToken);
         var outcome = await sender.SendAsync(message, cancellationToken);
@@ -56,5 +56,29 @@ internal sealed class EmailRequestedHandler(
         await context.SaveChangesAsync(CancellationToken.None);
         if (outcome.Result != EmailAttemptResult.Accepted)
             throw new EventFailedException(outcome.Code, permanent: outcome.Result == EmailAttemptResult.Rejected);
+    }
+
+    /// <summary>Looks up the address now. Null if nothing is to be sent.</summary>
+    private async Task<EmailMessage?> ComposeAsync(NoticeEmail email, CancellationToken cancellationToken)
+    {
+        if (email.InvitationId is not { } invitationId)
+        {
+            var notice = await context.Notices.AsNoTracking().SingleAsync(row => row.Id == email.NoticeId, cancellationToken);
+            return await operators.FindActiveEmailAsync(notice.AccountId, cancellationToken) is { } address
+                ? EmailMessage.For(email.Id, address, templates.Write(notice))
+                : null;
+        }
+
+        var found = await invitations.FindAsync(invitationId, email.IssueNumber!.Value, cancellationToken);
+        return found.State switch
+        {
+            InvitationMailState.Ready => EmailMessage.For(
+                email.Id, found.Mail!.Address, InvitationTemplates.Write(found.Mail), found.Mail.Link),
+            InvitationMailState.Ended => null,
+            InvitationMailState.Expired => throw new EventFailedException("invitation_expired", permanent: true),
+            InvitationMailState.ActivityDenied => throw new EventFailedException("activity_unavailable"),
+            InvitationMailState.OriginMissing => throw new EventFailedException("brand_origin_missing"),
+            _ => throw new InvalidOperationException("Unknown invitation mail state.")
+        };
     }
 }

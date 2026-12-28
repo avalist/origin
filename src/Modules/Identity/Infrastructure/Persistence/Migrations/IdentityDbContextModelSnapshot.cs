@@ -16,7 +16,7 @@ partial class IdentityDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261227151401_AddOperatorAccounts";
+    public override string LastMigrationId => "20261228073825_AddSessionAudience";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -350,6 +350,14 @@ partial class IdentityDbContextModelSnapshot : ModelSnapshot
                 b.Property<Guid>("AccountId")
                     .HasColumnType("uuid")
                     .HasColumnName("account_id");
+
+                b.Property<string>("Audience")
+                    .IsRequired()
+                    .ValueGeneratedOnAdd()
+                    .HasMaxLength(8)
+                    .HasColumnType("character varying(8)")
+                    .HasDefaultValue("admin")
+                    .HasColumnName("audience");
 
                 b.Property<DateTimeOffset>("CreatedAt")
                     .HasColumnType("timestamp with time zone")

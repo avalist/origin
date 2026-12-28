@@ -39,6 +39,22 @@ To run one part:
 
 Release builds treat warnings as errors.
 
+For shorter integration runs during development, start Docker and use these from the repository root.
+
+While writing code, run only the module you are changing, for example Seller:
+
+```shell
+dotnet test --project tests/WebApi.IntegrationTests/WebApi.IntegrationTests.csproj --configuration Release -- --filter-namespace '*Seller*'
+```
+
+At the end of each chunk, skip the slowest groups:
+
+```shell
+dotnet test --project tests/WebApi.IntegrationTests/WebApi.IntegrationTests.csproj --configuration Release -- --filter-not-trait Category=Smoke Category=Crash
+```
+
+This skips Aspire startup (`Smoke`) and worker crash recovery (`Crash`). Remove `Category=Crash` from the filter when changing transactions, the outbox, leases or the worker, and `Category=Smoke` when changing AppHost or migrations. Before opening a PR, run `node tools/verify.mjs`, which runs every test.
+
 ## Run locally
 
 ```shell
@@ -50,19 +66,29 @@ This starts PostgreSQL and Mailpit, applies the migrations, then starts the API,
 | Application | Address |
 | --- | --- |
 | Storefront | `http://localhost:3000` |
-| Roaster portal | `http://localhost:3001` |
+| Brand portal | `http://localhost:3001` |
 | System admin | `http://localhost:3002` |
 | API | `http://localhost:5018` |
 
-The Aspire dashboard shows every application's state and logs, and links to Mailpit, which catches every email. Nothing is sent outside your computer. Passwords are generated for each run and the database starts empty each time. The API reports its status at `/alive` and `/health`, and its documentation is at `/swagger` in Development only.
+The Aspire dashboard shows every application's state and logs, and links to Mailpit, which catches every email. Nothing is sent outside your computer. The database is kept in the Docker volume `origin-dev-postgres`, and its generated passwords in `.aspire/secrets/origin-apphost` in your home folder. See [Local data](#local-data). The API reports its status at `/alive` and `/health`, and its documentation is at `/swagger` in Development only.
 
 The dashboard uses the .NET development certificate. If the browser does not trust it, run `dotnet dev-certs https --trust`, or add `--launch-profile http` to the command above.
 
 The storefront calls the API from its server, and each portal proxies `/api` to it. To run one web app alone, use `npm run dev --workspace @origin/storefront` in `src/Frontend`, with `API_HTTP` set if the API is not on port 5018.
 
+### Local data
+
+| To | Do |
+| --- | --- |
+| Run once with an empty database, and leave the kept one alone | `dotnet run --project src/Aspire/AppHost -- --Postgres:KeepData=false` |
+| Always start empty | Set `Postgres__KeepData` to `false` in `src/Aspire/AppHost/Properties/launchSettings.json` |
+| Delete the kept data | Stop AppHost, then `docker volume rm origin-dev-postgres` |
+
+Tests and `node tools/verify.mjs` always use an empty database of their own. The volume and the passwords belong together. If the passwords are lost, delete the volume too.
+
 ## Sign in to the admin portal
 
-The admin portal needs an operator account, and only a command on the server can create one. The database starts empty on every run, so add the operator again after restarting AppHost.
+The admin portal needs an operator account, and only a command on the server can create one. Add it once. It stays until you delete the local data.
 
 With AppHost running, in PowerShell at the repository root:
 
@@ -78,9 +104,9 @@ The command prints a setup code once. It works for 30 minutes. Open `http://loca
 
 | Command | Effect |
 | --- | --- |
-| `add` | Creates an operator and prints a setup code |
-| `reset` | Removes the password, authenticator, recovery codes and sessions, and prints a new setup code |
-| `revoke` | Ends access on the next request. A revoked email cannot be added or reset again. |
+| `add` | Creates an operator and prints a setup code. Brand accounts come only from invitations. |
+| `reset` | For an operator or brand account: removes the password, authenticator, recovery codes and sessions, and prints a new setup code |
+| `revoke` | For an operator or brand account: ends access on the next request. A revoked email cannot be added or reset again. |
 
 Each command needs `--email`, `--by` and a `--reason` of 10 to 300 characters, and each is audited. Use synthetic accounts only. Five wrong passwords or codes lock an account for 15 minutes.
 
@@ -95,19 +121,36 @@ The API and the background worker need the `Operations` settings with the same v
 | `Operations:RecoveryPeriod` | Any label. Change it after restoring a database, so that earlier approvals and waiting work do not start again by themselves. |
 | `Email:Provider` | For the worker: `smtp`, or empty to turn email off |
 | `Email:Smtp:*` | `Host`, `Port`, `Tls` (`StartTls` or `Implicit`), `UserName`, `Password`, `SenderAddress` and `SendingHost`. Development accepts only a mail server on the same computer. |
-| `Admin:Origin` | The admin portal's origin. Set for Development. Without it, the API refuses every request that changes something. |
+| `Admin:Origin` | The admin portal's origin. Set for Development. Without it, the API refuses every admin request that changes something. |
+| `Brand:Origin` | The brand portal's origin, for the API and the worker. AppHost sets it for local use. Without it, the API refuses every brand request that changes something, and invitation emails fail with `brand_origin_missing`. |
 | `DataProtection:CertificatePath` and `DataProtection:CertificatePassword` | A PKCS #12 certificate that encrypts the keys behind sessions and stored authenticator secrets. Outside Development, the API does not start without it. |
 | `ForwardedHeaders:KnownProxies` | Addresses of proxies whose forwarded client address is trusted. Leave it unset when there is no proxy. |
 
 If an `Operations` setting is missing or invalid, everything counts as held: no real activity is allowed and no background work starts.
 
-On one machine all requests reach the API from the portal's proxy, so they share the limit of 20 sign-in attempts a minute.
+On one machine all requests reach the API from the portal's proxy, so they share the limit of 20 sign-in attempts a minute. Both portals count towards the same limit.
+
+## Invite a brand
+
+The brand portal is for brand owners and their staff. Accounts start from an invitation:
+
+1. In the admin portal, open แบรนด์ from the menu and register the brand. Approve onboarding for it or for everyone (see below), then invite its owner. Confirm the address with the brand first, because anyone who can read that mailbox can use the link.
+2. Open the invitation email in Mailpit and follow its link to set up the account with an authenticator app. The link works once and expires.
+3. The owner invites staff from the team page and chooses their rights.
+
+To change the owner, invite the new one with a reason. To restore lost access, check the person's identity outside the system, run `reset` with their address and give them the setup code to enter at `http://localhost:3001/setup`.
 
 ## Approve and pause activities
 
-A real activity, such as publishing, works only with a current approval. After signing in, open ควบคุมกิจกรรม from the home page to approve, pause, reopen or revoke one, for everyone or for one brand. The portal records what the operator enters about the founder's authorization and cannot verify it. Pausing and reopening send a notice and an email to every active operator.
+A real activity, such as publishing, works only with a current approval. In the admin portal, open ควบคุมกิจกรรม from the menu to approve, pause, reopen or revoke one, for everyone or for one brand. An approval of either is enough, and a pause of either stops the activity. To stop one brand while everyone is approved, pause that brand. The portal records what the operator enters about the founder's authorization and cannot verify it. Pausing and reopening send a notice and an email to every active operator.
 
-Failed background work has no screen yet. List it with `GET /api/v1/admin/failed-work`, and follow the [runbook](ops/alerts/failed-background-work.md) before replaying an item.
+The home page shows what needs attention. The other pages under ดูแลระบบ in the menu are:
+
+| Page | Use |
+| --- | --- |
+| การแจ้งเตือน | Read your notices and mark them as read |
+| งานที่ล้มเหลว | Find failed background work and replay one item with a reason. Follow the [runbook](ops/alerts/failed-background-work.md) first. |
+| บันทึกการตรวจสอบ | Filter the audit records. Each read is audited too. |
 
 ## Change a web app
 
@@ -117,7 +160,7 @@ The storefront must work without JavaScript. Get its API client from `getApi()` 
 
 ## Change the API
 
-Business endpoints live under `/api/v1`. An endpoint needs a signed-in operator unless it says `AllowAnonymous`, and `RequirePermission` names the permission it needs. The API defines the contract, and the TypeScript types are generated from it. Run these in `src/Frontend`:
+Business endpoints live under `/api/v1`, and those for brands under `/api/v1/brand`. An endpoint needs a signed-in session of its area unless it says `AllowAnonymous`. For operators, `RequirePermission` names the permission it needs. For brands, use `RequireBrandMember`, `RequireBrandOwner` or `RequireBrandRight`, and filter every query by `IBrandContext.BrandId`. The API defines the contract, and the TypeScript types are generated from it. Run these in `src/Frontend`:
 
 | Command | Purpose |
 | --- | --- |
@@ -161,11 +204,12 @@ This rewrites the pages in `site/`. Set `OUT` to write them to another directory
 | `src/BuildingBlocks` | Shared domain, result, messaging, HTTP, security, auditing, outbox, stage control, module and persistence types |
 | `src/Modules` | Business modules. A module never references another module. |
 | `src/Web/WebApi` | API host |
-| `src/Tools/OperatorCli` | Server command that adds, resets and revokes operators |
+| `src/Tools/OperatorCli` | Server command that adds operators, and resets and revokes accounts |
 | `src/Frontend/packages/api-client` | OpenAPI snapshot, generated types and the typed fetch client |
 | `src/Frontend/packages/ui` | Design tokens and shared components |
+| `src/Frontend/packages/account` | Sign-in and account setup screens of both portals |
 | `src/Frontend/apps/storefront` | Next.js storefront for customers |
-| `src/Frontend/apps/roaster-portal` | Portal for roasters |
+| `src/Frontend/apps/roaster-portal` | Portal for brand owners and staff (`@origin/roaster-portal`) |
 | `src/Frontend/apps/system-admin` | Portal for platform administrators |
 | `src/Frontend/e2e` | Browser smoke tests |
 | `src/Aspire/AppHost` | Local orchestration and the database role script |
@@ -177,4 +221,4 @@ This rewrites the pages in `site/`. Set `OUT` to write them to another directory
 | `site`, `tools` | Static demo and its generator, and `tools/verify.mjs` |
 | `docs` | Product, architecture and delivery documents |
 
-Package versions live in `Directory.Packages.props` and `src/Frontend/package-lock.json`. The current specifications are [R1-FS01](docs/specs/slice-r1-fs01.md) for the platform, [R1-FS02](docs/specs/slice-r1-fs02.md) for operator access and audit, and [R1-FS03](docs/specs/slice-r1-fs03.md) for stage controls, background work and notices.
+Package versions live in `Directory.Packages.props` and `src/Frontend/package-lock.json`. The current specifications are [R1-FS01](docs/specs/slice-r1-fs01.md) for the platform, [R1-FS02](docs/specs/slice-r1-fs02.md) for operator access and audit, [R1-FS03](docs/specs/slice-r1-fs03.md) for stage controls, background work and notices, and [R1-FS04](docs/specs/slice-r1-fs04.md) for brand onboarding and team access.

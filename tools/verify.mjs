@@ -95,7 +95,7 @@ async function checkBrowser() {
   await run('dotnet', ['build', project, '--configuration', 'Release', '--nologo', '--verbosity', 'quiet']);
   const { profiles } = JSON.parse(readFileSync(join(project, 'Properties/launchSettings.json'), 'utf8').replace(/^\uFEFF/, ''));
   const { applicationUrl, environmentVariables } = profiles.http;
-  const appHost = spawn('dotnet', [join(project, 'bin/Release/net11.0/Origin.AppHost.dll'), '--StopWithInput=true'], {
+  const appHost = spawn('dotnet', [join(project, 'bin/Release/net11.0/Origin.AppHost.dll'), '--StopWithInput=true', '--Postgres:KeepData=false'], {
     cwd: project,
     env: { ...process.env, ...environmentVariables, ASPNETCORE_URLS: applicationUrl },
     stdio: ['pipe', 'pipe', 'pipe'],

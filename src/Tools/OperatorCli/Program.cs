@@ -39,7 +39,7 @@ try
     if (verb == Verb.Revoke)
         return await operators.RevokeAsync(command, CancellationToken.None) switch
         {
-            Result.Ok => Done("Operator revoked."),
+            Result.Ok => Done("Account revoked."),
             Result.Fail fail => Refused(fail.Errors),
             null => throw new InvalidOperationException("The command returned no result.")
         };

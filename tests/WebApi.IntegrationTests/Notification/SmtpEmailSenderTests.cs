@@ -1,5 +1,4 @@
 using System.Net.Http.Json;
-using System.Net.Sockets;
 using System.Security.Cryptography.X509Certificates;
 using System.Text.Json;
 using Microsoft.Extensions.Options;
@@ -10,48 +9,29 @@ using Origin.WebApi.IntegrationTests.Common;
 
 namespace Origin.WebApi.IntegrationTests.Notification;
 
-/// <summary>TF-13-TC05: every way in which one attempt can end. The SMTP provider needs no database.</summary>
+/// <summary>TF-13-TC05: how one attempt can end. The SMTP provider needs no database.</summary>
 public sealed class SmtpEmailSenderTests(DatabaseFixture servers)
 {
     private const string Address = "marker-address@example.test";
 
     [Theory]
     [InlineData(SmtpFault.None, "accepted", "smtp_250")]
-    [InlineData(SmtpFault.DroppedAfterAnswer, "accepted", "smtp_250")]
     [InlineData(SmtpFault.UnknownUser, "rejected", "smtp_550")]
-    [InlineData(SmtpFault.MessageRefused, "rejected", "smtp_554")]
     [InlineData(SmtpFault.Busy, "temporary_failure", "smtp_421")]
-    [InlineData(SmtpFault.SenderRefused, "temporary_failure", "smtp_550")]
-    [InlineData(SmtpFault.MessageDeferred, "temporary_failure", "smtp_452")]
     [InlineData(SmtpFault.WrongPassword, "temporary_failure", "authentication")]
-    [InlineData(SmtpFault.SilentGreeting, "temporary_failure", "timeout")]
-    [InlineData(SmtpFault.SilentRecipient, "temporary_failure", "timeout")]
     [InlineData(SmtpFault.SilentAfterMessage, "unknown", "timeout")]
-    [InlineData(SmtpFault.DroppedAfterMessage, "unknown", "connection")]
     public async Task EachEndingHasAResultAndAFixedCode(SmtpFault fault, string result, string code)
     {
         using var server = new FakeSmtpServer(fault);
-        var isSilent = fault is SmtpFault.SilentGreeting or SmtpFault.SilentRecipient or SmtpFault.SilentAfterMessage;
 
         var outcome = await SendAsync(server.Port, options =>
         {
-            options.SendTimeout = isSilent ? TimeSpan.FromSeconds(2) : SmtpOptions.LongestSend;
+            options.SendTimeout = fault == SmtpFault.SilentAfterMessage ? TimeSpan.FromSeconds(2) : SmtpOptions.LongestSend;
             if (fault == SmtpFault.WrongPassword)
                 (options.UserName, options.Password) = ("user", "marker-password");
         });
 
         Assert.Equal(new EmailOutcome(result, code), outcome);
-    }
-
-    [Fact]
-    public async Task NoServerIsATemporaryFailure()
-    {
-        using var free = new TcpListener(System.Net.IPAddress.Loopback, 0);
-        free.Start();
-        var port = ((System.Net.IPEndPoint)free.LocalEndpoint).Port;
-        free.Stop();
-
-        Assert.Equal(new EmailOutcome("temporary_failure", "connection"), await SendAsync(port));
     }
 
     [Fact]

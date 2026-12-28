@@ -1,3 +1,6 @@
+import type { StatusTone } from '@origin/ui'
+import { timeZone } from '../../shared/time'
+
 /** The same names as in the notices that operators receive. */
 const activities: Record<string, string> = {
   brand_onboarding: 'การรับแบรนด์เข้าร่วม',
@@ -16,6 +19,13 @@ const statuses: Record<string, string> = {
   revoked: 'เพิกถอนแล้ว',
 }
 
+const statusTones: Record<string, StatusTone> = {
+  approved: 'ok',
+  paused: 'wait',
+  expired: 'stop',
+  revoked: 'stop',
+}
+
 const changes: Record<string, string> = {
   approved: 'อนุมัติ',
   paused: 'หยุดชั่วคราว',
@@ -26,15 +36,17 @@ const changes: Record<string, string> = {
 // A value from a newer API is shown as it is, so that it is never hidden.
 export const activityName = (code: string) => activities[code] ?? code
 export const statusName = (code: string) => statuses[code] ?? code
+export const statusTone = (code: string) => statusTones[code] ?? 'idle'
 export const changeName = (code: string) => changes[code] ?? code
 
-const timeZone = 'Asia/Bangkok'
-const time = new Intl.DateTimeFormat('th-TH', { dateStyle: 'long', timeStyle: 'short', timeZone })
 const date = new Intl.DateTimeFormat('th-TH', { dateStyle: 'long', timeZone })
 
-export const formatTime = (value: string) => time.format(new Date(value))
 /** Takes a calendar date, such as 2026-12-28. */
-export const formatDate = (value: string) => date.format(new Date(`${value}T00:00:00+07:00`))
+export function formatDate(value: string) {
+  const day = new Date(`${value}T00:00:00+07:00`)
+  // A year that is still being typed can be out of range.
+  return Number.isNaN(day.getTime()) ? value : date.format(day)
+}
 
 /** Today in Thailand, which decides what the server accepts, as 2026-12-28. */
 export function today() {

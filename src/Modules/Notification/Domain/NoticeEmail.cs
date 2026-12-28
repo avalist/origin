@@ -1,12 +1,20 @@
 namespace Origin.Modules.Notification.Domain;
 
-/// <summary>The email for one notice. It holds no address: that is looked up just before sending.</summary>
+/// <summary>
+/// The email for one notice, or for one issue of an invitation. It holds no address: that is looked up just before
+/// sending.
+/// </summary>
 internal sealed class NoticeEmail
 {
     public required Guid Id { get; init; }
-    public required Guid NoticeId { get; init; }
+    public Guid? NoticeId { get; init; }
+    public Guid? InvitationId { get; init; }
+    public int? IssueNumber { get; init; }
 
-    /// <summary>Set if the operator was no longer active, so that nothing was sent.</summary>
+    /// <summary>
+    /// Set if nothing was to be sent: the operator was no longer active, the invitation had ended or been replaced,
+    /// or email was off when the invitation was issued.
+    /// </summary>
     public DateTimeOffset? SkippedAt { get; set; }
 }
 

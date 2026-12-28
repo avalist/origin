@@ -1,17 +1,67 @@
+import { ConsoleShell, NavGroup, navLinkClass } from '@origin/ui'
 import type { ReactNode } from 'react'
-import { Link, Outlet } from 'react-router'
+import { Link, NavLink, Outlet } from 'react-router'
+import { useUnreadNotices } from '../features/notices/queries'
 
 export function AppLayout({ account, children }: { account?: ReactNode; children?: ReactNode }) {
   return (
-    <div className="mx-auto max-w-5xl px-[clamp(1.25rem,5vw,5rem)]">
-      <header className="flex flex-wrap items-center justify-between gap-4 border-b py-5">
-        <Link to="/" className="inline-block">
-          <span className="block text-xl font-semibold">Coffee Collective</span>
+    <ConsoleShell
+      brand={
+        <Link to="/" className="inline-block leading-snug">
+          <span className="block font-semibold">Coffee Collective</span>
           <span className="block text-sm text-muted-foreground">พอร์ทัลผู้ดูแลระบบ</span>
         </Link>
-        {account && <div className="flex flex-wrap items-center gap-4">{account}</div>}
-      </header>
-      <main className="py-12">{children ?? <Outlet />}</main>
-    </div>
+      }
+      nav={account && <Menu />}
+      menu={
+        account && (
+          <>
+            เมนู <UnreadMark />
+          </>
+        )
+      }
+      account={account}
+    >
+      {children ?? <Outlet />}
+    </ConsoleShell>
+  )
+}
+
+const Menu = () => (
+  <>
+    <NavLink to="/" end className={navLinkClass}>
+      หน้าแรก
+    </NavLink>
+    <NavGroup name="จัดการ">
+      <NavLink to="/brands" className={navLinkClass}>
+        แบรนด์
+      </NavLink>
+      <NavLink to="/stage-controls" className={navLinkClass}>
+        ควบคุมกิจกรรม
+      </NavLink>
+    </NavGroup>
+    <NavGroup name="ดูแลระบบ">
+      <NavLink to="/notices" className={`${navLinkClass} gap-2`}>
+        การแจ้งเตือน <UnreadMark />
+      </NavLink>
+      <NavLink to="/failed-work" className={navLinkClass}>
+        งานที่ล้มเหลว
+      </NavLink>
+      <NavLink to="/audit-records" className={navLinkClass}>
+        บันทึกการตรวจสอบ
+      </NavLink>
+    </NavGroup>
+  </>
+)
+
+/** Only once the operator is signed in, because it asks the server. */
+function UnreadMark() {
+  const unread = useUnreadNotices()
+  return (
+    !!unread?.length && (
+      <span className="size-2 rounded-full bg-current">
+        <span className="sr-only">มีรายการที่ยังไม่ได้อ่าน</span>
+      </span>
+    )
   )
 }

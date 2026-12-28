@@ -7,24 +7,27 @@ using Origin.WebApi.IntegrationTests.Common;
 
 namespace Origin.WebApi.IntegrationTests.Hosting;
 
-public sealed class ApiHostTests(DatabaseFixture database) : DatabaseTest(database)
+[Collection("Database")]
+public sealed class ApiHostTests(DatabaseFixture database)
 {
+    private static CancellationToken CancellationToken => TestContext.Current.CancellationToken;
+
     [Fact]
     public async Task ApiDoesNotMigrateAtStartup()
     {
-        await Database.DropSchemasAsync();
-        await using var factory = CreateFactory(Database.App);
+        await database.DropSchemasAsync();
+        await using var factory = CreateFactory(database.App);
         using var client = factory.CreateClient();
 
         Assert.Equal(HttpStatusCode.OK, await StatusAsync(client, "/health"));
-        Assert.Empty(await DatabaseFixture.QueryAsync(Database.Migrator,
+        Assert.Empty(await DatabaseFixture.QueryAsync(database.Migrator,
             "SELECT nspname::text FROM pg_namespace WHERE nspname IN ('identity', 'reference')"));
     }
 
     [Fact]
     public async Task ApiIsAliveButNotHealthyWithoutTheDatabase()
     {
-        var unavailable = new NpgsqlConnectionStringBuilder(Database.App) { Port = 1 }.ConnectionString;
+        var unavailable = new NpgsqlConnectionStringBuilder(database.App) { Port = 1, Timeout = 1 }.ConnectionString;
         await using var factory = CreateFactory(unavailable);
         using var client = factory.CreateClient();
 

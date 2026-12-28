@@ -1,21 +1,27 @@
-using Aspire.Hosting.ApplicationModel;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 
 var builder = DistributedApplication.CreateBuilder(args);
+
+// Keeps the database and its passwords between runs. The launch profiles turn it on. Tests turn it off, because they
+// need an empty database and must never open the developer's own.
+var keepData = builder.Configuration.GetValue("Postgres:KeepData", false);
 
 var migratorPassword = AddPassword("business-migrator-password");
 var appPassword = AddPassword("business-app-password");
 var workerPassword = AddPassword("business-worker-password");
 var cmsPassword = AddPassword("cms-app-password");
 
-var postgres = builder.AddPostgres("postgres")
+var postgres = builder.AddPostgres("postgres", password: AddPassword("postgres-password"))
     .WithImageTag("17.12")
     .WithInitFiles("postgres")
     .WithEnvironment("BUSINESS_MIGRATOR_PASSWORD", migratorPassword)
     .WithEnvironment("BUSINESS_APP_PASSWORD", appPassword)
     .WithEnvironment("BUSINESS_WORKER_PASSWORD", workerPassword)
     .WithEnvironment("CMS_APP_PASSWORD", cmsPassword);
+if (keepData)
+    postgres.WithDataVolume("origin-dev-postgres");
 
 var migrationsDatabase = AddRoleConnection("businessdb-migrations", "businessdb", "business_migrator", migratorPassword);
 var businessDatabase = AddRoleConnection("businessdb", "businessdb", "business_app", appPassword);
@@ -45,6 +51,8 @@ WithRecoverySettings(builder.AddDotnetProject(
         "background-jobs", "../BackgroundJobs/BackgroundJobs.csproj", options => options.LaunchProfileName = "http"))
     // The same connection name as the API, with the worker's own login.
     .WithReference(workerDatabase, connectionName: "businessdb")
+    // Where invitation links lead. The API has it in its Development settings.
+    .WithEnvironment("Brand__Origin", "http://localhost:3001")
     // It does not wait for Mailpit, because the worker must also start while email is down.
     .WithEnvironment("Email__Provider", "smtp")
     .WithEnvironment("Email__Smtp__Host", smtp.Property(EndpointProperty.Host))
@@ -91,7 +99,8 @@ void AddWebApp(string name, int port) =>
 
 IResourceBuilder<ParameterResource> AddPassword(string name) =>
     // No special characters, so the value needs no escaping in a connection string.
-    builder.AddParameter(name, new GenerateParameterDefault { MinLength = 32, Special = false }, secret: true);
+    // PostgreSQL sets it only when the database is created, so a kept database needs the same one again.
+    builder.AddParameter(name, new GenerateParameterDefault { MinLength = 32, Special = false }, secret: true, persist: keepData);
 
 IResourceBuilder<ConnectionStringResource> AddRoleConnection(
     string name, string database, string role, IResourceBuilder<ParameterResource> password)

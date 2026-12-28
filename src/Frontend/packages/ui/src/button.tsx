@@ -14,6 +14,7 @@ type ButtonProps = ComponentProps<'button'> &
 export function Button({
   className,
   variant,
+  size,
   loading = false,
   type = 'button',
   onClick,
@@ -25,7 +26,7 @@ export function Button({
       type={type}
       aria-busy={loading || undefined}
       aria-disabled={loading || undefined}
-      className={cn(buttonVariants({ variant }), className)}
+      className={cn(buttonVariants({ variant, size }), className)}
       onClick={(event) => {
         // Also stops a form from submitting twice, because Enter presses the submit button.
         if (loading) event.preventDefault()

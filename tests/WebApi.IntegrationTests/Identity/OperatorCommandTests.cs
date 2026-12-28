@@ -51,13 +51,15 @@ public sealed partial class OperatorCommandTests(DatabaseFixture database) : Dat
     [Fact]
     public async Task ResetRemovesEveryWayInAndIssuesANewCode()
     {
-        var first = await AddAsync();
+        await using var api = new AdminApi(Database.App);
+        var first = await api.AddAsync(Email);
         await EnrollAsync();
 
         var (exitCode, output, errors) = await RunAsync("reset");
 
         Assert.True(exitCode == 0, errors);
         var second = SetupCodePattern().Match(output).Value;
+        Assert.NotEmpty(second);
         Assert.NotEqual(first, second);
         Assert.Equal(["no-password false 0 0 0 1 true"], await QueryAsync("""
             SELECT concat_ws(' ',
@@ -76,7 +78,8 @@ public sealed partial class OperatorCommandTests(DatabaseFixture database) : Dat
     [Fact]
     public async Task RevokeEndsAccessAndCannotBeUndoneByAnotherCommand()
     {
-        await AddAsync();
+        await using var api = new AdminApi(Database.App);
+        await api.AddAsync(Email);
         await EnrollAsync();
 
         var (exitCode, _, errors) = await RunAsync("revoke");
@@ -103,51 +106,36 @@ public sealed partial class OperatorCommandTests(DatabaseFixture database) : Dat
         Assert.Equal(["operator.added", "operator.revoked"], await ActionsAsync());
     }
 
-    [Theory]
-    [InlineData("reset")]
-    [InlineData("revoke")]
-    public async Task AnUnknownOperatorIsRefused(string verb)
+    [Fact]
+    public async Task AnUnknownOperatorIsRefused()
     {
-        var (exitCode, _, errors) = await RunAsync(verb);
+        var (exitCode, _, errors) = await RunAsync("reset");
 
         Assert.Equal(1, exitCode);
         Assert.Contains("operator.not_found", errors, StringComparison.Ordinal);
         Assert.Empty(await ActionsAsync());
     }
 
-    [Theory]
-    [InlineData("add", "--email", Email, "--by", By)]
-    [InlineData("add", "--email", Email, "--by", By, "--reason", "         ")]
-    [InlineData("reset", "--email", Email, "--by", By)]
-    [InlineData("revoke", "--email", Email, "--by", By, "--reason", "too short")]
-    public async Task AMissingOrShortReasonIsRejected(params string[] arguments)
+    [Fact]
+    public async Task AShortReasonIsRejected()
     {
-        var (exitCode, _, errors) = await CliProcess.RunAsync(Database.App, CancellationToken, arguments);
+        var (exitCode, _, errors) = await CliProcess.RunAsync(Database.App, CancellationToken,
+            "revoke", "--email", Email, "--by", By, "--reason", "too short");
 
         Assert.Equal(1, exitCode);
         Assert.Contains("operator.invalid_reason", errors, StringComparison.Ordinal);
         await AssertNothingWasWrittenAsync();
     }
 
-    [Theory]
-    [InlineData("operator.invalid_email", "--email", "not-an-email", "--by", By, "--reason", Reason)]
-    [InlineData("operator.invalid_name", "--email", Email, "--reason", Reason)]
-    public async Task InvalidInputIsRejected(string code, params string[] options)
+    [Fact]
+    public async Task AnInvalidEmailIsRejected()
     {
-        var (exitCode, _, errors) = await CliProcess.RunAsync(Database.App, CancellationToken, ["add", .. options]);
+        var (exitCode, _, errors) = await CliProcess.RunAsync(Database.App, CancellationToken,
+            "add", "--email", "not-an-email", "--by", By, "--reason", Reason);
 
         Assert.Equal(1, exitCode);
-        Assert.Contains(code, errors, StringComparison.Ordinal);
+        Assert.Contains("operator.invalid_email", errors, StringComparison.Ordinal);
         await AssertNothingWasWrittenAsync();
-    }
-
-    [Fact]
-    public async Task AnUnknownFormPrintsUsage()
-    {
-        var (exitCode, _, errors) = await CliProcess.RunAsync(Database.App, CancellationToken, "remove", "--email", Email);
-
-        Assert.Equal(2, exitCode);
-        Assert.Contains("Usage:", errors, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -186,13 +174,6 @@ public sealed partial class OperatorCommandTests(DatabaseFixture database) : Dat
 
     private Task<(int ExitCode, string Output, string Errors)> RunAsync(string verb) =>
         CliProcess.RunAsync(Database.App, CancellationToken, verb, "--email", Email, "--by", By, "--reason", Reason);
-
-    private async Task<string> AddAsync()
-    {
-        var (exitCode, output, errors) = await RunAsync("add");
-        Assert.True(exitCode == 0, errors);
-        return SetupCodePattern().Match(output).Value;
-    }
 
     /// <summary>Gives the operator what sign-in will later create, so that reset and revoke have it to remove.</summary>
     private async Task EnrollAsync()

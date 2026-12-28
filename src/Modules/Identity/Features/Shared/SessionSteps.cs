@@ -35,20 +35,21 @@ internal static class SessionSteps
     }
 
     public static SessionStarted StartSession(
-        this IdentityDbContext context, Guid accountId, SessionStage stage, TimeProvider time)
+        this IdentityDbContext context, AuthArea area, Guid accountId, SessionStage stage, TimeProvider time)
     {
-        var (token, session) = Session.Start(accountId, stage, time.GetUtcNow());
+        var (token, session) = Session.Start(accountId, stage, area.Audience, time.GetUtcNow());
         context.Sessions.Add(session);
         return new SessionStarted(token, stage);
     }
 
     /// <summary>Records the account and a reason code. No email or address is stored.</summary>
     public static void AuditAccount(
-        this IdentityDbContext context, string action, Guid accountId, TimeProvider time,
+        this IdentityDbContext context, AuthArea area, string action, Guid accountId, TimeProvider time,
         AuditOutcome outcome = AuditOutcome.Success, string? reason = null)
     {
         var id = accountId.ToString();
-        var entry = new AuditEntry(action, new AuditActor("operator", id), new AuditTarget("operator", id), outcome)
+        var entry = new AuditEntry(
+            action, new AuditActor(area.AccountType, id), new AuditTarget(area.AccountType, id), outcome)
         {
             Reason = reason
         };
@@ -56,11 +57,11 @@ internal static class SessionSteps
     }
 
     public static async Task RecordFailureAsync(
-        this IdentityDbContext context, Guid accountId, string reason, TimeProvider time, SecurityMetrics metrics,
-        CancellationToken cancellationToken)
+        this IdentityDbContext context, AuthArea area, Guid accountId, string reason, TimeProvider time,
+        SecurityMetrics metrics, CancellationToken cancellationToken)
     {
         metrics.SignIn(SignInOutcome.Failed);
-        context.AuditAccount(AuditActions.OperatorSignInFailed, accountId, time, AuditOutcome.Failed, reason);
+        context.AuditAccount(area, area.SignInFailed, accountId, time, AuditOutcome.Failed, reason);
         await context.SaveChangesAsync(cancellationToken);
     }
 }

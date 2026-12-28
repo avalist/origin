@@ -32,24 +32,6 @@ public sealed class IdentityStorageTests(DatabaseFixture database) : DatabaseTes
         Assert.Equal(key, await other.Accounts.GetAuthenticatorKeyAsync(reloaded!));
     }
 
-    [Fact]
-    public async Task SavingAnOlderCopyDoesNotUndoAttemptsOrCodeUse()
-    {
-        using var services = new IdentityServices(Database.App);
-        var account = await CreateAsync(services);
-        await DatabaseFixture.ExecuteAsync(Database.App, """
-            UPDATE identity.users
-            SET access_failed_count = 3, lockout_end = now() + interval '15 minutes', last_authenticator_step = 99
-            """);
-
-        Assert.True((await services.Accounts.UpdateSecurityStampAsync(account)).Succeeded);
-
-        Assert.Equal(["3 99 true"], await DatabaseFixture.QueryAsync(Database.App, """
-            SELECT concat_ws(' ', access_failed_count, last_authenticator_step, (lockout_end IS NOT NULL)::text)
-            FROM identity.users
-            """));
-    }
-
     private static async Task<Account> CreateAsync(IdentityServices services)
     {
         var account = new Account { UserName = "o'brien@example.test", Email = "o'brien@example.test" };

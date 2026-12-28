@@ -1,0 +1,83 @@
+import type { StatusTone } from '@origin/ui'
+
+const actions: Record<string, string> = {
+  'brand.registered': 'ลงทะเบียนแบรนด์',
+  'brand.changed': 'แก้ไขข้อมูลแบรนด์',
+  'invitation.issued': 'ออกคำเชิญ',
+  'invitation.resent': 'ส่งคำเชิญอีกครั้ง',
+  'invitation.revoked': 'ยกเลิกคำเชิญ',
+  'invitation.accepted': 'ตอบรับคำเชิญ',
+  'membership.started': 'เริ่มเป็นสมาชิกแบรนด์',
+  'membership.rights_changed': 'เปลี่ยนสิทธิ์สมาชิก',
+  'membership.ended': 'สิ้นสุดการเป็นสมาชิก',
+  'stage.approved': 'อนุมัติกิจกรรม',
+  'stage.paused': 'หยุดกิจกรรมชั่วคราว',
+  'stage.reopened': 'เปิดกิจกรรมอีกครั้ง',
+  'stage.revoked': 'เพิกถอนการอนุมัติกิจกรรม',
+  'work.replayed': 'ส่งงานที่ล้มเหลวทำใหม่',
+  'audit.read': 'เปิดดูบันทึกการตรวจสอบ',
+  'access.denied': 'ถูกปฏิเสธการเข้าถึง',
+  'operator.added': 'เพิ่มผู้ดูแลระบบ',
+  'operator.reset': 'รีเซ็ตบัญชีผู้ดูแลระบบ',
+  'operator.revoked': 'ปิดบัญชีผู้ดูแลระบบ',
+  'operator.signed_in': 'ผู้ดูแลเข้าสู่ระบบ',
+  'operator.sign_in_failed': 'ผู้ดูแลเข้าสู่ระบบไม่สำเร็จ',
+  'operator.recovery_code_used': 'ผู้ดูแลใช้รหัสกู้คืน',
+  'operator.authenticator_enrolled': 'ผู้ดูแลตั้งค่าแอปยืนยันตัวตน',
+  'operator.signed_out': 'ผู้ดูแลออกจากระบบ',
+  'brand_user.reset': 'รีเซ็ตบัญชีผู้ใช้แบรนด์',
+  'brand_user.revoked': 'ปิดบัญชีผู้ใช้แบรนด์',
+  'brand_user.signed_in': 'ผู้ใช้แบรนด์เข้าสู่ระบบ',
+  'brand_user.sign_in_failed': 'ผู้ใช้แบรนด์เข้าสู่ระบบไม่สำเร็จ',
+  'brand_user.recovery_code_used': 'ผู้ใช้แบรนด์ใช้รหัสกู้คืน',
+  'brand_user.authenticator_enrolled': 'ผู้ใช้แบรนด์ตั้งค่าแอปยืนยันตัวตน',
+  'brand_user.signed_out': 'ผู้ใช้แบรนด์ออกจากระบบ',
+}
+
+/** Who acted, what it was done to, and where it belongs. */
+const things: Record<string, string> = {
+  operator: 'ผู้ดูแลระบบ',
+  brand_user: 'ผู้ใช้แบรนด์',
+  server_command: 'คำสั่งบนเซิร์ฟเวอร์',
+  brand: 'แบรนด์',
+  invitation: 'คำเชิญ',
+  membership: 'สมาชิกแบรนด์',
+  activity: 'กิจกรรม',
+  outbox_item: 'งานเบื้องหลัง',
+  audit_records: 'บันทึกการตรวจสอบ',
+  endpoint: 'ปลายทาง API',
+  module: 'โมดูล',
+}
+
+const outcomes: Record<string, [name: string, tone: StatusTone]> = {
+  success: ['สำเร็จ', 'ok'],
+  failed: ['ไม่สำเร็จ', 'stop'],
+  denied: ['ถูกปฏิเสธ', 'stop'],
+}
+
+const fields: Record<string, string> = {
+  name: 'ชื่อแบรนด์',
+  categories: 'หมวดสินค้า',
+  rights: 'สิทธิ์',
+}
+
+export const actionCodes = Object.keys(actions)
+export const targetTypes = [
+  'brand',
+  'invitation',
+  'membership',
+  'activity',
+  'outbox_item',
+  'operator',
+  'brand_user',
+  'endpoint',
+  'audit_records',
+]
+export const outcomeCodes = Object.keys(outcomes)
+
+// A value from a newer API is shown as it is, so that it is never hidden.
+export const actionName = (code: string) => actions[code] ?? code
+export const thingName = (code: string) => things[code] ?? code
+export const fieldName = (code: string) => fields[code] ?? code
+export const outcomeName = (code: string) => outcomes[code]?.[0] ?? code
+export const outcomeTone = (code: string) => outcomes[code]?.[1] ?? 'idle'

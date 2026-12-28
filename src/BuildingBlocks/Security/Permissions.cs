@@ -9,8 +9,11 @@ public static class Permissions
     public const string WorkRead = "work.read";
     public const string WorkReplay = "work.replay";
     public const string NoticeRead = "notice.read";
+    public const string BrandRead = "brand.read";
+    public const string BrandManage = "brand.manage";
 
-    public static IReadOnlyList<string> All { get; } = [AuditRead, StageRead, StageManage, WorkRead, WorkReplay, NoticeRead];
+    public static IReadOnlyList<string> All { get; } = 
+        [AuditRead, StageRead, StageManage, WorkRead, WorkReplay, NoticeRead, BrandRead, BrandManage];
 
     /// <summary>The claim type that carries a held permission.</summary>
     public const string ClaimType = "origin:permission";

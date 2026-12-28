@@ -7,6 +7,7 @@ using Origin.BuildingBlocks.Http;
 using Origin.BuildingBlocks.Messaging;
 using Origin.BuildingBlocks.Modules;
 using Origin.BuildingBlocks.Results;
+using Origin.BuildingBlocks.Security;
 using Origin.BuildingBlocks.Stages;
 using Origin.Modules.Operations.Domain;
 using Origin.Modules.Operations.Features.Shared;
@@ -45,13 +46,15 @@ internal sealed class ApproveStageValidator : AbstractValidator<ApproveStageComm
     }
 }
 
-internal sealed class ApproveStageCommandHandler(StageStore store, RecoverySettings recovery, TimeProvider time)
+internal sealed class ApproveStageCommandHandler(StageStore store, IBrandDirectory brands, RecoverySettings recovery, TimeProvider time)
     : ICommandHandler<ApproveStageCommand, Result>
 {
     public async Task<Result> Handle(ApproveStageCommand request, CancellationToken cancellationToken)
     {
         if (Activity.Find(request.Activity) is not { } activity)
             return StageError.Unknown();
+        if (request.BrandId is { } brandId && !await brands.ExistsAsync(brandId, cancellationToken))
+            return StageError.BrandUnknown();
         // An approval is for one environment and period. Without them there is nothing to approve it for.
         if (recovery.Environment is not { } environment || recovery.Period is not { } period)
             return ActivityError.Unavailable();

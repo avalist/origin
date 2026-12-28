@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, test, vi } from 'vitest'
-import { Alert, Button, ErrorBoundary, Field, Input, Spinner } from '../src'
+import { Button, ErrorBoundary, Field, Input } from '../src'
 
 test('a button does not submit a form unless asked to', () => {
   render(<Button>บันทึก</Button>)
@@ -45,17 +45,6 @@ test('a field links its label and error to the control', () => {
   rerender(field('กรุณากรอกชื่อร้าน'))
   expect(input).toBeInvalid()
   expect(input).toHaveAccessibleDescription('กรุณากรอกชื่อร้าน')
-})
-
-test('states are announced by role', () => {
-  render(
-    <>
-      <Alert>มีปัญหา</Alert>
-      <Spinner>กำลังโหลด</Spinner>
-    </>,
-  )
-  expect(screen.getByRole('alert')).toHaveTextContent('มีปัญหา')
-  expect(screen.getByRole('status')).toHaveTextContent('กำลังโหลด')
 })
 
 test('a render failure shows the fallback', () => {

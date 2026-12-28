@@ -5,7 +5,7 @@ Synthetic local rule for [failed-background-work.json](failed-background-work.js
 **Fires when** an item fails for good, or an item has waited for 15 minutes or more. **Owner:** technical owner.
 
 1. Check `/health` of the background worker, and whether `Operations:RecoveryHold` is `off`. No background work runs during a hold, so waiting items are expected then.
-2. List the failed work with `GET /api/v1/admin/failed-work`. Each item shows its module, type, attempts and error code. Search the worker's logs for the item ID to find the trace.
+2. Open งานที่ล้มเหลว in the admin portal. The list shows each item's type, status, attempts and error code, and ส่งทำใหม่ also shows its module and ID. `GET /api/v1/admin/failed-work` returns the same list. Search the worker's logs for the item ID to find the trace.
 3. Read the error code:
    - `worker_lost` means that the worker stopped during every attempt. Find out why before a replay, because the item can stop it again.
    - `unknown_type` means that the worker has no handler for the event. Deploy the matching worker first.

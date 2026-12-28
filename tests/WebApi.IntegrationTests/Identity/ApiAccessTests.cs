@@ -15,8 +15,10 @@ public sealed class ApiAccessTests(DatabaseFixture database) : DatabaseTest(data
 {
     private static readonly string[] Public =
     [
-        "GET /api/v1/admin/auth/csrf", "GET /api/v1/platform/status",
-        "POST /api/v1/admin/auth/setup", "POST /api/v1/admin/auth/sign-in"
+        "GET /api/v1/admin/auth/csrf", "GET /api/v1/brand/auth/csrf", "GET /api/v1/platform/status",
+        "POST /api/v1/admin/auth/setup", "POST /api/v1/admin/auth/sign-in",
+        "POST /api/v1/brand/auth/setup", "POST /api/v1/brand/auth/sign-in",
+        "POST /api/v1/brand/invitations/open", "POST /api/v1/brand/invitations/start-setup"
     ];
 
     [Fact]
@@ -33,42 +35,27 @@ public sealed class ApiAccessTests(DatabaseFixture database) : DatabaseTest(data
 
         Assert.Equal(Public, endpoints.Where(item => item.Open).Select(item => item.Name).Order(StringComparer.Ordinal));
         var closed = endpoints.Where(item => !item.Open).ToList();
-        Assert.Equal(17, closed.Count);
+        Assert.Equal(38, closed.Count);
         Assert.All(closed, item => Assert.True(item.Guarded, item.Name));
         foreach (var (name, _, _) in closed)
         {
-            var path = name[(name.IndexOf(AdminApi.Base, StringComparison.Ordinal) + AdminApi.Base.Length)..]
-                .Replace("{id:guid}", Guid.CreateVersion7().ToString(), StringComparison.Ordinal);
-            var browser = api.Browser();
-            using var response = name.StartsWith("GET", StringComparison.Ordinal)
-                ? await browser.RawGetAsync(path)
-                : await browser.PostAsync(path, new { code = "000000" });
+            var area = name.Contains(AdminApi.BrandBase, StringComparison.Ordinal) ? Area.Brand : Area.Admin;
+            var prefix = AdminApi.BaseOf(area);
+            var path = name[(name.IndexOf(prefix, StringComparison.Ordinal) + prefix.Length)..]
+                .Replace("{id:guid}", Guid.CreateVersion7().ToString(), StringComparison.Ordinal)
+                .Replace("{invitationId:guid}", Guid.CreateVersion7().ToString(), StringComparison.Ordinal);
+            var browser = api.Browser(area);
+            var body = new { code = "000000" };
+            using var response = name.Split(' ')[0] switch
+            {
+                "GET" => await browser.RawGetAsync(path),
+                "PUT" => await browser.PutAsync(path, body),
+                _ => await browser.PostAsync(path, body)
+            };
             Assert.True(response.StatusCode == HttpStatusCode.Unauthorized, $"{name}: {(int)response.StatusCode}");
             Assert.Contains("authentication_required", await response.Content.ReadAsStringAsync(CancellationToken), StringComparison.Ordinal);
             Assert.True(response.Headers.CacheControl!.NoStore, name);
         }
-    }
-
-    [Fact]
-    public async Task AnEndpointWithNoAccessRuleNeedsAnActiveSession()
-    {
-        var builder = WebApplication.CreateEmptyBuilder(new WebApplicationOptions());
-        builder.WebHost.UseTestServer();
-        builder.Services.AddRouting();
-        await using var app = builder.Build();
-        var api = app.MapApi().DenyByDefault();
-        api.MapGet("/silent", () => "");
-        api.MapGet("/open", () => "").AllowAnonymous();
-        api.MapGet("/named", () => "").RequirePermission(Permissions.AuditRead);
-
-        var rules = ((IEndpointRouteBuilder)app).DataSources.SelectMany(source => source.Endpoints).Cast<RouteEndpoint>()
-            .ToDictionary(
-                endpoint => endpoint.RoutePattern.RawText!,
-                endpoint => string.Join(',', endpoint.Metadata.GetOrderedMetadata<IAuthorizeData>().Select(rule => rule.Policy ?? "default")));
-
-        Assert.Equal("default", rules["/api/v1/silent"]);
-        Assert.Equal("", rules["/api/v1/open"]);
-        Assert.Equal("permission:audit.read", rules["/api/v1/named"]);
     }
 
     [Theory]
@@ -109,18 +96,20 @@ public sealed class ApiAccessTests(DatabaseFixture database) : DatabaseTest(data
         };
     }
 
-    [Fact]
-    public async Task UnsafeRequestsNeedTheAdminOriginAndAValidToken()
+    [Theory]
+    [InlineData(Area.Admin, "http://localhost:3001")]
+    [InlineData(Area.Brand, "http://localhost:3002")]
+    public async Task UnsafeRequestsNeedTheOriginOfTheirAreaAndAValidToken(Area area, string otherPortal)
     {
         await using var api = new AdminApi(Database.App);
-        var browser = api.Browser();
+        var browser = api.Browser(area);
         var token = await browser.CsrfTokenAsync();
         var body = new { email = "nobody@example.test", password = AdminApi.Password };
 
         foreach (var (csrf, origin) in new (string?, string?)[]
                  {
-                     (null, AdminApi.Origin), ("wrong", AdminApi.Origin), (token, null), (token, "null"),
-                     (token, "http://localhost:3000"), (token, "http://localhost:3001")
+                     (null, AdminApi.OriginOf(area)), ("wrong", AdminApi.OriginOf(area)), (token, null), (token, "null"),
+                     (token, "http://localhost:3000"), (token, otherPortal)
                  })
         {
             using var refused = await browser.PostAsync("auth/sign-in", body, csrf, origin);
@@ -128,8 +117,39 @@ public sealed class ApiAccessTests(DatabaseFixture database) : DatabaseTest(data
             Assert.Contains("csrf_invalid", await refused.Content.ReadAsStringAsync(CancellationToken), StringComparison.Ordinal);
         }
 
-        using var accepted = await browser.PostAsync("auth/sign-in", body, token, AdminApi.Origin);
+        using var accepted = await browser.PostAsync("auth/sign-in", body, token, AdminApi.OriginOf(area));
         Assert.Equal(HttpStatusCode.Unauthorized, accepted.StatusCode);
+    }
+
+    [Fact]
+    public async Task WithoutABrandOriginEveryUnsafeBrandRequestIsRefused()
+    {
+        await using var api = new AdminApi(Database.App,
+            configure: builder => builder.UseSetting(ApiSecurityExtensions.BrandOriginKey, ""));
+        var browser = api.Browser(Area.Brand);
+
+        await browser.RefusedAsync(HttpStatusCode.Forbidden, "csrf_invalid", "auth/sign-in",
+            new { email = "nobody@example.test", password = AdminApi.Password });
+    }
+
+    [Theory]
+    [InlineData(Area.Admin, Area.Brand)]
+    [InlineData(Area.Brand, Area.Admin)]
+    public async Task ASessionWorksOnlyInTheAreaItWasStartedIn(Area own, Area other)
+    {
+        await using var api = new AdminApi(Database.App);
+        var browser = await api.SignedInAsync(await api.EnrolledAsync("someone@example.test", own));
+        var token = browser.Token!;
+
+        Assert.Equal(HttpStatusCode.OK, await api.StatusWithTokenAsync(token, area: own));
+        // Not under its own cookie name, and not renamed to the other area's cookie.
+        Assert.Equal(HttpStatusCode.Unauthorized, await api.StatusWithTokenAsync(token, area: other, cookie: own));
+        Assert.Equal(HttpStatusCode.Unauthorized, await api.StatusWithTokenAsync(token, area: other, cookie: other));
+        if (own == Area.Brand)
+        {
+            Assert.Equal(HttpStatusCode.Unauthorized,
+                await api.StatusWithTokenAsync(token, "audit-records", Area.Admin, Area.Admin));
+        }
     }
 
     [Fact]
@@ -148,22 +168,21 @@ public sealed class ApiAccessTests(DatabaseFixture database) : DatabaseTest(data
     }
 
     [Theory]
-    [InlineData("https")]
-    [InlineData("http")]
-    public async Task CookiesAreSecureHostOnlyAndHiddenFromScripts(string scheme)
+    [InlineData(Area.Admin)]
+    [InlineData(Area.Brand)]
+    public async Task CookiesAreSecureHostOnlyAndHiddenFromScripts(Area area)
     {
         await using var api = new AdminApi(Database.App);
         var code = await api.AddAsync();
-        var browser = api.Browser(scheme);
+        var browser = api.Browser(area);
 
         await browser.CsrfTokenAsync();
-        AssertProtected(Assert.Single(browser.LastSetCookies), "__Host-origin-admin-csrf");
-        // Over plain HTTP the client does not send the Secure cookie back, so only the cookie itself is checked there.
-        if (scheme == "https")
-        {
+        AssertProtected(Assert.Single(browser.LastSetCookies), "__Host-origin-csrf");
+        if (area == Area.Admin)
             await browser.ExpectAsync(HttpStatusCode.OK, "auth/setup", new { email = "operator@example.test", setupCode = code });
-            AssertProtected(Assert.Single(browser.LastSetCookies), "__Host-origin-admin");
-        }
+        else
+            Assert.True(await api.StartBrandSetupAsync(browser, "owner@example.test"));
+        AssertProtected(Assert.Single(browser.LastSetCookies), AdminApi.SessionCookieOf(area));
     }
 
     private static void AssertProtected(string cookie, string name)

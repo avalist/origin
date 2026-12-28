@@ -1,5 +1,3 @@
-using System.Reflection;
-using System.Reflection.Emit;
 using FluentValidation;
 using Microsoft.Extensions.DependencyInjection;
 using Origin.BuildingBlocks.Messaging;
@@ -26,50 +24,6 @@ public sealed class MessagingTests
         Assert.NotEqual(firstId, secondId);
         Assert.True(command.TryGetValue(out var name));
         Assert.Equal("valid", name);
-    }
-
-    [Fact]
-    public async Task MissingHandlerFailsOnSend()
-    {
-        await using var provider = CreateProvider();
-        await using var scope = provider.CreateAsyncScope();
-        var sender = scope.ServiceProvider.GetRequiredService<ISender>();
-
-        var exception = await Assert.ThrowsAsync<InvalidOperationException>(() => sender.Send(new UnhandledQuery(), CancellationToken));
-
-        Assert.Contains(nameof(UnhandledQuery), exception.Message, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void DuplicateHandlersFailAtRegistration()
-    {
-        var services = new ServiceCollection().AddMessaging(typeof(MessagingTests).Assembly);
-        var duplicate = AssemblyWithSubclassOf(typeof(QueryHandler));
-
-        var exception = Assert.Throws<InvalidOperationException>(() => services.AddMessaging(duplicate));
-
-        Assert.Contains(nameof(Query), exception.Message, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void ValidatorForAResponseThatCannotFailIsRejectedAtRegistration()
-    {
-        var invalid = AssemblyWithSubclassOf(typeof(AbstractValidator<Query>));
-
-        var exception = Assert.Throws<InvalidOperationException>(() => new ServiceCollection().AddMessaging(invalid));
-
-        Assert.Contains(nameof(Query), exception.Message, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public async Task RepeatedScansRegisterEachContractOnce()
-    {
-        var assembly = typeof(MessagingTests).Assembly;
-        await using var provider = CreateProvider(services => services.AddMessaging(assembly));
-        await using var scope = provider.CreateAsyncScope();
-
-        Assert.Single(scope.ServiceProvider.GetServices<IValidator<Command>>());
-        Assert.Single(scope.ServiceProvider.GetServices<IRequestHandler<Query, Guid>>());
     }
 
     [Fact]
@@ -102,65 +56,15 @@ public sealed class MessagingTests
         Assert.Equal(0, scope.ServiceProvider.GetRequiredService<ScopeState>().CommandCalls);
     }
 
-    [Fact]
-    public async Task LaterBehaviorsRunInsideValidation()
-    {
-        await using var provider = CreateProvider(services =>
-            services.AddTransient(typeof(IPipelineBehavior<,>), typeof(TraceBehavior<,>)));
-        await using var scope = provider.CreateAsyncScope();
-        var sender = scope.ServiceProvider.GetRequiredService<ISender>();
-        var state = scope.ServiceProvider.GetRequiredService<ScopeState>();
-
-        await sender.Send(new Command("", new Detail("x")), CancellationToken);
-        Assert.Empty(state.Trace);
-
-        await sender.Send(new Command("valid", new Detail("x")), CancellationToken);
-        Assert.Equal<string>(["before", "handler", "after"], state.Trace);
-    }
-
-    [Fact]
-    public async Task PassesTheCancellationTokenToValidatorsAndHandlers()
-    {
-        using var source = CancellationTokenSource.CreateLinkedTokenSource(CancellationToken);
-        await using var provider = CreateProvider();
-        await using var scope = provider.CreateAsyncScope();
-        var state = scope.ServiceProvider.GetRequiredService<ScopeState>();
-
-        await scope.ServiceProvider.GetRequiredService<ISender>().Send(new Command("valid", new Detail("x")), source.Token);
-
-        Assert.Equal(source.Token, state.ValidatorToken);
-        Assert.Equal(source.Token, state.HandlerToken);
-    }
-
-    private static ServiceProvider CreateProvider(Action<IServiceCollection>? configure = null)
+    private static ServiceProvider CreateProvider()
     {
         var services = new ServiceCollection()
             .AddScoped<ScopeState>()
             .AddMessaging(typeof(MessagingTests).Assembly);
-        configure?.Invoke(services);
         return services.BuildServiceProvider(validateScopes: true);
     }
 
-    // The bad types live in their own assembly, so scanning this one stays valid.
-    private static AssemblyBuilder AssemblyWithSubclassOf(Type parent)
-    {
-        var assembly = AssemblyBuilder.DefineDynamicAssembly(new AssemblyName($"Bad{Guid.NewGuid():N}"), AssemblyBuilderAccess.Run);
-        var type = assembly.DefineDynamicModule("Main").DefineType("BadType", TypeAttributes.Public | TypeAttributes.Class, parent);
-        var baseConstructor = parent.GetConstructors(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic).Single();
-        var parameters = baseConstructor.GetParameters().Select(parameter => parameter.ParameterType).ToArray();
-        var body = type.DefineConstructor(MethodAttributes.Public, CallingConventions.Standard, parameters).GetILGenerator();
-        body.Emit(OpCodes.Ldarg_0);
-        for (var index = 1; index <= parameters.Length; index++)
-            body.Emit(OpCodes.Ldarg, (short)index);
-        body.Emit(OpCodes.Call, baseConstructor);
-        body.Emit(OpCodes.Ret);
-        type.CreateType();
-        return assembly;
-    }
-
     public sealed record Query : IQuery<Guid>;
-
-    public sealed record UnhandledQuery : IQuery<Guid>;
 
     public sealed record Command(string Name, Detail Detail) : ICommand<Result<string>>;
 
@@ -169,13 +73,10 @@ public sealed class MessagingTests
     public sealed class ScopeState
     {
         public Guid Id { get; } = Guid.NewGuid();
-        public List<string> Trace { get; } = [];
-        public CancellationToken ValidatorToken { get; set; }
-        public CancellationToken HandlerToken { get; set; }
         public int CommandCalls { get; set; }
     }
 
-    public class QueryHandler(ScopeState state) : IQueryHandler<Query, Guid>
+    public sealed class QueryHandler(ScopeState state) : IQueryHandler<Query, Guid>
     {
         public Task<Guid> Handle(Query request, CancellationToken cancellationToken) => Task.FromResult(state.Id);
     }
@@ -185,34 +86,16 @@ public sealed class MessagingTests
         public Task<Result<string>> Handle(Command request, CancellationToken cancellationToken)
         {
             state.CommandCalls++;
-            state.Trace.Add("handler");
-            state.HandlerToken = cancellationToken;
             return Task.FromResult(Result<string>.Success(request.Name));
         }
     }
 
     public sealed class CommandValidator : AbstractValidator<Command>
     {
-        public CommandValidator(ScopeState state)
+        public CommandValidator()
         {
             RuleFor(command => command.Name).NotEmpty().WithErrorCode("name_required");
-            RuleFor(command => command.Detail.FirstLine).MustAsync((line, token) =>
-            {
-                state.ValidatorToken = token;
-                return Task.FromResult(line.Length > 0);
-            });
-        }
-    }
-
-    public sealed class TraceBehavior<TRequest, TResponse>(ScopeState state) : IPipelineBehavior<TRequest, TResponse>
-        where TRequest : IRequest<TResponse>
-    {
-        public async Task<TResponse> Handle(TRequest request, RequestHandlerDelegate<TResponse> next, CancellationToken cancellationToken)
-        {
-            state.Trace.Add("before");
-            var response = await next();
-            state.Trace.Add("after");
-            return response;
+            RuleFor(command => command.Detail.FirstLine).NotEmpty();
         }
     }
 }

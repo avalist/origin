@@ -16,7 +16,7 @@ partial class ReferenceDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261227121835_AddItemNote";
+    public override string LastMigrationId => "20261228080024_AddBrandNote";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -27,6 +27,28 @@ partial class ReferenceDbContextModelSnapshot : ModelSnapshot
             .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
         NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
+
+        modelBuilder.Entity("Origin.WebApi.IntegrationTests.ReferenceModule.Domain.BrandNote", b =>
+            {
+                b.Property<Guid>("BrandId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("brand_id");
+
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<string>("Text")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("text");
+
+                b.HasKey("BrandId", "Id")
+                    .HasName("pk_brand_notes");
+
+                b.ToTable("brand_notes", "reference");
+            });
 
         modelBuilder.Entity("Origin.WebApi.IntegrationTests.ReferenceModule.Domain.Item", b =>
             {

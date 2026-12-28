@@ -44,6 +44,8 @@ internal sealed partial class TelemetryHost : IAsyncDisposable
         _console = console;
     }
 
+    public SecurityMetrics SecurityMetrics => _app.Services.GetRequiredService<SecurityMetrics>();
+
     public HttpClient Client { get; private set; } = null!;
 
     public OtlpSink Sink { get; private init; } = null!;
@@ -161,12 +163,6 @@ internal sealed partial class TelemetryHost : IAsyncDisposable
             metrics.SignIn(SignInOutcome.Failed);
             LogSignInFailed(logger, "bad_password");
             return Results.StatusCode(StatusCodes.Status401Unauthorized);
-        });
-
-        api.MapPost("/probe/sign-in-success", (SecurityMetrics metrics) =>
-        {
-            metrics.SignIn(SignInOutcome.Success);
-            return Results.Ok();
         });
 
         api.MapGet("/probe/number", (int value) => Results.Ok(value));

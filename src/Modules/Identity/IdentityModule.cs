@@ -42,6 +42,7 @@ public sealed class IdentityModule : IModule
         builder.Services.AddSessionSecurity();
         builder.Services.AddScoped<IOperatorAdministration, OperatorAdministration>();
         builder.Services.AddScoped<IOperatorDirectory, OperatorDirectory>();
+        builder.Services.AddScoped<IBrandAccounts, BrandAccounts>();
     }
 
     public void MapEndpoints(IEndpointRouteBuilder endpoints) => endpoints.MapAssemblyEndpoints(Assembly);
