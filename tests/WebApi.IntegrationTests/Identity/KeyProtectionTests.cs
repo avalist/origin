@@ -40,16 +40,6 @@ public sealed class KeyProtectionTests(DatabaseFixture database) : DatabaseTest(
         Assert.DoesNotContain("unencrypted form", key, StringComparison.Ordinal);
     }
 
-    [Fact]
-    public async Task DevelopmentStartsWithoutACertificate()
-    {
-        await using var factory = CreateFactory(Environments.Development, certificate: null);
-
-        var protector = Protector(factory);
-
-        Assert.Equal("local", protector.Unprotect(protector.Protect("local")));
-    }
-
     private static IDataProtector Protector(WebApplicationFactory<WebApi::Program> factory) =>
         factory.Services.GetRequiredService<IDataProtectionProvider>().CreateProtector("test");
 

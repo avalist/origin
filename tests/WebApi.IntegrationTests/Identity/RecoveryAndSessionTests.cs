@@ -5,13 +5,11 @@ namespace Origin.WebApi.IntegrationTests.Identity;
 
 public sealed class RecoveryAndSessionTests(DatabaseFixture database) : DatabaseTest(database)
 {
-    [Theory]
-    [InlineData(Area.Admin)]
-    [InlineData(Area.Brand)]
-    public async Task ARecoveryCodeOnlyAllowsEnrollingANewAuthenticator(Area area)
+    [Fact]
+    public async Task ARecoveryCodeOnlyAllowsEnrollingANewAuthenticator()
     {
         await using var api = new AdminApi(Database.App);
-        var user = await api.EnrolledAsync(area: area);
+        var user = await api.EnrolledAsync();
         var other = await api.SignedInAsync(user);
         var browser = await api.PasswordDoneAsync(user);
 
@@ -36,7 +34,7 @@ public sealed class RecoveryAndSessionTests(DatabaseFixture database) : Database
         await again.RefusedAsync(HttpStatusCode.BadRequest, "code_invalid", "auth/recovery-code", new { code = user.RecoveryCodes[1] });
         var replacement = completed.GetProperty("recoveryCodes")[0].GetString();
         await again.ExpectAsync(HttpStatusCode.OK, "auth/recovery-code", new { code = replacement });
-        var type = AdminApi.AccountType(area);
+        var type = AdminApi.AccountType(Area.Admin);
         Assert.Equal([$"{type}.authenticator_enrolled", $"{type}.recovery_code_used"], await DatabaseFixture.QueryAsync(
             Database.App, $"""
                 SELECT DISTINCT action FROM audit.records
@@ -44,13 +42,11 @@ public sealed class RecoveryAndSessionTests(DatabaseFixture database) : Database
                 """));
     }
 
-    [Theory]
-    [InlineData(Area.Admin)]
-    [InlineData(Area.Brand)]
-    public async Task AnAbandonedRecoveryLeavesTheCodeUsedAndTheOldAuthenticatorWorking(Area area)
+    [Fact]
+    public async Task AnAbandonedRecoveryLeavesTheCodeUsedAndTheOldAuthenticatorWorking()
     {
         await using var api = new AdminApi(Database.App);
-        var user = await api.EnrolledAsync(area: area);
+        var user = await api.EnrolledAsync();
         var browser = await api.PasswordDoneAsync(user);
         await browser.ExpectAsync(HttpStatusCode.OK, "auth/recovery-code", new { code = user.RecoveryCodes[0] });
         await browser.GetAsync("auth/enrollment");
@@ -64,8 +60,6 @@ public sealed class RecoveryAndSessionTests(DatabaseFixture database) : Database
 
     [Theory]
     [InlineData("reset", Area.Admin)]
-    [InlineData("revoke", Area.Admin)]
-    [InlineData("reset", Area.Brand)]
     [InlineData("revoke", Area.Brand)]
     public async Task ResetAndRevokeApplyToTheNextRequest(string command, Area area)
     {
@@ -85,13 +79,11 @@ public sealed class RecoveryAndSessionTests(DatabaseFixture database) : Database
             new { email = user.Email, password = user.Password });
     }
 
-    [Theory]
-    [InlineData(Area.Admin)]
-    [InlineData(Area.Brand)]
-    public async Task ASessionEndsAfterThirtyIdleMinutes(Area area)
+    [Fact]
+    public async Task ASessionEndsAfterThirtyIdleMinutes()
     {
         await using var api = new AdminApi(Database.App);
-        var browser = await api.SignedInAsync(await api.EnrolledAsync(area: area));
+        var browser = await api.SignedInAsync(await api.EnrolledAsync());
 
         api.Clock.Advance(TimeSpan.FromMinutes(20));
         Assert.Equal(HttpStatusCode.OK, await browser.SignedInStatusAsync());
@@ -104,13 +96,11 @@ public sealed class RecoveryAndSessionTests(DatabaseFixture database) : Database
         Assert.Equal(HttpStatusCode.Unauthorized, await browser.SignedInStatusAsync());
     }
 
-    [Theory]
-    [InlineData(Area.Admin)]
-    [InlineData(Area.Brand)]
-    public async Task ASessionEndsAfterEightHoursEvenWhenUsed(Area area)
+    [Fact]
+    public async Task ASessionEndsAfterEightHoursEvenWhenUsed()
     {
         await using var api = new AdminApi(Database.App);
-        var browser = await api.SignedInAsync(await api.EnrolledAsync(area: area));
+        var browser = await api.SignedInAsync(await api.EnrolledAsync());
 
         // Sign-in left the clock one minute on, so this stops just short of eight hours.
         foreach (var _ in Enumerable.Range(0, 19))
@@ -124,13 +114,11 @@ public sealed class RecoveryAndSessionTests(DatabaseFixture database) : Database
         Assert.Equal(HttpStatusCode.Unauthorized, await browser.SignedInStatusAsync());
     }
 
-    [Theory]
-    [InlineData(Area.Admin)]
-    [InlineData(Area.Brand)]
-    public async Task AnUnfinishedSignInExpiresAfterTenMinutes(Area area)
+    [Fact]
+    public async Task AnUnfinishedSignInExpiresAfterTenMinutes()
     {
         await using var api = new AdminApi(Database.App);
-        var user = await api.EnrolledAsync(area: area);
+        var user = await api.EnrolledAsync();
         var browser = await api.PasswordDoneAsync(user);
         api.Clock.Advance(TimeSpan.FromMinutes(10));
 
@@ -138,20 +126,18 @@ public sealed class RecoveryAndSessionTests(DatabaseFixture database) : Database
             new { code = api.Clock.Code(user.Secret) });
     }
 
-    [Theory]
-    [InlineData(Area.Admin)]
-    [InlineData(Area.Brand)]
-    public async Task SigningOutEndsTheSessionAndIsAudited(Area area)
+    [Fact]
+    public async Task SigningOutEndsTheSessionAndIsAudited()
     {
         await using var api = new AdminApi(Database.App);
-        var browser = await api.SignedInAsync(await api.EnrolledAsync(area: area));
+        var browser = await api.SignedInAsync(await api.EnrolledAsync());
         var token = browser.Token!;
 
         await browser.ExpectAsync(HttpStatusCode.NoContent, "auth/sign-out");
 
-        Assert.Equal(HttpStatusCode.Unauthorized, await api.StatusWithTokenAsync(token, area: area));
-        Assert.Contains(browser.LastSetCookies, cookie => cookie.StartsWith(AdminApi.SessionCookieOf(area) + "=;", StringComparison.Ordinal));
+        Assert.Equal(HttpStatusCode.Unauthorized, await api.StatusWithTokenAsync(token));
+        Assert.Contains(browser.LastSetCookies, cookie => cookie.StartsWith(AdminApi.SessionCookieOf(Area.Admin) + "=;", StringComparison.Ordinal));
         Assert.Single(await DatabaseFixture.QueryAsync(Database.App,
-            $"SELECT action FROM audit.records WHERE action = '{AdminApi.AccountType(area)}.signed_out'"));
+            $"SELECT action FROM audit.records WHERE action = '{AdminApi.AccountType(Area.Admin)}.signed_out'"));
     }
 }

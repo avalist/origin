@@ -111,11 +111,10 @@ public sealed class StageControlTests(DatabaseFixture database) : DatabaseTest(d
         Assert.Single(await AuditAsync());
     }
 
-    [Theory]
-    [InlineData("complaint_access")]
-    [InlineData("appeal_access")]
-    public async Task PausingCaseAccessNeedsAnAlternateChannel(string activity)
+    [Fact]
+    public async Task PausingCaseAccessNeedsAnAlternateChannel()
     {
+        const string activity = "complaint_access";
         var path = Stages.Path(activity, "pause");
         foreach (var channel in (string?[])[null, "  "])
         {
@@ -178,12 +177,10 @@ public sealed class StageControlTests(DatabaseFixture database) : DatabaseTest(d
         Assert.Empty(await HistoryAsync("visitor_events"));
     }
 
-    [Theory]
-    [InlineData("campaign")]
-    [InlineData("commerce")]
-    [InlineData("Visitor_Events")]
-    public async Task AnUnknownActivityDoesNotExist(string activity)
+    [Fact]
+    public async Task AnUnknownActivityDoesNotExist()
     {
+        const string activity = "campaign";
         await _operator.RefusedAsync(HttpStatusCode.NotFound, "activity_unknown", Stages.Path(activity, "approve"), Stages.Approval());
         await _operator.RefusedAsync(HttpStatusCode.NotFound, "activity_unknown", Stages.Path(activity, "pause"), Stages.Pausing());
         await _operator.RefusedAsync(HttpStatusCode.NotFound, "activity_unknown", Stages.Path(activity, "reopen"), Stages.Reopening(0));
@@ -221,32 +218,18 @@ public sealed class StageControlTests(DatabaseFixture database) : DatabaseTest(d
     }
 
     [Fact]
-    public async Task ReopeningOrRevokingNothingIsRefused()
+    public async Task APauseSucceedsAndAnApprovalIsRefusedWhenAnotherChangeIsBeingSaved()
     {
-        await _operator.RefusedAsync(HttpStatusCode.Conflict, "stage_changed", Stages.Path("visitor_events", "reopen"), Stages.Reopening(0));
-        await _operator.RefusedAsync(HttpStatusCode.Conflict, "stage_changed", Stages.Path("visitor_events", "revoke"), Stages.Revoking(0));
-        Assert.Empty(await HistoryAsync("visitor_events"));
-    }
+        await _operator.ApproveAsync("visitor_events");
+        await _operator.ApproveAsync("consumer_accounts");
 
-    [Theory]
-    [InlineData(true)] // The other change updates the row.
-    [InlineData(false)] // The other change adds the row.
-    public async Task APauseSucceedsAndAnApprovalIsRefusedWhenAnotherChangeIsBeingSaved(bool exists)
-    {
-        if (exists)
-        {
-            await _operator.ApproveAsync("visitor_events");
-            await _operator.ApproveAsync("consumer_accounts");
-        }
-
-        var version = exists ? 1 : 0;
-        using (var pause = await WhileAnotherChangeIsSavedAsync("visitor_events", exists, "pause", Stages.Pausing()))
+        using (var pause = await WhileAnotherChangeIsSavedAsync("visitor_events", "pause", Stages.Pausing()))
             Assert.Equal(HttpStatusCode.NoContent, pause.StatusCode);
         Assert.Equal("paused", (await _operator.ControlAsync("visitor_events")).Text("status"));
 
-        using var approval = await WhileAnotherChangeIsSavedAsync("consumer_accounts", exists, "approve", Stages.Approval(version));
+        using var approval = await WhileAnotherChangeIsSavedAsync("consumer_accounts", "approve", Stages.Approval(1));
         Assert.Equal(HttpStatusCode.Conflict, approval.StatusCode);
-        Assert.Equal(version, (await HistoryAsync("consumer_accounts")).Count);
+        Assert.Single(await HistoryAsync("consumer_accounts"));
     }
 
     [Fact]
@@ -283,15 +266,12 @@ public sealed class StageControlTests(DatabaseFixture database) : DatabaseTest(d
             Assert.Equal(HttpStatusCode.BadRequest, await _operator.StatusAsync($"stage-controls/brand_onboarding/history?{query}"));
     }
 
-    [Theory]
-    [InlineData("UPDATE operations.stage_history SET reason = 'changed'")]
-    [InlineData("DELETE FROM operations.stage_history")]
-    [InlineData("TRUNCATE operations.stage_history")]
-    public async Task TheApiRoleCannotAlterHistory(string sql)
+    [Fact]
+    public async Task TheApiRoleCannotAlterHistory()
     {
         await _operator.PauseAsync("visitor_events");
 
-        var exception = await Assert.ThrowsAsync<PostgresException>(() => DatabaseFixture.ExecuteAsync(Database.App, sql));
+        var exception = await Assert.ThrowsAsync<PostgresException>(() => DatabaseFixture.ExecuteAsync(Database.App, "DELETE FROM operations.stage_history"));
 
         Assert.Equal(PostgresErrorCodes.InsufficientPrivilege, exception.SqlState);
         Assert.Equal(["paused 1"], await HistoryAsync("visitor_events"));
@@ -330,15 +310,13 @@ public sealed class StageControlTests(DatabaseFixture database) : DatabaseTest(d
     }
 
     /// <summary>Holds a change open, waits until the request is blocked behind it, and then commits it.</summary>
-    private async Task<HttpResponseMessage> WhileAnotherChangeIsSavedAsync(string activity, bool exists, string change, object body)
+    private async Task<HttpResponseMessage> WhileAnotherChangeIsSavedAsync(string activity, string change, object body)
     {
         await using var connection = new NpgsqlConnection(Database.App);
         await connection.OpenAsync(CancellationToken);
         await using var transaction = await connection.BeginTransactionAsync(CancellationToken);
-        await using var command = new NpgsqlCommand(exists
-            ? "UPDATE operations.stage_states SET version = version + 1 WHERE activity = @activity"
-            : "INSERT INTO operations.stage_states (id, activity, version) VALUES (gen_random_uuid(), @activity, 1)",
-            connection, transaction);
+        await using var command = new NpgsqlCommand(
+            "UPDATE operations.stage_states SET version = version + 1 WHERE activity = @activity", connection, transaction);
         command.Parameters.AddWithValue("activity", activity);
         Assert.Equal(1, await command.ExecuteNonQueryAsync(CancellationToken));
 

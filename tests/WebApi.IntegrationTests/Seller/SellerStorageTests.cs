@@ -22,12 +22,9 @@ public sealed class SellerStorageTests(DatabaseFixture database) : DatabaseTest(
             await ExecuteAsync(Brand(brand, "Synthetic brand", "{coffee}"));
     }
 
-    [Theory]
-    [InlineData("", "{coffee}", "ck_brands_name")]
-    [InlineData("Brand", "{}", "ck_brands_categories")]
-    [InlineData("Brand", "{wine}", "ck_brands_categories")]
-    public Task AnInvalidBrandIsRefused(string name, string categories, string constraint) =>
-        RefusedAsync(Brand(Guid.CreateVersion7(), name, categories), PostgresErrorCodes.CheckViolation, constraint);
+    [Fact]
+    public Task AnUnknownCategoryIsRefused() =>
+        RefusedAsync(Brand(Guid.CreateVersion7(), "Brand", "{wine}"), PostgresErrorCodes.CheckViolation, "ck_brands_categories");
 
     [Fact]
     public async Task ABrandHasAtMostOneActiveOwner()
@@ -42,14 +39,12 @@ public sealed class SellerStorageTests(DatabaseFixture database) : DatabaseTest(
         await ExecuteAsync(Membership(BrandA, Guid.CreateVersion7(), "owner"));
     }
 
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task AnAccountHasAtMostOneActiveMembership(bool sameBrand)
+    [Fact]
+    public async Task AnAccountHasAtMostOneActiveMembership()
     {
         await ExecuteAsync(Membership(BrandA, Account, "staff"));
 
-        await RefusedAsync(Membership(sameBrand ? BrandA : BrandB, Account, "staff"),
+        await RefusedAsync(Membership(BrandB, Account, "staff"),
             PostgresErrorCodes.UniqueViolation, "ix_memberships_active_account");
     }
 

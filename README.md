@@ -39,13 +39,21 @@ To run one part:
 
 Release builds treat warnings as errors.
 
-For a shorter integration run during development, start Docker and run this from the repository root.
+For shorter integration runs during development, start Docker and use these from the repository root.
+
+While writing code, run only the module you are changing, for example Seller:
 
 ```shell
-dotnet test --project tests/WebApi.IntegrationTests/WebApi.IntegrationTests.csproj --configuration Release -- --filter-not-trait Category=Smoke Category=Stress Category=Crash
+dotnet test --project tests/WebApi.IntegrationTests/WebApi.IntegrationTests.csproj --configuration Release -- --filter-namespace '*Seller*'
 ```
 
-This skips Aspire startup, repeated concurrent migrations and worker crash recovery. Omit the filter when changing those areas. The default .NET and repository checks still run every test.
+At the end of each chunk, skip the slowest groups:
+
+```shell
+dotnet test --project tests/WebApi.IntegrationTests/WebApi.IntegrationTests.csproj --configuration Release -- --filter-not-trait Category=Smoke Category=Crash
+```
+
+This skips Aspire startup (`Smoke`) and worker crash recovery (`Crash`). Remove `Category=Crash` from the filter when changing transactions, the outbox, leases or the worker, and `Category=Smoke` when changing AppHost or migrations. Before opening a PR, run `node tools/verify.mjs`, which runs every test.
 
 ## Run locally
 

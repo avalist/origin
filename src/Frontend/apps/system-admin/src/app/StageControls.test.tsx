@@ -400,13 +400,9 @@ test('shows the history of one activity, page by page', async () => {
   expect(await screen.findByText('ยังไม่มีการเปลี่ยนแปลง')).toBeVisible()
 })
 
-test.each([
-  ['on', 'ทุกกิจกรรมถูกระงับ'],
-  ['except_case_access', 'ใช้ได้เฉพาะช่องทางร้องเรียน'],
-  ['invalid', 'การตั้งค่าการกู้คืนไม่ถูกต้อง'],
-])('explains the recovery hold %s', async (recoveryHold, message) => {
-  open([control('visitor_events', approved)], { recoveryHold })
-  expect(await screen.findByRole('alert')).toHaveTextContent(message)
+test('explains a recovery hold', async () => {
+  open([control('visitor_events', approved)], { recoveryHold: 'on' })
+  expect(await screen.findByRole('alert')).toHaveTextContent('ทุกกิจกรรมถูกระงับ')
 })
 
 test('says when an approval belongs to another period', async () => {

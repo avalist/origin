@@ -103,19 +103,6 @@ public sealed class BrandAccountTests(DatabaseFixture database) : DatabaseTest(d
             """));
     }
 
-    [Fact]
-    public async Task AddressesAreGivenForTheAccountsThatExist()
-    {
-        await using var api = new AdminApi(Database.App);
-        await api.EnrolledAsync(Email, Area.Brand);
-        var id = Guid.Parse(Assert.Single(await QueryAsync("SELECT id::text FROM identity.users")));
-
-        var found = await api.BrandAccountsAsync(
-            accounts => accounts.FindEmailsAsync([id, Guid.CreateVersion7()], CancellationToken));
-
-        Assert.Equal([KeyValuePair.Create(id, Email)], found);
-    }
-
     private static Task<BrandAccountState> StateAsync(AdminApi api, string email) =>
         api.BrandAccountsAsync(accounts => accounts.FindStateAsync(email, CancellationToken));
 

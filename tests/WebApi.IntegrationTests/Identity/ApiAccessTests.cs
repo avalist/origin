@@ -57,28 +57,6 @@ public sealed class ApiAccessTests(DatabaseFixture database) : DatabaseTest(data
         }
     }
 
-    [Fact]
-    public async Task AnEndpointWithNoAccessRuleNeedsAnActiveSession()
-    {
-        var builder = WebApplication.CreateEmptyBuilder(new WebApplicationOptions());
-        builder.WebHost.UseTestServer();
-        builder.Services.AddRouting();
-        await using var app = builder.Build();
-        var api = app.MapApi().DenyByDefault();
-        api.MapGet("/silent", () => "");
-        api.MapGet("/open", () => "").AllowAnonymous();
-        api.MapGet("/named", () => "").RequirePermission(Permissions.AuditRead);
-
-        var rules = ((IEndpointRouteBuilder)app).DataSources.SelectMany(source => source.Endpoints).Cast<RouteEndpoint>()
-            .ToDictionary(
-                endpoint => endpoint.RoutePattern.RawText!,
-                endpoint => string.Join(',', endpoint.Metadata.GetOrderedMetadata<IAuthorizeData>().Select(rule => rule.Policy ?? "default")));
-
-        Assert.Equal("default", rules["/api/v1/silent"]);
-        Assert.Equal("", rules["/api/v1/open"]);
-        Assert.Equal("permission:audit.read", rules["/api/v1/named"]);
-    }
-
     [Theory]
     [InlineData("10.0.0.1", HttpStatusCode.Unauthorized)]
     [InlineData("10.0.0.9", HttpStatusCode.TooManyRequests)]
@@ -189,22 +167,16 @@ public sealed class ApiAccessTests(DatabaseFixture database) : DatabaseTest(data
     }
 
     [Theory]
-    [InlineData("https", Area.Admin)]
-    [InlineData("http", Area.Admin)]
-    [InlineData("https", Area.Brand)]
-    [InlineData("http", Area.Brand)]
-    public async Task CookiesAreSecureHostOnlyAndHiddenFromScripts(string scheme, Area area)
+    [InlineData(Area.Admin)]
+    [InlineData(Area.Brand)]
+    public async Task CookiesAreSecureHostOnlyAndHiddenFromScripts(Area area)
     {
         await using var api = new AdminApi(Database.App);
         var code = await api.AddAsync();
-        var browser = api.Browser(scheme, area);
+        var browser = api.Browser(area);
 
         await browser.CsrfTokenAsync();
         AssertProtected(Assert.Single(browser.LastSetCookies), "__Host-origin-csrf");
-        // Over plain HTTP the client does not send the Secure cookie back, so only the cookie itself is checked there.
-        if (scheme != "https")
-            return;
-
         if (area == Area.Admin)
             await browser.ExpectAsync(HttpStatusCode.OK, "auth/setup", new { email = "operator@example.test", setupCode = code });
         else

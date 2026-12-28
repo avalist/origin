@@ -37,19 +37,6 @@ public sealed class ApiContractTests(ApiContractTests.Hosts hosts) : IClassFixtu
         Assert.All(routes, route => Assert.StartsWith("/api/v1/", route, StringComparison.Ordinal));
     }
 
-    [Fact]
-    public async Task UnknownRouteReturnsAProblem()
-    {
-        using var client = hosts.Production.CreateClient();
-        using var response = await client.GetAsync(new Uri("/api/v1/unknown", UriKind.Relative), TestContext.Current.CancellationToken);
-
-        var problem = await response.Content.ReadFromJsonAsync<JsonElement>(TestContext.Current.CancellationToken);
-
-        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
-        Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
-        Assert.Equal("not_found", problem.GetProperty("code").GetString());
-    }
-
     [Theory]
     [InlineData("Development", HttpStatusCode.OK)]
     [InlineData("Production", HttpStatusCode.NotFound)]

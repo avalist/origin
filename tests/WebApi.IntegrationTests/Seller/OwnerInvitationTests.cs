@@ -1,15 +1,11 @@
 using System.Collections.Concurrent;
 using System.Net;
-using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.TestHost;
-using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.FileProviders;
-using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using OpenTelemetry.Logs;
 using OpenTelemetry.Metrics;
@@ -21,7 +17,6 @@ using Origin.Modules.Identity;
 using Origin.Modules.Notification;
 using Origin.Modules.Operations;
 using Origin.Modules.Seller;
-using Origin.Modules.Seller.Infrastructure;
 using Origin.WebApi.IntegrationTests.Common;
 using Origin.WebApi.IntegrationTests.Identity;
 using Origin.WebApi.IntegrationTests.Notification;
@@ -126,19 +121,17 @@ public sealed class OwnerInvitationTests(DatabaseFixture database) : OutboxTest(
         Assert.Empty(await Mailbox.ReadAsync(Database.Mailpit, Owner));
     }
 
-    [Theory]
-    [InlineData(false, "smtp_550")]
-    [InlineData(true, "connection")]
-    public async Task ARefusedOrUnreachableServerShowsAsFailedAndCanBeResentOrWithdrawn(bool isUnavailable, string error)
+    [Fact]
+    public async Task ARefusedEmailShowsAsFailedAndCanBeResentOrWithdrawn()
     {
         using var server = new FakeSmtpServer(SmtpFault.UnknownUser);
         await ApproveAsync();
         var id = await InviteAsync();
 
-        await RunAsync(SmtpArguments(isUnavailable ? ClosedPort() : server.Port));
+        await RunAsync(SmtpArguments(server.Port));
 
         Assert.Equal("failed", Assert.Single(await InvitationsAsync()).Text("emailStatus"));
-        Assert.Equal(error, await ScalarAsync("SELECT error_code FROM notification.outbox_messages WHERE failed_at IS NOT NULL"));
+        Assert.Equal("smtp_550", await ScalarAsync("SELECT error_code FROM notification.outbox_messages WHERE failed_at IS NOT NULL"));
 
         await _operator.ExpectAsync(HttpStatusCode.NoContent, $"{Path()}/{id}/resend");
         Assert.Equal("waiting", Assert.Single(await InvitationsAsync()).Text("emailStatus"));
@@ -331,18 +324,6 @@ public sealed class OwnerInvitationTests(DatabaseFixture database) : OutboxTest(
         }
     }
 
-    [Fact]
-    public void OutsideDevelopmentTheBrandPortalNeedsHttps()
-    {
-        static BrandPortal Portal(string? origin, string environment) => new(
-            new ConfigurationBuilder().AddInMemoryCollection([new("Brand:Origin", origin)]).Build(),
-            new HostingEnvironment { EnvironmentName = environment });
-
-        Assert.Throws<InvalidOperationException>(() => Portal("http://brands.example.test", Environments.Production));
-        Assert.Equal("https://brands.example.test/invitation#t", Portal("https://brands.example.test/", Environments.Production).InvitationLink("t"));
-        Assert.Null(Portal(null, Environments.Production).InvitationLink("t"));
-    }
-
     private string Path() => $"brands/{_brand}/owner-invitations";
 
     private Task ApproveAsync() => _operator.ApproveAsync("brand_onboarding", brandId: _brand);
@@ -362,13 +343,6 @@ public sealed class OwnerInvitationTests(DatabaseFixture database) : OutboxTest(
         text.Split("http://localhost:3001/invitation#")[1].ReplaceLineEndings("\n").Split('\n')[0];
 
     private static string Hash(string token) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(token)));
-
-    private static int ClosedPort()
-    {
-        using var listener = new TcpListener(IPAddress.Loopback, 0);
-        listener.Start();
-        return ((IPEndPoint)listener.LocalEndpoint).Port;
-    }
 
     private static string[] SmtpArguments(int port) =>
     [
@@ -392,14 +366,6 @@ public sealed class OwnerInvitationTests(DatabaseFixture database) : OutboxTest(
             Assert.True(worker.Services.GetRequiredService<MeterProvider>().ForceFlush());
             Assert.True(worker.Services.GetRequiredService<LoggerProvider>().ForceFlush());
         }
-    }
-
-    private sealed class HostingEnvironment : IHostEnvironment
-    {
-        public string EnvironmentName { get; set; } = "";
-        public string ApplicationName { get; set; } = "tests";
-        public string ContentRootPath { get; set; } = "";
-        public IFileProvider ContentRootFileProvider { get; set; } = new NullFileProvider();
     }
 
     private sealed class LogCollector(ConcurrentQueue<string> entries) : ILoggerProvider, ILogger

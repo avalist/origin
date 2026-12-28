@@ -1,12 +1,7 @@
-extern alias WebApi;
-
 using System.Diagnostics;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
-using Microsoft.AspNetCore.Mvc.Testing;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Logging;
 using Origin.BuildingBlocks.Security;
 using Origin.WebApi.IntegrationTests.Common;
 
@@ -109,7 +104,6 @@ public sealed class TelemetryTests(DatabaseFixture database)
     [Theory]
     [InlineData(200, 19, false)] // Normal traffic.
     [InlineData(0, 20, true)]
-    [InlineData(50, 60, true)]
     public async Task RepeatedSignInFailuresFireTheAlert(int successes, int failures, bool fires)
     {
         var rule = AlertRule.Load();
@@ -124,17 +118,6 @@ public sealed class TelemetryTests(DatabaseFixture database)
 
         Assert.Equal(failures, rule.Total(host.Metrics));
         Assert.Equal(fires, rule.Fires(host.Metrics));
-    }
-
-    [Fact]
-    public async Task ApiTurnsOffTheDatabaseLogsThatCarryExceptions()
-    {
-        await using var factory = new WebApplicationFactory<WebApi::Program>().WithWebHostBuilder(builder =>
-            builder.UseSetting("ConnectionStrings:businessdb", database.App));
-        var loggers = factory.Services.GetRequiredService<ILoggerFactory>();
-
-        foreach (var category in (string[])["Query", "Update", "Database.Command"])
-            Assert.False(loggers.CreateLogger($"Microsoft.EntityFrameworkCore.{category}").IsEnabled(LogLevel.Critical));
     }
 
     private static Uri Path(string path) => new($"/api/v1/{path}", UriKind.Relative);

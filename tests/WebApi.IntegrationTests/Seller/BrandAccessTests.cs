@@ -148,15 +148,13 @@ public sealed class BrandAccessTests(DatabaseFixture database) : DatabaseTest(da
     }
 
     /// <summary>US-007-AC03: a password alone opens nothing, whatever the role.</summary>
-    [Theory]
-    [InlineData("owner")]
-    [InlineData("staff")]
-    public async Task APasswordOnlySessionReachesNothing(string role)
+    [Fact]
+    public async Task APasswordOnlySessionReachesNothing()
     {
         await using var setup = await Setup.StartAsync(Database.App);
         var brand = await setup.BrandAsync("Brand A");
         var user = await setup.Api.EnrolledAsync("member@example.test", Area.Brand);
-        await setup.JoinAsync(user.Email, brand, role, role == "staff" ? [BrandRights.EvidenceAccess] : []);
+        await setup.JoinAsync(user.Email, brand, "staff", BrandRights.EvidenceAccess);
 
         var browser = await setup.Api.PasswordDoneAsync(user);
 

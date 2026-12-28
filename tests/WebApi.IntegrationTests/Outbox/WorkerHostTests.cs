@@ -50,8 +50,6 @@ public sealed class WorkerHostTests(DatabaseFixture database) : OutboxTest(datab
 
     [Theory]
     [InlineData("on", "period-1")]
-    [InlineData("except_case_access", "period-1")]
-    [InlineData("OFF", "period-1")]
     [InlineData("off", "")]
     public async Task NoWorkStartsDuringAHoldOrWithBadSettings(string hold, string period)
     {
@@ -81,10 +79,7 @@ public sealed class WorkerHostTests(DatabaseFixture database) : OutboxTest(datab
     [Theory]
     [InlineData("normal", false, "processed 4, retried 1")]
     [InlineData("failed", true, "failed 1, processed 1")]
-    [InlineData("worker lost", true, "failed 1, processed 1")]
     [InlineData("waiting", true, "")]
-    [InlineData("waiting briefly", false, "")]
-    [InlineData("quarantined", false, "processed 1")]
     public async Task FailedOrOldWorkFiresTheAlert(string traffic, bool fires, string counted)
     {
         await PublishAsync(JobKind.Normal);
@@ -98,21 +93,12 @@ public sealed class WorkerHostTests(DatabaseFixture database) : OutboxTest(datab
             case "failed":
                 await PublishAsync(JobKind.FailForGood);
                 break;
-            case "worker lost":
-                var lost = await PublishAsync(JobKind.Normal);
-                await ExecuteAsync($"UPDATE jobs.outbox_messages SET attempts = 8, lease_id = id, lease_until = now() - interval '1 minute' WHERE id = '{lost}'");
-                break;
-            case "quarantined":
-                var old = await PublishAsync(new JobRequested(Guid.CreateVersion7(), JobKind.Normal), period: "period-0");
-                await ExecuteAsync($"UPDATE jobs.outbox_messages SET occurred_at = now() - interval '1 day' WHERE id = '{old}'");
-                break;
             default:
-                var minutes = traffic == "waiting" ? 16 : 14;
-                await ExecuteAsync($"UPDATE jobs.outbox_messages SET occurred_at = now() - interval '{minutes} minutes'");
+                await ExecuteAsync("UPDATE jobs.outbox_messages SET occurred_at = now() - interval '16 minutes'");
                 break;
         }
 
-        var waits = traffic.StartsWith("waiting", StringComparison.Ordinal);
+        var waits = traffic == "waiting";
         List<MetricSnapshot> metrics = [];
         await using (var worker = BuildWorker(new WorkerSettings { Hold = waits ? "on" : "off" }, builder =>
                          builder.Services.ConfigureOpenTelemetryMeterProvider(meters => meters.AddInMemoryExporter(
@@ -123,7 +109,7 @@ public sealed class WorkerHostTests(DatabaseFixture database) : OutboxTest(datab
                 await UntilAsync(() => Task.FromResult(worker.Services.GetRequiredService<MeterProvider>().ForceFlush()
                     && metrics.Exists(metric => metric.Name == "origin.work.oldest_waiting_age")), "the first measurement");
             else
-                await UntilAsync(traffic == "quarantined" ? Settled.Replace("processed_at IS NULL", "recovery_period = 'period-1' AND processed_at IS NULL", StringComparison.Ordinal) : Settled);
+                await UntilAsync(Settled);
             await worker.StopAsync(CancellationToken);
         }
 

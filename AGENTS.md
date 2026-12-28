@@ -21,12 +21,32 @@
 - `cp-to-stories` hands confirmed business stories to `cp-plan-stories`, which groups work and records prerequisites. `cp-to-spec` refines the selected work, `cp-implement-spec` executes the approved chunks, `cp-review` reviews the change, and `cp-pr` prepares the GitHub handoff.
 - Optional developer skills — `cp-dotnet-dev` and `cp-react-dev` are available for relevant future platform work. The portals use Tailwind CSS, `@origin/ui` and TanStack Query, so follow the repository over the `cp-react-dev` defaults of Ant Design and Redux. The static demo needs only its existing Node.js workflow.
 
+## Test rules
+
+Tests verify behavior through public interfaces, not implementation details. Code can change entirely; tests shouldn't. A good test reads like a specification: "user can checkout with valid cart" tells you exactly what capability exists, and it survives refactors because it doesn't care about internal structure.
+
+- Do not test the language or a framework, such as getters and setters, or that JSON converts a value.
+- Do not test private or internal functions. Reach them through the public interface.
+- For each behavior, write the happy path and only 1–2 edge or error cases that can really happen. Coverage is not a goal.
+
+### Seams: where tests go
+
+A seam is the public boundary you test at: the interface where you observe behavior without reaching inside. Tests live at seams, never against internals.
+
+- Test only at pre-agreed seams. Before writing any test, write down the seams under test and confirm them with the user. No test is written at an unconfirmed seam. You can't test everything, so agreeing the seams up front is how testing effort lands on the critical paths and complex logic instead of every edge case.
+- Ask: "What's the public interface, and which seams should we test?" Give each proposed seam a one-line note on what it catches and what it misses.
+- When the shape of that interface is itself in question (how deep the module is, where the seam belongs, what the interface should expose), call the Skill tool with "codebase-design" for the vocabulary. It is the shared source of the module, interface, depth, seam, adapter, leverage and locality terms, and it is a reference to consult, not a session to run.
+
 ## Verification during development
 
 - For read-only investigations, start with source, callers and existing tests. Run a focused check when the answer depends on runtime behavior or the user asks for execution.
 - For a bug fix, start with the test that reproduces the issue, then run the affected test class or project to check for regressions. For other changes, select checks based on the behavior and callers affected by the diff. Use the focused commands in [README](README.md).
+- Match the integration test run to the stage of work, with the commands in [README](README.md):
+  1. While writing code, run only the module being changed.
+  2. At the end of each chunk, run the integration tests without the `Smoke` and `Crash` categories. Include `Crash` when the chunk changes transactions, the outbox, leases or the worker, and `Smoke` when it changes AppHost or migrations.
+  3. Before opening a PR, run `node tools/verify.mjs`, which runs every test.
 - When changing database transaction behavior, outbox leases or worker crash recovery, run the relevant integration tests against PostgreSQL. For example, to check worker crash recovery, run `dotnet test --project tests/WebApi.IntegrationTests/WebApi.IntegrationTests.csproj --configuration Release -- --filter-class '*WorkerCrashTests'`.
-- Run `node tools/verify.mjs` before PR handoff, when the user requests full verification, or when the change spans enough of the repo to warrant it. During iteration, rerun the checks affected by the latest edit. Report the checks run and any relevant checks still pending.
+- Also run `node tools/verify.mjs` when the user requests full verification, or when the change spans enough of the repo to warrant it. During iteration, rerun the checks affected by the latest edit. Report the checks run and any relevant checks still pending.
 
 <!-- BEGIN COVERPRO SDLC -->
 

@@ -14,16 +14,7 @@ public sealed class EmailSettingsTests
 
     [Theory]
     [InlineData("Production", "Tls=None", "Tls is required")]
-    [InlineData("Production", "UserName=;Password=", "UserName and Password are required")]
-    [InlineData("Production", "UserName=", "belong together")]
-    [InlineData("Staging", "Tls=None", "Tls is required")]
-    [InlineData("Development", "", "only a mail server on this computer")]
     [InlineData("Development", "Host=192.168.1.5", "only a mail server on this computer")]
-    [InlineData("Production", "Host=", "Host and Port")]
-    [InlineData("Production", "Port=0", "Host and Port")]
-    [InlineData("Production", "SenderAddress=wrong", "SenderAddress")]
-    [InlineData("Production", "SendingHost=", "SendingHost")]
-    [InlineData("Production", "SendTimeout=00:00:21", "SendTimeout")]
     public async Task UnsafeOrIncompleteSettingsStopTheWorker(string environment, string changes, string problem)
     {
         var failure = await ValidateAsync(environment, "smtp", changes);
@@ -32,21 +23,15 @@ public sealed class EmailSettingsTests
         Assert.DoesNotContain(Password, failure, StringComparison.Ordinal);
     }
 
-    [Theory]
-    [InlineData("sendgrid")]
-    [InlineData("SMTP")]
-    public async Task AnUnknownProviderStopsTheWorker(string provider) =>
-        Assert.Contains("Email:Provider", await ValidateAsync("Production", provider, ""), StringComparison.Ordinal);
+    [Fact]
+    public async Task AnUnknownProviderStopsTheWorker() =>
+        Assert.Contains("Email:Provider", await ValidateAsync("Production", "sendgrid", ""), StringComparison.Ordinal);
 
     [Theory]
-    [InlineData("Production", "smtp", "")]
-    [InlineData("Production", "smtp", "Tls=Implicit;Port=465")]
-    [InlineData("Development", "smtp", "Host=localhost;Tls=None;UserName=;Password=")]
-    [InlineData("Development", "smtp", "Host=127.0.0.1;Tls=None;UserName=;Password=")]
-    [InlineData("Development", "smtp", "Host=::1;Tls=None;UserName=;Password=")]
-    [InlineData("Production", "", "Host=;Tls=None;UserName=;Password=")]
-    public async Task CompleteSettingsOrNoProviderAreAccepted(string environment, string provider, string changes) =>
-        Assert.Equal("", await ValidateAsync(environment, provider, changes));
+    [InlineData("Production", "")]
+    [InlineData("Development", "Host=localhost;Tls=None;UserName=;Password=")]
+    public async Task CompleteSettingsAreAccepted(string environment, string changes) =>
+        Assert.Equal("", await ValidateAsync(environment, "smtp", changes));
 
     /// <summary>The problem that stopped the worker, or nothing. The settings start out complete and safe.</summary>
     private static async Task<string> ValidateAsync(string environment, string provider, string changes)

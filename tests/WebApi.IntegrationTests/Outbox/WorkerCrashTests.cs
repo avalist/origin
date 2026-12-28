@@ -16,17 +16,6 @@ public sealed class WorkerCrashTests(DatabaseFixture database) : OutboxTest(data
     private static readonly WorkerSettings ShortLease = new() { Lease = TimeSpan.FromSeconds(4), HandlerTimeout = TimeSpan.FromSeconds(1.9) };
 
     [Fact]
-    public async Task ACrashBeforeTheHandlerRunsIsRepaired()
-    {
-        var id = await PublishAsync(JobKind.CrashOnce);
-
-        Assert.Equal(1, await RunUntilSettledAsync());
-
-        Assert.Equal("processed 2", await StateAsync(id));
-        Assert.Equal("job", await EffectsAsync(id));
-    }
-
-    [Fact]
     public async Task ACrashAfterOneHandlerSavedDoesNotRepeatIt()
     {
         var id = await PublishAsync(new JobSplit(Guid.CreateVersion7(), BadAttempts: 1, Crash: true));

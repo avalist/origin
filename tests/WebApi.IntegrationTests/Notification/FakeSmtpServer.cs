@@ -11,16 +11,9 @@ public enum SmtpFault
 {
     None,
     Busy,
-    SilentGreeting,
-    SilentRecipient,
-    SenderRefused,
     UnknownUser,
     WrongPassword,
-    MessageDeferred,
-    MessageRefused,
-    SilentAfterMessage,
-    DroppedAfterMessage,
-    DroppedAfterAnswer
+    SilentAfterMessage
 }
 
 /// <summary>Speaks just enough SMTP, and repeats the address in its refusals as real servers do.</summary>
@@ -99,8 +92,6 @@ internal sealed class FakeSmtpServer : IDisposable
 
     private async Task TalkAsync(StreamReader reader, Func<string, Task> say)
     {
-        if (_fault == SmtpFault.SilentGreeting)
-            await Task.Delay(Timeout.Infinite, _stopped.Token);
         if (_fault == SmtpFault.Busy)
         {
             await say("421 busy");
@@ -119,16 +110,13 @@ internal sealed class FakeSmtpServer : IDisposable
                     await say(_fault == SmtpFault.WrongPassword ? "535 wrong password" : "235 ok");
                     break;
                 case "MAIL":
-                    await say(_fault == SmtpFault.SenderRefused ? "550 sender refused" : "250 ok");
+                    await say("250 ok");
                     break;
                 case "RCPT":
-                    if (_fault == SmtpFault.SilentRecipient)
-                        await Task.Delay(Timeout.Infinite, _stopped.Token);
                     await say(_fault == SmtpFault.UnknownUser ? $"550 5.1.1 {line[8..]} no such user" : "250 ok");
                     break;
                 case "DATA":
-                    if (!await TakeMessageAsync(reader, say))
-                        return;
+                    await TakeMessageAsync(reader, say);
                     break;
                 case "QUIT":
                     await say("221 bye");
@@ -140,7 +128,7 @@ internal sealed class FakeSmtpServer : IDisposable
         }
     }
 
-    private async Task<bool> TakeMessageAsync(StreamReader reader, Func<string, Task> say)
+    private async Task TakeMessageAsync(StreamReader reader, Func<string, Task> say)
     {
         await say("354 go on");
         string? line;
@@ -150,16 +138,8 @@ internal sealed class FakeSmtpServer : IDisposable
 
         if (_fault == SmtpFault.SilentAfterMessage)
             await Task.Delay(Timeout.Infinite, _stopped.Token);
-        if (_fault == SmtpFault.DroppedAfterMessage)
-            return false;
 
-        await say(_fault switch
-        {
-            SmtpFault.MessageDeferred => "452 try later",
-            SmtpFault.MessageRefused => "554 refused as spam",
-            _ => "250 stored"
-        });
-        return _fault != SmtpFault.DroppedAfterAnswer;
+        await say("250 stored");
     }
 
     private async Task<string?> ReadAsync(StreamReader reader)

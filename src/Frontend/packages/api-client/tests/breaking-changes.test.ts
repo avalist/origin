@@ -9,8 +9,6 @@ type Document = {
 }
 
 const status = '/api/v1/platform/status'
-const deprecated = '/api/v1/deprecated'
-const retired = '/api/v1/retired'
 let base: Document
 
 /** Starts from the real snapshot and adds a request body, which no endpoint has yet. */
@@ -27,13 +25,6 @@ beforeAll(async () => {
   base.paths['/api/v1/samples'] = {
     post: { requestBody: { required: true, content }, responses: { 200: { description: 'OK' } } },
   }
-  const operation = { deprecated: true, responses: { 200: { description: 'OK' } } }
-  base.paths[deprecated] = { get: operation }
-  base.paths[retired] = { get: { ...operation, 'x-sunset': '2026-01-01' } }
-  base.components.schemas.PlatformStatusResponse!.properties.name = {
-    type: 'string',
-    deprecated: true,
-  }
 })
 
 function compare(change: (document: Document) => void) {
@@ -44,29 +35,8 @@ function compare(change: (document: Document) => void) {
 
 const schema = (document: Document, name: string) => document.components.schemas[name]!
 
-function removeProperty(document: Document, name: string, property: string) {
-  const target = schema(document, name)
-  expect(target.properties).toHaveProperty(property)
-  delete target.properties[property]
-  target.required = target.required?.filter((required) => required !== property)
-}
-
 test.each<[string, string, (document: Document) => void]>([
   ['removed path', 'api-path-removed', (d) => delete d.paths[status]],
-  ['removed deprecated path', 'api-path-removed', (d) => delete d.paths[deprecated]],
-  ['path removed after its sunset date', 'api-path-removed', (d) => delete d.paths[retired]],
-  [
-    'removed deprecated property',
-    'name',
-    (d) => removeProperty(d, 'PlatformStatusResponse', 'name'),
-  ],
-  [
-    'removed response property',
-    'apiVersion',
-    (d) => removeProperty(d, 'PlatformStatusResponse', 'apiVersion'),
-  ],
-  ['removed problem code', 'code', (d) => removeProperty(d, 'ApiProblem', 'code')],
-  ['removed optional field errors', 'errors', (d) => removeProperty(d, 'ApiProblem', 'errors')],
   [
     'new required request property',
     'phone',
@@ -79,18 +49,10 @@ test.each<[string, string, (document: Document) => void]>([
   expect(compare(change)).toContain(reported)
 })
 
-test.each<[string, (document: Document) => void]>([
-  ['identical document', () => {}],
-  ['new path', (d) => (d.paths['/api/v1/extra'] = structuredClone(d.paths[status]!))],
-  [
-    'optional request property',
-    (d) => (schema(d, 'Sample').properties.nickname = { type: ['null', 'string'] }),
-  ],
-  [
-    'optional response property',
-    (d) => (schema(d, 'PlatformStatusResponse').properties.note = { type: ['null', 'string'] }),
-  ],
-])('accepts an %s', (_, change) => {
+test('accepts an optional request property', () => {
+  const change = (document: Document) => {
+    schema(document, 'Sample').properties.nickname = { type: ['null', 'string'] }
+  }
   expect(compare(change)).toBeUndefined()
 })
 

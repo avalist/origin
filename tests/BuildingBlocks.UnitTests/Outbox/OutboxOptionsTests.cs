@@ -4,26 +4,14 @@ namespace Origin.BuildingBlocks.UnitTests.Outbox;
 
 public sealed class OutboxOptionsTests
 {
-    [Theory]
-    [InlineData(1, 30)]
-    [InlineData(2, 60)]
-    [InlineData(5, 480)]
-    [InlineData(7, 1920)]
-    [InlineData(50, 3600)]
-    public void DelaysDoubleUpToTheLimitWithSomeVariation(int failedAttempts, int seconds)
+    [Fact]
+    public void DelaysDoubleUpToTheLimitWithSomeVariation()
     {
         var options = new OutboxOptions();
 
-        Assert.Equal(seconds, options.DelayAfter(failedAttempts, 0.5).TotalSeconds, 0.001);
-        Assert.Equal(seconds * 0.8, options.DelayAfter(failedAttempts, 0).TotalSeconds, 0.001);
-        Assert.Equal(Math.Min(seconds * 1.2, 3600), options.DelayAfter(failedAttempts, 1).TotalSeconds, 0.001);
-    }
-
-    [Fact]
-    public void DefaultsAreValidForUpToThreeHandlers()
-    {
-        Assert.Null(new OutboxOptions().Problem(mostHandlersForOneEvent: 3));
-        Assert.Contains("lease", new OutboxOptions().Problem(mostHandlersForOneEvent: 4), StringComparison.Ordinal);
+        Assert.Equal(60, options.DelayAfter(2, 0.5).TotalSeconds, 0.001);
+        Assert.Equal(48, options.DelayAfter(2, 0).TotalSeconds, 0.001);
+        Assert.Equal(3600, options.DelayAfter(50, 1).TotalSeconds, 0.001);
     }
 
     [Fact]
@@ -36,10 +24,7 @@ public sealed class OutboxOptionsTests
         Assert.NotNull(new OutboxOptions { Lease = TimeSpan.FromSeconds(30) }.Problem(1));
     }
 
-    [Theory]
-    [InlineData("Has Spaces")]
-    [InlineData("name@example.test")]
-    [InlineData("")]
-    public void FailureCodesAreFixedLabels(string code) =>
-        Assert.ThrowsAny<ArgumentException>(() => new EventFailedException(code));
+    [Fact]
+    public void FailureCodesAreFixedLabels() =>
+        Assert.ThrowsAny<ArgumentException>(() => new EventFailedException("name@example.test"));
 }

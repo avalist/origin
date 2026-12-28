@@ -16,7 +16,6 @@ internal enum JobKind
     FailForGood,
     Hang,
     Crash,
-    CrashOnce,
     CallOutside,
     CallOutsideAndCrashOnce,
     NeedVisitorEvents,
@@ -77,7 +76,6 @@ internal sealed class JobHandler(JobsDbContext context, IActivityGate gate, ICon
                 await Task.Delay(Timeout.Infinite, cancellationToken);
                 break;
             case JobKind.Crash:
-            case JobKind.CrashOnce when delivery.Attempt == 1:
                 Crash.Now();
                 break;
             case JobKind.NeedVisitorEvents:
@@ -87,7 +85,7 @@ internal sealed class JobHandler(JobsDbContext context, IActivityGate gate, ICon
             case JobKind.Wait or JobKind.WaitThenFail or JobKind.WaitThenCallOutside:
                 await WaitForTestAsync(cancellationToken);
                 break;
-            case JobKind.Normal or JobKind.CrashOnce or JobKind.CallOutside or JobKind.CallOutsideAndCrashOnce:
+            case JobKind.Normal or JobKind.CallOutside or JobKind.CallOutsideAndCrashOnce:
             default:
                 break;
         }

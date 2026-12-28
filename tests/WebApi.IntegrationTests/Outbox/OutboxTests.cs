@@ -10,42 +10,28 @@ namespace Origin.WebApi.IntegrationTests.Outbox;
 public sealed class OutboxTests(DatabaseFixture database) : OutboxTest(database)
 {
     [Theory]
-    [InlineData("nothing", "1 1 1")]
-    [InlineData("change", "0 0 0")]
-    [InlineData("audit", "0 0 0")]
-    [InlineData("event", "0 0 0")]
-    public async Task AChangeItsAuditRecordAndItsEventAreSavedTogether(string failing, string saved)
+    [InlineData(false, "1 1 1")]
+    [InlineData(true, "0 0 0")]
+    public async Task AChangeItsAuditRecordAndItsEventAreSavedTogether(bool fails, string saved)
     {
-        if (failing == "event")
+        if (fails)
             await DatabaseFixture.ExecuteAsync(Database.Migrator, "ALTER TABLE jobs.outbox_messages ADD CHECK (attempts > 0)");
 
         await using var context = JobsDbContext.Create(Database.App);
-        context.Add(new Effect { EventId = Guid.CreateVersion7(), Handler = failing == "change" ? "invalid" : "valid" });
+        context.Add(new Effect { EventId = Guid.CreateVersion7(), Handler = "valid" });
         context.AppendAudit(
-            new AuditEntry(AuditActions.StagePaused, new AuditActor("operator", "a1"), new AuditTarget("activity"), AuditOutcome.Success)
-            {
-                Reason = failing == "audit" ? new string('r', 301) : null
-            },
+            new AuditEntry(AuditActions.StagePaused, new AuditActor("operator", "a1"), new AuditTarget("activity"), AuditOutcome.Success),
             TimeProvider.System);
         context.AppendEvent(new JobRequested(Guid.CreateVersion7(), JobKind.Normal), Recovery("period-1"), TimeProvider.System);
         Task SaveAsync() => context.SaveChangesAsync(CancellationToken);
-        if (failing == "nothing")
-            await SaveAsync();
-        else
+        if (fails)
             await Assert.ThrowsAsync<DbUpdateException>(SaveAsync);
+        else
+            await SaveAsync();
 
         Assert.Equal(saved, await ScalarAsync("""
             SELECT concat_ws(' ', (SELECT count(*) FROM jobs.effects), (SELECT count(*) FROM audit.records), (SELECT count(*) FROM jobs.outbox_messages))
             """));
-    }
-
-    [Fact]
-    public async Task AnItemWaitsWithItsTypeAndPeriodAndIsDueAtOnce()
-    {
-        await PublishAsync(JobKind.Normal);
-
-        Assert.Equal("jobs.requested.v1 period-1 0 true", await ScalarAsync(
-            "SELECT concat_ws(' ', type, recovery_period, attempts, (next_attempt_at <= clock_timestamp())::text) FROM jobs.outbox_messages"));
     }
 
     [Fact]

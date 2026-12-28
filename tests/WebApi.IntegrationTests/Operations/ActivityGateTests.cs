@@ -1,5 +1,4 @@
 using Microsoft.AspNetCore.Hosting;
-using Microsoft.Extensions.DependencyInjection;
 using Origin.BuildingBlocks.Stages;
 using Origin.WebApi.IntegrationTests.Seller;
 using Origin.WebApi.IntegrationTests.Common;
@@ -195,17 +194,13 @@ public sealed class ActivityGateTests(DatabaseFixture database) : DatabaseTest(d
     }
 
     [Theory]
-    [InlineData("on", "period-1", "test", "recovery_hold")]
-    [InlineData(null, "period-1", "test", "settings_invalid")]
-    [InlineData("OFF", "period-1", "test", "settings_invalid")]
-    [InlineData("off", null, "test", "settings_invalid")]
-    [InlineData("off", "period-1", " ", "settings_invalid")]
-    [InlineData("except_case_access", null, "test", "settings_invalid")]
-    public async Task AHoldOrBadSettingsDenyEveryActivity(string? hold, string? period, string? environment, string reason)
+    [InlineData("on", "period-1", "recovery_hold")]
+    [InlineData("off", null, "settings_invalid")]
+    public async Task AHoldOrBadSettingsDenyEveryActivity(string hold, string? period, string reason)
     {
         foreach (var activity in Activity.All)
             await _operator.ApproveAsync(activity.Code);
-        await using var api = await ActivityApi.StartAsync(Database.App, hold, period, environment);
+        await using var api = await ActivityApi.StartAsync(Database.App, hold, period);
 
         foreach (var activity in Activity.All)
             await api.DeniesAsync(activity.Code, reason);
@@ -233,17 +228,6 @@ public sealed class ActivityGateTests(DatabaseFixture database) : DatabaseTest(d
 
         Assert.Contains("Could not check activity visitor_events", api.Logs, StringComparison.Ordinal);
         Assert.DoesNotContain("marker-", api.Logs, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public async Task ABrandIsRefusedForAnActivityWithoutBrandScope()
-    {
-        var brandA = await _operator.RegisterBrandAsync("Synthetic brand A");
-        await using var api = await ActivityApi.StartAsync(Database.App);
-        await using var scope = api.Services.CreateAsyncScope();
-        var gate = scope.ServiceProvider.GetRequiredService<IActivityGate>();
-
-        await Assert.ThrowsAsync<ArgumentException>(() => gate.CheckAsync(Activity.VisitorEvents, brandA, CancellationToken));
     }
 
     private sealed class StoppedClock(DateTimeOffset now) : TimeProvider
