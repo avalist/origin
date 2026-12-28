@@ -17,7 +17,7 @@ export function fakeApi(initial?: Stage) {
   let tokens = 0
   const sent: { route: string; body: unknown; csrfToken: string | undefined }[] = []
   /** Answers that replace the normal ones, by route. */
-  const refusals = new Map<string, () => Response>()
+  const refusals = new Map<string, () => Response | Promise<Response>>()
   const to = (next: Stage) => {
     stage = next
     return Response.json({ stage })
@@ -78,7 +78,8 @@ export function fakeApi(initial?: Stage) {
       refusals.set(route, () => problem(status, code)),
     fail: (route: string) => refusals.set(route, () => problem(500, 'unexpected')),
     /** Replaces the answer of a route, or adds one. */
-    answer: (route: string, answer: () => Response) => refusals.set(route, answer),
+    answer: (route: string, answer: () => Response | Promise<Response>) =>
+      refusals.set(route, answer),
     recover: (route: string) => refusals.delete(route),
     calls: (route: string) => sent.filter((call) => call.route === route),
   }

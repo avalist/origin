@@ -87,7 +87,11 @@ function RegisterBrand() {
       setSaved(`ลงทะเบียน ${name} แล้ว`)
     },
     // Without an answer the brand may have been saved, so the list is read again either way.
-    onSettled: () => client.invalidateQueries({ queryKey: brandsKey }),
+    // A first read still in flight would be reused, so it is cancelled.
+    onSettled: async () => {
+      await client.cancelQueries({ queryKey: brandsKey })
+      await client.invalidateQueries({ queryKey: brandsKey })
+    },
   })
 
   return (

@@ -88,6 +88,34 @@ test('registers a brand from the list, which shows the totals per category', asy
   ])
 })
 
+test('lists a brand registered while the list was still loading', async () => {
+  window.history.replaceState(null, '', '/brands')
+  const api = fakeApi('active')
+  const items: unknown[] = []
+  const list = () => Response.json({ items: [...items], nextCursor: null, categoryTotals: [] })
+  // The first answer is read before the brand exists and arrives after it is registered.
+  let release: (() => void) | undefined
+  api.answer(`GET ${base}`, () => {
+    const answer = list()
+    if (release) return answer
+    return new Promise<Response>((resolve) => (release = () => resolve(answer)))
+  })
+  api.answer(`POST ${base}`, () => {
+    items.push(brand())
+    return Response.json(brand(), { status: 201 })
+  })
+  render(<App />)
+  const user = userEvent.setup()
+
+  await user.type(await screen.findByLabelText('ชื่อแบรนด์'), 'ดอยสูง')
+  await user.click(screen.getByRole('checkbox', { name: 'กาแฟ' }))
+  await user.click(await button('ลงทะเบียน'))
+  await screen.findByText('ลงทะเบียน ดอยสูง แล้ว')
+  release!()
+
+  expect(await screen.findByRole('link', { name: 'ดอยสูง' })).toBeVisible()
+})
+
 test('invites an owner, and says why when onboarding is not allowed', async () => {
   const { api, server, user } = open()
   api.refuse(`POST ${invitations}`, 403, 'activity_unavailable')
