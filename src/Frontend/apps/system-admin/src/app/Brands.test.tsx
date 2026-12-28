@@ -214,7 +214,7 @@ test('changing the owner needs a reason and a confirmation that names both', asy
 test('a stale edit keeps what was typed beside the newer value, and saves on the newer version', async () => {
   const { api, server, saves, user } = open()
   api.refuse(`PUT ${one}`, 409, 'brand_changed')
-  await user.click(await button('แก้ไขข้อมูลทั่วไป'))
+  await user.click(await button('แก้ไข – ข้อมูลทั่วไป'))
   const name = screen.getByLabelText('ชื่อแบรนด์')
   await user.clear(name)
   await user.type(name, 'ดอยของฉัน')
@@ -238,7 +238,7 @@ test('a stale edit keeps what was typed beside the newer value, and saves on the
 
 test('asks before anything unsaved is lost, by another form or another page', async () => {
   const { user } = open()
-  await user.click(await button('แก้ไขข้อมูลทั่วไป'))
+  await user.click(await button('แก้ไข – ข้อมูลทั่วไป'))
   await user.type(screen.getByLabelText('ชื่อแบรนด์'), 'ใหม่')
 
   await user.click(await button('เชิญเจ้าของ'))
