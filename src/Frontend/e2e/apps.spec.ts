@@ -1,15 +1,40 @@
 import AxeBuilder from '@axe-core/playwright'
-import { expect, test, type Page } from '@playwright/test'
-
-const apps = [
-  { name: 'storefront', url: 'http://localhost:3000', heading: 'หน้าร้าน' },
-  { name: 'roaster-portal', url: 'http://localhost:3001', heading: 'พอร์ทัลโรงคั่ว' },
-  { name: 'system-admin', url: 'http://localhost:3002', heading: 'พอร์ทัลผู้ดูแลระบบ' },
-]
-const storefront = apps[0]!
-const portals = apps.slice(1)
+import { expect, test, type ConsoleMessage, type Page } from '@playwright/test'
 
 const connected = (page: Page) => page.getByText('เชื่อมต่อระบบได้ (API v1)')
+const missing = 'ไม่พบหน้านี้'
+const signIn = 'เข้าสู่ระบบ'
+
+// `connected` finds something that an app shows only after the API has answered.
+const storefront = {
+  name: 'storefront',
+  url: 'http://localhost:3000',
+  heading: 'หน้าร้าน',
+  missing,
+  connected,
+}
+const roasterPortal = {
+  name: 'roaster-portal',
+  url: 'http://localhost:3001',
+  heading: 'พอร์ทัลโรงคั่ว',
+  missing,
+  connected,
+}
+// Nobody is signed in here, so every page is the sign-in form. It appears once the API says there is no session.
+const systemAdmin = {
+  name: 'system-admin',
+  url: 'http://localhost:3002',
+  heading: signIn,
+  missing: signIn,
+  connected: (page: Page) => page.getByRole('button', { name: signIn }),
+}
+const apps = [storefront, roasterPortal, systemAdmin]
+const portals = [roasterPortal, systemAdmin]
+
+/** The browser reports the API's normal answer to a visitor without a session as an error. */
+const isSignedOutAnswer = (message: ConsoleMessage) =>
+  message.location().url === `${systemAdmin.url}/api/v1/admin/auth/session` &&
+  message.text().includes('401')
 
 async function expectAccessible(page: Page) {
   const { violations } = await new AxeBuilder({ page })
@@ -24,14 +49,14 @@ for (const app of apps) {
     const hosts = new Set<string>()
     page.on('pageerror', (error) => problems.push(error.message))
     page.on('console', (message) => {
-      if (message.type() === 'error') problems.push(message.text())
+      if (message.type() === 'error' && !isSignedOutAnswer(message)) problems.push(message.text())
     })
     page.on('request', (request) => hosts.add(new URL(request.url()).host))
 
     await page.goto(app.url)
 
     await expect(page.getByRole('heading', { level: 1, name: app.heading })).toBeVisible()
-    await expect(connected(page)).toBeVisible()
+    await expect(app.connected(page)).toBeVisible()
     await expect(page.locator('html')).toHaveAttribute('lang', 'th')
     await expectAccessible(page)
     expect(problems).toEqual([])
@@ -39,10 +64,10 @@ for (const app of apps) {
     expect([...hosts]).toEqual([new URL(app.url).host])
   })
 
-  test(`${app.name} explains a missing page`, async ({ page }) => {
+  test(`${app.name} answers an unknown address`, async ({ page }) => {
     await page.goto(`${app.url}/missing/page`)
 
-    await expect(page.getByRole('heading', { name: 'ไม่พบหน้านี้' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: app.missing })).toBeVisible()
     await expectAccessible(page)
   })
 }
@@ -57,7 +82,7 @@ for (const app of portals) {
     await page.unroute('**/api/**')
     await page.getByRole('button', { name: 'ลองอีกครั้ง' }).press('Enter')
 
-    await expect(connected(page)).toBeVisible()
+    await expect(app.connected(page)).toBeVisible()
   })
 }
 
