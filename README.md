@@ -45,7 +45,7 @@ Release builds treat warnings as errors.
 dotnet run --project src/Aspire/AppHost
 ```
 
-This starts PostgreSQL, applies the migrations, then starts the API and the web apps:
+This starts PostgreSQL and Mailpit, applies the migrations, then starts the API, the background worker and the web apps:
 
 | Application | Address |
 | --- | --- |
@@ -54,7 +54,7 @@ This starts PostgreSQL, applies the migrations, then starts the API and the web 
 | System admin | `http://localhost:3002` |
 | API | `http://localhost:5018` |
 
-The Aspire dashboard shows every application's state and logs. Passwords are generated for each run and the database starts empty each time. The API reports its status at `/alive` and `/health`, and its documentation is at `/swagger` in Development only.
+The Aspire dashboard shows every application's state and logs, and links to Mailpit, which catches every email. Nothing is sent outside your computer. Passwords are generated for each run and the database starts empty each time. The API reports its status at `/alive` and `/health`, and its documentation is at `/swagger` in Development only.
 
 The dashboard uses the .NET development certificate. If the browser does not trust it, run `dotnet dev-certs https --trust`, or add `--launch-profile http` to the command above.
 
@@ -84,15 +84,30 @@ The command prints a setup code once. It works for 30 minutes. Open `http://loca
 
 Each command needs `--email`, `--by` and a `--reason` of 10 to 300 characters, and each is audited. Use synthetic accounts only. Five wrong passwords or codes lock an account for 15 minutes.
 
-### API settings
+### Settings
+
+The API and the background worker need the `Operations` settings with the same values. AppHost supplies values for local use.
 
 | Setting | Purpose |
 | --- | --- |
+| `Operations:Environment` | A name such as `local`. An approval counts only in the environment it was recorded in. |
+| `Operations:RecoveryHold` | `off`, `on`, or `except_case_access`, which still lets approved complaint and appeal access through |
+| `Operations:RecoveryPeriod` | Any label. Change it after restoring a database, so that earlier approvals and waiting work do not start again by themselves. |
+| `Email:Provider` | For the worker: `smtp`, or empty to turn email off |
+| `Email:Smtp:*` | `Host`, `Port`, `Tls` (`StartTls` or `Implicit`), `UserName`, `Password`, `SenderAddress` and `SendingHost`. Development accepts only a mail server on the same computer. |
 | `Admin:Origin` | The admin portal's origin. Set for Development. Without it, the API refuses every request that changes something. |
 | `DataProtection:CertificatePath` and `DataProtection:CertificatePassword` | A PKCS #12 certificate that encrypts the keys behind sessions and stored authenticator secrets. Outside Development, the API does not start without it. |
 | `ForwardedHeaders:KnownProxies` | Addresses of proxies whose forwarded client address is trusted. Leave it unset when there is no proxy. |
 
+If an `Operations` setting is missing or invalid, everything counts as held: no real activity is allowed and no background work starts.
+
 On one machine all requests reach the API from the portal's proxy, so they share the limit of 20 sign-in attempts a minute.
+
+## Approve and pause activities
+
+A real activity, such as publishing, works only with a current approval. After signing in, open ควบคุมกิจกรรม from the home page to approve, pause, reopen or revoke one, for everyone or for one brand. The portal records what the operator enters about the founder's authorization and cannot verify it. Pausing and reopening send a notice and an email to every active operator.
+
+Failed background work has no screen yet. List it with `GET /api/v1/admin/failed-work`, and follow the [runbook](ops/alerts/failed-background-work.md) before replaying an item.
 
 ## Change a web app
 
@@ -112,6 +127,16 @@ Business endpoints live under `/api/v1`. An endpoint needs a signed-in operator 
 
 Every failure is an RFC 9457 problem with a stable `code` and a `traceId`. Return a `Result` and call `ToHttpResult`. Give each validation rule its own `WithErrorCode` and `WithMessage`, and never put submitted values in a message. Give optional request parameters a `= null` default, or they are exported as required.
 
+An endpoint for a real activity also needs `RequireActivity`. If the brand is known only inside the handler, call `IActivityGate` there.
+
+## Add background work
+
+1. Implement `IIntegrationEvent` with a stable, versioned type name, and carry IDs instead of personal data.
+2. Map the tables with `MapOutbox` in the module's `DbContext`, register it with `AddOutbox`, and add a migration.
+3. Implement `IEventHandler` and register it with `AddEventHandler` and a stable name. It can run more than once and in any order.
+
+`Notification` is a working example. After changing leases, retries or receipts, run the outbox tests with `--filter-namespace '*Outbox*'`.
+
 ## Add a migration
 
 ```shell
@@ -119,7 +144,7 @@ dotnet tool restore
 dotnet ef migrations add <Name> --project src/Modules/<Module> -o Infrastructure/Persistence/Migrations
 ```
 
-Only MigrationService applies migrations. The API's database role cannot change the schema.
+Only MigrationService applies migrations. The database logins of the API and the worker cannot change the schema.
 
 ## Static demo
 
@@ -133,7 +158,7 @@ This rewrites the pages in `site/`. Set `OUT` to write them to another directory
 
 | Path | Contents |
 | --- | --- |
-| `src/BuildingBlocks` | Shared domain, result, messaging, HTTP, security, auditing, module and persistence types |
+| `src/BuildingBlocks` | Shared domain, result, messaging, HTTP, security, auditing, outbox, stage control, module and persistence types |
 | `src/Modules` | Business modules. A module never references another module. |
 | `src/Web/WebApi` | API host |
 | `src/Tools/OperatorCli` | Server command that adds, resets and revokes operators |
@@ -144,11 +169,12 @@ This rewrites the pages in `site/`. Set `OUT` to write them to another directory
 | `src/Frontend/apps/system-admin` | Portal for platform administrators |
 | `src/Frontend/e2e` | Browser smoke tests |
 | `src/Aspire/AppHost` | Local orchestration and the database role script |
+| `src/Aspire/BackgroundJobs` | Background worker, which handles outbox events |
 | `src/Aspire/MigrationService` | Applies every module's migrations once, then exits |
 | `src/Aspire/ServiceDefaults` | Telemetry, health checks and HTTP resilience for .NET hosts |
 | `tests` | Automated tests, including architecture rules |
-| `ops/alerts` | Alert rules |
+| `ops/alerts` | Alert rules and runbooks |
 | `site`, `tools` | Static demo and its generator, and `tools/verify.mjs` |
 | `docs` | Product, architecture and delivery documents |
 
-Package versions live in `Directory.Packages.props` and `src/Frontend/package-lock.json`. The current specifications are [R1-FS01](docs/specs/slice-r1-fs01.md) for the platform and [R1-FS02](docs/specs/slice-r1-fs02.md) for operator access and audit.
+Package versions live in `Directory.Packages.props` and `src/Frontend/package-lock.json`. The current specifications are [R1-FS01](docs/specs/slice-r1-fs01.md) for the platform, [R1-FS02](docs/specs/slice-r1-fs02.md) for operator access and audit, and [R1-FS03](docs/specs/slice-r1-fs03.md) for stage controls, background work and notices.

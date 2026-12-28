@@ -77,6 +77,8 @@ export function fakeApi(initial?: Stage) {
     refuse: (route: string, status: number, code: string) =>
       refusals.set(route, () => problem(status, code)),
     fail: (route: string) => refusals.set(route, () => problem(500, 'unexpected')),
+    /** Replaces the answer of a route, or adds one. */
+    answer: (route: string, answer: () => Response) => refusals.set(route, answer),
     recover: (route: string) => refusals.delete(route),
     calls: (route: string) => sent.filter((call) => call.route === route),
   }

@@ -9,6 +9,7 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Origin.BuildingBlocks.Security;
+using Origin.BuildingBlocks.Stages;
 using Origin.Modules.Identity.Domain;
 
 namespace Origin.WebApi.IntegrationTests.Identity;
@@ -46,6 +47,9 @@ internal sealed class AdminApi : IAsyncDisposable
             builder.UseEnvironment(Environments.Development)
                 .UseSetting("ConnectionStrings:businessdb", connectionString)
                 .UseSetting(ApiSecurityExtensions.AdminOriginKey, Origin)
+                .UseSetting(RecoverySettings.EnvironmentKey, "test")
+                .UseSetting(RecoverySettings.HoldKey, "off")
+                .UseSetting(RecoverySettings.PeriodKey, "period-1")
                 .ConfigureTestServices(services => services.AddSingleton<TimeProvider>(Clock));
             configure?.Invoke(builder);
         });

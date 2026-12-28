@@ -5,30 +5,46 @@ using Npgsql;
 using Origin.BuildingBlocks.Modules;
 using Origin.Modules.Audit;
 using Origin.Modules.Identity;
+using Origin.Modules.Notification;
+using Origin.Modules.Operations;
 using Origin.WebApi.IntegrationTests.ReferenceModule;
 
 [assembly: AssemblyFixture(typeof(Origin.WebApi.IntegrationTests.Common.DatabaseFixture))]
 
 namespace Origin.WebApi.IntegrationTests.Common;
 
-/// <summary>Starts only PostgreSQL from the real AppHost, so tests use the same image, roles and init script.</summary>
+/// <summary>Starts only PostgreSQL and Mailpit from the real AppHost, so tests use the same images, roles and init script.</summary>
 public sealed class DatabaseFixture : IAsyncLifetime
 {
     private DistributedApplication _app = null!;
 
     public string App { get; private set; } = null!;
 
+    /// <summary>The login of the background worker.</summary>
+    public string Worker { get; private set; } = null!;
+
+    /// <summary>The superuser, for tests that take the database away from a role.</summary>
+    public string Superuser { get; private set; } = null!;
+
     public string Migrator { get; private set; } = null!;
 
     public string Cms { get; private set; } = null!;
 
-    internal static IReadOnlyList<IModule> Modules { get; } = [new IdentityModule(), new AuditModule(), new ReferenceTestModule()];
+    /// <summary>The mail server, for sending.</summary>
+    public Uri Smtp { get; private set; } = null!;
+
+    /// <summary>The web page and API of the mail server, for reading what arrived.</summary>
+    public Uri Mailpit { get; private set; } = null!;
+
+    internal static IReadOnlyList<IModule> Modules { get; } = [new IdentityModule(), new AuditModule(), new OperationsModule(), new NotificationModule(),
+        new ReferenceTestModule()];
 
     public async ValueTask InitializeAsync()
     {
         var builder = await DistributedApplicationTestingBuilder.CreateAsync<Projects.AppHost>();
         foreach (var resource in builder.Resources.Where(resource =>
-                     resource is not (PostgresServerResource or ParameterResource or ConnectionStringResource)).ToList())
+                     resource is not (PostgresServerResource or ParameterResource or ConnectionStringResource)
+                     && resource.Name != "mailpit").ToList())
         {
             builder.Resources.Remove(resource);
         }
@@ -37,9 +53,14 @@ public sealed class DatabaseFixture : IAsyncLifetime
         using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(2));
         await _app.StartAsync(timeout.Token);
         await _app.ResourceNotifications.WaitForResourceHealthyAsync("postgres", timeout.Token);
+        await _app.ResourceNotifications.WaitForResourceHealthyAsync("mailpit", timeout.Token);
+        Smtp = _app.GetEndpoint("mailpit", "smtp");
+        Mailpit = _app.GetEndpoint("mailpit", "http");
 
         App = await ConnectionStringAsync("businessdb", timeout.Token);
         Migrator = await ConnectionStringAsync("businessdb-migrations", timeout.Token);
+        Worker = await ConnectionStringAsync("businessdb-worker", timeout.Token);
+        Superuser = await ConnectionStringAsync("postgres", timeout.Token);
         Cms = await ConnectionStringAsync("cmsdb", timeout.Token);
     }
 
@@ -47,7 +68,7 @@ public sealed class DatabaseFixture : IAsyncLifetime
 
     /// <summary>Removes every module schema. The migration role can do this because it owns them.</summary>
     public Task DropSchemasAsync() =>
-        ExecuteAsync(Migrator, "DROP SCHEMA IF EXISTS identity, audit, reference CASCADE");
+        ExecuteAsync(Migrator, "DROP SCHEMA IF EXISTS identity, audit, operations, notification, reference, jobs CASCADE");
 
     public async Task ResetAsync()
     {

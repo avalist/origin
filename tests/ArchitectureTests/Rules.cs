@@ -40,6 +40,13 @@ internal static partial class Rules
             .ShouldNot().HaveDependencyOnAny([.. OutsideDomain, $"{root}.Features", $"{root}.Infrastructure"])
             .GetResult().FailingTypeNames ?? []];
 
+    /// <summary>Types that use MailKit or its message library outside the SMTP provider.</summary>
+    public static IReadOnlyList<string> MailKitUsers(Assembly assembly, string provider) =>
+        [.. Types.InAssembly(assembly)
+            .That().DoNotResideInNamespaceStartingWith(provider)
+            .ShouldNot().HaveDependencyOnAny("MailKit", "MimeKit")
+            .GetResult().FailingTypeNames ?? []];
+
     /// <summary>Each module has exactly one DbContext.</summary>
     public static bool HasOneDbContext(IEnumerable<Type> types) =>
         types.Count(type => type.IsSubclassOf(typeof(DbContext))) == 1;

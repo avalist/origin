@@ -33,11 +33,12 @@ public sealed class ApiAccessTests(DatabaseFixture database) : DatabaseTest(data
 
         Assert.Equal(Public, endpoints.Where(item => item.Open).Select(item => item.Name).Order(StringComparer.Ordinal));
         var closed = endpoints.Where(item => !item.Open).ToList();
-        Assert.Equal(7, closed.Count);
+        Assert.Equal(17, closed.Count);
         Assert.All(closed, item => Assert.True(item.Guarded, item.Name));
         foreach (var (name, _, _) in closed)
         {
-            var path = name[(name.IndexOf(AdminApi.Base, StringComparison.Ordinal) + AdminApi.Base.Length)..];
+            var path = name[(name.IndexOf(AdminApi.Base, StringComparison.Ordinal) + AdminApi.Base.Length)..]
+                .Replace("{id:guid}", Guid.CreateVersion7().ToString(), StringComparison.Ordinal);
             var browser = api.Browser();
             using var response = name.StartsWith("GET", StringComparison.Ordinal)
                 ? await browser.RawGetAsync(path)

@@ -1,0 +1,10 @@
+{
+  "id": "failed-background-work",
+  "synthetic": true,
+  "anyOf": [
+    { "metric": "origin.work.items", "attributes": { "outcome": "failed" }, "threshold": 1 },
+    { "metric": "origin.work.oldest_waiting_age", "attributes": {}, "threshold": 900 }
+  ],
+  "ownerRole": "technical owner",
+  "runbook": "ops/alerts/failed-background-work.md"
+}

@@ -15,6 +15,7 @@
   </ItemGroup>
   <ItemGroup>
     <None Include="../../ops/alerts/r1.json" Link="r1.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../ops/alerts/failed-background-work.json" Link="failed-background-work.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>
     <Using Include="Xunit" />
@@ -23,6 +24,7 @@
     <ProjectReference Include="../../src/Aspire/AppHost/AppHost.csproj" />
     <ProjectReference Include="../../src/Aspire/ServiceDefaults/ServiceDefaults.csproj" />
     <ProjectReference Include="../../src/Aspire/MigrationService/MigrationService.csproj" />
+    <ProjectReference Include="../BackgroundJobs.TestWorker/BackgroundJobs.TestWorker.csproj" />
     <ProjectReference Include="../../src/Tools/OperatorCli/OperatorCli.csproj" />
     <!-- Every host has a Program class. The alias selects the API. -->
     <ProjectReference Include="../../src/Web/WebApi/WebApi.csproj" Aliases="global,WebApi" />

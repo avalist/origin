@@ -6,7 +6,7 @@
 - Tracker — GitHub Issues in `avalist/origin`. Read access verified with GitHub CLI. Use actual issue numbers as registry keys and `github:#NUMBER` as the source reference. The registry in `docs/specs/_index.yaml` holds the mappings.
 - GitHub slice projection — enabled for Release 1 in `avalist/origin`. Use native parent and sub-issue relationships. No GitHub Project field is configured for this workflow.
 - Git target and workflow — `main`. Branch, review and merge rules are pending.
-- Stack and architecture — an ASP.NET Core modular monolith on .NET 11 with EF Core and PostgreSQL 17, a Next.js storefront, two React/Vite portals, and Aspire for local orchestration. Payload CMS, the background worker and AWS are planned and do not exist yet. The static demo uses dependency-free Node.js. See [README](README.md) for the layout and [architecture](docs/ARCHITECTURE.md) for the target.
+- Stack and architecture — an ASP.NET Core modular monolith on .NET 11 with EF Core and PostgreSQL 17, a Next.js storefront, two React/Vite portals, a background worker, and Aspire for local orchestration. Payload CMS and AWS are planned and do not exist yet. The static demo uses dependency-free Node.js. See [README](README.md) for the layout and [architecture](docs/ARCHITECTURE.md) for the target.
 - Verification — `node tools/verify.mjs` runs every local check and names failures. Run single checks with the commands in [README](README.md). Needs .NET SDK 11.0.101, Node.js 24.24.0, Docker, Python 3.13 and PyYAML 6.0.3. CI is pending and owned by the project developer.
 - Business decision owner — Founder, as recorded in the BRD.
 - Technical decision owner — project developer.
@@ -20,6 +20,13 @@
 - `cp-setup` maintains project context. `cp-pm` handles product and commercial decisions, `cp-product-design` develops business requirements, and `cp-architecture-design` develops technical design. `cp-system-review` checks cross-document consistency and routes decisions back to the owners.
 - `cp-to-stories` hands confirmed business stories to `cp-plan-stories`, which groups work and records prerequisites. `cp-to-spec` refines the selected work, `cp-implement-spec` executes the approved chunks, `cp-review` reviews the change, and `cp-pr` prepares the GitHub handoff.
 - Optional developer skills — `cp-dotnet-dev` and `cp-react-dev` are available for relevant future platform work. The portals use Tailwind CSS, `@origin/ui` and TanStack Query, so follow the repository over the `cp-react-dev` defaults of Ant Design and Redux. The static demo needs only its existing Node.js workflow.
+
+## Verification during development
+
+- For read-only investigations, start with source, callers and existing tests. Run a focused check when the answer depends on runtime behavior or the user asks for execution.
+- For a bug fix, start with the test that reproduces the issue, then run the affected test class or project to check for regressions. For other changes, select checks based on the behavior and callers affected by the diff. Use the focused commands in [README](README.md).
+- When changing database transaction behavior, outbox leases or worker crash recovery, run the relevant integration tests against PostgreSQL. For example, to check worker crash recovery, run `dotnet test --project tests/WebApi.IntegrationTests/WebApi.IntegrationTests.csproj --configuration Release -- --filter-class '*WorkerCrashTests'`.
+- Run `node tools/verify.mjs` before PR handoff, when the user requests full verification, or when the change spans enough of the repo to warrant it. During iteration, rerun the checks affected by the latest edit. Report the checks run and any relevant checks still pending.
 
 <!-- BEGIN COVERPRO SDLC -->
 

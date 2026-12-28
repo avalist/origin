@@ -59,11 +59,12 @@ test('shows an error with its reference, and retries by keyboard without losing 
   expect(screen.getByRole('button', { name: 'ตรวจสอบอีกครั้ง' })).toHaveFocus()
 })
 
-test('says when there are no tools yet', async () => {
+test('links to the tools', async () => {
   statusMock.mockResolvedValue(ok())
   render(<App />)
-  expect(await screen.findByRole('region', { name: 'เครื่องมือ' })).toHaveTextContent(
-    'ยังไม่มีเครื่องมือให้ใช้งาน',
+  expect(await screen.findByRole('link', { name: 'ควบคุมกิจกรรม' })).toHaveAttribute(
+    'href',
+    '/stage-controls',
   )
 })
 

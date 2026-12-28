@@ -14,6 +14,7 @@
     <Using Include="Xunit" />
   </ItemGroup>
   <ItemGroup>
+    <ProjectReference Include="../../src/Aspire/BackgroundJobs/BackgroundJobs.csproj" />
     <ProjectReference Include="../../src/Aspire/MigrationService/MigrationService.csproj" />
     <ProjectReference Include="../../src/Web/WebApi/WebApi.csproj" />
   </ItemGroup>

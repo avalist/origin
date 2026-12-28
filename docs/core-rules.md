@@ -2,7 +2,7 @@
 
 ## Project context and terminology
 
-Coffee Collective is a Thai-first discovery and marketing platform for independent coffee, tea, matcha and craft chocolate brands. R1 is Discovery Foundation, R2 is the free Marketing Pilot, and R3 is the Paid Membership Pilot. The repository contains the platform foundation, whose only business feature is operator sign-in with its audit trail, and a static coffee demo with sample roasters, reviews and browser-local carts. Use [DESIGN.md](../DESIGN.md) for the visual system of both.
+Coffee Collective is a Thai-first discovery and marketing platform for independent coffee, tea, matcha and craft chocolate brands. R1 is Discovery Foundation, R2 is the free Marketing Pilot, and R3 is the Paid Membership Pilot. The repository contains the platform foundation, with operator sign-in and its audit trail, stage controls, background work and operator notices, and a static coffee demo with sample roasters, reviews and browser-local carts. Use [DESIGN.md](../DESIGN.md) for the visual system of both.
 
 ## Shared business rules
 
@@ -34,6 +34,9 @@ Coffee Collective is a Thai-first discovery and marketing platform for independe
 - A use case is a folder under `Features` with its command or query, validator, handler and endpoint, dispatched through `ISender`. Domain errors live in `Domain`.
 - API endpoints deny access unless they are explicitly anonymous, and protected ones name a permission. The server reads the session, account and role on every request. Requests that change something need a CSRF token and an allowed origin.
 - A change that must be audited appends its record in the same transaction. The API's database role can add and read audit records, never alter them.
+- Every real activity asks `IActivityGate` before it acts: endpoints through `RequireActivity`, jobs just before each effect. The answer is no unless a current approval exists and nothing is paused or on hold. Never cache the answer. A new activity is added to `Activity`.
+- Work that must survive a crash is an event in the module's outbox, saved in the same transaction as the change that causes it. Delivery is at least once and in no fixed order, so a handler leaves its changes unsaved, to be saved together with a receipt, and tolerates a repeat. Before an external call it checks that it still holds the lease. An event carries IDs, never personal data.
+- Only `Origin.BackgroundJobs` runs background work, with its own database login. Missing or invalid `Operations` settings count as a recovery hold, so no real activity and no background work runs.
 - Logs, traces, metrics and console output never contain submitted values, secrets or database error messages.
 - The API defines the contract. After changing it, run `npm run api:update` and commit the OpenAPI snapshot and TypeScript types. Web apps call the API only through `@origin/api-client`.
 - `src/Frontend` is an npm workspace with the Next.js storefront, two React/Vite portals, `@origin/api-client` and `@origin/ui`. Lint blocks imports between apps and between features. The storefront must work without JavaScript. Web apps make no role or permission decisions.
