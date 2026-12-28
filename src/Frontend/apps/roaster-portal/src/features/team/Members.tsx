@@ -1,5 +1,5 @@
 import { ErrorAlert } from '@origin/account'
-import { Button, Card, Confirm } from '@origin/ui'
+import { Button, Confirm, Panel, Table } from '@origin/ui'
 import { useState } from 'react'
 import { api } from '../../shared/api'
 import { rightName, roleName } from '../../shared/labels'
@@ -24,61 +24,75 @@ export function Members({
   const change = useTeamAction(done)
 
   return (
-    <Card aria-labelledby="members-heading" className="space-y-4">
-      <h2 id="members-heading">สมาชิก</h2>
-      <ErrorAlert error={change.error} />
-      <ul className="space-y-4">
+    <Panel title="สมาชิก" flush>
+      {change.error && (
+        <div className="px-4 pb-3">
+          <ErrorAlert error={change.error} />
+        </div>
+      )}
+      <Table label="สมาชิก" columns={['อีเมลและสิทธิ์', 'บทบาท', '']}>
         {members.map((member) => (
-          <li key={member.id} tabIndex={-1} className="space-y-3 border-t pt-4">
-            <p className="break-all">
-              <span className="font-semibold">{member.email}</span> · {roleName(member.role)}
-            </p>
-            <p className="text-sm text-muted-foreground">
-              {member.rights.length ? member.rights.map(rightName).join(' · ') : 'ไม่มีสิทธิ์'}
-            </p>
-            {member.role !== 'owner' &&
-              (open?.id !== member.id ? (
-                <div className="flex flex-wrap gap-3">
-                  <Button
-                    variant="quiet"
-                    aria-label={`แก้สิทธิ์ – ${member.email}`}
-                    onClick={() => setOpen({ id: member.id, action: 'rights' })}
-                  >
-                    แก้สิทธิ์
-                  </Button>
-                  <Button
-                    variant="quiet"
-                    aria-label={`นำออก – ${member.email}`}
-                    onClick={() => {
-                      change.reset()
-                      setOpen({ id: member.id, action: 'remove' })
-                    }}
-                  >
-                    นำออก
-                  </Button>
-                </div>
-              ) : open.action === 'rights' ? (
-                <RightsForm member={member} onSaved={done} onCancel={close} />
-              ) : (
-                <Confirm
-                  question={`นำ ${member.email} ออกจากทีมใช่ไหม คนนี้จะเข้าถึงแบรนด์ไม่ได้ทันที`}
-                  action="ยืนยันนำออก"
-                  loading={change.isPending}
-                  onCancel={close}
-                  onConfirm={() =>
-                    change.mutate({
-                      send: () =>
-                        api.post('/api/v1/brand/team/members/{id}/revoke', {
-                          path: { id: member.id },
-                        }),
-                      message: `นำ ${member.email} ออกแล้ว`,
-                    })
-                  }
-                />
-              ))}
-          </li>
+          <Table.Body key={member.id} tabIndex={-1}>
+            <Table.Row>
+              <Table.Head>
+                <span className="block min-w-44 wrap-anywhere">{member.email}</span>
+                <span className="block text-sm font-normal text-muted-foreground">
+                  {member.rights.length ? member.rights.map(rightName).join(' · ') : 'ไม่มีสิทธิ์'}
+                </span>
+              </Table.Head>
+              <Table.Cell className="whitespace-nowrap">{roleName(member.role)}</Table.Cell>
+              <Table.Cell>
+                {member.role !== 'owner' && open?.id !== member.id && (
+                  <div className="flex gap-2 xl:justify-end">
+                    <Button
+                      variant="quiet"
+                      size="small"
+                      aria-label={`แก้สิทธิ์ – ${member.email}`}
+                      onClick={() => setOpen({ id: member.id, action: 'rights' })}
+                    >
+                      แก้สิทธิ์
+                    </Button>
+                    <Button
+                      variant="quiet"
+                      size="small"
+                      aria-label={`นำออก – ${member.email}`}
+                      onClick={() => {
+                        change.reset()
+                        setOpen({ id: member.id, action: 'remove' })
+                      }}
+                    >
+                      นำออก
+                    </Button>
+                  </div>
+                )}
+              </Table.Cell>
+            </Table.Row>
+            {open?.id === member.id && (
+              <Table.Extra columns={3}>
+                {open.action === 'rights' ? (
+                  <RightsForm member={member} onSaved={done} onCancel={close} />
+                ) : (
+                  <Confirm
+                    question={`นำ ${member.email} ออกจากทีมใช่ไหม คนนี้จะเข้าถึงแบรนด์ไม่ได้ทันที`}
+                    action="ยืนยันนำออก"
+                    loading={change.isPending}
+                    onCancel={close}
+                    onConfirm={() =>
+                      change.mutate({
+                        send: () =>
+                          api.post('/api/v1/brand/team/members/{id}/revoke', {
+                            path: { id: member.id },
+                          }),
+                        message: `นำ ${member.email} ออกแล้ว`,
+                      })
+                    }
+                  />
+                )}
+              </Table.Extra>
+            )}
+          </Table.Body>
         ))}
-      </ul>
-    </Card>
+      </Table>
+    </Panel>
   )
 }

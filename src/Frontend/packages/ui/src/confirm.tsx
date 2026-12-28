@@ -23,9 +23,9 @@ export function Confirm({
     <div
       role="group"
       aria-label={question}
-      className="space-y-4 rounded-plate border bg-background p-5"
+      className="space-y-3 rounded-plate border border-input bg-background p-4"
     >
-      <p ref={text} tabIndex={-1} className="font-semibold break-all">
+      <p ref={text} tabIndex={-1} className="font-semibold break-words">
         {question}
       </p>
       <div className="flex flex-wrap gap-3">
@@ -36,7 +36,7 @@ export function Confirm({
           variant="quiet"
           onClick={(event) => {
             // This button goes away, so focus returns to the row it belongs to.
-            event.currentTarget.closest('li')?.focus()
+            event.currentTarget.closest<HTMLElement>('li, tbody')?.focus()
             onCancel()
           }}
         >

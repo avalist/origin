@@ -1,4 +1,8 @@
+import type { StatusTone } from '@origin/ui'
+
 export const categories = ['coffee', 'tea', 'matcha', 'craft_chocolate'] as const
+
+export const ownerStates = ['none', 'invited', 'expired', 'active'] as const
 
 const categoryNames: Record<string, string> = {
   coffee: 'กาแฟ',
@@ -7,7 +11,7 @@ const categoryNames: Record<string, string> = {
   craft_chocolate: 'คราฟต์ช็อกโกแลต',
 }
 
-const ownerStates: Record<string, string> = {
+const ownerStateNames: Record<string, string> = {
   none: 'ยังไม่มีเจ้าของ',
   invited: 'รอเจ้าของตอบรับ',
   expired: 'คำเชิญหมดอายุ',
@@ -21,6 +25,18 @@ const invitationStatuses: Record<string, string> = {
   revoked: 'ยกเลิกแล้ว',
 }
 
+const ownerStateTones: Record<string, StatusTone> = {
+  invited: 'wait',
+  expired: 'stop',
+  active: 'ok',
+}
+
+const invitationTones: Record<string, StatusTone> = {
+  pending: 'wait',
+  expired: 'stop',
+  accepted: 'ok',
+}
+
 // None of these says that the email reached anyone.
 const emailStatuses: Record<string, string> = {
   waiting: 'รอส่งอีเมล',
@@ -32,6 +48,8 @@ const emailStatuses: Record<string, string> = {
 
 // A value from a newer API is shown as it is, so that it is never hidden.
 export const categoryName = (code: string) => categoryNames[code] ?? code
-export const ownerStateName = (code: string) => ownerStates[code] ?? code
+export const ownerStateName = (code: string) => ownerStateNames[code] ?? code
 export const invitationStatusName = (code: string) => invitationStatuses[code] ?? code
 export const emailStatusName = (code: string) => emailStatuses[code] ?? code
+export const ownerStateTone = (code: string) => ownerStateTones[code] ?? 'idle'
+export const invitationTone = (code: string) => invitationTones[code] ?? 'idle'

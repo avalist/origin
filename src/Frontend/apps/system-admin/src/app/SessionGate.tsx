@@ -1,7 +1,12 @@
 import { EndSessionButton, SessionGate as AccountGate } from '@origin/account'
 import { Navigate, Route, Routes } from 'react-router'
+import { AuditRecordsPage } from '../features/audit-records/AuditRecordsPage'
 import { BrandPage } from '../features/brands/BrandPage'
 import { BrandsPage } from '../features/brands/BrandsPage'
+import { FailedWorkPage } from '../features/failed-work/FailedWorkPage'
+import { NoticesPage } from '../features/notices/NoticesPage'
+import { ActivityPage } from '../features/stage-controls/ActivityPage'
+import { BrandActivities } from '../features/stage-controls/BrandActivities'
 import { StageControls } from '../features/stage-controls/StageControls'
 import { AppLayout } from './AppLayout'
 import { HomePage } from './HomePage'
@@ -17,7 +22,9 @@ export function SessionGate() {
               <AppLayout
                 account={
                   <>
-                    <span className="break-all">{session.email}</span>
+                    <span className="truncate" title={session.email}>
+                      {session.email}
+                    </span>
                     <EndSessionButton>ออกจากระบบ</EndSessionButton>
                   </>
                 }
@@ -26,8 +33,15 @@ export function SessionGate() {
           >
             <Route index element={<HomePage />} />
             <Route path="stage-controls" element={<StageControls />} />
+            <Route path="stage-controls/:activity" element={<ActivityPage />} />
+            <Route path="notices" element={<NoticesPage />} />
+            <Route path="failed-work" element={<FailedWorkPage />} />
+            <Route path="audit-records" element={<AuditRecordsPage />} />
             <Route path="brands" element={<BrandsPage />} />
-            <Route path="brands/:id" element={<BrandPage />} />
+            <Route
+              path="brands/:id"
+              element={<BrandPage activities={(id) => <BrandActivities brandId={id} />} />}
+            />
             <Route path="setup" element={<Navigate to="/" replace />} />
             <Route path="*" element={<NotFoundPage />} />
           </Route>

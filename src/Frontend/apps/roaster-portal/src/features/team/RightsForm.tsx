@@ -50,7 +50,7 @@ export function RightsForm({
     <form
       noValidate
       aria-label={`สิทธิ์ของ ${member.email}`}
-      className="space-y-4 rounded-plate border bg-background p-5"
+      className="space-y-3 rounded-plate border border-input bg-background p-4"
       onSubmit={(event) => void handleSubmit((values) => save.mutate(values))(event)}
     >
       <h3 ref={heading} tabIndex={-1} className="font-semibold break-all">
@@ -58,7 +58,7 @@ export function RightsForm({
       </h3>
       <ErrorAlert error={save.error} />
       <RightsChoices {...register('rights')} />
-      <div className="flex flex-wrap gap-3">
+      <div className="flex flex-wrap gap-2">
         <Button type="submit" loading={save.isPending}>
           บันทึกสิทธิ์
         </Button>
@@ -66,7 +66,7 @@ export function RightsForm({
           variant="quiet"
           onClick={(event) => {
             // This button goes away, so focus returns to the row it belongs to.
-            event.currentTarget.closest('li')?.focus()
+            event.currentTarget.closest('tbody')?.focus()
             onCancel()
           }}
         >

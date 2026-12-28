@@ -1,5 +1,5 @@
 import { ProblemDetailsError } from '@origin/api-client'
-import { Alert, Button, Card, Spinner } from '@origin/ui'
+import { Alert, Button, Panel, Spinner } from '@origin/ui'
 import { useQuery } from '@tanstack/react-query'
 import { api } from '../../shared/api'
 
@@ -10,8 +10,20 @@ export function PlatformStatus() {
   })
 
   return (
-    <Card aria-labelledby="platform-status-heading" className="space-y-5">
-      <h2 id="platform-status-heading">สถานะระบบ</h2>
+    <Panel
+      title="สถานะระบบ"
+      aside={
+        // The button stays in place in every state, so keyboard focus is not lost after a retry.
+        <Button
+          variant="quiet"
+          size="small"
+          loading={status.isFetching}
+          onClick={() => void status.refetch()}
+        >
+          {status.isError ? 'ลองอีกครั้ง' : 'ตรวจสอบอีกครั้ง'}
+        </Button>
+      }
+    >
       {status.isPending ? (
         <Spinner>กำลังตรวจสอบระบบ</Spinner>
       ) : status.isError ? (
@@ -25,10 +37,6 @@ export function PlatformStatus() {
       ) : (
         <p role="status">เชื่อมต่อระบบได้ (API {status.data.apiVersion})</p>
       )}
-      {/* The button stays in place in every state, so keyboard focus is not lost after a retry. */}
-      <Button variant="quiet" loading={status.isFetching} onClick={() => void status.refetch()}>
-        {status.isError ? 'ลองอีกครั้ง' : 'ตรวจสอบอีกครั้ง'}
-      </Button>
-    </Card>
+    </Panel>
   )
 }

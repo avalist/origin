@@ -108,7 +108,7 @@ test('removes a member only after asking with their name', async () => {
   expect(screen.getByText(new RegExp(`นำ ${staff} ออกจากทีมใช่ไหม`))).toHaveFocus()
   await user.click(await button('ยกเลิก'))
   // Focus stays with the person, not at the top of the document.
-  expect(screen.getByText(staff).closest('li')).toHaveFocus()
+  expect(screen.getByText(staff).closest('tbody')).toHaveFocus()
   expect(api.calls(revoke)).toHaveLength(0)
 
   await user.click(await button(`นำออก – ${staff}`))

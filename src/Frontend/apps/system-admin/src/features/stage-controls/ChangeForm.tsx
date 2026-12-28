@@ -6,9 +6,12 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { api } from '../../shared/api'
+import { FormActions } from '../../shared/Section'
 import { changeSchema, type Action, type ChangeValues } from './change-schema'
-import { activityName, today } from './labels'
-import { controlsQuery, stageControlsKey, type ActivityControl } from './queries'
+import { statusOf, targetOf } from './decision'
+import { activityName, formatDate, today } from './labels'
+import { controlsQuery, stageControlsKey, type ActivityControl, type Controls } from './queries'
+import { TargetStatus } from './TargetStatus'
 
 const titles: Record<Action, string> = {
   approve: 'บันทึกการอนุมัติ',
@@ -17,20 +20,16 @@ const titles: Record<Action, string> = {
   revoke: 'เพิกถอนการอนุมัติ',
 }
 
-/** The activity itself, or one of its brands. A brand without a record has nothing saved yet. */
-const targetOf = (control: ActivityControl, brandId: string | null) =>
-  brandId === null ? control : control.brands.find((brand) => brand.brandId === brandId)
-
 function applies(action: Action, control: ActivityControl, brandId: string | null) {
   const target = targetOf(control, brandId)
-  if (action === 'reopen') return !!target?.pause
-  if (action === 'revoke') return !!target?.approval && !target.approval.revokedAt
+  if (action === 'reopen') return !!target.pause
+  if (action === 'revoke') return !!target.approval && !target.approval.revokedAt
   return true
 }
 
 function send(action: Action, seen: ActivityControl, brandId: string | null, values: ChangeValues) {
   const path = { activity: seen.activity }
-  const version = targetOf(seen, brandId)?.version ?? 0
+  const { version } = targetOf(seen, brandId)
   const { reason, founderName, authorizedOn, evidenceReference } = values
   switch (action) {
     case 'approve':
@@ -68,14 +67,18 @@ function send(action: Action, seen: ActivityControl, brandId: string | null, val
 export function ChangeForm({
   action,
   control,
-  brandId,
+  brand,
+  settings,
+  onUnsaved,
   onSaved,
   onCancel,
 }: {
   action: Action
   control: ActivityControl
-  /** Null for the whole activity. */
-  brandId: string | null
+  /** Without it, the change is for the whole activity. */
+  brand?: { id: string; name: string }
+  settings: Controls
+  onUnsaved: (isUnsaved: boolean) => void
   onSaved: (message: string) => void
   onCancel: () => void
 }) {
@@ -83,24 +86,20 @@ export function ChangeForm({
   const titleId = useId()
   const heading = useRef<HTMLHeadingElement>(null)
   useEffect(() => heading.current?.focus(), [])
+  const brandId = brand?.id ?? null
 
   // What the operator saw when opening the form. A refresh in the background must not replace it, or the server
   // could not tell that someone else made a change in the meantime.
   const [seen, setSeen] = useState(control)
-  const asksScope =
-    control.hasBrandScope && brandId === null && (action === 'approve' || action === 'pause')
   const asksChannel = action === 'pause' && control.isCaseAccess
   const {
     register,
     handleSubmit,
-    formState: { errors },
+    formState: { errors, isDirty },
     control: form,
   } = useForm<ChangeValues>({
-    resolver: zodResolver(changeSchema(action, { asksScope, asksChannel })),
+    resolver: zodResolver(changeSchema(action, { asksChannel })),
     defaultValues: {
-      // Pausing everything is the safe choice. An approval has no default, because it opens something.
-      scope: asksScope && action === 'pause' ? 'activity' : '',
-      brandId: '',
       reason: '',
       alternateChannel: '',
       gates: [],
@@ -111,14 +110,18 @@ export function ChangeForm({
       endsOn: '',
     },
   })
-  const scope = useWatch({ control: form, name: 'scope' })
+  useEffect(() => onUnsaved(isDirty), [onUnsaved, isDirty])
+  const [gates, policyVersion, endsOn] = useWatch({
+    control: form,
+    name: ['gates', 'policyVersion', 'endsOn'],
+  })
 
   const change = useMutation({
-    mutationFn: (values: ChangeValues) =>
-      send(action, seen, values.scope === 'brand' ? values.brandId.toLowerCase() : brandId, values),
+    mutationFn: (values: ChangeValues) => send(action, seen, brandId, values),
     onSuccess: async () => {
       await client.invalidateQueries({ queryKey: stageControlsKey })
-      onSaved(`บันทึกแล้ว: ${titles[action]} – ${activityName(control.activity)}`)
+      const subject = [activityName(control.activity), ...(brand ? [brand.name] : [])].join(' · ')
+      onSaved(`บันทึกแล้ว: ${titles[action]} – ${subject}`)
     },
     // Without an answer the change may have been saved, so the status is read again after every failure.
     onError: async (error) => {
@@ -132,110 +135,106 @@ export function ChangeForm({
   })
 
   const canSend = applies(action, seen, brandId)
-  const brandName = control.brands.find((brand) => brand.brandId === brandId)?.brandName
   const needsFounder = action === 'approve' || action === 'reopen'
 
   return (
     <form
       noValidate
       aria-labelledby={titleId}
-      className="space-y-5 rounded-plate border bg-background p-5"
+      className="border-t"
       onSubmit={(event) =>
         void handleSubmit((values) => {
           if (canSend) change.mutate(values)
         })(event)
       }
     >
-      <h3 ref={heading} id={titleId} tabIndex={-1} className="font-semibold">
-        {titles[action]}
-        {brandId && (
-          <span className="block text-sm break-all">
-            แบรนด์ {brandName ? `${brandName} (${brandId})` : brandId}
-          </span>
+      <div className="max-w-2xl space-y-4 px-4 py-4">
+        <h3 ref={heading} id={titleId} tabIndex={-1} className="font-semibold break-words">
+          {titles[action]}
+          {brand && ` – ${brand.name}`}
+        </h3>
+        <Consequence action={action} control={control} brandId={brandId} />
+        <ErrorAlert error={change.error} />
+
+        {action === 'approve' && (
+          <>
+            <Choices legend="เงื่อนไขที่ผ่านแล้ว" error={errors.gates?.message}>
+              {['L1', 'L2'].map((gate) => (
+                <label
+                  key={gate}
+                  className="flex min-h-8 items-center gap-2 pointer-coarse:min-h-11"
+                >
+                  <input type="checkbox" value={gate} {...register('gates')} className="size-4" />
+                  {gate}
+                </label>
+              ))}
+            </Choices>
+            <div className="grid items-start gap-4 sm:grid-cols-2">
+              <Field label="เวอร์ชันของนโยบาย" error={errors.policyVersion?.message}>
+                {(field) => <Input {...field} {...register('policyVersion')} autoComplete="off" />}
+              </Field>
+              <Field label="วันสุดท้ายที่มีผล (ไม่บังคับ)" error={errors.endsOn?.message}>
+                {(field) => <Input {...field} {...register('endsOn')} type="date" min={today()} />}
+              </Field>
+            </div>
+          </>
         )}
-      </h3>
-      <Consequence action={action} control={control} brandId={brandId} />
-      <ErrorAlert error={change.error} />
 
-      {asksScope && (
-        <Choices legend="ขอบเขต" error={errors.scope?.message}>
-          <label className="flex items-center gap-3">
-            <input type="radio" value="activity" {...register('scope')} className="size-5" />
-            ทั้งกิจกรรม ทุกแบรนด์
-          </label>
-          <label className="flex items-center gap-3">
-            <input type="radio" value="brand" {...register('scope')} className="size-5" />
-            แบรนด์เดียว
-          </label>
-        </Choices>
-      )}
-      {scope === 'brand' && (
-        <Field label="รหัสแบรนด์" error={errors.brandId?.message}>
-          {(field) => <Input {...field} {...register('brandId')} autoComplete="off" />}
-        </Field>
-      )}
+        {action !== 'approve' && (
+          <Field label="เหตุผล (10 ถึง 300 ตัวอักษร)" error={errors.reason?.message}>
+            {(field) => <Textarea {...field} {...register('reason')} />}
+          </Field>
+        )}
+        {asksChannel && (
+          <Field label="ช่องทางอื่นที่ปลอดภัยสำหรับผู้ที่มีเรื่องค้างอยู่" error={errors.alternateChannel?.message}>
+            {(field) => <Textarea {...field} {...register('alternateChannel')} />}
+          </Field>
+        )}
 
-      {action === 'approve' && (
-        <>
-          <Choices legend="เงื่อนไขที่ผ่านแล้ว" error={errors.gates?.message}>
-            {['L1', 'L2'].map((gate) => (
-              <label key={gate} className="flex items-center gap-3">
-                <input type="checkbox" value={gate} {...register('gates')} className="size-5" />
-                {gate}
-              </label>
-            ))}
-          </Choices>
-          <Field label="เวอร์ชันของนโยบาย" error={errors.policyVersion?.message}>
-            {(field) => <Input {...field} {...register('policyVersion')} autoComplete="off" />}
-          </Field>
-          <Field label="วันสุดท้ายที่มีผล (ไม่บังคับ)" error={errors.endsOn?.message}>
-            {(field) => <Input {...field} {...register('endsOn')} type="date" min={today()} />}
-          </Field>
-        </>
-      )}
+        {needsFounder && (
+          <fieldset className="space-y-3">
+            <legend className="font-semibold">การอนุมัติจากผู้ก่อตั้ง</legend>
+            <p className="text-sm text-muted-foreground">
+              ระบบบันทึกตามที่กรอก และตรวจสอบไม่ได้ว่าผู้ก่อตั้งอนุมัติจริง
+            </p>
+            <div className="grid items-start gap-4 sm:grid-cols-2">
+              <Field label="ชื่อผู้ก่อตั้ง" error={errors.founderName?.message}>
+                {(field) => <Input {...field} {...register('founderName')} autoComplete="off" />}
+              </Field>
+              <Field label="วันที่อนุมัติ" error={errors.authorizedOn?.message}>
+                {(field) => (
+                  <Input {...field} {...register('authorizedOn')} type="date" max={today()} />
+                )}
+              </Field>
+            </div>
+            <Field label="ที่เก็บหลักฐาน" error={errors.evidenceReference?.message}>
+              {(field) => (
+                <Input {...field} {...register('evidenceReference')} autoComplete="off" />
+              )}
+            </Field>
+          </fieldset>
+        )}
 
-      {action !== 'approve' && (
-        <Field label="เหตุผล (10 ถึง 300 ตัวอักษร)" error={errors.reason?.message}>
-          {(field) => <Textarea {...field} {...register('reason')} />}
-        </Field>
-      )}
-      {asksChannel && (
-        <Field label="ช่องทางอื่นที่ปลอดภัยสำหรับผู้ที่มีเรื่องค้างอยู่" error={errors.alternateChannel?.message}>
-          {(field) => <Textarea {...field} {...register('alternateChannel')} />}
-        </Field>
-      )}
-
-      {needsFounder && (
-        <fieldset className="space-y-4">
-          <legend className="font-semibold">การอนุมัติจากผู้ก่อตั้ง</legend>
-          <p className="text-sm text-muted-foreground">
-            ระบบบันทึกตามที่กรอก และตรวจสอบไม่ได้ว่าผู้ก่อตั้งอนุมัติจริง
-          </p>
-          <Field label="ชื่อผู้ก่อตั้ง" error={errors.founderName?.message}>
-            {(field) => <Input {...field} {...register('founderName')} autoComplete="off" />}
-          </Field>
-          <Field label="วันที่อนุมัติ" error={errors.authorizedOn?.message}>
-            {(field) => (
-              <Input {...field} {...register('authorizedOn')} type="date" max={today()} />
-            )}
-          </Field>
-          <Field label="ที่เก็บหลักฐาน" error={errors.evidenceReference?.message}>
-            {(field) => <Input {...field} {...register('evidenceReference')} autoComplete="off" />}
-          </Field>
-        </fieldset>
-      )}
-
-      {!canSend && (
-        <p className="font-medium">สถานะล่าสุดไม่ต้องทำรายการนี้แล้ว ปิดแบบฟอร์มเพื่อเลือกรายการอื่น</p>
-      )}
-      <div className="flex flex-wrap gap-3">
-        <Button type="submit" loading={change.isPending} disabled={!canSend}>
-          ยืนยัน{titles[action]}
-        </Button>
+        {canSend ? (
+          <Outcome
+            action={action}
+            control={control}
+            brandId={brandId}
+            settings={settings}
+            approval={{ gates, policyVersion, endsOn }}
+          />
+        ) : (
+          <p className="font-medium">สถานะล่าสุดไม่ต้องทำรายการนี้แล้ว ปิดแบบฟอร์มเพื่อเลือกรายการอื่น</p>
+        )}
+      </div>
+      <FormActions note={isDirty ? 'ยังไม่ได้บันทึก' : ''}>
         <Button variant="quiet" onClick={onCancel}>
           ยกเลิก
         </Button>
-      </div>
+        <Button type="submit" loading={change.isPending} disabled={!canSend}>
+          ยืนยัน{titles[action]}
+        </Button>
+      </FormActions>
     </form>
   )
 }
@@ -250,14 +249,106 @@ function Consequence({
   control: ActivityControl
   brandId: string | null
 }) {
-  if (action === 'pause') return <p>มีผลทันที และแจ้งผู้ดูแลระบบทุกคน</p>
-  if (action === 'reopen') return <p>ยกเลิกการหยุดเท่านั้น กิจกรรมจะทำงานได้เมื่อการอนุมัติเดิมยังมีผล</p>
-  if (action === 'revoke' && brandId === null && control.hasBrandScope)
-    return <p>การอนุมัติของทุกแบรนด์ในกิจกรรมนี้จะถูกเพิกถอนด้วย</p>
-  if (action === 'approve' && (control.pause || targetOf(control, brandId)?.pause))
-    return <p>กิจกรรมจะยังหยุดอยู่จนกว่าจะเปิดอีกครั้ง</p>
-  return null
+  const isWhole = brandId === null
+  const lines: Record<Action, (string | false | null)[]> = {
+    approve: [
+      !isWhole && control.status !== 'approved' && 'มีผลกับแบรนด์นี้แม้ทั้งกิจกรรมยังไม่ได้รับอนุมัติ',
+      (control.pause || targetOf(control, brandId).pause) && 'กิจกรรมจะยังหยุดอยู่จนกว่าจะเปิดอีกครั้ง',
+    ],
+    pause: [
+      'มีผลทันที และแจ้งผู้ดูแลระบบทุกคน',
+      isWhole &&
+        control.hasBrandScope &&
+        'หยุดทุกแบรนด์ในกิจกรรมนี้ หากต้องการหยุดแบรนด์เดียว ให้เลือกจากหมวดแบรนด์',
+    ],
+    reopen: [
+      'ยกเลิกการหยุดเท่านั้น กิจกรรมจะทำงานได้เมื่อการอนุมัติเดิมยังมีผล',
+      !isWhole && control.pause && 'ทั้งกิจกรรมยังหยุดอยู่ แบรนด์นี้จึงจะยังทำงานไม่ได้',
+    ],
+    revoke: [
+      isWhole && control.hasBrandScope && 'การอนุมัติของทุกแบรนด์ในกิจกรรมนี้จะถูกเพิกถอนด้วย',
+      !isWhole &&
+        control.status === 'approved' &&
+        'ทั้งกิจกรรมได้รับอนุมัติอยู่ แบรนด์นี้จึงยังทำงานได้ หากต้องการหยุดแบรนด์นี้ ให้ใช้หยุดชั่วคราว',
+    ],
+  }
+  return lines[action].map((line) => line && <p key={line}>{line}</p>)
 }
+
+/** The state now beside the state after saving, so that both can be checked before confirming. */
+function Outcome({
+  action,
+  control,
+  brandId,
+  settings,
+  approval,
+}: {
+  action: Action
+  control: ActivityControl
+  brandId: string | null
+  settings: Controls
+  approval: Pick<ChangeValues, 'gates' | 'policyVersion' | 'endsOn'>
+}) {
+  const target = targetOf(control, brandId)
+  const changed = { approval: target.approval, pause: target.pause }
+  const after = {
+    approve: {
+      ...changed,
+      approval: {
+        environment: settings.environment ?? '',
+        recoveryPeriod: settings.recoveryPeriod ?? '',
+        endsOn: approval.endsOn || null,
+        revokedAt: null,
+      },
+    },
+    pause: { ...changed, pause: { reason: '', alternateChannel: null, pausedAt: '' } },
+    reopen: { ...changed, pause: null },
+    revoke: {
+      ...changed,
+      approval: target.approval && { ...target.approval, revokedAt: 'now' },
+    },
+  }[action]
+  const status = (state: typeof after | typeof target) =>
+    brandId === null ? statusOf(state, null, settings) : statusOf(control, state, settings)
+
+  const old = target.approval
+  const lastDay = (value: string | null) => (value ? formatDate(value) : 'ไม่กำหนด')
+  const rows: [label: string, before: ReactNode, after: ReactNode][] = [
+    [
+      'สถานะ',
+      <TargetStatus key="before" status={status(target)} />,
+      <TargetStatus key="after" status={status(after)} />,
+    ],
+    ...(action === 'approve'
+      ? ([
+          ['เงื่อนไขที่ผ่านแล้ว', old?.gates.join(', ') ?? '–', gatesText(approval.gates)],
+          ['เวอร์ชันของนโยบาย', old?.policyVersion ?? '–', approval.policyVersion.trim() || notGiven],
+          ['วันสุดท้ายที่มีผล', old ? lastDay(old.endsOn) : '–', lastDay(approval.endsOn)],
+        ] satisfies [string, ReactNode, ReactNode][])
+      : []),
+  ]
+  return (
+    <section aria-label="สิ่งที่จะเปลี่ยน" className="rounded-thumb border bg-card px-3 py-2">
+      <dl className="space-y-1.5">
+        {rows.map(([label, from, to]) => (
+          <div key={label} className="grid gap-x-4 sm:grid-cols-[9rem_minmax(0,1fr)]">
+            <dt className="text-muted-foreground">{label}</dt>
+            <dd className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 wrap-anywhere">
+              <span className="sr-only">ตอนนี้</span>
+              {from}
+              <span aria-hidden>→</span>
+              <span className="sr-only">หลังบันทึก</span>
+              <span className="font-medium">{to}</span>
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </section>
+  )
+}
+
+const notGiven = 'ยังไม่ได้กรอก'
+const gatesText = (gates: string[]) => [...gates].sort().join(', ') || 'ยังไม่ได้เลือก'
 
 function Choices({
   legend,
@@ -270,11 +361,11 @@ function Choices({
 }) {
   const errorId = useId()
   return (
-    <fieldset className="space-y-2" aria-describedby={error ? errorId : undefined}>
+    <fieldset className="space-y-1" aria-describedby={error ? errorId : undefined}>
       <legend className="font-medium">{legend}</legend>
-      {children}
+      <div className="flex flex-wrap gap-x-5">{children}</div>
       {error && (
-        <p id={errorId} className="font-medium">
+        <p id={errorId} className="font-medium text-(--error)">
           <span aria-hidden>! </span>
           {error}
         </p>

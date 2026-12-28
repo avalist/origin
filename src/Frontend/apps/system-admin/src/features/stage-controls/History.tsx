@@ -1,12 +1,11 @@
 import { ErrorAlert } from '@origin/account'
-import { Button, Card, Spinner } from '@origin/ui'
-import { useEffect, useRef } from 'react'
+import { Button, Panel, Spinner } from '@origin/ui'
 import { formatTime } from '../../shared/time'
 import { Details } from './Details'
-import { activityName, changeName, formatDate } from './labels'
+import { changeName, formatDate } from './labels'
 import { useHistory, type Change } from './queries'
 
-/** Give it the activity as its key, so that choosing another one starts again and moves focus here. */
+/** Every change to one activity and its brands, newest first. */
 export function History({
   activity,
   brandNames,
@@ -15,15 +14,10 @@ export function History({
   brandNames: Map<string, string | null>
 }) {
   const history = useHistory(activity)
-  const heading = useRef<HTMLHeadingElement>(null)
-  useEffect(() => heading.current?.focus(), [])
   const changes = history.data?.pages.flatMap((page) => page.items)
 
   return (
-    <Card aria-labelledby="history-heading" className="space-y-5">
-      <h2 ref={heading} id="history-heading" tabIndex={-1}>
-        ประวัติ – {activityName(activity)}
-      </h2>
+    <Panel title="ประวัติ">
       {history.isError && (
         <>
           <ErrorAlert error={history.error} />
@@ -39,9 +33,9 @@ export function History({
       {history.isPending && <Spinner>กำลังโหลดประวัติ</Spinner>}
       {changes?.length === 0 && <p>ยังไม่มีการเปลี่ยนแปลง</p>}
       {changes && changes.length > 0 && (
-        <ol className="space-y-5">
+        <ol className="space-y-3">
           {changes.map((change) => (
-            <li key={change.id} className="space-y-2 border-t pt-4">
+            <li key={change.id} className="space-y-1 border-t pt-3 first:border-t-0 first:pt-0">
               <p className="font-semibold">
                 {changeName(change.change)}{' '}
                 <time dateTime={change.occurredAt} className="font-normal">
@@ -65,7 +59,7 @@ export function History({
           ดูรายการก่อนหน้า
         </Button>
       )}
-    </Card>
+    </Panel>
   )
 }
 

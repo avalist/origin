@@ -1,46 +1,68 @@
 import { ErrorAlert } from '@origin/account'
-import { Button, Card, Spinner } from '@origin/ui'
+import {
+  Button,
+  buttonVariants,
+  ConfirmDialog,
+  PageHeader,
+  Panel,
+  Spinner,
+  Status,
+} from '@origin/ui'
 import { useQuery } from '@tanstack/react-query'
-import { useRef, useState } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import { Link, useParams } from 'react-router'
-import { BrandDetails } from './BrandDetails'
+import { Facts, SectionNav } from '../../shared/Section'
+import { useOpenForm } from '../../shared/use-open-form'
+import { BrandFacts, EditBrand } from './BrandDetails'
 import { InviteOwnerForm } from './InviteOwnerForm'
+import { categoryName, ownerStateName, ownerStateTone } from './labels'
 import { OwnerInvitations } from './OwnerInvitations'
-import { brandQuery } from './queries'
+import { brandQuery, type BrandDetail } from './queries'
 
-export function BrandPage() {
+type Part = 'general' | 'owner'
+
+/** `activities` shows what the brand may do. It belongs to another feature, so the app passes it in. */
+export function BrandPage({ activities }: { activities: (brandId: string) => ReactNode }) {
   const { id = '' } = useParams()
-  return <Brand key={id} id={id} />
+  return <Brand key={id} id={id} activities={activities(id)} />
 }
 
-function Brand({ id }: { id: string }) {
+function Brand({ id, activities }: { id: string; activities: ReactNode }) {
   const brand = useQuery(brandQuery(id))
   const heading = useRef<HTMLHeadingElement>(null)
   const [notice, setNotice] = useState('')
   const { data } = brand
 
   // What was asked about may be gone from the screen afterwards, so focus goes to the top of the page.
+  const focusTop = () => heading.current?.focus()
   const done = (message: string) => {
     setNotice(message)
-    heading.current?.focus()
+    focusTop()
   }
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-4">
       <title>{`${data?.name ?? 'แบรนด์'} | Coffee Collective`}</title>
-      <div className="space-y-3">
-        <Link to="/brands" className="underline">
-          แบรนด์ทั้งหมด
-        </Link>
-        <h1 ref={heading} tabIndex={-1} className="break-all">
-          {data?.name ?? 'แบรนด์'}
-        </h1>
-        <p role="status" className="font-medium break-all">
-          {notice}
-        </p>
-      </div>
+      <PageHeader
+        title={data?.name ?? 'แบรนด์'}
+        headingRef={heading}
+        notice={notice}
+        actions={
+          <Link
+            to={`/audit-records?type=brand&target=${id}`}
+            className={buttonVariants({ variant: 'quiet' })}
+          >
+            ดูบันทึกการแก้ไข
+          </Link>
+        }
+        back={
+          <Link to="/brands" className="underline underline-offset-4">
+            แบรนด์ทั้งหมด
+          </Link>
+        }
+      />
       {brand.isError && (
-        <div className="space-y-4">
+        <div className="space-y-3">
           <ErrorAlert
             error={brand.error}
             hint={data && 'ข้อมูลด้านล่างเป็นข้อมูลก่อนหน้า และอาจไม่ตรงกับตอนนี้'}
@@ -52,16 +74,149 @@ function Brand({ id }: { id: string }) {
       )}
       {brand.isPending && <Spinner>กำลังโหลดแบรนด์</Spinner>}
       {data && (
-        <>
-          <BrandDetails brand={data} onSaved={done} />
-          <Card aria-labelledby="owner-heading" className="space-y-2">
-            <h2 id="owner-heading">เจ้าของแบรนด์</h2>
-            <p className="break-all">{data.ownerEmail ?? 'ยังไม่มีเจ้าของ'}</p>
-          </Card>
-          <OwnerInvitations brand={data} onDone={done} />
-          <InviteOwnerForm brand={data} onInvited={done} />
-        </>
+        <Parts
+          brand={data}
+          activities={activities}
+          onDone={done}
+          onStart={() => setNotice('')}
+          focusTop={focusTop}
+        />
       )}
+    </div>
+  )
+}
+
+/** Every part is for reading until it is opened, and one form is open at a time. */
+function Parts({
+  brand,
+  activities,
+  onDone,
+  onStart,
+  focusTop,
+}: {
+  brand: BrandDetail
+  activities: ReactNode
+  onDone: (message: string) => void
+  onStart: () => void
+  focusTop: () => void
+}) {
+  const generalHeading = useRef<HTMLHeadingElement>(null)
+  const ownerHeading = useRef<HTMLHeadingElement>(null)
+  const focusPart = (part: Part) =>
+    (part === 'general' ? generalHeading : ownerHeading).current?.focus()
+  const form = useOpenForm(focusPart)
+  const { editing, isUnsaved, setIsUnsaved: onUnsaved } = form
+  const open = (next?: Part) => {
+    if (next) onStart()
+    form.open(next)
+  }
+  const saved = (message: string) => {
+    form.close()
+    onDone(message)
+  }
+
+  const parts = [
+    {
+      id: 'general',
+      name: 'ข้อมูลทั่วไป',
+      summary: brand.categories.map(categoryName).join(' · '),
+      isUnsaved: isUnsaved && editing === 'general',
+    },
+    {
+      id: 'owner',
+      name: 'เจ้าของและคำเชิญ',
+      summary: ownerStateName(brand.ownerState),
+      isUnsaved: isUnsaved && editing === 'owner',
+    },
+    { id: 'activities', name: 'กิจกรรมของแบรนด์', summary: 'สิ่งที่แบรนด์ทำได้ตอนนี้' },
+  ]
+  const hasOwner = brand.ownerState === 'active'
+
+  return (
+    <div className="grid items-start gap-4 xl:grid-cols-[13rem_minmax(0,60rem)]">
+      <SectionNav parts={parts} />
+
+      <div className="min-w-0 space-y-4">
+        <div id="general" className="scroll-mt-5">
+          <Panel
+            flush
+            title="ข้อมูลทั่วไป"
+            headingRef={generalHeading}
+            aside={
+              editing !== 'general' && (
+                <Button
+                  variant="quiet"
+                  size="small"
+                  aria-label="แก้ไขข้อมูลทั่วไป"
+                  onClick={() => open('general')}
+                >
+                  แก้ไข
+                </Button>
+              )
+            }
+          >
+            {editing === 'general' ? (
+              <EditBrand
+                brand={brand}
+                onUnsaved={onUnsaved}
+                onSaved={saved}
+                onCancel={() => open()}
+              />
+            ) : (
+              <BrandFacts brand={brand} />
+            )}
+          </Panel>
+        </div>
+
+        <div id="owner" className="scroll-mt-5">
+          <Panel
+            flush
+            title="เจ้าของและคำเชิญ"
+            headingRef={ownerHeading}
+            aside={
+              editing !== 'owner' && (
+                <Button variant="quiet" size="small" onClick={() => open('owner')}>
+                  {hasOwner ? 'เปลี่ยนเจ้าของ' : 'เชิญเจ้าของ'}
+                </Button>
+              )
+            }
+          >
+            <Facts
+              items={[
+                [
+                  'เจ้าของปัจจุบัน',
+                  <span key="owner" className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                    {brand.ownerEmail}
+                    <Status tone={ownerStateTone(brand.ownerState)}>
+                      {ownerStateName(brand.ownerState)}
+                    </Status>
+                  </span>,
+                ],
+              ]}
+            />
+            {editing === 'owner' && (
+              <InviteOwnerForm
+                brand={brand}
+                onUnsaved={onUnsaved}
+                onInvited={saved}
+                onCancel={() => open()}
+                focusTop={focusTop}
+              />
+            )}
+            <OwnerInvitations brand={brand} onDone={onDone} focusTop={focusTop} />
+          </Panel>
+        </div>
+
+        <div id="activities" className="scroll-mt-5">
+          <Panel flush title="กิจกรรมของแบรนด์">
+            {activities}
+          </Panel>
+        </div>
+      </div>
+
+      <ConfirmDialog {...form.discard}>
+        <p>สิ่งที่กรอกใน{editing === 'owner' ? 'เจ้าของและคำเชิญ' : 'ข้อมูลทั่วไป'}จะหายไป</p>
+      </ConfirmDialog>
     </div>
   )
 }

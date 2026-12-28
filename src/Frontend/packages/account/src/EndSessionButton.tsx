@@ -13,7 +13,7 @@ export function EndSessionButton({ children }: { children: string }) {
     onSuccess: () => endSession(client, { expired: false }),
   })
   return (
-    <div className="space-y-3">
+    <div className="shrink-0 space-y-3">
       <ErrorAlert error={signOut.error} />
       <Button variant="quiet" loading={signOut.isPending} onClick={() => signOut.mutate()}>
         {children}

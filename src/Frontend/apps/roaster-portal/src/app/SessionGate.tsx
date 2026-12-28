@@ -24,7 +24,9 @@ export function SessionGate() {
               <AppLayout
                 account={
                   <>
-                    <span className="break-all">{session.email}</span>
+                    <span className="truncate" title={session.email}>
+                      {session.email}
+                    </span>
                     <EndSessionButton>ออกจากระบบ</EndSessionButton>
                   </>
                 }

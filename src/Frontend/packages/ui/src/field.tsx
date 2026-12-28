@@ -28,7 +28,7 @@ export function Field({
         'aria-describedby': error ? errorId : undefined,
       })}
       {error && (
-        <p id={errorId} className="font-medium">
+        <p id={errorId} className="font-medium text-(--error)">
           <span aria-hidden>! </span>
           {error}
         </p>

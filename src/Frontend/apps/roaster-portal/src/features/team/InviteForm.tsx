@@ -1,6 +1,6 @@
 import { ErrorAlert } from '@origin/account'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { Button, Card, Field, Input } from '@origin/ui'
+import { Button, Field, Input, Panel } from '@origin/ui'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
@@ -31,13 +31,12 @@ export function InviteForm({ onInvited }: { onInvited: (message: string) => void
   })
 
   return (
-    <Card aria-labelledby="invite-heading">
+    <Panel title="เชิญทีมงาน">
       <form
         noValidate
         className="space-y-4"
         onSubmit={(event) => void handleSubmit((values) => invite.mutate(values))(event)}
       >
-        <h2 id="invite-heading">เชิญทีมงาน</h2>
         <ErrorAlert error={invite.error} />
         <Field label="อีเมลของทีมงาน" error={formState.errors.email?.message}>
           {(control) => (
@@ -49,6 +48,6 @@ export function InviteForm({ onInvited }: { onInvited: (message: string) => void
           ส่งคำเชิญ
         </Button>
       </form>
-    </Card>
+    </Panel>
   )
 }
