@@ -268,20 +268,7 @@ internal sealed class AdminBrowser(HttpClient client, CookieContainer cookies, A
         Assert.Equal(code, (await ExpectAsync(expected, path, body)).GetProperty("code").GetString());
 
     /// <summary>The status of a request that needs a finished sign-in.</summary>
-    public async Task<HttpStatusCode> SignedInStatusAsync()
-    {
-        if (area == Area.Admin)
-            return await StatusAsync("audit-records");
-
-        // The brand area has no such endpoint yet, so the stage of the session stands in for it. Reading the session
-        // does not count as activity, so another request is made first, as a real one would be.
-        await CsrfTokenAsync();
-        using var response = await RawGetAsync("auth/session");
-        if (response.StatusCode != HttpStatusCode.OK)
-            return response.StatusCode;
-        var session = await response.Content.ReadFromJsonAsync<JsonElement>(CancellationToken);
-        return session.GetProperty("stage").GetString() == "active" ? HttpStatusCode.OK : HttpStatusCode.Unauthorized;
-    }
+    public Task<HttpStatusCode> SignedInStatusAsync() => StatusAsync(area == Area.Admin ? "audit-records" : "access");
 
     /// <summary>Takes a cookie that was set by something other than a response to this browser.</summary>
     public void Receive(string setCookie)

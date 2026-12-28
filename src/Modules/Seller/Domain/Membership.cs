@@ -6,13 +6,6 @@ internal static class BrandRoles
     public const string Staff = "staff";
 }
 
-/// <summary>What an owner can let staff do. The owner holds all of them.</summary>
-internal static class BrandRights
-{
-    public static IReadOnlyList<string> All { get; } =
-        ["products.manage", "storefront.manage", "complaints.reply", "reports.read", "evidence.access"];
-}
-
 /// <summary>An account's place in a brand. Rows are never deleted, so <see cref="EndedAt"/> ends one.</summary>
 internal sealed class Membership
 {

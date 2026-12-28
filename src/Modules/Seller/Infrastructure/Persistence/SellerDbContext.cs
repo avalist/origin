@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Origin.BuildingBlocks.Outbox;
+using Origin.BuildingBlocks.Security;
 using Origin.Modules.Seller.Domain;
 
 namespace Origin.Modules.Seller.Infrastructure.Persistence;

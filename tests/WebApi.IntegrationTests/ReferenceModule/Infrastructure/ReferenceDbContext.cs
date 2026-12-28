@@ -11,6 +11,8 @@ internal sealed class ReferenceDbContext(DbContextOptions<ReferenceDbContext> op
 
     public DbSet<Item> Items => Set<Item>();
 
+    public DbSet<BrandNote> BrandNotes => Set<BrandNote>();
+
     public static ReferenceDbContext Create(string connectionString) =>
         new(ModuleDatabase.CreateOptions<ReferenceDbContext>(connectionString, Schema));
 
@@ -23,6 +25,13 @@ internal sealed class ReferenceDbContext(DbContextOptions<ReferenceDbContext> op
             item.Property(row => row.Name).HasMaxLength(100);
             item.HasIndex(row => row.Name).IsUnique();
             item.Property<uint>("Version").IsRowVersion();
+        });
+        modelBuilder.Entity<BrandNote>(note =>
+        {
+            note.ToTable("brand_notes");
+            note.HasKey(row => new { row.BrandId, row.Id });
+            note.Property(row => row.Id).ValueGeneratedNever();
+            note.Property(row => row.Text).HasMaxLength(100);
         });
     }
 }

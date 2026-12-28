@@ -1,4 +1,5 @@
 using System.Reflection;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -23,6 +24,9 @@ public sealed class SellerModule : IModule
         services.AddModuleDbContext<SellerDbContext>(builder.Configuration, SellerDbContext.Schema);
         services.TryAddSingleton(TimeProvider.System);
         services.AddScoped<IBrandDirectory, BrandDirectory>();
+        services.AddScoped<BrandContext>();
+        services.AddScoped<IBrandContext>(provider => provider.GetRequiredService<BrandContext>());
+        services.AddScoped<IAuthorizationHandler, BrandAccessHandler>();
         services.AddOutbox<SellerDbContext>();
         services.AddOutboxAdministration();
     }

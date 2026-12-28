@@ -32,7 +32,7 @@ public sealed class MigrationTests(DatabaseFixture database)
                 "notification.handler_receipts", "notification.notices", "notification.outbox_messages",
                 "operations.__ef_migrations_history", "operations.outbox_messages", "operations.stage_history",
                 "operations.stage_states",
-                "reference.__ef_migrations_history", "reference.items",
+                "reference.__ef_migrations_history", "reference.brand_notes", "reference.items",
                 "seller.__ef_migrations_history", "seller.brands", "seller.invitation_sends", "seller.invitations",
                 "seller.membership_rights", "seller.memberships", "seller.outbox_messages"
             ],
@@ -42,7 +42,7 @@ public sealed class MigrationTests(DatabaseFixture database)
         Assert.Equal(2, (await AppliedAsync("operations")).Count);
         Assert.Single(await AppliedAsync("notification"));
         Assert.Single(await AppliedAsync("seller"));
-        Assert.Equal(2, (await AppliedAsync("reference")).Count);
+        Assert.Equal(3, (await AppliedAsync("reference")).Count);
     }
 
     [Fact]
@@ -102,7 +102,7 @@ public sealed class MigrationTests(DatabaseFixture database)
             }, CancellationToken)));
 
             Assert.Equal(3, (await AppliedAsync("identity")).Count);
-            Assert.Equal(2, (await AppliedAsync("reference")).Count);
+            Assert.Equal(3, (await AppliedAsync("reference")).Count);
         }
     }
 

@@ -41,8 +41,14 @@ internal sealed class SessionAuthentication(
         var now = time.GetUtcNow();
         var session = await context.Sessions.AsNoTracking()
             .SingleOrDefaultAsync(row => row.TokenHash == hash, Context.RequestAborted);
-        if (session is null || session.Audience != area || !session.IsUsable(now) || !await context.Users.AnyAsync(
-                user => user.Id == session.AccountId && user.RevokedAt == null, Context.RequestAborted))
+        if (session is null || session.Audience != area || !session.IsUsable(now))
+            return AuthenticateResult.NoResult();
+
+        var account = await context.Users
+            .Where(user => user.Id == session.AccountId && user.RevokedAt == null)
+            .Select(user => new { user.TwoFactorEnabled })
+            .SingleOrDefaultAsync(Context.RequestAborted);
+        if (account is null)
             return AuthenticateResult.NoResult();
 
         List<Claim> claims =
@@ -54,6 +60,13 @@ internal sealed class SessionAuthentication(
         // Brand accounts hold no permission. What they may do in a brand is decided by the Seller module.
         if (area == SessionAudience.Admin && session.Stage == SessionStage.Active && await context.IsOperatorAsync(session.AccountId, Context.RequestAborted))
             claims.AddRange(Permissions.All.Select(permission => new Claim(Permissions.ClaimType, permission)));
+        if (area == SessionAudience.Brand && session.Stage == SessionStage.Active)
+        {
+            claims.Add(new(BrandClaims.Account, session.AccountId.ToString()));
+            // Read apart from the stage, so that a new way to reach an active session does not open sensitive rights.
+            if (account.TwoFactorEnabled)
+                claims.Add(new(BrandClaims.Authenticator, "true"));
+        }
 
         if (session.ShouldRecordActivity(now) && Context.GetEndpoint()?.Metadata.GetMetadata<NotActivityAttribute>() is null)
         {
