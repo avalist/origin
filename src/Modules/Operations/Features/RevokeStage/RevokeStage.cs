@@ -49,7 +49,7 @@ internal sealed class RevokeStageCommandHandler(StageStore store, TimeProvider t
 
         var now = time.GetUtcNow();
         foreach (var item in revoked)
-            store.Record(item.Revoke(request.Reason.Trim(), store.OperatorId, now));
+            store.Record(item, item.Revoke(request.Reason.Trim(), store.OperatorId, now));
         return await store.TrySaveAsync(cancellationToken) ? Result.Success() : StageError.Changed();
     }
 }

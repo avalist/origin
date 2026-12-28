@@ -23,6 +23,7 @@
   <Folder Name="/src/Modules/">
     <Project Path="src/Modules/Audit/Audit.csproj" />
     <Project Path="src/Modules/Identity/Identity.csproj" />
+    <Project Path="src/Modules/Notification/Notification.csproj" />
     <Project Path="src/Modules/Operations/Operations.csproj" />
   </Folder>
   <Folder Name="/src/Tools/">

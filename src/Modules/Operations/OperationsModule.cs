@@ -26,6 +26,7 @@ public sealed class OperationsModule : IModule
         services.AddMetrics().AddSingleton<StageMetrics>();
         services.AddScoped<IActivityGate, ActivityGate>();
         services.AddScoped<StageStore>();
+        services.AddOutbox<OperationsDbContext>();
         services.AddOutboxAdministration();
     }
 

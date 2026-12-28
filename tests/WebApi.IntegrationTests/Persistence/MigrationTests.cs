@@ -24,13 +24,17 @@ public sealed class MigrationTests(DatabaseFixture database) : DatabaseTest(data
                 "identity.data_protection_keys", "identity.recovery_codes", "identity.role_claims", "identity.roles",
                 "identity.sessions", "identity.setup_codes", "identity.user_claims", "identity.user_logins",
                 "identity.user_roles", "identity.user_tokens", "identity.users",
-                "operations.__ef_migrations_history", "operations.stage_history", "operations.stage_states",
+                "notification.__ef_migrations_history", "notification.email_attempts", "notification.emails",
+                "notification.handler_receipts", "notification.notices", "notification.outbox_messages",
+                "operations.__ef_migrations_history", "operations.outbox_messages", "operations.stage_history",
+                "operations.stage_states",
                 "reference.__ef_migrations_history", "reference.items"
             ],
             await DatabaseFixture.QueryAsync(Database.Migrator, Tables));
         Assert.Equal(2, (await AppliedAsync("identity")).Count);
         Assert.Single(await AppliedAsync("audit"));
-        Assert.Single(await AppliedAsync("operations"));
+        Assert.Equal(2, (await AppliedAsync("operations")).Count);
+        Assert.Single(await AppliedAsync("notification"));
         Assert.Equal(2, (await AppliedAsync("reference")).Count);
     }
 
@@ -44,7 +48,8 @@ public sealed class MigrationTests(DatabaseFixture database) : DatabaseTest(data
         Assert.True(exitCode == 0, output);
         Assert.Equal(2, (await AppliedAsync("identity")).Count);
         Assert.Single(await AppliedAsync("audit"));
-        Assert.Single(await AppliedAsync("operations"));
+        Assert.Equal(2, (await AppliedAsync("operations")).Count);
+        Assert.Single(await AppliedAsync("notification"));
     }
 
     [Fact]

@@ -4,6 +4,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
+using Origin.BuildingBlocks.Auditing;
 using Origin.BuildingBlocks.Stages;
 
 namespace Origin.BuildingBlocks.Outbox;
@@ -12,11 +13,14 @@ public static class OutboxExtensions
 {
     public const string ActivitySourceName = "Origin.Outbox";
 
-    /// <summary>Maps the table of events that this module publishes. Its context needs snake case names.</summary>
+    /// <summary>
+    /// Maps the table of events that this module publishes, and audit records, because replaying an event writes one
+    /// in the same transaction. The context needs snake case names.
+    /// </summary>
     public static ModelBuilder MapOutbox(this ModelBuilder modelBuilder)
     {
         ArgumentNullException.ThrowIfNull(modelBuilder);
-        modelBuilder.Entity<OutboxMessage>(message =>
+        modelBuilder.MapAuditAppend().Entity<OutboxMessage>(message =>
         {
             message.ToTable("outbox_messages");
             message.Property(row => row.Id).ValueGeneratedNever();

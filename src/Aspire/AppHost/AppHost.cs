@@ -28,6 +28,13 @@ var migrations = builder.AddDotnetProject("migrations", "../MigrationService/Mig
     .WithReference(migrationsDatabase)
     .WaitFor(postgres);
 
+// Catches every email, so nothing leaves this computer. Read them on its web page.
+var mailpit = builder.AddContainer("mailpit", "axllent/mailpit", "v1.35.1")
+    .WithHttpEndpoint(targetPort: 8025, name: "http")
+    .WithEndpoint(targetPort: 1025, name: "smtp")
+    .WithHttpHealthCheck("/readyz");
+var smtp = mailpit.GetEndpoint("smtp");
+
 var api = WithRecoverySettings(
         builder.AddDotnetProject("api", "../../Web/WebApi/WebApi.csproj", options => options.LaunchProfileName = "http"))
     .WithReference(businessDatabase)
@@ -38,6 +45,13 @@ WithRecoverySettings(builder.AddDotnetProject(
         "background-jobs", "../BackgroundJobs/BackgroundJobs.csproj", options => options.LaunchProfileName = "http"))
     // The same connection name as the API, with the worker's own login.
     .WithReference(workerDatabase, connectionName: "businessdb")
+    // It does not wait for Mailpit, because the worker must also start while email is down.
+    .WithEnvironment("Email__Provider", "smtp")
+    .WithEnvironment("Email__Smtp__Host", smtp.Property(EndpointProperty.Host))
+    .WithEnvironment("Email__Smtp__Port", smtp.Property(EndpointProperty.Port))
+    .WithEnvironment("Email__Smtp__Tls", "None")
+    .WithEnvironment("Email__Smtp__SenderAddress", "no-reply@origin.test")
+    .WithEnvironment("Email__Smtp__SendingHost", "origin.test")
     .WithHttpHealthCheck("/health")
     .WaitForCompletion(migrations);
 

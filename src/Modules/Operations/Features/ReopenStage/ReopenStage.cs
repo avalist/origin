@@ -47,7 +47,7 @@ internal sealed class ReopenStageCommandHandler(StageStore store, TimeProvider t
 
         var authorization = new FounderAuthorization(
             request.FounderName.Trim(), request.AuthorizedOn, request.EvidenceReference.Trim());
-        store.Record(state.Reopen(authorization, request.Reason.Trim(), store.OperatorId, time.GetUtcNow()));
+        store.Record(state, state.Reopen(authorization, request.Reason.Trim(), store.OperatorId, time.GetUtcNow()));
         return await store.TrySaveAsync(cancellationToken) ? Result.Success() : StageError.Changed();
     }
 }

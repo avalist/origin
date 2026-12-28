@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Origin.BuildingBlocks.Auditing;
+using Origin.BuildingBlocks.Outbox;
 using Origin.BuildingBlocks.Stages;
 using Origin.Modules.Operations.Domain;
 
@@ -16,7 +17,7 @@ internal sealed class OperationsDbContext(DbContextOptions<OperationsDbContext> 
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
-        modelBuilder.HasDefaultSchema(Schema).MapAuditAppend();
+        modelBuilder.HasDefaultSchema(Schema).MapAuditAppend().MapOutbox();
 
         modelBuilder.Entity<StageState>(state =>
         {

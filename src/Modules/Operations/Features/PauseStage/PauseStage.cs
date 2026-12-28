@@ -52,7 +52,7 @@ internal sealed class PauseStageCommandHandler(StageStore store, TimeProvider ti
             if (state.Pause is not null)
                 return Result.Success();
 
-            store.Record(state.PauseWith(
+            store.Record(state, state.PauseWith(
                 new StagePause
                 {
                     Reason = request.Reason.Trim(),

@@ -21,6 +21,13 @@
 - `cp-to-stories` hands confirmed business stories to `cp-plan-stories`, which groups work and records prerequisites. `cp-to-spec` refines the selected work, `cp-implement-spec` executes the approved chunks, `cp-review` reviews the change, and `cp-pr` prepares the GitHub handoff.
 - Optional developer skills — `cp-dotnet-dev` and `cp-react-dev` are available for relevant future platform work. The portals use Tailwind CSS, `@origin/ui` and TanStack Query, so follow the repository over the `cp-react-dev` defaults of Ant Design and Redux. The static demo needs only its existing Node.js workflow.
 
+## Verification during development
+
+- For read-only investigations, start with source, callers and existing tests. Run a focused check when the answer depends on runtime behavior or the user asks for execution.
+- For a bug fix, start with the test that reproduces the issue, then run the affected test class or project to check for regressions. For other changes, select checks based on the behavior and callers affected by the diff. Use the focused commands in [README](README.md).
+- When changing database transaction behavior, outbox leases or worker crash recovery, run the relevant integration tests against PostgreSQL. For example, to check worker crash recovery, run `dotnet test --project tests/WebApi.IntegrationTests/WebApi.IntegrationTests.csproj --configuration Release -- --filter-class '*WorkerCrashTests'`.
+- Run `node tools/verify.mjs` before PR handoff, when the user requests full verification, or when the change spans enough of the repo to warrant it. During iteration, rerun the checks affected by the latest edit. Report the checks run and any relevant checks still pending.
+
 <!-- BEGIN COVERPRO SDLC -->
 
 # Human-governed SDLC

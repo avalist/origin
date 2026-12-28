@@ -60,7 +60,7 @@ internal sealed class ApproveStageCommandHandler(StageStore store, RecoverySetti
         if (state.Version != request.Version)
             return StageError.Changed();
 
-        store.Record(state.Approve(
+        store.Record(state, state.Approve(
             new StageApproval
             {
                 Environment = environment,

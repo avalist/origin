@@ -38,6 +38,11 @@ public sealed class RuleTests
     }
 
     [Fact]
+    public void ReportsMailKitOutsideTheSmtpProvider() =>
+        Assert.Contains("Origin.Modules.Notification.Infrastructure.Email.Smtp.SmtpEmailSender",
+            Rules.MailKitUsers(Solution.ModuleAssembly("Notification"), "Origin.Modules.Notification.Domain"));
+
+    [Fact]
     public void ReportsAMissingOrSecondDbContext()
     {
         Assert.False(Rules.HasOneDbContext([typeof(PublicEntity)]));

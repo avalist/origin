@@ -41,6 +41,7 @@ public sealed class IdentityModule : IModule
             .AddUserStore<EncryptedUserStore>();
         builder.Services.AddSessionSecurity();
         builder.Services.AddScoped<IOperatorAdministration, OperatorAdministration>();
+        builder.Services.AddScoped<IOperatorDirectory, OperatorDirectory>();
     }
 
     public void MapEndpoints(IEndpointRouteBuilder endpoints) => endpoints.MapAssemblyEndpoints(Assembly);

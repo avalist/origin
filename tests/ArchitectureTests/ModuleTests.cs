@@ -54,6 +54,11 @@ public sealed class ModuleTests
         }
     }
 
+    [Theory]
+    [MemberData(nameof(Modules))]
+    public void OnlyTheSmtpProviderUsesMailKit(string name) =>
+        Assert.Empty(Rules.MailKitUsers(Solution.ModuleAssembly(name), "Origin.Modules.Notification.Infrastructure.Email.Smtp"));
+
     [Fact]
     public void NoOutOfScopeModuleExists() => Assert.Empty(Rules.OutOfScope(Solution.ModuleNames));
 }

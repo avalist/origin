@@ -10,5 +10,7 @@ Synthetic local rule for [failed-background-work.json](failed-background-work.js
    - `worker_lost` means that the worker stopped during every attempt. Find out why before a replay, because the item can stop it again.
    - `unknown_type` means that the worker has no handler for the event. Deploy the matching worker first.
    - `timeout` and `handler_failed` name the kind of failure. Any other code comes from the handler.
+   - In the `notification` module the code says how sending an email ended: `smtp_` and the status, `timeout`, `connection`, `tls` or `authentication`. `smtp_550` often means a wrong address, so correct the operator first. `email_off` means that the worker has no email provider.
+   - After `timeout` or `connection` the email may have been sent. The table `notification.email_attempts` shows `unknown` or `started` for such an attempt, and a replay can then send a second copy.
 4. Correct the cause, then replay the item with a reason. Handlers that already succeeded are skipped, but a call to another system can happen twice.
 5. An item in the state `quarantined` was saved in another recovery period and does not fire this rule. Replay it only after checking that its work is still wanted.

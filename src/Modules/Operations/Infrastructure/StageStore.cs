@@ -1,14 +1,17 @@
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using Origin.BuildingBlocks.Auditing;
+using Origin.BuildingBlocks.Outbox;
 using Origin.BuildingBlocks.Security;
+using Origin.BuildingBlocks.Stages;
 using Origin.Modules.Operations.Domain;
 using Origin.Modules.Operations.Infrastructure.Persistence;
 
 namespace Origin.Modules.Operations.Infrastructure;
 
-/// <summary>Saves each state change together with its history row and audit record.</summary>
-internal sealed class StageStore(OperationsDbContext context, IActorContext actor, TimeProvider time)
+/// <summary>Saves each state change together with its history row, audit record and event.</summary>
+internal sealed class StageStore(
+    OperationsDbContext context, IActorContext actor, RecoverySettings recovery, TimeProvider time)
 {
     public Guid OperatorId => actor.AccountId!.Value;
 
@@ -29,7 +32,7 @@ internal sealed class StageStore(OperationsDbContext context, IActorContext acto
     public Task<List<StageState>> BrandsAsync(string activity, CancellationToken cancellationToken) =>
         context.StageStates.Where(row => row.Activity == activity && row.BrandId != null).ToListAsync(cancellationToken);
 
-    public void Record(StageHistory change)
+    public void Record(StageState state, StageHistory change)
     {
         context.Add(change);
         var action = change.Change switch
@@ -48,6 +51,19 @@ internal sealed class StageStore(OperationsDbContext context, IActorContext acto
                 Reason = change.Reason
             },
             time);
+        // Every operator is told about these two. An approval or its end changes nothing that is already running.
+        if (change.Change == StageChange.Paused)
+        {
+            context.AppendEvent(
+                new ActivityPaused(state.Id, change.Version, change.Activity, change.BrandId is not null, change.OccurredAt),
+                recovery, time);
+        }
+        else if (change.Change == StageChange.Reopened)
+        {
+            context.AppendEvent(
+                new ActivityReopened(state.Id, change.Version, change.Activity, change.BrandId is not null, change.OccurredAt),
+                recovery, time);
+        }
     }
 
     /// <summary>Returns false, with nothing saved, if someone else changed the same state first.</summary>
