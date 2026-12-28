@@ -1,4 +1,3 @@
-using System.Net.Mail;
 using System.Text.Json.Serialization;
 using FluentValidation;
 using Microsoft.AspNetCore.Builder;
@@ -28,17 +27,11 @@ internal sealed record InviteOwnerCommand(string Email, string? Reason = null) :
     public override string ToString() => nameof(InviteOwnerCommand);
 }
 
-internal sealed record IssuedInvitation(Guid Id, DateTimeOffset ExpiresAt);
-
 internal sealed class InviteOwnerValidator : AbstractValidator<InviteOwnerCommand>
 {
     public InviteOwnerValidator()
     {
-        RuleFor(command => command.Email)
-            .Must(value => value?.Trim() is { Length: > 0 and <= Invitation.EmailLength } email
-                && !email.Any(character => char.IsControl(character) || char.IsWhiteSpace(character))
-                && MailAddress.TryCreate(email, out var address) && address.Address == email)
-            .WithErrorCode("email_invalid").WithMessage("Give one email address.");
+        RuleFor(command => command.Email).InvitedAddress();
         RuleFor(command => command.Reason)
             .Must(value => value is null
                 || (value.Trim() is { Length: >= 10 and <= Invitation.ReasonLength } reason && !reason.Any(char.IsControl)))
@@ -63,8 +56,7 @@ internal sealed class InviteOwnerCommandHandler(
         await context.LockBrandAsync(request.BrandId, cancellationToken);
 
         var email = request.Email.Trim();
-        // The same as Identity's normalization of account addresses.
-        var normalized = email.Normalize().ToUpperInvariant();
+        var normalized = Invitation.Normalize(email);
         if (await context.Invitations.AnyAsync(
                 row => row.BrandId == request.BrandId && row.Status == InvitationStatus.Pending
                     && (row.Role == BrandRoles.Owner || row.NormalizedEmail == normalized),

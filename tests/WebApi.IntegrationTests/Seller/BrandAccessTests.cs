@@ -26,8 +26,8 @@ using Origin.WebApi.IntegrationTests.ReferenceModule.Features.BrandAccess;
 namespace Origin.WebApi.IntegrationTests.Seller;
 
 /// <summary>
-/// Who reaches what in a brand. No real endpoint needs a brand yet, so the reference module's endpoints prove the
-/// rules that later slices rely on.
+/// Who reaches what in a brand. No real endpoint needs a brand right yet, so the reference module's endpoints prove
+/// the rules that later slices rely on.
 /// </summary>
 public sealed class BrandAccessTests(DatabaseFixture database) : DatabaseTest(database)
 {
@@ -132,8 +132,9 @@ public sealed class BrandAccessTests(DatabaseFixture database) : DatabaseTest(da
         await AssertNoBrandAsync(browser);
     }
 
+    /// <summary>US-007-AC05.</summary>
     [Fact]
-    public async Task AResetAccountIsSignedOutOfItsBrand()
+    public async Task AResetEndsEvidenceAccessUntilANewAuthenticatorIsConfirmed()
     {
         await using var setup = await Setup.StartAsync(Database.App);
         var brand = await setup.BrandAsync("Brand A");
@@ -141,10 +142,19 @@ public sealed class BrandAccessTests(DatabaseFixture database) : DatabaseTest(da
 
         var reset = await setup.Api.ManageAsync(
             accounts => accounts.ResetAsync(AdminApi.Command("owner@example.test"), CancellationToken));
-        Assert.True(reset.IsSuccess);
+        Assert.True(reset.TryGetValue(out var issued));
 
         await AssertSignedOutAsync(setup, owner);
         Assert.Equal(HttpStatusCode.Unauthorized, await owner.StatusAsync("access"));
+
+        var browser = setup.Api.Browser(Area.Brand);
+        await browser.ExpectAsync(
+            HttpStatusCode.OK, "auth/setup", new { email = "owner@example.test", setupCode = issued.Code });
+        await AssertSignedOutAsync(setup, browser);
+        var secret = (await browser.GetAsync("auth/enrollment")).GetProperty("secret").GetString()!;
+        await browser.ExpectAsync(HttpStatusCode.OK, "auth/enrollment",
+            new { code = setup.Api.Clock.Code(secret), password = AdminApi.Password });
+        await setup.AssertReachesAsync(browser, Setup.Paths);
     }
 
     /// <summary>US-007-AC03: a password alone opens nothing, whatever the role.</summary>
@@ -203,10 +213,15 @@ public sealed class BrandAccessTests(DatabaseFixture database) : DatabaseTest(da
             real.Where(item => !item.HasRule).Select(item => $"{item.Method} {item.Route}").Order(StringComparer.Ordinal));
         Assert.All(reference, item => Assert.True(item.HasRule, item.Route));
 
-        // Every one here needs a test with two brands, as in OneBrandSeesNothingOfAnother.
+        // Every one here needs a test with two brands, here or in TeamTests.
         Assert.Equal(
-            ["/api/v1/brand/reference/notes/{id:guid}"],
-            real.Concat(reference).Select(item => item.Route).Where(route => route.Contains('{')));
+            [
+                "/api/v1/brand/reference/notes/{id:guid}", "/api/v1/brand/team/invitations/{id:guid}/resend",
+                "/api/v1/brand/team/invitations/{id:guid}/revoke", "/api/v1/brand/team/members/{id:guid}/revoke",
+                "/api/v1/brand/team/members/{id:guid}/rights"
+            ],
+            real.Concat(reference).Select(item => item.Route).Where(route => route.Contains('{'))
+                .Order(StringComparer.Ordinal));
         Assert.DoesNotContain(real.Concat(reference), item => item.Route.Contains("brandId", StringComparison.OrdinalIgnoreCase));
     }
 

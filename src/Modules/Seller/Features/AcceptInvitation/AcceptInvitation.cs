@@ -63,8 +63,8 @@ internal sealed class AcceptInvitationCommandHandler(
             return InvitationError.Invalid();
 
         var emails = await accounts.FindEmailsAsync([request.AccountId], cancellationToken);
-        // The same as Identity's normalization of account addresses.
-        if (emails.GetValueOrDefault(request.AccountId)?.Normalize().ToUpperInvariant() != invitation.NormalizedEmail)
+        if (emails.GetValueOrDefault(request.AccountId) is not { } email
+            || Invitation.Normalize(email) != invitation.NormalizedEmail)
             return InvitationError.NotForAccount();
         if ((await accounts.FindAsync(invitation.Email, cancellationToken)).State == BrandAccountState.Unavailable)
             return InvitationError.AccountUnavailable();

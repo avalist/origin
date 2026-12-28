@@ -31,5 +31,6 @@ public static class AuditActions
     public const string InvitationRevoked = "invitation.revoked";
     public const string InvitationAccepted = "invitation.accepted";
     public const string MembershipStarted = "membership.started";
+    public const string MembershipRightsChanged = "membership.rights_changed";
     public const string MembershipEnded = "membership.ended";
 }

@@ -71,12 +71,9 @@ internal sealed class GetBrandQueryHandler(
             found.Id, found.Name, found.Categories, found.OwnerState, ownerEmail, found.CreatedAt, found.Version,
             [.. invitations.Select(invitation =>
             {
-                var isPending = invitation.Status == InvitationStatus.Pending;
+                var (status, emailStatus) = invitation.Describe(now, sent);
                 return new OwnerInvitationResponse(
-                    invitation.Id, invitation.Email,
-                    isPending && invitation.IsExpired(now) ? "expired" : invitation.Status,
-                    isPending ? sent.GetValueOrDefault((invitation.Id, invitation.IssueNumber), "waiting") : null,
-                    invitation.ExpiresAt, invitation.CreatedAt);
+                    invitation.Id, invitation.Email, status, emailStatus, invitation.ExpiresAt, invitation.CreatedAt);
             })]);
     }
 }

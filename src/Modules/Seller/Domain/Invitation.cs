@@ -40,6 +40,9 @@ internal sealed class Invitation
 
     public const int DaysValid = 7;
 
+    /// <summary>The same as Identity's normalization of account addresses.</summary>
+    public static string Normalize(string email) => email.Normalize().ToUpperInvariant();
+
     public bool IsExpired(DateTimeOffset now) => ExpiresAt <= now;
 
     /// <summary>Gives the invitation a new link, restarts its days and stops the old link.</summary>

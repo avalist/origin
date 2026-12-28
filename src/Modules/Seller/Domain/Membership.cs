@@ -18,6 +18,9 @@ internal sealed class Membership
     public Guid? EndedBy { get; private set; }
     public int Version { get; private set; } = 1;
 
+    /// <summary>The rights are rows of their own. The new version makes a change based on the old ones fail.</summary>
+    public void RightsChanged() => Version++;
+
     public void End(Guid endedBy, DateTimeOffset now)
     {
         EndedAt = now;
