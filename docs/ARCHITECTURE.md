@@ -34,7 +34,7 @@ R1 need not wait for R2/R3 or L3-C. Release boundaries are capability controls, 
 | AP-D04 | Campaign and Membership modules in modular monolith by release | §§3,6; R2 free, R3 paid |
 | AP-D05 | PostgreSQL Transactional Reservation + Fixed Capacity + Contextual Rotation | §6.1; no oversell, independently enforce display |
 | AP-D06 | Versioned Package + Typed Entitlement + Manual Billing + Transactional Allowance | §6.2; own fees only, local transaction |
-| AP-D07 | First-party Events + PostgreSQL Aggregation + Hangfire | §7; R1 baseline before R2 attribution |
+| AP-D07 | First-party Events + PostgreSQL Aggregation in the background worker | §7; R1 baseline before R2 attribution |
 | AP-D08 | Extend Authoritative Visibility + Versioned Approval + Explicit Capability Controls | §§4–5,8,10 |
 | AP-D09 | Retain/Revise 19 Spikes + 3 Candidate Spikes by Dependency | §13; no completion or new committed TSP IDs |
 | AP-D10 | Architecture R1–R3; BRD/TDD 1.2 focus R1; incremental replan | §§12–14; no downstream rewrite now |
@@ -48,7 +48,7 @@ R1 need not wait for R2/R3 or L3-C. Release boundaries are capability controls, 
 | Business | ASP.NET Core/.NET 11 STS, EF Core/Npgsql, ASP.NET Core Identity; command/query separation and vertical slices; selective DDD | Founder-selected runtime; compatibility, licenses, patch/upgrade plan pending TSP-01; no claim all libraries supported |
 | Content | Payload CMS with separate PostgreSQL DB; typed blocks, theme tokens, rich-text sanitization, restricted editorial admin | Version contract and delegation spike; no competing source of truth |
 | Persistence | PostgreSQL single managed instance per environment initially; separate logical Business and CMS DBs, module schemas and DbContexts | Lower overhead, shared failure/resource domain; DB roles, connection budget, restore drill |
-| Jobs and search | Hangfire PostgreSQL worker; transactional outbox; indexed normalized fields, pg_trgm and Search interface | No external broker, Redis or search cluster until evidence warrants |
+| Jobs and search | Own PostgreSQL worker with a transactional outbox (TDD-D12, changed 2026-12-28); indexed normalized fields, pg_trgm and Search interface | No external broker, Redis or search cluster until evidence warrants |
 | Storage/delivery | AWS ECS Fargate, RDS PostgreSQL, S3, CloudFront; managed monitoring, GitHub Actions, Docker, stage profiles | Region/quote/network/license/operational assessment and cost approval before provision |
 | API | Versioned REST/OpenAPI generated TS client; RFC 9457 Problem Details, safe field errors, idempotency for relevant mutations | CI contract and consumer checks; no browser DB credentials |
 | Operations | OpenTelemetry, structured redacted logs, email adapter, durable portal notices, polling/refetch | No realtime service or analytics warehouse |
@@ -73,7 +73,7 @@ flowchart TD
   CMS --> CD[(CMS PostgreSQL)]
   API --> S[S3 public media and private evidence]
   CMS --> S
-  J[.NET Hangfire worker] --> DB
+  J[.NET background worker] --> DB
   J --> CMS
   J --> N[Email adapter]
   U -. verified outbound link .-> X[Brand external sales channel]
@@ -162,7 +162,7 @@ First-party event ingestion and PostgreSQL aggregates in Reporting-owned schema.
 | R2 | Campaign valid impressions, outbound intent, contextual placement/version, source separation and delivery/failure; distinct organic and sponsored | Include definitions, denominator, reporting window and coverage; event response vs observed valid impression separate; compare baseline descriptively, no causal incrementality/ROAS |
 | R3 | Paid trial/renewal/cancellation cohorts, actual service revenue and delivery costs from verified records, contribution | No extrapolation of sales; don't double count one-off packages as recurring fees; reconcile manual billing with accounting |
 
-North Star Monthly Qualified Consumer–Brand Engagements = distinct qualifying consumer–brand pairs per approved monthly window, qualifying event types reported separately (not sum of duplicates). Anonymous/registered dedup, bot exclusion, qualifying thresholds, attribution windows, data minimization, lawful basis, consent as applicable, retention, deletion/recompute and small cohort suppression pending VAL-06/51/62. Do not use fingerprinting or expose raw follower lists. Report seller own aggregate only; operator restricted overall/governance; complaint disclosures only lawful minimum. Use Hangfire scheduled rollups, idempotent watermark/recompute/backfill, late event and duplicate rules, completeness/reconciliation counts and reporting freshness. Cohort publication and operational costs tracked by release. R1 event contract foundation must precede instrumented features and public launch; dashboards depend on actual facts, not vice versa. This separates TF-16 event contract/aggregation from US-047–049 consumption without cycle. Advanced analytics, third-party ad tracking, warehouse and automated attribution models deferred.
+North Star Monthly Qualified Consumer–Brand Engagements = distinct qualifying consumer–brand pairs per approved monthly window, qualifying event types reported separately (not sum of duplicates). Anonymous/registered dedup, bot exclusion, qualifying thresholds, attribution windows, data minimization, lawful basis, consent as applicable, retention, deletion/recompute and small cohort suppression pending VAL-06/51/62. Do not use fingerprinting or expose raw follower lists. Report seller own aggregate only; operator restricted overall/governance; complaint disclosures only lawful minimum. Use scheduled rollups in the background worker, which still needs a scheduler, idempotent watermark/recompute/backfill, late event and duplicate rules, completeness/reconciliation counts and reporting freshness. Cohort publication and operational costs tracked by release. R1 event contract foundation must precede instrumented features and public launch; dashboards depend on actual facts, not vice versa. This separates TF-16 event contract/aggregation from US-047–049 consumption without cycle. Advanced analytics, third-party ad tracking, warehouse and automated attribution models deferred.
 
 ## 8. Governance, privacy, security and reliability
 
@@ -180,7 +180,7 @@ GitHub Actions Docker, lockfiles, path-based CI plus dependency-triggered checks
 
 | Cost/feasibility driver | Known / unknown | Evidence and lower-cost fallback |
 |---|---|---|
-| Runtime libs .NET 11/Payload/Next/Hangfire | Direction only; versions, support, licenses untested | TSP-01/02/07; owner reviews version plan/licenses; no unapproved stack substitution |
+| Runtime libs .NET 11/Payload/Next | Direction only; versions, support, licenses untested | TSP-01/02/07; owner reviews version plan/licenses; no unapproved stack substitution |
 | AWS fixed minimum per stage | No quote; Fargate task CPU/RAM/minimum count, RDS class/storage/PITR/IO, NAT/ALB/network, CloudFront/S3 requests/egress, secrets, backups/log ingestion, domain/email | TSP-11/12/18: quote per profile and utilization, right-size/isolate stages; approval before any provision |
 | Audience, SEO & media | 12 invited brands / 4 categories proposed; >100 published products target only; 3,000 monthly visitors proposed, crawler bursts, cache ratios, images and query mixes unknown | TSP-06/18 + CSP-SEO; representative workload budgets, limit image variants and cap costly search, not weaken visibility |
 | Analytics | Qualified events/user, bot rate, event size × retention, indexes, aggregation/job contention and exports unknown | TSP-09/11/18; sample/minimize dimensions and shorten reviewed retention; no invented traffic |
@@ -531,7 +531,7 @@ Original decision text/status/rationale copied from ARCHITECTURE 0.5 below; AP/T
 | ADR-08 | Next.js + TypeScript + Tailwind CSS + shadcn/ui for storefront | Proposed baseline; SEO and hybrid rendering; replaces static-only production stack in PRODUCT.md subject to sign-off | Retain Next.js refined by TDD-D06/10 and AP-D03; safe SSR eligibility |
 | ADR-09 | Modular monolith + vertical slices, selective DDD | Proposed baseline; One business codebase/database, API + worker processes; simplifies transactional order management | Retain AP-D01, TDD-D01/13; Campaign/Membership by stage |
 | ADR-10 | PostgreSQL, separate Commerce/CMS databases on one managed instance initially | Proposed baseline; Low operational cost with ownership boundaries; shared instance failure domain | Revise name Commerce to Business; two DBs on one instance TDD-D05; no new commerce schema |
-| ADR-11 | PostgreSQL-backed jobs and search first | Proposed baseline; Avoid Redis, broker and dedicated search until measured need | Retain PostgreSQL; Hangfire TDD-D11/12; typed catalogue and analytics AP-D02/07 |
+| ADR-11 | PostgreSQL-backed jobs and search first | Proposed baseline; Avoid Redis, broker and dedicated search until measured need | Retain PostgreSQL; own dispatcher TDD-D12, search TDD-D11; typed catalogue and analytics AP-D02/07 |
 | ADR-12 | Direct transfer + one Slip Verification adapter + seller actual-receipt confirmation | Avoid handling funds; manual-only slip review is weaker and PSP payment deferred; API cannot independently prove all required attributes until validated; D01,D08; FEAT-05 | Defer entire merchandise payment/slip/payee implementation (PD-04), L3-C/Payment only |
 | ADR-13 | Verified seller/payee and seller governance | No capacity engine; versioned agreement and contractual enforcement; FEAT-01/03/14; D27/29, SR-D04 | Extend brand/listing/campaign approvals and governance AP-D08; payee deferred |
 | ADR-14 | Broad complaint and seller remedy workflow | No company payout; separate complaint closure from actual remedy; FEAT-08; D26–30, SR-D01/05 | Extend all complaints including external and own service, independent remedy; SR-TD03 |
@@ -554,7 +554,7 @@ Original decision text/status/rationale copied from ARCHITECTURE 0.5 below; AP/T
 | TDD-D09 | .NET controls business publication; Payload draft/published versions; version reference, Outbox, retry/reconcile | Eventual integration consistency; no distributed transaction | ADR-02/13; BRD-D03/08 | Extend approved exact version, no latest-draft bypass |
 | TDD-D10 | Selective cache, authoritative visibility, event invalidation, fail-closed when cannot verify | Prevent stale public exposure; restricted availability when authority fails | ADR-08/13/16; BR-R1-01/03 | Extend all public paths and time/entitlement |
 | TDD-D11 | PostgreSQL indexed filters, pg_trgm, normalized search; Thai spike; search interface | No extra search deployment until measured need | ADR-11; BRD-D04/10/11/12 | Extend category-aware search and organic ranking |
-| TDD-D12 | Hangfire + PostgreSQL storage, separate worker, restricted dashboard | Durable work/retry without message broker; license/resource validation | ADR-11; BRD-D23 | Retain direction; evidence still pending |
+| TDD-D12 | ~~Hangfire + PostgreSQL storage, separate worker, restricted dashboard~~ Changed 2026-12-28: our own PostgreSQL outbox dispatcher in a separate worker, with no dashboard. Operators list and replay failed work through the API | Durable work/retry without message broker or a third-party job library | ADR-11; BRD-D23; [R1-FS03 §§5.2, 5.3, 8](specs/slice-r1-fs03.md) | Changed; local evidence accepted, AWS and production load untested |
 | TDD-D13 | In-process module contracts; PostgreSQL transactional outbox, idempotent handlers | Keep local invariants synchronous; durable side effects, at-least-once | ADR-09/11; BRD-D17/18/23 | Retain; joint local transaction + durable effects |
 | TDD-D14 | First-party usage events in PostgreSQL; scheduled aggregation and server-side business facts, Reporting module ownership | Aggregate-only seller data; explainable counters; no warehouse | ADR-17; BRD-D21/22/25 | Extend acquisition/attribution/cohorts |
 | TDD-D15 | Notification module, durable jobs, email adapter, versioned templates; portal polling/refetch | Reliable important notices without websocket service | ADR-09/11; BRD-D23 | Retain direction; evidence still pending |
@@ -730,7 +730,7 @@ The AI-F01–12 topics below are reconstructed from the confirmed impact-review 
 | AI-F02 | Common fields + typed category-specific attributes, reviewed version and filters (§4) | VAL-54/59, TSP-06, category dictionary |
 | AI-F03 | SSR/hybrid authoritative eligibility on all SEO/cache/redirect/asset paths (§5) | TSP-04/CSP-SEO/TVAL-05; no stale leak proof yet |
 | AI-F04 | Fixed capacity transactional reservation with common pool constraints and no oversell (§6.1) | CSP-CAM, VAL-61 |
-| AI-F05 | Request-time expiry, independent of Hangfire state (§6.1/6.2) | CSP-ENT/CAM; VAL-64 |
+| AI-F05 | Request-time expiry, independent of background work (§6.1/6.2) | CSP-ENT/CAM; VAL-64 |
 | AI-F06 | Local same-PG atomic reservation + allowance, owner contracts, retries/rollback (§6.2) | CSP-CAM/ENT; TVAL-09; exact transaction implementation |
 | AI-F07 | Independent verification/compliance/publish/enforcement/expiry/availability; limited profile (§4/5/6) | VAL-50/64 and approved freshness policy |
 | AI-F08 | L3-M/L3-C split; L4 no commerce dependency (§10) | Written applicable legal and commercial evidence |

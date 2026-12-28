@@ -6,7 +6,7 @@
 - Tracker — GitHub Issues in `avalist/origin`. Read access verified with GitHub CLI. Use actual issue numbers as registry keys and `github:#NUMBER` as the source reference. The registry in `docs/specs/_index.yaml` holds the mappings.
 - GitHub slice projection — enabled for Release 1 in `avalist/origin`. Use native parent and sub-issue relationships. No GitHub Project field is configured for this workflow.
 - Git target and workflow — `main`. Branch, review and merge rules are pending.
-- Stack and architecture — an ASP.NET Core modular monolith on .NET 11 with EF Core and PostgreSQL 17, a Next.js storefront, two React/Vite portals, and Aspire for local orchestration. Payload CMS, the background worker and AWS are planned and do not exist yet. The static demo uses dependency-free Node.js. See [README](README.md) for the layout and [architecture](docs/ARCHITECTURE.md) for the target.
+- Stack and architecture — an ASP.NET Core modular monolith on .NET 11 with EF Core and PostgreSQL 17, a Next.js storefront, two React/Vite portals, a background worker, and Aspire for local orchestration. Payload CMS and AWS are planned and do not exist yet. The static demo uses dependency-free Node.js. See [README](README.md) for the layout and [architecture](docs/ARCHITECTURE.md) for the target.
 - Verification — `node tools/verify.mjs` runs every local check and names failures. Run single checks with the commands in [README](README.md). Needs .NET SDK 11.0.101, Node.js 24.24.0, Docker, Python 3.13 and PyYAML 6.0.3. CI is pending and owned by the project developer.
 - Business decision owner — Founder, as recorded in the BRD.
 - Technical decision owner — project developer.
