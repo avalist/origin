@@ -17,10 +17,12 @@ namespace Origin.BuildingBlocks.Outbox;
 internal sealed partial class OutboxDispatcher : BackgroundService
 {
     private static readonly TimeSpan CleanUpInterval = TimeSpan.FromHours(1);
+    private static readonly TimeSpan MeasureInterval = TimeSpan.FromSeconds(15);
 
     private readonly EventProcessor _processor;
     private readonly RecoverySettings _recovery;
     private readonly DispatcherHealth _health;
+    private readonly OutboxMetrics _metrics;
     private readonly TimeProvider _time;
     private readonly ILogger<OutboxDispatcher> _logger;
     private readonly OutboxOptions _options;
@@ -32,15 +34,17 @@ internal sealed partial class OutboxDispatcher : BackgroundService
     private bool _runningAlone;
     private int _nextStore;
     private long? _lastCleanUp;
+    private long? _lastMeasured;
 
     public OutboxDispatcher(
         IEnumerable<OutboxSource> sources, IServiceScopeFactory scopes, EventProcessor processor, RecoverySettings recovery,
-        IOptions<OutboxOptions> options, IConfiguration configuration, DispatcherHealth health, TimeProvider time,
-        ILogger<OutboxDispatcher> logger)
+        IOptions<OutboxOptions> options, IConfiguration configuration, DispatcherHealth health, OutboxMetrics metrics,
+        TimeProvider time, ILogger<OutboxDispatcher> logger)
     {
         _processor = processor;
         _recovery = recovery;
         _health = health;
+        _metrics = metrics;
         _time = time;
         _logger = logger;
         _options = options.Value;
@@ -88,6 +92,8 @@ internal sealed partial class OutboxDispatcher : BackgroundService
         if (_running.Count == 0)
             _runningAlone = false;
 
+        await MeasureAsync();
+
         // Nothing starts during a recovery hold, but the health check still needs an answer from the database.
         if (_recovery.Hold != RecoveryHold.Off || _stores.Count == 0)
         {
@@ -98,7 +104,11 @@ internal sealed partial class OutboxDispatcher : BackgroundService
         List<OutboxStore> interrupted = [];
         foreach (var store in _stores)
         {
-            if (await store.CountInterruptedAsync() > 0)
+            var found = await store.CheckInterruptedAsync();
+            _metrics.Ended(store.Module, WorkOutcome.Failed, found.Lost);
+            if (found.Lost > 0)
+                LogLost(_logger, found.Lost, store.Module);
+            if (found.Waiting > 0)
                 interrupted.Add(store);
         }
 
@@ -144,6 +154,17 @@ internal sealed partial class OutboxDispatcher : BackgroundService
         _lastCleanUp = _time.GetTimestamp();
     }
 
+    /// <summary>Also runs during a hold, when work can wait for a long time.</summary>
+    private async Task MeasureAsync()
+    {
+        if (_lastMeasured is { } last && _time.GetElapsedTime(last) < MeasureInterval)
+            return;
+
+        foreach (var store in _stores)
+            _metrics.OldestWaiting(store.Module, await store.OldestWaitingAsync());
+        _lastMeasured = _time.GetTimestamp();
+    }
+
     private async Task PingAsync()
     {
         await using var connection = new NpgsqlConnection(_connectionString);
@@ -178,6 +199,9 @@ internal sealed partial class OutboxDispatcher : BackgroundService
 
     [LoggerMessage(Level = LogLevel.Error, Message = "The dispatcher could not complete a round and will try again: {ErrorCode}")]
     private static partial void LogRoundFailed(ILogger logger, string errorCode);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "{Count} events of {Module} failed for good, because their worker was lost on every attempt")]
+    private static partial void LogLost(ILogger logger, int count, string module);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Deleted {Count} old processed events of {Module}")]
     private static partial void LogDeleted(ILogger logger, int count, string module);

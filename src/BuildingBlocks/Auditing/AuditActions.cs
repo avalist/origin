@@ -16,4 +16,5 @@ public static class AuditActions
     public const string StagePaused = "stage.paused";
     public const string StageReopened = "stage.reopened";
     public const string StageRevoked = "stage.revoked";
+    public const string WorkReplayed = "work.replayed";
 }

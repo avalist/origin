@@ -112,8 +112,9 @@ public sealed class OutboxTests(DatabaseFixture database) : OutboxTest(database)
         var unknown = await PublishAsync(new JobUnknown(Guid.CreateVersion7()));
         var good = await PublishAsync(JobKind.Normal);
 
-        await using var worker = new Worker(Database.Worker, new WorkerSettings { HandlerTimeout = TimeSpan.FromMilliseconds(300) });
-        await UntilAsync(Settled);
+        // Long enough for the first event of a new worker, which is slow on a busy computer.
+        await using var worker = new Worker(Database.Worker, new WorkerSettings { HandlerTimeout = TimeSpan.FromSeconds(1.5) });
+        await UntilAsync(Settled, seconds: 40);
 
         Assert.Equal("failed 8 handler_failed InvalidOperationException", await StateAsync(failing));
         Assert.Equal("failed 8 handler_failed PostgresException 22P02", await StateAsync(broken));

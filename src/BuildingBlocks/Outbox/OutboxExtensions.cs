@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -64,6 +65,15 @@ public static class OutboxExtensions
         return services.AddSingleton(new OutboxSource(typeof(TContext)));
     }
 
+    /// <summary>Lets operators list and replay the failed work of every registered outbox.</summary>
+    public static IServiceCollection AddOutboxAdministration(this IServiceCollection services)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        services.AddRecoverySettings();
+        services.TryAddScoped<IOutboxAdministration, OutboxAdministration>();
+        return services;
+    }
+
     /// <summary>
     /// Registers a handler whose changes and receipts are saved in <typeparamref name="TContext"/>. The name is
     /// stored in receipts, so never change it.
@@ -93,9 +103,16 @@ public static class OutboxExtensions
         services.AddSingleton<HandlerRegistry>();
         services.AddSingleton<EventProcessor>();
         services.AddSingleton<DispatcherHealth>();
+        services.AddMetrics().AddSingleton<OutboxMetrics>();
         services.AddHealthChecks().AddCheck<DispatcherHealth>("outbox");
         return services.AddHostedService<OutboxDispatcher>();
     }
+
+    /// <summary>The module's name for operators and metrics, which is its schema.</summary>
+    internal static string OutboxModule(this DbContext context) => context.OutboxTable().GetSchema()!;
+
+    internal static IEntityType OutboxTable(this DbContext context) => context.Model.FindEntityType(typeof(OutboxMessage))
+        ?? throw new InvalidOperationException($"{context.GetType().Name} has no outbox. Call MapOutbox and add a migration.");
 
     private sealed class OutboxOptionsValidator(HandlerRegistry handlers) : IValidateOptions<OutboxOptions>
     {

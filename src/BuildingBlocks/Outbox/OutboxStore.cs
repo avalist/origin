@@ -3,6 +3,9 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Origin.BuildingBlocks.Outbox;
 
+/// <summary>How many interrupted items just failed, and how many can still run.</summary>
+internal sealed record InterruptedItems(int Lost, int Waiting);
+
 /// <summary>A module context with an outbox.</summary>
 internal sealed record OutboxSource(Type ContextType);
 
@@ -21,19 +24,22 @@ internal sealed class OutboxStore(IServiceScopeFactory scopes, OutboxSource sour
 
     private const string Interrupted = "lease_until < clock_timestamp()";
 
-    public string Module { get; } = source.ContextType.Name;
+    /// <summary>The module's schema.</summary>
+    public string Module { get; } = ModuleOf(scopes, source);
 
     /// <summary>
-    /// Counts due items whose worker stopped answering, after failing those that have no attempts left.
+    /// Fails the due items whose worker stopped answering and that have no attempts left, and counts the others.
     /// </summary>
-    public Task<int> CountInterruptedAsync() => UseAsync(async (context, table) =>
-        (await context.Database.SqlQueryRaw<int>(
+    public Task<InterruptedItems> CheckInterruptedAsync() => UseAsync(async (context, table) =>
+        (await context.Database.SqlQueryRaw<InterruptedItems>(
             $$"""
             WITH lost AS (
                 UPDATE {{table}} SET failed_at = clock_timestamp(), error_code = 'worker_lost', lease_id = NULL, lease_until = NULL
                 WHERE {{Due}} AND {{Interrupted}} AND attempts >= {1}
+                RETURNING id
             )
-            SELECT count(*)::int AS "Value" FROM {{table}} WHERE {{Due}} AND {{Interrupted}} AND attempts < {1}
+            SELECT (SELECT count(*)::int FROM lost) AS lost,
+                (SELECT count(*)::int FROM {{table}} WHERE {{Due}} AND {{Interrupted}} AND attempts < {1}) AS waiting
             """, recoveryPeriod!, options.MaxAttempts).ToListAsync())[0]);
 
     /// <summary>
@@ -68,6 +74,14 @@ internal sealed class OutboxStore(IServiceScopeFactory scopes, OutboxSource sour
             ) AS "Value"
             """, message.Id, message.LeaseId!).ToListAsync(cancellationToken))[0]);
 
+    /// <summary>How long ago the oldest unfinished item was published, in seconds. Quarantined items do not count.</summary>
+    public Task<long> OldestWaitingAsync() => UseAsync(async (context, table) =>
+        (await context.Database.SqlQueryRaw<long>(
+            $$"""
+            SELECT coalesce(extract(epoch FROM clock_timestamp() - min(occurred_at)), 0)::bigint AS "Value"
+            FROM {{table}} WHERE processed_at IS NULL AND failed_at IS NULL AND recovery_period = {0}
+            """, recoveryPeriod!).ToListAsync())[0]);
+
     public Task<int> DeleteOldAsync() => UseAsync((context, table) => context.Database.ExecuteSqlRawAsync(
         $$"""DELETE FROM {{table}} WHERE processed_at < clock_timestamp() - {0}""", options.Retention));
 
@@ -77,12 +91,17 @@ internal sealed class OutboxStore(IServiceScopeFactory scopes, OutboxSource sour
             $$"""UPDATE {{table}} SET {{change}}, lease_id = NULL, lease_until = NULL WHERE id = {0} AND lease_id = {1}""",
             [message.Id, message.LeaseId!, .. values]) == 1);
 
+    private static string ModuleOf(IServiceScopeFactory scopes, OutboxSource source)
+    {
+        using var scope = scopes.CreateScope();
+        return ((DbContext)scope.ServiceProvider.GetRequiredService(source.ContextType)).OutboxModule();
+    }
+
     private async Task<T> UseAsync<T>(Func<DbContext, string, Task<T>> work)
     {
         await using var scope = scopes.CreateAsyncScope();
         var context = (DbContext)scope.ServiceProvider.GetRequiredService(source.ContextType);
-        var table = context.Model.FindEntityType(typeof(OutboxMessage))
-            ?? throw new InvalidOperationException($"{Module} has no outbox. Call MapOutbox and add a migration.");
+        var table = context.OutboxTable();
         return await work(context, $"{table.GetSchema()}.{table.GetTableName()}");
     }
 }

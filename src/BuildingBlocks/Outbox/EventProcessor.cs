@@ -9,7 +9,8 @@ namespace Origin.BuildingBlocks.Outbox;
 
 /// <summary>Runs the handlers of one claimed item and records how it ended.</summary>
 internal sealed partial class EventProcessor(
-    HandlerRegistry handlers, IServiceScopeFactory scopes, IOptions<OutboxOptions> options, ILogger<EventProcessor> logger)
+    HandlerRegistry handlers, IServiceScopeFactory scopes, IOptions<OutboxOptions> options, OutboxMetrics metrics,
+    ILogger<EventProcessor> logger)
 {
     private const int MaxErrorLength = 200;
 
@@ -30,7 +31,10 @@ internal sealed partial class EventProcessor(
             var failures = await RunHandlersAsync(store, message, abandon);
             if (failures.Count > 0)
                 activity?.SetStatus(ActivityStatusCode.Error);
-            if (!await RecordAsync(store, message, failures))
+            var (recorded, outcome) = await RecordAsync(store, message, failures);
+            if (recorded)
+                metrics.Ended(store.Module, outcome);
+            else
                 LogLeaseLost(logger, message.Id, message.Type);
         }
         catch (LeaseLostException)
@@ -103,10 +107,10 @@ internal sealed partial class EventProcessor(
         context.Set<HandlerReceipt>().AsNoTracking()
             .AnyAsync(row => row.EventId == message.Id && row.Handler == handler.Name, cancellationToken);
 
-    private Task<bool> RecordAsync(OutboxStore store, OutboxMessage message, List<Failure> failures)
+    private async Task<(bool Recorded, WorkOutcome Outcome)> RecordAsync(OutboxStore store, OutboxMessage message, List<Failure> failures)
     {
         if (failures.Count == 0)
-            return store.FinishAsync(message);
+            return (await store.FinishAsync(message), WorkOutcome.Processed);
 
         // One handler that can still succeed is reason enough to try again.
         var failure = failures.Find(item => !item.Permanent) ?? failures[0];
@@ -114,14 +118,14 @@ internal sealed partial class EventProcessor(
         if (failure.Permanent || message.Attempts >= options.Value.MaxAttempts)
         {
             LogFailed(logger, message.Id, message.Type, message.Attempts, code);
-            return store.FailAsync(message, code);
+            return (await store.FailAsync(message, code), WorkOutcome.Failed);
         }
 
 #pragma warning disable CA5394, S2245 // Spreads retries. Nothing depends on it being hard to guess.
         var delay = options.Value.DelayAfter(message.Attempts, Random.Shared.NextDouble());
 #pragma warning restore CA5394, S2245
         LogRetry(logger, message.Id, message.Type, message.Attempts, code);
-        return store.RetryAsync(message, code, delay);
+        return (await store.RetryAsync(message, code, delay), WorkOutcome.Retried);
     }
 
     /// <summary>Messages can repeat stored values, so only the type and SQLSTATE are kept.</summary>

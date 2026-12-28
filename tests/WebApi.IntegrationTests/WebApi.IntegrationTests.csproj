@@ -15,6 +15,7 @@
   </ItemGroup>
   <ItemGroup>
     <None Include="../../ops/alerts/r1.json" Link="r1.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../ops/alerts/failed-background-work.json" Link="failed-background-work.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>
     <Using Include="Xunit" />

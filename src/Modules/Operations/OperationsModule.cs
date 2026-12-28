@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using Origin.BuildingBlocks.Modules;
+using Origin.BuildingBlocks.Outbox;
 using Origin.BuildingBlocks.Persistence;
 using Origin.BuildingBlocks.Stages;
 using Origin.Modules.Operations.Infrastructure;
@@ -25,6 +26,7 @@ public sealed class OperationsModule : IModule
         services.AddMetrics().AddSingleton<StageMetrics>();
         services.AddScoped<IActivityGate, ActivityGate>();
         services.AddScoped<StageStore>();
+        services.AddOutboxAdministration();
     }
 
     public void MapEndpoints(IEndpointRouteBuilder endpoints) => endpoints.MapAssemblyEndpoints(Assembly);

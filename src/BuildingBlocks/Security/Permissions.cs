@@ -6,8 +6,10 @@ public static class Permissions
     public const string AuditRead = "audit.read";
     public const string StageRead = "stage.read";
     public const string StageManage = "stage.manage";
+    public const string WorkRead = "work.read";
+    public const string WorkReplay = "work.replay";
 
-    public static IReadOnlyList<string> All { get; } = [AuditRead, StageRead, StageManage];
+    public static IReadOnlyList<string> All { get; } = [AuditRead, StageRead, StageManage, WorkRead, WorkReplay];
 
     /// <summary>The claim type that carries a held permission.</summary>
     public const string ClaimType = "origin:permission";

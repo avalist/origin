@@ -8,6 +8,7 @@ using Microsoft.Extensions.Logging;
 using Npgsql;
 using OpenTelemetry;
 using OpenTelemetry.Logs;
+using OpenTelemetry.Metrics;
 using OpenTelemetry.Trace;
 using Origin.BackgroundJobs;
 using Origin.BackgroundJobs.TestWorker;
@@ -65,6 +66,71 @@ public sealed class WorkerHostTests(DatabaseFixture database) : OutboxTest(datab
 
         Assert.Equal("waiting 0", await StateAsync(id));
         Assert.Contains("Background work is on hold", worker.Output, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task AWorkerWithoutARecoveryPeriodStaysHealthyAndStartsNothing()
+    {
+        var id = await PublishAsync(JobKind.Normal);
+        await using var worker = new Worker(Database.Worker, new WorkerSettings { Period = "" });
+
+        await UntilAsync(async () => await worker.StatusAsync("/health") == HttpStatusCode.OK, "a healthy worker");
+
+        Assert.Equal("waiting 0", await StateAsync(id));
+        Assert.DoesNotContain("could not complete a round", worker.Output, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("normal", false, "processed 4, retried 1")]
+    [InlineData("failed", true, "failed 1, processed 1")]
+    [InlineData("worker lost", true, "failed 1, processed 1")]
+    [InlineData("waiting", true, "")]
+    [InlineData("waiting briefly", false, "")]
+    [InlineData("quarantined", false, "processed 1")]
+    public async Task FailedOrOldWorkFiresTheAlert(string traffic, bool fires, string counted)
+    {
+        await PublishAsync(JobKind.Normal);
+        switch (traffic)
+        {
+            case "normal":
+                await PublishAsync(JobKind.Normal);
+                await PublishAsync(JobKind.Normal);
+                await PublishAsync(new JobSplit(Guid.CreateVersion7(), BadAttempts: 1, Crash: false));
+                break;
+            case "failed":
+                await PublishAsync(JobKind.FailForGood);
+                break;
+            case "worker lost":
+                var lost = await PublishAsync(JobKind.Normal);
+                await ExecuteAsync($"UPDATE jobs.outbox_messages SET attempts = 8, lease_id = id, lease_until = now() - interval '1 minute' WHERE id = '{lost}'");
+                break;
+            case "quarantined":
+                var old = await PublishAsync(new JobRequested(Guid.CreateVersion7(), JobKind.Normal), period: "period-0");
+                await ExecuteAsync($"UPDATE jobs.outbox_messages SET occurred_at = now() - interval '1 day' WHERE id = '{old}'");
+                break;
+            default:
+                var minutes = traffic == "waiting" ? 16 : 14;
+                await ExecuteAsync($"UPDATE jobs.outbox_messages SET occurred_at = now() - interval '{minutes} minutes'");
+                break;
+        }
+
+        var waits = traffic.StartsWith("waiting", StringComparison.Ordinal);
+        List<MetricSnapshot> metrics = [];
+        await using (var worker = Build(new WorkerSettings { Hold = waits ? "on" : "off" }, builder =>
+                         builder.Services.ConfigureOpenTelemetryMeterProvider(meters => meters.AddInMemoryExporter(
+                             metrics, reader => reader.TemporalityPreference = MetricReaderTemporalityPreference.Delta))))
+        {
+            await worker.StartAsync(CancellationToken);
+            if (waits)
+                await UntilAsync(() => Task.FromResult(worker.Services.GetRequiredService<MeterProvider>().ForceFlush()
+                    && metrics.Exists(metric => metric.Name == "origin.work.oldest_waiting_age")), "the first measurement");
+            else
+                await UntilAsync(traffic == "quarantined" ? Settled.Replace("processed_at IS NULL", "recovery_period = 'period-1' AND processed_at IS NULL", StringComparison.Ordinal) : Settled);
+            await worker.StopAsync(CancellationToken);
+        }
+
+        Assert.Equal(counted, WorkAlertRule.Counts(metrics));
+        Assert.Equal(fires, WorkAlertRule.Load().Fires(metrics));
     }
 
     [Fact]
