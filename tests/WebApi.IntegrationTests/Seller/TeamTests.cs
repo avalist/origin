@@ -173,10 +173,13 @@ public sealed class TeamTests(DatabaseFixture database) : DatabaseTest(database)
     {
         var staff = await JoinedStaffAsync(Staff, BrandRights.EvidenceAccess);
         var (member, _) = await MemberAsync(Staff);
+        var (_, oldToken) = await InviteAsync(_owner, Staff, BrandRights.EvidenceAccess);
 
         await _owner.ExpectAsync(HttpStatusCode.NoContent, $"team/members/{member}/revoke");
 
         await AssertNoBrandAsync(staff);
+        await staff.RefusedAsync(HttpStatusCode.BadRequest, "invitation_invalid", "invitations/accept",
+            new { token = oldToken });
         Assert.Equal([$"brand_user brand {_brand} {member}"], await QueryAsync("""
             SELECT concat_ws(' ', actor_type, scope_type, scope_id, target_id) FROM audit.records
             WHERE action = 'membership.ended'

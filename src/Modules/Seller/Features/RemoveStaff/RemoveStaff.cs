@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
+using Microsoft.EntityFrameworkCore;
 using Origin.BuildingBlocks.Auditing;
 using Origin.BuildingBlocks.Http;
 using Origin.BuildingBlocks.Messaging;
@@ -17,7 +18,8 @@ internal sealed record RemoveStaffCommand(Guid MembershipId) : ICommand<Result>;
 
 /// <summary>Works while onboarding is paused, so that access can always be ended.</summary>
 internal sealed class RemoveStaffCommandHandler(
-    SellerDbContext context, IBrandContext caller, IActorContext actor, TimeProvider time)
+    SellerDbContext context, IBrandContext caller, IActorContext actor, IBrandAccounts accounts,
+    InvitationChanges changes, TimeProvider time)
     : ICommandHandler<RemoveStaffCommand, Result>
 {
     public async Task<Result> Handle(RemoveStaffCommand request, CancellationToken cancellationToken)
@@ -32,7 +34,23 @@ internal sealed class RemoveStaffCommandHandler(
         if (member.Role == BrandRoles.Owner)
             return TeamError.OwnerFixed();
 
-        member.End(actor.AccountId!.Value, time.GetUtcNow());
+        var now = time.GetUtcNow();
+        var emails = await accounts.FindEmailsAsync([member.AccountId], cancellationToken);
+        if (emails.TryGetValue(member.AccountId, out var email))
+        {
+            var normalized = Invitation.Normalize(email);
+            var invitation = await context.Invitations.SingleOrDefaultAsync(
+                row => row.BrandId == caller.BrandId && row.Role == BrandRoles.Staff
+                    && row.Status == InvitationStatus.Pending && row.NormalizedEmail == normalized,
+                cancellationToken);
+            if (invitation is not null)
+            {
+                invitation.Revoke(now);
+                changes.AuditByBrandUser(AuditActions.InvitationRevoked, invitation);
+            }
+        }
+
+        member.End(actor.AccountId!.Value, now);
         context.AuditMember(AuditActions.MembershipEnded, member, actor.AccountId.Value, time);
         await context.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);

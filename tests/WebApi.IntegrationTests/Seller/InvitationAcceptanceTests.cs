@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
 using Origin.BuildingBlocks.Invitations;
 using Origin.WebApi.IntegrationTests.Common;
 using Origin.WebApi.IntegrationTests.Identity;
@@ -30,6 +31,36 @@ public sealed class InvitationAcceptanceTests(DatabaseFixture database) : Databa
     {
         await _api.DisposeAsync();
         await DisposeAsync();
+    }
+
+    [Fact]
+    public async Task SetupCannotRestartWhenEnrollmentFinishesWhileTheRequestWaits()
+    {
+        var (_, token) = await InviteAsync();
+        await _api.Browser(Area.Brand).ExpectAsync(HttpStatusCode.NoContent, "invitations/start-setup", new { token });
+
+        await using var connection = new NpgsqlConnection(Database.App);
+        await connection.OpenAsync(CancellationToken);
+        await using var transaction = await connection.BeginTransactionAsync(CancellationToken);
+        await using var command = new NpgsqlCommand(
+            "UPDATE identity.users SET email_confirmed = true, two_factor_enabled = true, password_hash = 'set' WHERE email = @email",
+            connection, transaction);
+        command.Parameters.AddWithValue("email", Email);
+        Assert.Equal(1, await command.ExecuteNonQueryAsync(CancellationToken));
+
+        var request = _api.Browser(Area.Brand).RefusedAsync(
+            HttpStatusCode.Conflict, "account_unavailable", "invitations/start-setup", new { token });
+        var started = System.Diagnostics.Stopwatch.StartNew();
+        while ((await QueryAsync(
+            $"SELECT 'waiting' FROM pg_stat_activity WHERE {connection.ProcessID} = ANY(pg_blocking_pids(pid))")).Count == 0)
+        {
+            Assert.False(request.IsCompleted, "Setup did not wait for enrollment.");
+            Assert.True(started.Elapsed < TimeSpan.FromSeconds(10), "Setup did not reach the account lock.");
+            await Task.Delay(20, CancellationToken);
+        }
+
+        await transaction.CommitAsync(CancellationToken);
+        await request;
     }
 
     [Fact]

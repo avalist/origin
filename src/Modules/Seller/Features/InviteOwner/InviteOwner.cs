@@ -34,8 +34,9 @@ internal sealed class InviteOwnerValidator : AbstractValidator<InviteOwnerComman
         RuleFor(command => command.Email).InvitedAddress();
         RuleFor(command => command.Reason)
             .Must(value => value is null
-                || (value.Trim() is { Length: >= 10 and <= Invitation.ReasonLength } reason && !reason.Any(char.IsControl)))
-            .WithErrorCode("reason_invalid").WithMessage("Give a reason of 10 to 300 characters on one line.");
+                || (value.Trim() is { Length: >= 10 and <= Invitation.ReasonLength } reason
+                    && !reason.Any(char.IsControl) && !reason.Contains('@')))
+            .WithErrorCode("reason_invalid").WithMessage("Give a reason of 10 to 300 characters on one line without @.");
     }
 }
 

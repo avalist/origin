@@ -51,7 +51,8 @@ internal sealed class InvitationChanges(
                 AuditOutcome.Success)
             {
                 Scope = new AuditTarget("brand", invitation.BrandId.ToString()),
-                Reason = invitation.Reason
+                // Older invitations can still be resent, revoked or accepted.
+                Reason = invitation.Reason?.Contains('@') == true ? "[redacted]" : invitation.Reason
             },
             time);
 }

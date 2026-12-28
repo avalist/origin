@@ -16,7 +16,10 @@ internal sealed class BrandAccounts(
 {
     public async Task<BrandAccount> FindAsync(string email, CancellationToken cancellationToken)
     {
-        var account = await accounts.FindByEmailAsync(email.Trim());
+        // Setup must read the current state after locking the account.
+        var normalized = accounts.NormalizeEmail(email.Trim());
+        var account = await context.Users.AsNoTracking()
+            .SingleOrDefaultAsync(user => user.NormalizedEmail == normalized, cancellationToken);
         return new(await context.FindBrandStateAsync(account, cancellationToken), account?.Id);
     }
 

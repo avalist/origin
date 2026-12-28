@@ -236,11 +236,21 @@ public sealed class OwnerInvitationTests(DatabaseFixture database) : OutboxTest(
             """);
 
         await RefusedAsync(HttpStatusCode.BadRequest, "validation_failed", Path(), new { email = Owner });
-        await _operator.ExpectAsync(HttpStatusCode.Created, Path(), new { email = Owner, reason = "Synthetic ownership change" });
+        await RefusedAsync(HttpStatusCode.BadRequest, "validation_failed", Path(),
+            new { email = Owner, reason = "Replace owner old@example.test" });
+        var issued = await _operator.ExpectAsync(HttpStatusCode.Created, Path(),
+            new { email = Owner, reason = "Synthetic ownership change" });
 
         Assert.Equal("active", (await BrandAsync()).Text("ownerState"));
         Assert.Equal("Synthetic ownership change", await ScalarAsync(
             "SELECT reason FROM audit.records WHERE action = 'invitation.issued'"));
+
+        // A pending invitation from before validation may still contain an address.
+        var id = issued.GetProperty("id").GetGuid();
+        await ExecuteAsync($"UPDATE seller.invitations SET reason = 'Replace old@example.test' WHERE id = '{id}'");
+        await _operator.ExpectAsync(HttpStatusCode.NoContent, $"{Path()}/{id}/resend");
+        Assert.DoesNotContain("old@example.test", await ScalarAsync(
+            "SELECT reason FROM audit.records WHERE action = 'invitation.resent'"));
     }
 
     [Fact]
