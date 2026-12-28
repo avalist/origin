@@ -6,6 +6,7 @@ var builder = DistributedApplication.CreateBuilder(args);
 
 var migratorPassword = AddPassword("business-migrator-password");
 var appPassword = AddPassword("business-app-password");
+var workerPassword = AddPassword("business-worker-password");
 var cmsPassword = AddPassword("cms-app-password");
 
 var postgres = builder.AddPostgres("postgres")
@@ -13,10 +14,12 @@ var postgres = builder.AddPostgres("postgres")
     .WithInitFiles("postgres")
     .WithEnvironment("BUSINESS_MIGRATOR_PASSWORD", migratorPassword)
     .WithEnvironment("BUSINESS_APP_PASSWORD", appPassword)
+    .WithEnvironment("BUSINESS_WORKER_PASSWORD", workerPassword)
     .WithEnvironment("CMS_APP_PASSWORD", cmsPassword);
 
 var migrationsDatabase = AddRoleConnection("businessdb-migrations", "businessdb", "business_migrator", migratorPassword);
 var businessDatabase = AddRoleConnection("businessdb", "businessdb", "business_app", appPassword);
+var workerDatabase = AddRoleConnection("businessdb-worker", "businessdb", "business_worker", workerPassword);
 // The CMS application does not exist yet. Only its database and role do.
 AddRoleConnection("cmsdb", "cmsdb", "cms_app", cmsPassword);
 
@@ -25,12 +28,16 @@ var migrations = builder.AddDotnetProject("migrations", "../MigrationService/Mig
     .WithReference(migrationsDatabase)
     .WaitFor(postgres);
 
-var api = builder.AddDotnetProject("api", "../../Web/WebApi/WebApi.csproj", options => options.LaunchProfileName = "http")
+var api = WithRecoverySettings(
+        builder.AddDotnetProject("api", "../../Web/WebApi/WebApi.csproj", options => options.LaunchProfileName = "http"))
     .WithReference(businessDatabase)
-    // Without these the API counts as being in a recovery hold. Change the period after restoring a database.
-    .WithEnvironment("Operations__Environment", "local")
-    .WithEnvironment("Operations__RecoveryHold", "off")
-    .WithEnvironment("Operations__RecoveryPeriod", "local-1")
+    .WithHttpHealthCheck("/health")
+    .WaitForCompletion(migrations);
+
+WithRecoverySettings(builder.AddDotnetProject(
+        "background-jobs", "../BackgroundJobs/BackgroundJobs.csproj", options => options.LaunchProfileName = "http"))
+    // The same connection name as the API, with the worker's own login.
+    .WithReference(workerDatabase, connectionName: "businessdb")
     .WithHttpHealthCheck("/health")
     .WaitForCompletion(migrations);
 
@@ -51,6 +58,12 @@ if (builder.Configuration["StopWithInput"] == "true")
 }
 
 await app.RunAsync();
+
+// Without these a process counts as being in a recovery hold. Change the period after restoring a database.
+static IResourceBuilder<T> WithRecoverySettings<T>(IResourceBuilder<T> project) where T : IResourceWithEnvironment =>
+    project.WithEnvironment("Operations__Environment", "local")
+        .WithEnvironment("Operations__RecoveryHold", "off")
+        .WithEnvironment("Operations__RecoveryPeriod", "local-1");
 
 // Packages come from `npm ci`. The apps share one lockfile, so installing once per app would conflict.
 void AddWebApp(string name, int port) =>

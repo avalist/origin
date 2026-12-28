@@ -19,6 +19,12 @@ public sealed class DatabaseFixture : IAsyncLifetime
 
     public string App { get; private set; } = null!;
 
+    /// <summary>The login of the background worker.</summary>
+    public string Worker { get; private set; } = null!;
+
+    /// <summary>The superuser, for tests that take the database away from a role.</summary>
+    public string Superuser { get; private set; } = null!;
+
     public string Migrator { get; private set; } = null!;
 
     public string Cms { get; private set; } = null!;
@@ -41,6 +47,8 @@ public sealed class DatabaseFixture : IAsyncLifetime
 
         App = await ConnectionStringAsync("businessdb", timeout.Token);
         Migrator = await ConnectionStringAsync("businessdb-migrations", timeout.Token);
+        Worker = await ConnectionStringAsync("businessdb-worker", timeout.Token);
+        Superuser = await ConnectionStringAsync("postgres", timeout.Token);
         Cms = await ConnectionStringAsync("cmsdb", timeout.Token);
     }
 
@@ -48,7 +56,7 @@ public sealed class DatabaseFixture : IAsyncLifetime
 
     /// <summary>Removes every module schema. The migration role can do this because it owns them.</summary>
     public Task DropSchemasAsync() =>
-        ExecuteAsync(Migrator, "DROP SCHEMA IF EXISTS identity, audit, operations, reference CASCADE");
+        ExecuteAsync(Migrator, "DROP SCHEMA IF EXISTS identity, audit, operations, reference, jobs CASCADE");
 
     public async Task ResetAsync()
     {

@@ -13,6 +13,7 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../Web/WebApi/WebApi.csproj" />
+    <ProjectReference Include="../BackgroundJobs/BackgroundJobs.csproj" />
     <ProjectReference Include="../MigrationService/MigrationService.csproj" />
   </ItemGroup>
 </Project>

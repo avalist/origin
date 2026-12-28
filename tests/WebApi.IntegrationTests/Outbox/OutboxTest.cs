@@ -1,0 +1,93 @@
+using System.Diagnostics;
+using Microsoft.Extensions.Configuration;
+using Npgsql;
+using Origin.BackgroundJobs.TestWorker;
+using Origin.BuildingBlocks.Outbox;
+using Origin.BuildingBlocks.Stages;
+using Origin.WebApi.IntegrationTests.Common;
+
+namespace Origin.WebApi.IntegrationTests.Outbox;
+
+/// <summary>Adds the test worker's schema, and steps that publish events and watch what happens to them.</summary>
+public abstract class OutboxTest(DatabaseFixture database) : DatabaseTest(database), IAsyncLifetime
+{
+    protected const string Settled = "SELECT 'done' WHERE NOT EXISTS (SELECT 1 FROM jobs.outbox_messages WHERE processed_at IS NULL AND failed_at IS NULL)";
+
+    async ValueTask IAsyncLifetime.InitializeAsync()
+    {
+        await InitializeAsync();
+        await new JobsModule().MigrateAsync(Database.Migrator, CancellationToken);
+    }
+
+    /// <summary>Publishes as the API would, with its login.</summary>
+    internal async Task<Guid> PublishAsync<TEvent>(TEvent integrationEvent, string? period = "period-1") where TEvent : IIntegrationEvent
+    {
+        await using var context = JobsDbContext.Create(Database.App);
+        context.AppendEvent(integrationEvent, Recovery(period), TimeProvider.System);
+        await context.SaveChangesAsync(CancellationToken);
+        return Guid.Parse(Assert.Single(await QueryAsync(
+            $"SELECT id::text FROM jobs.outbox_messages WHERE aggregate_id = '{integrationEvent.AggregateId}' AND aggregate_version = {integrationEvent.AggregateVersion}")));
+    }
+
+    internal Task<Guid> PublishAsync(JobKind kind, int workMs = 0) => PublishAsync(new JobRequested(Guid.CreateVersion7(), kind, workMs));
+
+    protected static RecoverySettings Recovery(string? period) => RecoverySettings.Read(new ConfigurationBuilder()
+        .AddInMemoryCollection(
+        [
+            new(RecoverySettings.EnvironmentKey, "test"), new(RecoverySettings.HoldKey, "off"), new(RecoverySettings.PeriodKey, period)
+        ]).Build());
+
+    protected Task<IReadOnlyList<string>> QueryAsync(string sql) => DatabaseFixture.QueryAsync(Database.App, sql);
+
+    protected Task ExecuteAsync(string sql) => DatabaseFixture.ExecuteAsync(Database.App, sql);
+
+    protected async Task<string> ScalarAsync(string sql) => Assert.Single(await QueryAsync(sql));
+
+    /// <summary>For example <c>processed 1</c>, <c>failed 8 timeout</c> or <c>waiting 0</c>.</summary>
+    protected Task<string> StateAsync(Guid eventId) => ScalarAsync($"""
+        SELECT concat_ws(' ', CASE WHEN processed_at IS NOT NULL THEN 'processed' WHEN failed_at IS NOT NULL THEN 'failed' ELSE 'waiting' END,
+            attempts, error_code) FROM jobs.outbox_messages WHERE id = '{eventId}'
+        """);
+
+    protected Task<string> EffectsAsync(Guid eventId) =>
+        ScalarAsync($"SELECT coalesce(string_agg(handler, ' ' ORDER BY handler), '') FROM jobs.effects WHERE event_id = '{eventId}'");
+
+    /// <summary>Waits until the query returns a row.</summary>
+    protected Task UntilAsync(string sql, int seconds = 20) =>
+        UntilAsync(async () => (await QueryAsync(sql)).Count > 0, sql, seconds);
+
+    protected static async Task UntilAsync(Func<Task<bool>> condition, string what, int seconds = 20)
+    {
+        ArgumentNullException.ThrowIfNull(condition);
+        var elapsed = Stopwatch.StartNew();
+        while (!await condition())
+        {
+            Assert.True(elapsed.Elapsed < TimeSpan.FromSeconds(seconds), $"Still waiting for: {what}");
+            await Task.Delay(25, CancellationToken);
+        }
+    }
+
+    /// <summary>Holds back every job that waits for the test, until the result is disposed.</summary>
+    protected async Task<IAsyncDisposable> HoldJobsAsync()
+    {
+        var connection = new NpgsqlConnection(Database.App);
+        await connection.OpenAsync(CancellationToken);
+        await using var command = new NpgsqlCommand($"SELECT pg_advisory_lock({JobHandler.TestLock})", connection);
+        await command.ExecuteNonQueryAsync(CancellationToken);
+        return new Hold(connection);
+    }
+
+    protected Task UntilJobsWaitAsync(int count) =>
+        UntilAsync($"SELECT 'waiting' FROM pg_locks WHERE locktype = 'advisory' AND NOT granted HAVING count(*) = {count}");
+
+    private sealed class Hold(NpgsqlConnection connection) : IAsyncDisposable
+    {
+        public async ValueTask DisposeAsync()
+        {
+            // Closing would only return the connection, and its lock, to the pool.
+            await using (var command = new NpgsqlCommand($"SELECT pg_advisory_unlock({JobHandler.TestLock})", connection))
+                await command.ExecuteNonQueryAsync(CancellationToken.None);
+            await connection.DisposeAsync();
+        }
+    }
+}

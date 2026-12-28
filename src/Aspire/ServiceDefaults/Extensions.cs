@@ -67,7 +67,7 @@ public static class Extensions
                 .AddRuntimeInstrumentation()
                 .AddMeter("Origin.*"))
             .WithTracing(tracing => tracing
-                .AddSource(builder.Environment.ApplicationName, SafeSpanProcessor.SourceName)
+                .AddSource(builder.Environment.ApplicationName, SafeSpanProcessor.SourceName, "Origin.Outbox")
                 .AddProcessor(new SafeSpanProcessor())
                 .AddNpgsql()
                 .AddAspNetCoreInstrumentation(options =>

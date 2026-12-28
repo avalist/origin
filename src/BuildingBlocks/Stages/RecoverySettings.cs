@@ -1,4 +1,6 @@
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace Origin.BuildingBlocks.Stages;
 
@@ -67,4 +69,13 @@ public sealed record RecoverySettings
 
     private static string? Label(string? value) =>
         value?.Trim() is { Length: > 0 and <= MaxLength } label ? label : null;
+}
+
+public static class RecoverySettingsExtensions
+{
+    public static IServiceCollection AddRecoverySettings(this IServiceCollection services)
+    {
+        services.TryAddSingleton(provider => RecoverySettings.Read(provider.GetRequiredService<IConfiguration>()));
+        return services;
+    }
 }

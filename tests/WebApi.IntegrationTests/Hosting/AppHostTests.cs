@@ -18,10 +18,14 @@ public sealed class AppHostTests
         await using var app = await StartAsync(_ => { }, timeout.Token);
 
         await app.ResourceNotifications.WaitForResourceHealthyAsync("api", timeout.Token);
-        using var client = app.CreateHttpClient("api", "http");
-        using var response = await client.GetAsync(new Uri("/health", UriKind.Relative), timeout.Token);
+        await app.ResourceNotifications.WaitForResourceHealthyAsync("background-jobs", timeout.Token);
+        foreach (var host in (string[])["api", "background-jobs"])
+        {
+            using var client = app.CreateHttpClient(host, "http");
+            using var response = await client.GetAsync(new Uri("/health", UriKind.Relative), timeout.Token);
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        }
 
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal(0, await MigrationExitCodeAsync(app, timeout.Token));
     }
 
@@ -62,7 +66,7 @@ public sealed class AppHostTests
             builder.Resources.Remove(webApp);
 
         // Tests run without the dashboard, so each process would wait for a telemetry export that cannot succeed.
-        foreach (var project in builder.Resources.OfType<IResourceWithEnvironment>().Where(resource => resource.Name is "migrations" or "api").ToList())
+        foreach (var project in builder.Resources.OfType<IResourceWithEnvironment>().Where(resource => resource.Name is "migrations" or "api" or "background-jobs").ToList())
             builder.CreateResourceBuilder(project).WithEnvironment("OTEL_EXPORTER_OTLP_ENDPOINT", "");
 
         configure(builder);

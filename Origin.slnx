@@ -13,6 +13,7 @@
   </Folder>
   <Folder Name="/src/Aspire/">
     <Project Path="src/Aspire/AppHost/AppHost.csproj" />
+    <Project Path="src/Aspire/BackgroundJobs/BackgroundJobs.csproj" />
     <Project Path="src/Aspire/MigrationService/MigrationService.csproj" />
     <Project Path="src/Aspire/ServiceDefaults/ServiceDefaults.csproj" />
   </Folder>
@@ -32,6 +33,7 @@
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/ArchitectureTests/ArchitectureTests.csproj" />
+    <Project Path="tests/BackgroundJobs.TestWorker/BackgroundJobs.TestWorker.csproj" />
     <Project Path="tests/BuildingBlocks.UnitTests/BuildingBlocks.UnitTests.csproj" />
     <Project Path="tests/WebApi.IntegrationTests/WebApi.IntegrationTests.csproj" />
   </Folder>

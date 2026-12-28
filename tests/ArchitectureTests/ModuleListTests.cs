@@ -7,6 +7,7 @@ public sealed class ModuleListTests
     [Theory]
     [InlineData("Origin.WebApi")]
     [InlineData("Origin.MigrationService")]
+    [InlineData("Origin.BackgroundJobs")]
     public void HostComposesEveryModule(string host) =>
         Assert.Equal(Solution.ModuleNames, ModulesUsedBy(Assembly.Load(host)));
 

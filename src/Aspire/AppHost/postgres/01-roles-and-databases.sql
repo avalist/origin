@@ -2,10 +2,14 @@
 \set ON_ERROR_STOP on
 \getenv business_migrator_password BUSINESS_MIGRATOR_PASSWORD
 \getenv business_app_password BUSINESS_APP_PASSWORD
+\getenv business_worker_password BUSINESS_WORKER_PASSWORD
 \getenv cms_app_password CMS_APP_PASSWORD
 
 CREATE ROLE business_migrator LOGIN PASSWORD :'business_migrator_password';
 CREATE ROLE business_app LOGIN PASSWORD :'business_app_password';
+-- The background worker. As a member of business_app it has the same rights and the same limits on every table.
+-- Two workers of 10 connections each can overlap while a new version replaces an old one.
+CREATE ROLE business_worker LOGIN PASSWORD :'business_worker_password' CONNECTION LIMIT 20 IN ROLE business_app;
 CREATE ROLE cms_app LOGIN PASSWORD :'cms_app_password';
 
 CREATE DATABASE businessdb;

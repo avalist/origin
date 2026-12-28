@@ -10,9 +10,11 @@ public sealed class DatabaseRoleTests(DatabaseFixture database) : DatabaseTest(d
     {
         Assert.Equal(["business_app"], await DatabaseFixture.QueryAsync(Database.App, "SELECT current_user::text"));
         Assert.Equal(["business_migrator"], await DatabaseFixture.QueryAsync(Database.Migrator, "SELECT current_user::text"));
+        Assert.Equal(["business_worker"], await DatabaseFixture.QueryAsync(Database.Worker, "SELECT current_user::text"));
         Assert.Equal(["cms_app"], await DatabaseFixture.QueryAsync(Database.Cms, "SELECT current_user::text"));
 
         await AssertDeniedAsync(WithDatabase(Database.App, "cmsdb"), "SELECT 1");
+        await AssertDeniedAsync(WithDatabase(Database.Worker, "cmsdb"), "SELECT 1");
         await AssertDeniedAsync(WithDatabase(Database.Migrator, "cmsdb"), "SELECT 1");
         await AssertDeniedAsync(WithDatabase(Database.Cms, "businessdb"), "SELECT 1");
     }
@@ -38,7 +40,22 @@ public sealed class DatabaseRoleTests(DatabaseFixture database) : DatabaseTest(d
     [InlineData("DROP TABLE reference.items")]
     [InlineData("TRUNCATE reference.items")]
     [InlineData("DROP SCHEMA reference CASCADE")]
-    public Task ApiRoleCannotChangeTheSchema(string sql) => AssertDeniedAsync(Database.App, sql);
+    public async Task ApiAndWorkerRolesCannotChangeTheSchema(string sql)
+    {
+        await AssertDeniedAsync(Database.App, sql);
+        await AssertDeniedAsync(Database.Worker, sql);
+    }
+
+    [Theory]
+    [InlineData("UPDATE audit.records SET reason = 'changed'")]
+    [InlineData("DELETE FROM audit.records")]
+    [InlineData("TRUNCATE audit.records")]
+    [InlineData("UPDATE operations.stage_history SET reason = 'changed'")]
+    [InlineData("DELETE FROM operations.stage_history")]
+    [InlineData("TRUNCATE operations.stage_history")]
+    [InlineData("SET ROLE business_migrator")]
+    [InlineData("CREATE ROLE extra")]
+    public Task WorkerRoleCannotAlterHistoryOrGainRights(string sql) => AssertDeniedAsync(Database.Worker, sql);
 
     [Fact]
     public async Task MigrationRoleChangesTheSchemaAndTheApiRoleCanUseTheResult()

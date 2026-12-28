@@ -1,6 +1,5 @@
 using System.Reflection;
 using Microsoft.AspNetCore.Routing;
-using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
@@ -22,7 +21,7 @@ public sealed class OperationsModule : IModule
         var services = builder.Services;
         services.AddModuleDbContext<OperationsDbContext>(builder.Configuration, OperationsDbContext.Schema);
         services.TryAddSingleton(TimeProvider.System);
-        services.TryAddSingleton(provider => RecoverySettings.Read(provider.GetRequiredService<IConfiguration>()));
+        services.AddRecoverySettings();
         services.AddMetrics().AddSingleton<StageMetrics>();
         services.AddScoped<IActivityGate, ActivityGate>();
         services.AddScoped<StageStore>();
