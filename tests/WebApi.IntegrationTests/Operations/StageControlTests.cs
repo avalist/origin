@@ -2,6 +2,7 @@ using System.Net;
 using Microsoft.AspNetCore.Hosting;
 using Npgsql;
 using Origin.BuildingBlocks.Stages;
+using Origin.WebApi.IntegrationTests.Seller;
 using Origin.WebApi.IntegrationTests.Common;
 using Origin.WebApi.IntegrationTests.Identity;
 
@@ -10,16 +11,16 @@ namespace Origin.WebApi.IntegrationTests.Operations;
 /// <summary>US-062: what operators can do and see through the admin API.</summary>
 public sealed class StageControlTests(DatabaseFixture database) : DatabaseTest(database), IAsyncLifetime
 {
-    private static readonly Guid Brand = Guid.CreateVersion7();
-
     private AdminApi _api = null!;
     private AdminBrowser _operator = null!;
+    private Guid _brand;
 
     async ValueTask IAsyncLifetime.InitializeAsync()
     {
         await InitializeAsync();
         _api = new AdminApi(Database.App);
         _operator = await _api.SignedInAsync(await _api.EnrolledAsync());
+        _brand = await _operator.RegisterBrandAsync();
     }
 
     async ValueTask IAsyncDisposable.DisposeAsync()
@@ -79,14 +80,14 @@ public sealed class StageControlTests(DatabaseFixture database) : DatabaseTest(d
     [Fact]
     public async Task EachChangeIsShownKeptInHistoryAndAudited()
     {
-        await _operator.ApproveAsync("brand_onboarding", brandId: Brand);
-        await _operator.PauseAsync("brand_onboarding", Brand);
+        await _operator.ApproveAsync("brand_onboarding", brandId: _brand);
+        await _operator.PauseAsync("brand_onboarding", _brand);
         var paused = Assert.Single((await _operator.ControlAsync("brand_onboarding")).GetProperty("brands").EnumerateArray());
-        await _operator.ReopenAsync("brand_onboarding", version: 2, Brand);
-        await _operator.RevokeAsync("brand_onboarding", version: 3, Brand);
+        await _operator.ReopenAsync("brand_onboarding", version: 2, _brand);
+        await _operator.RevokeAsync("brand_onboarding", version: 3, _brand);
         var revoked = Assert.Single((await _operator.ControlAsync("brand_onboarding")).GetProperty("brands").EnumerateArray());
 
-        Assert.Equal(Brand, paused.GetProperty("brandId").GetGuid());
+        Assert.Equal(_brand, paused.GetProperty("brandId").GetGuid());
         Assert.Equal("paused", paused.Text("status"));
         Assert.Equal("brand_paused", paused.Text("denialReason"));
         Assert.Equal(Stages.Reason, paused.GetProperty("pause").Text("reason"));
@@ -97,7 +98,7 @@ public sealed class StageControlTests(DatabaseFixture database) : DatabaseTest(d
         Assert.Equal(
             ["stage.approved", "stage.paused", "stage.reopened", "stage.revoked"],
             (await AuditAsync()).Select(record => record.Split(' ')[0]).Order(StringComparer.Ordinal));
-        Assert.Equal([$"brand {Brand}"], await DatabaseFixture.QueryAsync(Database.App,
+        Assert.Equal([$"brand {_brand}"], await DatabaseFixture.QueryAsync(Database.App,
             "SELECT DISTINCT scope_type || ' ' || scope_id FROM audit.records WHERE action LIKE 'stage.%'"));
     }
 
@@ -152,7 +153,7 @@ public sealed class StageControlTests(DatabaseFixture database) : DatabaseTest(d
             version = 0, gates = (string[])["L1"], policyVersion = "policy-1", founderName = "Test Founder",
             authorizedOn = Stages.AuthorizedOn, evidenceReference = "evidence-1"
         };
-        var brandless = new { brandId = Brand, reason = Stages.Reason };
+        var brandless = new { brandId = _brand, reason = Stages.Reason };
         (string Change, object Body, string Field)[] cases =
         [
             ("approve", new { valid.version, valid.policyVersion, valid.founderName, valid.authorizedOn, valid.evidenceReference }, "gates"),
@@ -265,18 +266,18 @@ public sealed class StageControlTests(DatabaseFixture database) : DatabaseTest(d
     {
         await _operator.ApproveAsync("brand_onboarding");
         _api.Clock.Advance(TimeSpan.FromSeconds(1));
-        await _operator.ApproveAsync("brand_onboarding", brandId: Brand);
+        await _operator.ApproveAsync("brand_onboarding", brandId: _brand);
         _api.Clock.Advance(TimeSpan.FromSeconds(1));
         await _operator.PauseAsync("brand_onboarding");
 
         var first = await _operator.GetAsync("stage-controls/brand_onboarding/history?limit=2");
         var second = await _operator.GetAsync($"stage-controls/brand_onboarding/history?limit=2&cursor={first.Text("nextCursor")}");
-        var brand = await _operator.GetAsync($"stage-controls/brand_onboarding/history?brandId={Brand}");
+        var brand = await _operator.GetAsync($"stage-controls/brand_onboarding/history?brandId={_brand}");
 
         Assert.Equal(["paused", "approved"], first.GetProperty("items").EnumerateArray().Select(item => item.Text("change")));
         Assert.Single(second.GetProperty("items").EnumerateArray());
         Assert.Null(second.Text("nextCursor"));
-        Assert.Equal(Brand, Assert.Single(brand.GetProperty("items").EnumerateArray()).GetProperty("brandId").GetGuid());
+        Assert.Equal(_brand, Assert.Single(brand.GetProperty("items").EnumerateArray()).GetProperty("brandId").GetGuid());
         foreach (var query in (string[])["limit=0", "limit=101", "cursor=nonsense"])
             Assert.Equal(HttpStatusCode.BadRequest, await _operator.StatusAsync($"stage-controls/brand_onboarding/history?{query}"));
     }

@@ -161,10 +161,17 @@ internal sealed class AdminBrowser(HttpClient client)
     public async Task<HttpResponseMessage> PostAsync(string path, object? body = null) =>
         await PostAsync(path, body, await CsrfTokenAsync(), AdminApi.Origin);
 
-    public async Task<HttpResponseMessage> PostAsync(
-        string path, object? body, string? csrfToken, string? origin, string? forwardedFor = null)
+    public Task<HttpResponseMessage> PostAsync(
+        string path, object? body, string? csrfToken, string? origin, string? forwardedFor = null) =>
+        SendAsync(HttpMethod.Post, path, body, csrfToken, origin, forwardedFor);
+
+    public async Task<HttpResponseMessage> PutAsync(string path, object? body) =>
+        await SendAsync(HttpMethod.Put, path, body, await CsrfTokenAsync(), AdminApi.Origin);
+
+    private async Task<HttpResponseMessage> SendAsync(
+        HttpMethod method, string path, object? body, string? csrfToken, string? origin, string? forwardedFor = null)
     {
-        using var request = new HttpRequestMessage(HttpMethod.Post, AdminApi.Base + path);
+        using var request = new HttpRequestMessage(method, AdminApi.Base + path);
         if (body is not null)
             request.Content = JsonContent.Create(body);
         if (csrfToken is not null)

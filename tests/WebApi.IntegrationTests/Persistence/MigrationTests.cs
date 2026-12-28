@@ -28,13 +28,16 @@ public sealed class MigrationTests(DatabaseFixture database) : DatabaseTest(data
                 "notification.handler_receipts", "notification.notices", "notification.outbox_messages",
                 "operations.__ef_migrations_history", "operations.outbox_messages", "operations.stage_history",
                 "operations.stage_states",
-                "reference.__ef_migrations_history", "reference.items"
+                "reference.__ef_migrations_history", "reference.items",
+                "seller.__ef_migrations_history", "seller.brands", "seller.invitation_sends", "seller.invitations",
+                "seller.membership_rights", "seller.memberships", "seller.outbox_messages"
             ],
             await DatabaseFixture.QueryAsync(Database.Migrator, Tables));
         Assert.Equal(2, (await AppliedAsync("identity")).Count);
         Assert.Single(await AppliedAsync("audit"));
         Assert.Equal(2, (await AppliedAsync("operations")).Count);
         Assert.Single(await AppliedAsync("notification"));
+        Assert.Single(await AppliedAsync("seller"));
         Assert.Equal(2, (await AppliedAsync("reference")).Count);
     }
 
@@ -50,6 +53,7 @@ public sealed class MigrationTests(DatabaseFixture database) : DatabaseTest(data
         Assert.Single(await AppliedAsync("audit"));
         Assert.Equal(2, (await AppliedAsync("operations")).Count);
         Assert.Single(await AppliedAsync("notification"));
+        Assert.Single(await AppliedAsync("seller"));
     }
 
     [Fact]

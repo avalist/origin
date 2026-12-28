@@ -312,7 +312,14 @@ test('a change that no longer applies cannot be sent again', async () => {
 })
 
 test('one brand has its own scope, version and actions', async () => {
-  const brand = { brandId, ...paused, version: 5, status: 'paused', denialReason: 'brand_paused' }
+  const brand = {
+    brandId,
+    brandName: null,
+    ...paused,
+    version: 5,
+    status: 'paused',
+    denialReason: 'brand_paused',
+  }
   const { api, saves, user } = open([
     control('public_publishing', { ...approved, hasBrandScope: true, brands: [brand] }),
   ])

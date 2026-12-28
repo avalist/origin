@@ -1,0 +1,135 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata;
+using Npgsql;
+using Origin.BuildingBlocks.Persistence;
+using Origin.Modules.Seller.Infrastructure.Persistence;
+using Origin.WebApi.IntegrationTests.Common;
+
+namespace Origin.WebApi.IntegrationTests.Seller;
+
+/// <summary>TF-07-TC03: what the database refuses, whatever the code does.</summary>
+public sealed class SellerStorageTests(DatabaseFixture database) : DatabaseTest(database), IAsyncLifetime
+{
+    private const string BrandId = "BrandId";
+    private static readonly Guid BrandA = Guid.CreateVersion7();
+    private static readonly Guid BrandB = Guid.CreateVersion7();
+    private static readonly Guid Account = Guid.CreateVersion7();
+
+    async ValueTask IAsyncLifetime.InitializeAsync()
+    {
+        await InitializeAsync();
+        foreach (var brand in (Guid[])[BrandA, BrandB])
+            await ExecuteAsync(Brand(brand, "Synthetic brand", "{coffee}"));
+    }
+
+    [Theory]
+    [InlineData("", "{coffee}", "ck_brands_name")]
+    [InlineData("Brand", "{}", "ck_brands_categories")]
+    [InlineData("Brand", "{wine}", "ck_brands_categories")]
+    public Task AnInvalidBrandIsRefused(string name, string categories, string constraint) =>
+        RefusedAsync(Brand(Guid.CreateVersion7(), name, categories), PostgresErrorCodes.CheckViolation, constraint);
+
+    [Fact]
+    public async Task ABrandHasAtMostOneActiveOwner()
+    {
+        await ExecuteAsync(Membership(BrandA, Account, "owner"));
+
+        await RefusedAsync(Membership(BrandA, Guid.CreateVersion7(), "owner"),
+            PostgresErrorCodes.UniqueViolation, "ix_memberships_active_owner");
+
+        // Ended memberships do not count.
+        await ExecuteAsync("UPDATE seller.memberships SET ended_at = now()");
+        await ExecuteAsync(Membership(BrandA, Guid.CreateVersion7(), "owner"));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AnAccountHasAtMostOneActiveMembership(bool sameBrand)
+    {
+        await ExecuteAsync(Membership(BrandA, Account, "staff"));
+
+        await RefusedAsync(Membership(sameBrand ? BrandA : BrandB, Account, "staff"),
+            PostgresErrorCodes.UniqueViolation, "ix_memberships_active_account");
+    }
+
+    [Fact]
+    public async Task ABrandHasAtMostOneWaitingOwnerInvitationAndOnePerAddress()
+    {
+        await ExecuteAsync(Invitation(BrandA, "owner", "first@example.test"));
+
+        await RefusedAsync(Invitation(BrandA, "owner", "second@example.test"),
+            PostgresErrorCodes.UniqueViolation, "ix_invitations_pending_owner");
+        await RefusedAsync(Invitation(BrandA, "staff", "first@example.test"),
+            PostgresErrorCodes.UniqueViolation, "ix_invitations_pending_email");
+
+        await ExecuteAsync("UPDATE seller.invitations SET status = 'revoked'");
+        await ExecuteAsync(Invitation(BrandA, "owner", "first@example.test"));
+    }
+
+    [Fact]
+    public async Task ARightCannotBeAttachedToAMembershipOfAnotherBrand()
+    {
+        var membership = Guid.CreateVersion7();
+        await ExecuteAsync(Membership(BrandA, Account, "staff", membership));
+
+        await RefusedAsync(Right(BrandB, membership, "reports.read"), PostgresErrorCodes.ForeignKeyViolation,
+            "fk_membership_rights_memberships_brand_id_membership_id");
+        await RefusedAsync(Right(BrandA, membership, "team.manage"),
+            PostgresErrorCodes.CheckViolation, "ck_membership_rights_right");
+        await ExecuteAsync(Right(BrandA, membership, "reports.read"));
+    }
+
+    [Fact]
+    public void BrandOwnedTablesReferToEachOtherWithTheBrandId()
+    {
+        using var context = new SellerDbContext(
+            ModuleDatabase.CreateOptions<SellerDbContext>(Database.App, SellerDbContext.Schema));
+        var owned = context.Model.GetEntityTypes().Where(IsBrandOwned).ToList();
+
+        var references = owned.SelectMany(entity => entity.GetForeignKeys())
+            .Where(key => IsBrandOwned(key.PrincipalEntityType)).ToList();
+
+        Assert.NotEmpty(references);
+        Assert.All(references, key =>
+        {
+            Assert.Contains(key.Properties, property => property.Name == BrandId);
+            Assert.Contains(key.PrincipalKey.Properties, property => property.Name == BrandId);
+        });
+        // A new table must be brand-owned, the brand itself or the module's outbox.
+        Assert.Equal(["OutboxMessage", "Brand"], context.Model.GetEntityTypes().Except(owned)
+            .Select(entity => entity.ClrType.Name).Where(name => name != "AuditRecord")
+            .OrderByDescending(name => name, StringComparer.Ordinal));
+
+        static bool IsBrandOwned(IReadOnlyEntityType entity) => entity.FindProperty(BrandId) is not null;
+    }
+
+    private static string Brand(Guid id, string name, string categories) => $"""
+        INSERT INTO seller.brands (id, name, categories, created_at, version)
+        VALUES ('{id}', '{name}', '{categories}', now(), 1)
+        """;
+
+    private static string Membership(Guid brand, Guid account, string role, Guid? id = null) => $"""
+        INSERT INTO seller.memberships (id, brand_id, account_id, role, started_at, version)
+        VALUES ('{id ?? Guid.CreateVersion7()}', '{brand}', '{account}', '{role}', now(), 1)
+        """;
+
+    private static string Invitation(Guid brand, string role, string email) => $"""
+        INSERT INTO seller.invitations (id, brand_id, role, email, normalized_email, rights, issue_number, token_hash,
+            expires_at, status, invited_by, created_at)
+        VALUES (gen_random_uuid(), '{brand}', '{role}', '{email}', upper('{email}'), '{"{}"}', 1,
+            uuid_send(gen_random_uuid()), now() + interval '7 days', 'pending', gen_random_uuid(), now())
+        """;
+
+    private static string Right(Guid brand, Guid membership, string right) =>
+        $"""INSERT INTO seller.membership_rights (brand_id, membership_id, "right") VALUES ('{brand}', '{membership}', '{right}')""";
+
+    private Task ExecuteAsync(string sql) => DatabaseFixture.ExecuteAsync(Database.App, sql);
+
+    private async Task RefusedAsync(string sql, string sqlState, string constraint)
+    {
+        var exception = await Assert.ThrowsAsync<PostgresException>(() => ExecuteAsync(sql));
+        Assert.Equal(sqlState, exception.SqlState);
+        Assert.Equal(constraint, exception.ConstraintName);
+    }
+}

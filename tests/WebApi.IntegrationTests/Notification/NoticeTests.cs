@@ -14,6 +14,8 @@ using Origin.Modules.Notification;
 using Origin.Modules.Notification.Domain;
 using Origin.Modules.Notification.Infrastructure.Email;
 using Origin.Modules.Operations;
+using Origin.Modules.Seller;
+using Origin.WebApi.IntegrationTests.Seller;
 using Origin.WebApi.IntegrationTests.Common;
 using Origin.WebApi.IntegrationTests.Identity;
 using Origin.WebApi.IntegrationTests.Operations;
@@ -60,7 +62,7 @@ public sealed class NoticeTests(DatabaseFixture database) : OutboxTest(database)
         var revoked = $"revoked-{_run}@example.test";
         await _api.AddAsync(revoked);
         await RevokeAsync(revoked);
-        var brandId = Guid.CreateVersion7();
+        var brandId = await _operator.RegisterBrandAsync();
         await _operator.ApproveAsync("public_publishing", brandId: brandId);
         await _operator.PauseAsync("public_publishing", brandId);
         await _operator.PauseAsync("public_publishing", brandId); // Changes nothing, so it tells nobody.
@@ -386,7 +388,7 @@ public sealed class NoticeTests(DatabaseFixture database) : OutboxTest(database)
     private WebApplication Build(string[] arguments, Action<WebApplicationBuilder>? configure = null)
     {
         var builder = WorkerHost.CreateBuilder([.. new WorkerSettings().Arguments(Database.Worker), .. arguments],
-            [new IdentityModule(), new AuditModule(), new OperationsModule(), new NotificationModule()]);
+            [new IdentityModule(), new AuditModule(), new OperationsModule(), new NotificationModule(), new SellerModule()]);
         configure?.Invoke(builder);
         return builder.BuildWorker();
     }

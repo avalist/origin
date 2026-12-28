@@ -3,7 +3,8 @@ using Origin.BackgroundJobs.TestWorker;
 using Origin.Modules.Audit;
 using Origin.Modules.Identity;
 using Origin.Modules.Operations;
+using Origin.Modules.Seller;
 
 // The real worker with one more module, in a process that tests can kill. It never ships.
-await WorkerHost.CreateBuilder(args, [new IdentityModule(), new AuditModule(), new OperationsModule(), new JobsModule()])
+await WorkerHost.CreateBuilder(args, [new IdentityModule(), new AuditModule(), new OperationsModule(), new SellerModule(), new JobsModule()])
     .BuildWorker().RunAsync();

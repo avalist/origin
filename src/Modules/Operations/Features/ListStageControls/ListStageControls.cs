@@ -33,7 +33,7 @@ internal sealed record ActivityControlResponse(
     ApprovalResponse? Approval, PauseResponse? Pause, IReadOnlyList<BrandControlResponse> Brands);
 
 internal sealed record BrandControlResponse(
-    Guid BrandId, string Status, string? DenialReason, int Version, ApprovalResponse? Approval, PauseResponse? Pause);
+    Guid BrandId, string? BrandName, string Status, string? DenialReason, int Version, ApprovalResponse? Approval, PauseResponse? Pause);
 
 internal sealed record ApprovalResponse(
     string Environment, string RecoveryPeriod, IReadOnlyList<string> Gates, string PolicyVersion, string FounderName,
@@ -42,13 +42,15 @@ internal sealed record ApprovalResponse(
 internal sealed record PauseResponse(string Reason, string? AlternateChannel, DateTimeOffset PausedAt);
 
 internal sealed class ListStageControlsQueryHandler(
-    OperationsDbContext context, RecoverySettings recovery, TimeProvider time)
+    OperationsDbContext context, IBrandDirectory brandDirectory, RecoverySettings recovery, TimeProvider time)
     : IQueryHandler<ListStageControlsQuery, Result<StageControlsResponse>>
 {
     public async Task<Result<StageControlsResponse>> Handle(
         ListStageControlsQuery request, CancellationToken cancellationToken)
     {
         var states = (await context.StageStates.AsNoTracking().ToListAsync(cancellationToken)).ToLookup(row => row.Activity);
+        var names = await brandDirectory.FindNamesAsync(
+            [.. states.SelectMany(rows => rows).Select(row => row.BrandId).OfType<Guid>().Distinct()], cancellationToken);
         var today = StageDecision.Today(time.GetUtcNow());
         var hold = recovery.Hold switch
         {
@@ -58,10 +60,11 @@ internal sealed class ListStageControlsQueryHandler(
             _ => "invalid"
         };
         return new StageControlsResponse(recovery.Environment, recovery.Period, hold,
-            [.. Activity.All.Select(activity => ToResponse(activity, [.. states[activity.Code]], today))]);
+            [.. Activity.All.Select(activity => ToResponse(activity, [.. states[activity.Code]], names, today))]);
     }
 
-    private ActivityControlResponse ToResponse(Activity activity, List<StageState> states, DateOnly today)
+    private ActivityControlResponse ToResponse(
+        Activity activity, List<StageState> states, IReadOnlyDictionary<Guid, string> names, DateOnly today)
     {
         var whole = states.Find(row => row.BrandId is null);
         return new ActivityControlResponse(
@@ -73,6 +76,7 @@ internal sealed class ListStageControlsQueryHandler(
                 .. states.Where(row => row.BrandId is not null).OrderBy(row => row.BrandId).Select(brand =>
                     new BrandControlResponse(
                         brand.BrandId!.Value,
+                        names.GetValueOrDefault(brand.BrandId.Value),
                         Status(StageDecision.EvaluateState(whole, brand, recovery, today)),
                         StageDecision.Evaluate(activity, whole, brand, recovery, today)?.Label(),
                         brand.Version, ToResponse(brand.Approval), ToResponse(brand.Pause)))

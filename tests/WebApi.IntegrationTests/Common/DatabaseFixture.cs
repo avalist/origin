@@ -7,6 +7,7 @@ using Origin.Modules.Audit;
 using Origin.Modules.Identity;
 using Origin.Modules.Notification;
 using Origin.Modules.Operations;
+using Origin.Modules.Seller;
 using Origin.WebApi.IntegrationTests.ReferenceModule;
 
 [assembly: AssemblyFixture(typeof(Origin.WebApi.IntegrationTests.Common.DatabaseFixture))]
@@ -37,7 +38,7 @@ public sealed class DatabaseFixture : IAsyncLifetime
     public Uri Mailpit { get; private set; } = null!;
 
     internal static IReadOnlyList<IModule> Modules { get; } = [new IdentityModule(), new AuditModule(), new OperationsModule(), new NotificationModule(),
-        new ReferenceTestModule()];
+        new SellerModule(), new ReferenceTestModule()];
 
     public async ValueTask InitializeAsync()
     {
@@ -68,7 +69,7 @@ public sealed class DatabaseFixture : IAsyncLifetime
 
     /// <summary>Removes every module schema. The migration role can do this because it owns them.</summary>
     public Task DropSchemasAsync() =>
-        ExecuteAsync(Migrator, "DROP SCHEMA IF EXISTS identity, audit, operations, notification, reference, jobs CASCADE");
+        ExecuteAsync(Migrator, "DROP SCHEMA IF EXISTS identity, audit, operations, notification, seller, reference, jobs CASCADE");
 
     public async Task ResetAsync()
     {

@@ -4,8 +4,9 @@ using Origin.Modules.Audit;
 using Origin.Modules.Identity;
 using Origin.Modules.Notification;
 using Origin.Modules.Operations;
+using Origin.Modules.Seller;
 
 // Keep this list the same as the API. ModuleListTests enforces it.
-IModule[] modules = [new IdentityModule(), new AuditModule(), new OperationsModule(), new NotificationModule()];
+IModule[] modules = [new IdentityModule(), new AuditModule(), new OperationsModule(), new NotificationModule(), new SellerModule()];
 
 await WorkerHost.CreateBuilder(args, modules).BuildWorker().RunAsync();

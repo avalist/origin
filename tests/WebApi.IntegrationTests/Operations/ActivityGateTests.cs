@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.DependencyInjection;
 using Origin.BuildingBlocks.Stages;
+using Origin.WebApi.IntegrationTests.Seller;
 using Origin.WebApi.IntegrationTests.Common;
 using Origin.WebApi.IntegrationTests.Identity;
 
@@ -9,17 +10,18 @@ namespace Origin.WebApi.IntegrationTests.Operations;
 /// <summary>TF-22: operators change stages in one API instance, and another instance is asked for the activity.</summary>
 public sealed class ActivityGateTests(DatabaseFixture database) : DatabaseTest(database), IAsyncLifetime
 {
-    private static readonly Guid BrandA = Guid.CreateVersion7();
-    private static readonly Guid BrandB = Guid.CreateVersion7();
-
     private AdminApi _admin = null!;
     private AdminBrowser _operator = null!;
+    private Guid _brandA;
+    private Guid _brandB;
 
     async ValueTask IAsyncLifetime.InitializeAsync()
     {
         await InitializeAsync();
         _admin = new AdminApi(Database.App);
         _operator = await _admin.SignedInAsync(await _admin.EnrolledAsync());
+        _brandA = await _operator.RegisterBrandAsync("Synthetic brand A");
+        _brandB = await _operator.RegisterBrandAsync("Synthetic brand B");
     }
 
     async ValueTask IAsyncDisposable.DisposeAsync()
@@ -88,10 +90,10 @@ public sealed class ActivityGateTests(DatabaseFixture database) : DatabaseTest(d
     {
         await using var api = await ActivityApi.StartAsync(Database.App);
 
-        await _operator.ApproveAsync("brand_onboarding", brandId: BrandA);
+        await _operator.ApproveAsync("brand_onboarding", brandId: _brandA);
 
-        await api.AllowsBrandAsync(BrandA);
-        await api.DeniesBrandAsync(BrandB, "not_approved");
+        await api.AllowsBrandAsync(_brandA);
+        await api.DeniesBrandAsync(_brandB, "not_approved");
         await api.DeniesAsync("brand_onboarding", "not_approved");
         await api.DeniesAsync("public_publishing", "not_approved");
     }
@@ -101,10 +103,10 @@ public sealed class ActivityGateTests(DatabaseFixture database) : DatabaseTest(d
     {
         await using var api = await ActivityApi.StartAsync(Database.App);
         await _operator.ApproveAsync("brand_onboarding");
-        await _operator.PauseAsync("brand_onboarding", BrandA);
+        await _operator.PauseAsync("brand_onboarding", _brandA);
 
-        await api.DeniesBrandAsync(BrandA, "brand_paused");
-        await api.AllowsBrandAsync(BrandB);
+        await api.DeniesBrandAsync(_brandA, "brand_paused");
+        await api.AllowsBrandAsync(_brandB);
         await api.AllowsAsync("brand_onboarding");
     }
 
@@ -112,12 +114,12 @@ public sealed class ActivityGateTests(DatabaseFixture database) : DatabaseTest(d
     public async Task AWholePauseWinsOverABrandApproval()
     {
         await using var api = await ActivityApi.StartAsync(Database.App);
-        await _operator.ApproveAsync("brand_onboarding", brandId: BrandA);
+        await _operator.ApproveAsync("brand_onboarding", brandId: _brandA);
         await _operator.PauseAsync("brand_onboarding");
 
-        await api.DeniesBrandAsync(BrandA, "paused");
-        await _operator.ApproveAsync("brand_onboarding", version: 1, brandId: BrandA);
-        await api.DeniesBrandAsync(BrandA, "paused");
+        await api.DeniesBrandAsync(_brandA, "paused");
+        await _operator.ApproveAsync("brand_onboarding", version: 1, brandId: _brandA);
+        await api.DeniesBrandAsync(_brandA, "paused");
     }
 
     [Fact]
@@ -125,12 +127,12 @@ public sealed class ActivityGateTests(DatabaseFixture database) : DatabaseTest(d
     {
         await using var api = await ActivityApi.StartAsync(Database.App);
         await _operator.ApproveAsync("brand_onboarding");
-        await _operator.ApproveAsync("brand_onboarding", brandId: BrandA);
+        await _operator.ApproveAsync("brand_onboarding", brandId: _brandA);
 
         await _operator.RevokeAsync("brand_onboarding", version: 1);
 
-        await api.DeniesBrandAsync(BrandA, "revoked");
-        await api.DeniesBrandAsync(BrandB, "revoked");
+        await api.DeniesBrandAsync(_brandA, "revoked");
+        await api.DeniesBrandAsync(_brandB, "revoked");
         Assert.Equal(["whole", "brand"], await DatabaseFixture.QueryAsync(Database.App, """
             SELECT CASE WHEN scope_id IS NULL THEN 'whole' ELSE 'brand' END FROM audit.records
             WHERE action = 'stage.revoked' ORDER BY scope_id NULLS FIRST
@@ -157,17 +159,17 @@ public sealed class ActivityGateTests(DatabaseFixture database) : DatabaseTest(d
     public async Task AnApprovalForAnotherEnvironmentOrPeriodAllowsNothing()
     {
         await _operator.ApproveAsync("visitor_events");
-        await _operator.ApproveAsync("brand_onboarding", brandId: BrandA);
+        await _operator.ApproveAsync("brand_onboarding", brandId: _brandA);
 
         await using (var elsewhere = await ActivityApi.StartAsync(Database.App, environment: "other"))
         {
             await elsewhere.DeniesAsync("visitor_events", "other_environment");
-            await elsewhere.DeniesBrandAsync(BrandA, "other_environment");
+            await elsewhere.DeniesBrandAsync(_brandA, "other_environment");
         }
 
         await using var restored = await ActivityApi.StartAsync(Database.App, period: "period-2");
         await restored.DeniesAsync("visitor_events", "earlier_period");
-        await restored.DeniesBrandAsync(BrandA, "earlier_period");
+        await restored.DeniesBrandAsync(_brandA, "earlier_period");
     }
 
     [Fact]
@@ -236,7 +238,7 @@ public sealed class ActivityGateTests(DatabaseFixture database) : DatabaseTest(d
         await using var scope = api.Services.CreateAsyncScope();
         var gate = scope.ServiceProvider.GetRequiredService<IActivityGate>();
 
-        await Assert.ThrowsAsync<ArgumentException>(() => gate.CheckAsync(Activity.VisitorEvents, BrandA, CancellationToken));
+        await Assert.ThrowsAsync<ArgumentException>(() => gate.CheckAsync(Activity.VisitorEvents, _brandA, CancellationToken));
     }
 
     private sealed class StoppedClock(DateTimeOffset now) : TimeProvider

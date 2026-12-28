@@ -17,4 +17,6 @@ public static class AuditActions
     public const string StageReopened = "stage.reopened";
     public const string StageRevoked = "stage.revoked";
     public const string WorkReplayed = "work.replayed";
+    public const string BrandRegistered = "brand.registered";
+    public const string BrandChanged = "brand.changed";
 }

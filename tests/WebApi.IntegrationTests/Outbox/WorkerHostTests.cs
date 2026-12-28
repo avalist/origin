@@ -16,6 +16,7 @@ using Origin.BuildingBlocks.Persistence;
 using Origin.Modules.Audit;
 using Origin.Modules.Identity;
 using Origin.Modules.Operations;
+using Origin.Modules.Seller;
 using Origin.WebApi.IntegrationTests.Common;
 using Origin.WebApi.IntegrationTests.Identity;
 
@@ -243,7 +244,7 @@ public sealed class WorkerHostTests(DatabaseFixture database) : OutboxTest(datab
     private WebApplication Build(WorkerSettings? settings = null, Action<WebApplicationBuilder>? configure = null)
     {
         var builder = WorkerHost.CreateBuilder((settings ?? new WorkerSettings()).Arguments(Database.Worker),
-            [new IdentityModule(), new AuditModule(), new OperationsModule(), new JobsModule()]);
+            [new IdentityModule(), new AuditModule(), new OperationsModule(), new SellerModule(), new JobsModule()]);
         configure?.Invoke(builder);
         return builder.BuildWorker();
     }
