@@ -10,9 +10,18 @@ export function HomePage() {
       <PlatformStatus />
       <Card aria-labelledby="tools-heading">
         <h2 id="tools-heading">เครื่องมือ</h2>
-        <Link to="/stage-controls" className="mt-2 inline-block underline">
-          ควบคุมกิจกรรม
-        </Link>
+        <ul className="mt-2 space-y-2">
+          <li>
+            <Link to="/brands" className="underline">
+              แบรนด์
+            </Link>
+          </li>
+          <li>
+            <Link to="/stage-controls" className="underline">
+              ควบคุมกิจกรรม
+            </Link>
+          </li>
+        </ul>
       </Card>
     </div>
   )

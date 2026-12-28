@@ -1,3 +1,5 @@
+import { timeZone } from '../../shared/time'
+
 /** The same names as in the notices that operators receive. */
 const activities: Record<string, string> = {
   brand_onboarding: 'การรับแบรนด์เข้าร่วม',
@@ -28,11 +30,8 @@ export const activityName = (code: string) => activities[code] ?? code
 export const statusName = (code: string) => statuses[code] ?? code
 export const changeName = (code: string) => changes[code] ?? code
 
-const timeZone = 'Asia/Bangkok'
-const time = new Intl.DateTimeFormat('th-TH', { dateStyle: 'long', timeStyle: 'short', timeZone })
 const date = new Intl.DateTimeFormat('th-TH', { dateStyle: 'long', timeZone })
 
-export const formatTime = (value: string) => time.format(new Date(value))
 /** Takes a calendar date, such as 2026-12-28. */
 export const formatDate = (value: string) => date.format(new Date(`${value}T00:00:00+07:00`))
 

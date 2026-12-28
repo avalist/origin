@@ -13,12 +13,21 @@ const messages: Record<string, string> = {
   password_invalid: 'รหัสผ่านต้องมี 12 ถึง 128 ตัวอักษร',
 }
 
-export function ErrorAlert({ error, hint }: { error: Error | null; hint?: string }) {
+export function ErrorAlert({
+  error,
+  hint,
+  texts: own,
+}: {
+  error: Error | null
+  hint?: string
+  /** Messages by code for this screen, where the portal's general one would mislead. */
+  texts?: Record<string, string>
+}) {
   const { texts } = useAccount()
   if (!error) return null
   const known =
     error instanceof ProblemDetailsError
-      ? (texts.errors?.[error.code] ?? messages[error.code])
+      ? (own?.[error.code] ?? texts.errors?.[error.code] ?? messages[error.code])
       : undefined
   const message =
     error instanceof ApiConnectionError

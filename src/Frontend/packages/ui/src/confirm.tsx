@@ -1,5 +1,7 @@
-import { Button } from '@origin/ui'
+'use client'
+
 import { useEffect, useRef } from 'react'
+import { Button } from './button'
 
 /** Asks again before something that cannot be undone, naming who it affects. */
 export function Confirm({

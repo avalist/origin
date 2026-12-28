@@ -132,6 +132,7 @@ export function ChangeForm({
   })
 
   const canSend = applies(action, seen, brandId)
+  const brandName = control.brands.find((brand) => brand.brandId === brandId)?.brandName
   const needsFounder = action === 'approve' || action === 'reopen'
 
   return (
@@ -147,7 +148,11 @@ export function ChangeForm({
     >
       <h3 ref={heading} id={titleId} tabIndex={-1} className="font-semibold">
         {titles[action]}
-        {brandId && <span className="block text-sm break-all">แบรนด์ {brandId}</span>}
+        {brandId && (
+          <span className="block text-sm break-all">
+            แบรนด์ {brandName ? `${brandName} (${brandId})` : brandId}
+          </span>
+        )}
       </h3>
       <Consequence action={action} control={control} brandId={brandId} />
       <ErrorAlert error={change.error} />

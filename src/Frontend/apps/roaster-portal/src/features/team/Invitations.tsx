@@ -1,9 +1,8 @@
 import { ErrorAlert } from '@origin/account'
-import { Button, Card } from '@origin/ui'
+import { Button, Card, Confirm } from '@origin/ui'
 import { useState } from 'react'
 import { api } from '../../shared/api'
 import { formatTime, rightName } from '../../shared/labels'
-import { Confirm } from './Confirm'
 import type { Invitation } from './queries'
 import { useTeamAction } from './useTeamAction'
 

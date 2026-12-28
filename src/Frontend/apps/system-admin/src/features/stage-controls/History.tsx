@@ -1,12 +1,19 @@
 import { ErrorAlert } from '@origin/account'
 import { Button, Card, Spinner } from '@origin/ui'
 import { useEffect, useRef } from 'react'
+import { formatTime } from '../../shared/time'
 import { Details } from './Details'
-import { activityName, changeName, formatDate, formatTime } from './labels'
+import { activityName, changeName, formatDate } from './labels'
 import { useHistory, type Change } from './queries'
 
 /** Give it the activity as its key, so that choosing another one starts again and moves focus here. */
-export function History({ activity }: { activity: string }) {
+export function History({
+  activity,
+  brandNames,
+}: {
+  activity: string
+  brandNames: Map<string, string | null>
+}) {
   const history = useHistory(activity)
   const heading = useRef<HTMLHeadingElement>(null)
   useEffect(() => heading.current?.focus(), [])
@@ -41,7 +48,10 @@ export function History({ activity }: { activity: string }) {
                   {formatTime(change.occurredAt)}
                 </time>
               </p>
-              <ChangeDetails change={change} />
+              <ChangeDetails
+                change={change}
+                brandName={change.brandId ? brandNames.get(change.brandId) : undefined}
+              />
             </li>
           ))}
         </ol>
@@ -59,10 +69,10 @@ export function History({ activity }: { activity: string }) {
   )
 }
 
-const ChangeDetails = ({ change }: { change: Change }) => (
+const ChangeDetails = ({ change, brandName }: { change: Change; brandName?: string | null }) => (
   <Details
     items={[
-      ['แบรนด์', change.brandId],
+      ['แบรนด์', brandName ? `${brandName} (${change.brandId})` : change.brandId],
       ['เหตุผล', change.reason],
       ['ช่องทางอื่นระหว่างหยุด', change.alternateChannel],
       ['เงื่อนไขที่ผ่านแล้ว', change.gates?.join(', ')],

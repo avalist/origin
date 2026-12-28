@@ -349,6 +349,23 @@ test('one brand has its own scope, version and actions', async () => {
   expect(screen.queryByLabelText('แบรนด์เดียว')).not.toBeInTheDocument()
 })
 
+test('a registered brand is named in its row, form and history', async () => {
+  const brand = { ...control('x', paused), brandId, brandName: 'ดอยสูง' }
+  const { api, user } = open([
+    control('public_publishing', { hasBrandScope: true, brands: [brand] }),
+  ])
+  api.answer(`GET ${base}/public_publishing/history?Limit=20`, () =>
+    Response.json({ items: [change('1', { brandId })], nextCursor: null }),
+  )
+  const name = 'การเผยแพร่ต่อสาธารณะ'
+
+  await user.click(await button(`ประวัติ – ${name}`))
+  expect(await screen.findByText(`ดอยสูง (${brandId})`)).toBeVisible()
+  await user.click(await button(`เปิดอีกครั้ง – ${name} แบรนด์ ดอยสูง`))
+
+  expect(screen.getByRole('form')).toHaveTextContent(`ดอยสูง (${brandId})`)
+})
+
 test('pausing one activity with brands covers all of them unless one is chosen', async () => {
   const { api, saves, user } = open([
     control('public_publishing', { ...approved, hasBrandScope: true }),

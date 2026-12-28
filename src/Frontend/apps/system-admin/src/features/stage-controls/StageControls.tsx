@@ -66,7 +66,19 @@ export function StageControls() {
               onShowHistory={() => setHistory(control.activity)}
             />
           ))}
-          {history && <History key={history} activity={history} />}
+          {history && (
+            <History
+              key={history}
+              activity={history}
+              brandNames={
+                new Map(
+                  data.activities.flatMap(({ brands }) =>
+                    brands.map(({ brandId, brandName }) => [brandId, brandName]),
+                  ),
+                )
+              }
+            />
+          )}
         </>
       )}
     </div>

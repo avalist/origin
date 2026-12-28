@@ -15,6 +15,7 @@ export const accountApi: AccountApi = {
 export const accountTexts: AccountTexts = {
   afterRecoveryCodes: 'ไปหน้าผู้ดูแลระบบ',
   errors: {
+    brand_unknown: 'ไม่พบแบรนด์นี้ ตรวจสอบรหัสแบรนด์อีกครั้ง',
     stage_changed: 'สถานะของกิจกรรมเปลี่ยนไปแล้ว ตรวจสอบสถานะล่าสุดด้านบน แล้วยืนยันอีกครั้งหากยังต้องการ',
     activity_unavailable: 'ยังบันทึกการอนุมัติไม่ได้ เพราะการตั้งค่าสภาพแวดล้อมหรือช่วงการกู้คืนไม่ถูกต้อง',
   },

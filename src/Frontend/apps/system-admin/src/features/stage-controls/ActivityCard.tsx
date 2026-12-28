@@ -1,9 +1,10 @@
 import { Button, Card } from '@origin/ui'
 import { useId, useRef, useState } from 'react'
+import { formatTime } from '../../shared/time'
 import type { Action } from './change-schema'
 import { ChangeForm } from './ChangeForm'
 import { Details } from './Details'
-import { activityName, formatDate, formatTime, statusName } from './labels'
+import { activityName, formatDate, statusName } from './labels'
 import type { ActivityControl, BrandControl, Controls } from './queries'
 
 const actionNames: Record<Action, string> = {
@@ -39,7 +40,11 @@ export function ActivityCard({
     setOpen(undefined)
     heading.current?.focus()
   }
-  const actions = (target: ActivityControl | BrandControl, brandId: string | null) =>
+  const actions = (
+    target: ActivityControl | BrandControl,
+    brandId: string | null,
+    brandName?: string | null,
+  ) =>
     // One form at a time, so that its text is not lost by opening another.
     !open && (
       <div className="flex flex-wrap gap-3">
@@ -47,7 +52,7 @@ export function ActivityCard({
           <Button
             key={action}
             variant="quiet"
-            aria-label={`${actionNames[action]} – ${name}${brandId ? ` แบรนด์ ${brandId}` : ''}`}
+            aria-label={`${actionNames[action]} – ${name}${brandId ? ` แบรนด์ ${brandName ?? brandId}` : ''}`}
             onClick={() => setOpen({ action, brandId })}
           >
             {actionNames[action]}
@@ -79,11 +84,16 @@ export function ActivityCard({
             {control.brands.map((brand) => (
               <li key={brand.brandId} className="space-y-3 border-t pt-4">
                 <div className="flex flex-wrap items-center justify-between gap-3">
-                  <span className="break-all">{brand.brandId}</span>
+                  <span className="break-all">
+                    {brand.brandName && (
+                      <span className="block font-medium">{brand.brandName}</span>
+                    )}
+                    {brand.brandId}
+                  </span>
                   <StatusBadge status={brand.status} />
                 </div>
                 <TargetDetails target={brand} controls={controls} />
-                {actions(brand, brand.brandId)}
+                {actions(brand, brand.brandId, brand.brandName)}
               </li>
             ))}
           </ul>
