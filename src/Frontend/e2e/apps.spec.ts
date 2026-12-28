@@ -13,27 +13,24 @@ const storefront = {
   missing,
   connected,
 }
-const roasterPortal = {
-  name: 'roaster-portal',
-  url: 'http://localhost:3001',
-  heading: 'พอร์ทัลโรงคั่ว',
-  missing,
-  connected,
-}
-// Nobody is signed in here, so every page is the sign-in form. It appears once the API says there is no session.
-const systemAdmin = {
-  name: 'system-admin',
-  url: 'http://localhost:3002',
+// Nobody is signed in to a portal here, so every page is the sign-in form. It appears once the API says there is no
+// session.
+const portal = (name: string, url: string, area: string) => ({
+  name,
+  url,
   heading: signIn,
   missing: signIn,
   connected: (page: Page) => page.getByRole('button', { name: signIn }),
-}
+  session: `${url}/api/v1/${area}/auth/session`,
+})
+const roasterPortal = portal('roaster-portal', 'http://localhost:3001', 'brand')
+const systemAdmin = portal('system-admin', 'http://localhost:3002', 'admin')
 const apps = [storefront, roasterPortal, systemAdmin]
 const portals = [roasterPortal, systemAdmin]
 
 /** The browser reports the API's normal answer to a visitor without a session as an error. */
 const isSignedOutAnswer = (message: ConsoleMessage) =>
-  message.location().url === `${systemAdmin.url}/api/v1/admin/auth/session` &&
+  portals.some(({ session }) => message.location().url === session) &&
   message.text().includes('401')
 
 async function expectAccessible(page: Page) {

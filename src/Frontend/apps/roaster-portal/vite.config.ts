@@ -4,6 +4,8 @@ import { defineConfig } from 'vitest/config'
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
+  // npm gives each workspace its own copy, and the bundle would otherwise hold one per importer.
+  resolve: { dedupe: ['@hookform/resolvers'] },
   server: {
     port: 3001,
     strictPort: true,

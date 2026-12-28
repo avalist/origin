@@ -1,0 +1,48 @@
+import { EndSessionButton, SessionGate as AccountGate } from '@origin/account'
+import { Navigate, Route, Routes } from 'react-router'
+import { AcceptInvitation } from '../features/invitation/AcceptInvitation'
+import { InvitationEntry } from '../features/invitation/InvitationEntry'
+import { useInvitationLink } from '../features/invitation/useInvitationLink'
+import { TeamPage } from '../features/team/TeamPage'
+import { AppLayout } from './AppLayout'
+import { HomePage } from './HomePage'
+import { NotFoundPage } from './NotFoundPage'
+
+export function SessionGate() {
+  // Above the gate, so that the invitation survives the steps of signing in.
+  const { token, forget } = useInvitationLink()
+
+  return (
+    <AccountGate
+      layout={AppLayout}
+      signedOutRoutes={<Route path="invitation" element={<InvitationEntry token={token} />} />}
+    >
+      {(session) => (
+        <Routes>
+          <Route
+            element={
+              <AppLayout
+                account={
+                  <>
+                    <span className="break-all">{session.email}</span>
+                    <EndSessionButton>ออกจากระบบ</EndSessionButton>
+                  </>
+                }
+              />
+            }
+          >
+            {/* Signing in from another step can end here while an invitation is still waiting. */}
+            <Route index element={token ? <Navigate to="/invitation" replace /> : <HomePage />} />
+            <Route
+              path="invitation"
+              element={<AcceptInvitation token={token} email={session.email} forget={forget} />}
+            />
+            <Route path="team" element={<TeamPage />} />
+            <Route path="setup" element={<Navigate to="/" replace />} />
+            <Route path="*" element={<NotFoundPage />} />
+          </Route>
+        </Routes>
+      )}
+    </AccountGate>
+  )
+}

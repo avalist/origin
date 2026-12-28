@@ -1,6 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Alert, Button, Field, Input } from '@origin/ui'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
+import type { ReactNode } from 'react'
 import { useForm } from 'react-hook-form'
 import { Link } from 'react-router'
 import { z } from 'zod'
@@ -14,7 +15,8 @@ const schema = z.object({
   password: z.string().min(1, 'กรุณากรอกรหัสผ่าน').max(128, 'รหัสผ่านยาวเกินไป'),
 })
 
-export function SignInForm({ expired }: { expired: boolean }) {
+/** `intro` says why the visitor is asked to sign in. */
+export function SignInForm({ expired, intro }: { expired: boolean; intro?: ReactNode }) {
   const { api } = useAccount()
   const client = useQueryClient()
   const { register, handleSubmit, formState } = useForm({
@@ -29,6 +31,7 @@ export function SignInForm({ expired }: { expired: boolean }) {
 
   return (
     <Page title="เข้าสู่ระบบ">
+      {intro}
       {expired && !signIn.error && <Alert>เซสชันหมดอายุ กรุณาเข้าสู่ระบบอีกครั้ง</Alert>}
       <ErrorAlert error={signIn.error} />
       <form

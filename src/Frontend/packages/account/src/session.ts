@@ -51,7 +51,8 @@ export function useSession() {
       } catch (error) {
         if (!isAuthenticationRequired(error)) throw error
         const previous = client.getQueryData<Session>(sessionKey)
-        dropPrivateData(client)
+        // Once signed out there is nothing private left, and a public page may be reading something of its own.
+        if (!previous?.signedOut) dropPrivateData(client)
         const expired = previous !== undefined && (!previous.signedOut || previous.expired)
         return { signedOut: true, expired }
       }

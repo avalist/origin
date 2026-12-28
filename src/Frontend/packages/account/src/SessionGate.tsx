@@ -15,10 +15,13 @@ type SignedIn = Extract<Session, { signedOut: false }>
 /** Shows only what the session's current step allows. The server enforces the same, so this grants nothing. */
 export function SessionGate({
   layout: Layout,
+  signedOutRoutes,
   children,
 }: {
   /** The portal's frame around every step before the session is active. */
   layout: ComponentType<{ children: ReactNode }>
+  /** The portal's own `<Route>`s for a visitor who is not signed in. */
+  signedOutRoutes?: ReactNode
   children: (session: SignedIn) => ReactNode
 }) {
   const client = useQueryClient()
@@ -50,6 +53,7 @@ export function SessionGate({
     return (
       <Layout>
         <Routes>
+          {signedOutRoutes}
           <Route path="setup" element={<SetupCodeForm />} />
           <Route path="*" element={<SignInForm expired={current.expired} />} />
         </Routes>

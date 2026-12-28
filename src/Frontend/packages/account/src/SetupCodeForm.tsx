@@ -1,6 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Button, Field, Input } from '@origin/ui'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
+import type { ReactNode } from 'react'
 import { useForm } from 'react-hook-form'
 import { Link } from 'react-router'
 import { z } from 'zod'
@@ -14,7 +15,7 @@ const schema = z.object({
   setupCode: z.string().trim().min(1, 'กรุณากรอกรหัสตั้งค่า').max(64, 'รหัสยาวเกินไป'),
 })
 
-export function SetupCodeForm() {
+export function SetupCodeForm({ intro }: { intro?: ReactNode }) {
   const { api } = useAccount()
   const client = useQueryClient()
   const { register, handleSubmit, formState } = useForm({
@@ -29,6 +30,7 @@ export function SetupCodeForm() {
 
   return (
     <Page title="ตั้งค่าบัญชี">
+      {intro}
       <p>ใช้รหัสตั้งค่าที่ได้รับจากผู้ดูแลเซิร์ฟเวอร์ รหัสมีอายุ 30 นาที</p>
       <ErrorAlert error={start.error} />
       <form
