@@ -197,7 +197,8 @@ public sealed class BrandAccessTests(DatabaseFixture database) : DatabaseTest(da
                 "GET /api/v1/brand/auth/session", "POST /api/v1/brand/auth/enrollment",
                 "POST /api/v1/brand/auth/recovery-code", "POST /api/v1/brand/auth/setup",
                 "POST /api/v1/brand/auth/sign-in", "POST /api/v1/brand/auth/sign-out",
-                "POST /api/v1/brand/auth/verify-code"
+                "POST /api/v1/brand/auth/verify-code", "POST /api/v1/brand/invitations/accept",
+                "POST /api/v1/brand/invitations/open", "POST /api/v1/brand/invitations/start-setup"
             ],
             real.Where(item => !item.HasRule).Select(item => $"{item.Method} {item.Route}").Order(StringComparer.Ordinal));
         Assert.All(reference, item => Assert.True(item.HasRule, item.Route));

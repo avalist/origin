@@ -20,6 +20,11 @@ public static class ApiSecurityExtensions
     /// <summary>The same for the brand area, whose requests come from the brand portal.</summary>
     public const string BrandOriginKey = "Brand:Origin";
 
+    /// <summary>
+    /// The rate limit, per client address, of requests that check a secret. The Identity module defines it.
+    /// </summary>
+    public const string SecretCheckLimit = "auth";
+
     private const string KnownProxiesKey = "ForwardedHeaders:KnownProxies";
 
     private const string AdminPath = ApiExtensions.BasePath + "/admin";

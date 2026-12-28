@@ -27,13 +27,19 @@ internal sealed record OwnerInvitationResponse(
     public override string ToString() => nameof(OwnerInvitationResponse);
 }
 
-/// <summary>The invitations are the 20 newest, newest first.</summary>
+/// <summary>
+/// <c>OwnerEmail</c> is the address of the active owner, or null without one. The invitations are the 20 newest,
+/// newest first.
+/// </summary>
 internal sealed record BrandDetailResponse(
-    Guid Id, string Name, IReadOnlyList<string> Categories, string OwnerState, DateTimeOffset CreatedAt, int Version,
-    IReadOnlyList<OwnerInvitationResponse> OwnerInvitations);
+    Guid Id, string Name, IReadOnlyList<string> Categories, string OwnerState, string? OwnerEmail,
+    DateTimeOffset CreatedAt, int Version, IReadOnlyList<OwnerInvitationResponse> OwnerInvitations)
+{
+    public override string ToString() => nameof(BrandDetailResponse);
+}
 
 internal sealed class GetBrandQueryHandler(
-    SellerDbContext context, IInvitationEmailStatus emails, TimeProvider time)
+    SellerDbContext context, IInvitationEmailStatus emails, IBrandAccounts accounts, TimeProvider time)
     : IQueryHandler<GetBrandQuery, Result<BrandDetailResponse>>
 {
     public async Task<Result<BrandDetailResponse>> Handle(GetBrandQuery request, CancellationToken cancellationToken)
@@ -53,8 +59,16 @@ internal sealed class GetBrandQueryHandler(
             [.. invitations.Where(row => row.Status == InvitationStatus.Pending).Select(row => row.Id)],
             cancellationToken);
 
+        var owner = await context.Memberships
+            .Where(row => row.BrandId == brand.Id && row.Role == BrandRoles.Owner && row.EndedAt == null)
+            .Select(row => (Guid?)row.AccountId)
+            .SingleOrDefaultAsync(cancellationToken);
+        var ownerEmail = owner is { } accountId
+            ? (await accounts.FindEmailsAsync([accountId], cancellationToken)).GetValueOrDefault(accountId)
+            : null;
+
         return new BrandDetailResponse(
-            found.Id, found.Name, found.Categories, found.OwnerState, found.CreatedAt, found.Version,
+            found.Id, found.Name, found.Categories, found.OwnerState, ownerEmail, found.CreatedAt, found.Version,
             [.. invitations.Select(invitation =>
             {
                 var isPending = invitation.Status == InvitationStatus.Pending;

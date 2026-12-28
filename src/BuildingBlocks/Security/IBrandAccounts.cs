@@ -16,10 +16,14 @@ public enum BrandAccountState
     Unavailable
 }
 
+/// <param name="State">What the address can do.</param>
+/// <param name="Id">The account, or null if the address has none.</param>
+public sealed record BrandAccount(BrandAccountState State, Guid? Id);
+
 /// <summary>Lets another module reach the accounts of brand users. The Identity module implements it.</summary>
 public interface IBrandAccounts
 {
-    Task<BrandAccountState> FindStateAsync(string email, CancellationToken cancellationToken);
+    Task<BrandAccount> FindAsync(string email, CancellationToken cancellationToken);
 
     /// <summary>
     /// Creates the account if there is none and puts the cookie of a new setup session on the current response.

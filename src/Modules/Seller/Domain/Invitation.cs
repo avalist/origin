@@ -52,9 +52,14 @@ internal sealed class Invitation
     }
 
     /// <summary>Stops the link and deletes the copy that could be sent again.</summary>
-    public void Revoke(DateTimeOffset now)
+    public void Revoke(DateTimeOffset now) => End(InvitationStatus.Revoked, now);
+
+    /// <summary>Uses the link up.</summary>
+    public void Accept(DateTimeOffset now) => End(InvitationStatus.Accepted, now);
+
+    private void End(string status, DateTimeOffset now)
     {
-        Status = InvitationStatus.Revoked;
+        Status = status;
         EncryptedToken = null;
         EndedAt = now;
     }

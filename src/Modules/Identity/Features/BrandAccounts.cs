@@ -14,8 +14,11 @@ internal sealed class BrandAccounts(
     IdentityDbContext context, UserManager<Account> accounts, ISender sender, IHttpContextAccessor accessor)
     : IBrandAccounts
 {
-    public async Task<BrandAccountState> FindStateAsync(string email, CancellationToken cancellationToken) =>
-        await context.FindBrandStateAsync(await accounts.FindByEmailAsync(email.Trim()), cancellationToken);
+    public async Task<BrandAccount> FindAsync(string email, CancellationToken cancellationToken)
+    {
+        var account = await accounts.FindByEmailAsync(email.Trim());
+        return new(await context.FindBrandStateAsync(account, cancellationToken), account?.Id);
+    }
 
     public async Task<bool> StartSetupAsync(string email, CancellationToken cancellationToken)
     {

@@ -33,9 +33,22 @@ internal sealed class InvitationChanges(
 
     /// <summary>The record names the brand as its scope and holds no address.</summary>
     public void Audit(string action, Invitation invitation) =>
+        Audit("operator", action, new AuditTarget("invitation", invitation.Id.ToString()), invitation);
+
+    /// <summary>The same for what the invited brand user does with it.</summary>
+    public void AuditByBrandUser(string action, Invitation invitation) =>
+        AuditByBrandUser(action, new AuditTarget("invitation", invitation.Id.ToString()), invitation);
+
+    public void AuditByBrandUser(string action, Membership membership, Invitation invitation) =>
+        AuditByBrandUser(action, new AuditTarget("membership", membership.Id.ToString()), invitation);
+
+    private void AuditByBrandUser(string action, AuditTarget target, Invitation invitation) =>
+        Audit("brand_user", action, target, invitation);
+
+    private void Audit(string actorType, string action, AuditTarget target, Invitation invitation) =>
         context.AppendAudit(
-            new AuditEntry(action, new AuditActor("operator", actor.AccountId!.Value.ToString()),
-                new AuditTarget("invitation", invitation.Id.ToString()), AuditOutcome.Success)
+            new AuditEntry(action, new AuditActor(actorType, actor.AccountId!.Value.ToString()), target,
+                AuditOutcome.Success)
             {
                 Scope = new AuditTarget("brand", invitation.BrandId.ToString()),
                 Reason = invitation.Reason

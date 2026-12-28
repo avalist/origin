@@ -34,6 +34,7 @@ public sealed class SellerModule : IModule
         services.AddSingleton<InvitationTokens>();
         services.AddScoped<IInvitationMail, InvitationMailSource>();
         services.AddScoped<InvitationChanges>();
+        services.AddScoped<InvitationLinks>();
         services.AddOutbox<SellerDbContext>();
         services.AddOutboxAdministration();
     }

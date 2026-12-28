@@ -14,9 +14,16 @@ internal sealed class Membership
     public Guid AccountId { get; init; }
     public required string Role { get; init; }
     public DateTimeOffset StartedAt { get; init; }
-    public DateTimeOffset? EndedAt { get; init; }
-    public Guid? EndedBy { get; init; }
-    public int Version { get; init; }
+    public DateTimeOffset? EndedAt { get; private set; }
+    public Guid? EndedBy { get; private set; }
+    public int Version { get; private set; } = 1;
+
+    public void End(Guid endedBy, DateTimeOffset now)
+    {
+        EndedAt = now;
+        EndedBy = endedBy;
+        Version++;
+    }
 }
 
 internal sealed class MembershipRight

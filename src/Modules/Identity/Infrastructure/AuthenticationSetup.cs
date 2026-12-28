@@ -20,7 +20,7 @@ internal static class AuthenticationSetup
     public const string MayEnroll = "stage:enroll";
 
     /// <summary>The rate limit of the requests that check a secret.</summary>
-    public const string AuthLimit = "auth";
+    public const string AuthLimit = ApiSecurityExtensions.SecretCheckLimit;
 
     public const string CsrfHeader = "X-CSRF-Token";
 

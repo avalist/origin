@@ -103,8 +103,8 @@ public sealed class BrandAccountTests(DatabaseFixture database) : DatabaseTest(d
             """));
     }
 
-    private static Task<BrandAccountState> StateAsync(AdminApi api, string email) =>
-        api.BrandAccountsAsync(accounts => accounts.FindStateAsync(email, CancellationToken));
+    private static async Task<BrandAccountState> StateAsync(AdminApi api, string email) =>
+        (await api.BrandAccountsAsync(accounts => accounts.FindAsync(email, CancellationToken))).State;
 
     private Task<IReadOnlyList<string>> QueryAsync(string sql) => DatabaseFixture.QueryAsync(Database.App, sql);
 }
