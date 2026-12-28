@@ -1,4 +1,5 @@
 using FluentValidation;
+using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
@@ -15,7 +16,12 @@ using Origin.Modules.Identity.Infrastructure.Persistence;
 
 namespace Origin.Modules.Identity.Features.StartSetup;
 
-internal sealed record StartSetupCommand(string Email, string SetupCode) : ICommand<Result<SessionStarted>>;
+internal sealed record StartSetupCommand(string Email, string SetupCode) : ICommand<Result<SessionStarted>>
+{
+    /// <summary>Set by the endpoint, never read from the request body.</summary>
+    [JsonIgnore]
+    public AuthArea Area { get; init; } = null!;
+}
 
 internal sealed class StartSetupValidator : AbstractValidator<StartSetupCommand>
 {
@@ -44,18 +50,18 @@ internal sealed class StartSetupCommandHandler(
         var hash = Domain.SetupCode.Hash(request.SetupCode);
         var now = time.GetUtcNow();
         var valid = account.RevokedAt is null
-            && await context.IsOperatorAsync(account.Id, cancellationToken)
+            && request.Area.Admits(await context.IsOperatorAsync(account.Id, cancellationToken))
             && await context.SetupCodes.AnyAsync(
                 code => code.AccountId == account.Id && code.CodeHash == hash && code.UsedAt == null && code.ExpiresAt > now,
                 cancellationToken);
         if (!valid)
         {
-            await context.RecordFailureAsync(account.Id, "setup_code_invalid", time, metrics, cancellationToken);
+            await context.RecordFailureAsync(request.Area, account.Id, "setup_code_invalid", time, metrics, cancellationToken);
             return SignInError.Failed();
         }
 
         await context.EndSessionAsync(actor.SessionId, time, cancellationToken);
-        var started = context.StartSession(account.Id, SessionStage.Setup, time);
+        var started = context.StartSession(request.Area, account.Id, SessionStage.Setup, time);
         await context.SaveChangesAsync(cancellationToken);
         return started;
     }
@@ -63,13 +69,21 @@ internal sealed class StartSetupCommandHandler(
 
 internal sealed class StartSetupEndpoint : IEndpoint
 {
-    public static void MapEndpoint(IEndpointRouteBuilder endpoints) =>
-        endpoints.MapPost($"{AuthEndpoints.Path}/setup",
+    public static void MapEndpoint(IEndpointRouteBuilder endpoints)
+    {
+        foreach (var area in AuthArea.All)
+        {
+            Map(endpoints, area);
+        }
+    }
+
+    private static void Map(IEndpointRouteBuilder endpoints, AuthArea area) =>
+        endpoints.MapPost($"{area.Path}/setup",
                 async (StartSetupCommand command, ISender sender, HttpContext context, CancellationToken cancellationToken) =>
-                    (await sender.Send(command, cancellationToken)).ToSessionResult(context))
+                    (await sender.Send(command with { Area = area }, cancellationToken)).ToSessionResult(context, area))
             .AllowAnonymous()
             .AsSecretCheck()
             .Produces<SessionStageResponse>()
-            .WithName("StartSetup")
-            .WithTags(AuthEndpoints.Tag);
+            .WithName($"{area.NamePrefix}StartSetup")
+            .WithTags(area.Tag);
 }

@@ -10,6 +10,13 @@ public static class AuditActions
     public const string OperatorRecoveryCodeUsed = "operator.recovery_code_used";
     public const string OperatorAuthenticatorEnrolled = "operator.authenticator_enrolled";
     public const string OperatorSignedOut = "operator.signed_out";
+    public const string BrandUserReset = "brand_user.reset";
+    public const string BrandUserRevoked = "brand_user.revoked";
+    public const string BrandUserSignedIn = "brand_user.signed_in";
+    public const string BrandUserSignInFailed = "brand_user.sign_in_failed";
+    public const string BrandUserRecoveryCodeUsed = "brand_user.recovery_code_used";
+    public const string BrandUserAuthenticatorEnrolled = "brand_user.authenticator_enrolled";
+    public const string BrandUserSignedOut = "brand_user.signed_out";
     public const string AccessDenied = "access.denied";
     public const string AuditRead = "audit.read";
     public const string StageApproved = "stage.approved";

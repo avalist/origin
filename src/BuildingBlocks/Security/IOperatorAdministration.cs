@@ -12,7 +12,8 @@ public sealed record SetupCodeIssued(string Code, DateTimeOffset ExpiresAt)
 }
 
 /// <summary>
-/// Adds, resets and revokes operators. Only the server command uses this. No endpoint may expose it.
+/// Adds operators, and resets and revokes any account, of an operator or of a brand user. Only the server command
+/// uses this. No endpoint may expose it.
 /// </summary>
 public interface IOperatorAdministration
 {

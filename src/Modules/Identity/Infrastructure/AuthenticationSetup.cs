@@ -20,7 +20,7 @@ internal static class AuthenticationSetup
     public const string MayEnroll = "stage:enroll";
 
     /// <summary>The rate limit of the requests that check a secret.</summary>
-    public const string AuthLimit = "admin-auth";
+    public const string AuthLimit = "auth";
 
     public const string CsrfHeader = "X-CSRF-Token";
 
@@ -40,7 +40,8 @@ internal static class AuthenticationSetup
         services.AddAntiforgery(options =>
         {
             options.HeaderName = CsrfHeader;
-            options.Cookie.Name = "__Host-origin-admin-csrf";
+            // One name for both areas. The token inside is tied to the session of the area that asked for it.
+            options.Cookie.Name = "__Host-origin-csrf";
             options.Cookie.HttpOnly = true;
             options.Cookie.SameSite = SameSiteMode.Strict;
             options.Cookie.Path = "/";

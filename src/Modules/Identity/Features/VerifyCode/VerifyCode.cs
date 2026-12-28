@@ -1,4 +1,5 @@
 using FluentValidation;
+using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
@@ -16,7 +17,12 @@ using Origin.Modules.Identity.Infrastructure.Persistence;
 
 namespace Origin.Modules.Identity.Features.VerifyCode;
 
-internal sealed record VerifyCodeCommand(string Code) : ICommand<Result<SessionStarted>>;
+internal sealed record VerifyCodeCommand(string Code) : ICommand<Result<SessionStarted>>
+{
+    /// <summary>Set by the endpoint, never read from the request body.</summary>
+    [JsonIgnore]
+    public AuthArea Area { get; init; } = null!;
+}
 
 internal sealed class VerifyCodeValidator : AbstractValidator<VerifyCodeCommand>
 {
@@ -32,12 +38,12 @@ internal sealed class VerifyCodeCommandHandler(
     {
         var account = (await accounts.FindByIdAsync(actor.AccountId.ToString()!))!;
         if (!await context.ReserveAttemptAsync(account.Id, time.GetUtcNow(), cancellationToken))
-            return await RefuseAsync(account.Id, "locked", cancellationToken);
+            return await RefuseAsync(request.Area, account.Id, "locked", cancellationToken);
 
         var secret = await accounts.GetAuthenticatorKeyAsync(account);
         var step = secret is null ? null : Totp.Match(secret, request.Code, time.GetUtcNow());
         if (step is null)
-            return await RefuseAsync(account.Id, "wrong_code", cancellationToken);
+            return await RefuseAsync(request.Area, account.Id, "wrong_code", cancellationToken);
 
         await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
         await context.LockAccountAsync(account.Id, cancellationToken);
@@ -48,37 +54,46 @@ internal sealed class VerifyCodeCommandHandler(
         if (unused != 1)
         {
             await transaction.RollbackAsync(cancellationToken);
-            return await RefuseAsync(account.Id, "reused_code", cancellationToken);
+            return await RefuseAsync(request.Area, account.Id, "reused_code", cancellationToken);
         }
 
         if (!await context.EndSessionAsync(actor.SessionId, time, cancellationToken))
             return SignInError.SessionEnded();
 
         await context.ClearAttemptsAsync(account.Id, cancellationToken);
-        var started = context.StartSession(account.Id, SessionStage.Active, time);
-        context.AuditAccount(AuditActions.OperatorSignedIn, account.Id, time);
+        var started = context.StartSession(request.Area, account.Id, SessionStage.Active, time);
+        context.AuditAccount(request.Area, request.Area.SignedIn, account.Id, time);
         await context.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         metrics.SignIn(SignInOutcome.Success);
         return started;
     }
 
-    private async Task<Result<SessionStarted>> RefuseAsync(Guid accountId, string reason, CancellationToken cancellationToken)
+    private async Task<Result<SessionStarted>> RefuseAsync(
+        AuthArea area, Guid accountId, string reason, CancellationToken cancellationToken)
     {
-        await context.RecordFailureAsync(accountId, reason, time, metrics, cancellationToken);
+        await context.RecordFailureAsync(area, accountId, reason, time, metrics, cancellationToken);
         return SignInError.CodeInvalid();
     }
 }
 
 internal sealed class VerifyCodeEndpoint : IEndpoint
 {
-    public static void MapEndpoint(IEndpointRouteBuilder endpoints) =>
-        endpoints.MapPost($"{AuthEndpoints.Path}/verify-code",
+    public static void MapEndpoint(IEndpointRouteBuilder endpoints)
+    {
+        foreach (var area in AuthArea.All)
+        {
+            Map(endpoints, area);
+        }
+    }
+
+    private static void Map(IEndpointRouteBuilder endpoints, AuthArea area) =>
+        endpoints.MapPost($"{area.Path}/verify-code",
                 async (VerifyCodeCommand command, ISender sender, HttpContext context, CancellationToken cancellationToken) =>
-                    (await sender.Send(command, cancellationToken)).ToSessionResult(context))
+                    (await sender.Send(command with { Area = area }, cancellationToken)).ToSessionResult(context, area))
             .RequireAuthorization(AuthenticationSetup.MfaPending)
             .AsSecretCheck()
             .Produces<SessionStageResponse>()
-            .WithName("VerifyCode")
-            .WithTags(AuthEndpoints.Tag);
+            .WithName($"{area.NamePrefix}VerifyCode")
+            .WithTags(area.Tag);
 }

@@ -47,14 +47,22 @@ internal sealed class PrepareEnrollmentCommandHandler(
 
 internal sealed class PrepareEnrollmentEndpoint : IEndpoint
 {
-    public static void MapEndpoint(IEndpointRouteBuilder endpoints) =>
-        endpoints.MapGet($"{AuthEndpoints.Path}/enrollment",
+    public static void MapEndpoint(IEndpointRouteBuilder endpoints)
+    {
+        foreach (var area in AuthArea.All)
+        {
+            Map(endpoints, area);
+        }
+    }
+
+    private static void Map(IEndpointRouteBuilder endpoints, AuthArea area) =>
+        endpoints.MapGet($"{area.Path}/enrollment",
                 async (ISender sender, CancellationToken cancellationToken) =>
                     (await sender.Send(new PrepareEnrollmentCommand(), cancellationToken))
                         .ToHttpResult(enrollment => TypedResults.Ok(enrollment)))
             .RequireAuthorization(AuthenticationSetup.MayEnroll)
             .Produces<EnrollmentResponse>()
             .ProducesProblems(StatusCodes.Status401Unauthorized, StatusCodes.Status403Forbidden)
-            .WithName("GetEnrollment")
-            .WithTags(AuthEndpoints.Tag);
+            .WithName($"{area.NamePrefix}GetEnrollment")
+            .WithTags(area.Tag);
 }

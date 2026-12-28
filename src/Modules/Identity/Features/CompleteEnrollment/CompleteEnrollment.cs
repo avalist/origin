@@ -1,4 +1,5 @@
 using FluentValidation;
+using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
@@ -19,7 +20,12 @@ namespace Origin.Modules.Identity.Features.CompleteEnrollment;
 
 /// <param name="Password">The new password. Required only during first setup.</param>
 internal sealed record CompleteEnrollmentCommand(string Code, string? Password = null)
-    : ICommand<Result<EnrollmentCompleted>>;
+    : ICommand<Result<EnrollmentCompleted>>
+{
+    /// <summary>Set by the endpoint, never read from the request body.</summary>
+    [JsonIgnore]
+    public AuthArea Area { get; init; } = null!;
+}
 
 internal sealed record EnrollmentCompleted(SessionStarted Session, IReadOnlyList<string> RecoveryCodes);
 
@@ -48,7 +54,7 @@ internal sealed class CompleteEnrollmentCommandHandler(
         var step = secret is null ? null : Totp.Match(secret, request.Code, now);
         if (step is null)
         {
-            await context.RecordFailureAsync(session.AccountId, "wrong_code", time, metrics, cancellationToken);
+            await context.RecordFailureAsync(request.Area, session.AccountId, "wrong_code", time, metrics, cancellationToken);
             return SignInError.CodeInvalid();
         }
 
@@ -67,6 +73,8 @@ internal sealed class CompleteEnrollmentCommandHandler(
         var account = (await accounts.FindByIdAsync(session.AccountId.ToString()))!;
         if (setup)
         {
+            // Tells a brand account that never finished setup from one that was reset afterwards.
+            account.EmailConfirmed = true;
             (await accounts.RemovePasswordAsync(account)).EnsureSucceeded();
             (await accounts.AddPasswordAsync(account, request.Password!)).EnsureSucceeded();
         }
@@ -82,9 +90,9 @@ internal sealed class CompleteEnrollmentCommandHandler(
             .Select(_ => RecoveryCode.Issue(account.Id, now)).ToList();
         context.RecoveryCodes.AddRange(recovery.Select(code => code.Record));
         await context.ClearAttemptsAsync(account.Id, cancellationToken);
-        var started = context.StartSession(account.Id, SessionStage.Active, time);
-        context.AuditAccount(AuditActions.OperatorAuthenticatorEnrolled, account.Id, time);
-        context.AuditAccount(AuditActions.OperatorSignedIn, account.Id, time);
+        var started = context.StartSession(request.Area, account.Id, SessionStage.Active, time);
+        context.AuditAccount(request.Area, request.Area.AuthenticatorEnrolled, account.Id, time);
+        context.AuditAccount(request.Area, request.Area.SignedIn, account.Id, time);
         await context.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         metrics.SignIn(SignInOutcome.Success);
@@ -99,18 +107,26 @@ internal sealed class CompleteEnrollmentCommandHandler(
 
 internal sealed class CompleteEnrollmentEndpoint : IEndpoint
 {
-    public static void MapEndpoint(IEndpointRouteBuilder endpoints) =>
-        endpoints.MapPost($"{AuthEndpoints.Path}/enrollment",
+    public static void MapEndpoint(IEndpointRouteBuilder endpoints)
+    {
+        foreach (var area in AuthArea.All)
+        {
+            Map(endpoints, area);
+        }
+    }
+
+    private static void Map(IEndpointRouteBuilder endpoints, AuthArea area) =>
+        endpoints.MapPost($"{area.Path}/enrollment",
                 async (CompleteEnrollmentCommand command, ISender sender, HttpContext context, CancellationToken cancellationToken) =>
-                    (await sender.Send(command, cancellationToken)).ToHttpResult(completed =>
+                    (await sender.Send(command with { Area = area }, cancellationToken)).ToHttpResult(completed =>
                     {
-                        SessionCookie.Write(context.Response, completed.Session.Token);
+                        SessionCookie.Write(context.Response, area.Audience, completed.Session.Token);
                         return TypedResults.Ok(new EnrollmentCompletedResponse(
                             SessionClaims.Name(completed.Session.Stage), completed.RecoveryCodes));
                     }))
             .RequireAuthorization(AuthenticationSetup.MayEnroll)
             .AsSecretCheck()
             .Produces<EnrollmentCompletedResponse>()
-            .WithName("CompleteEnrollment")
-            .WithTags(AuthEndpoints.Tag);
+            .WithName($"{area.NamePrefix}CompleteEnrollment")
+            .WithTags(area.Tag);
 }

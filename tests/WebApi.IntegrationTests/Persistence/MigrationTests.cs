@@ -37,7 +37,7 @@ public sealed class MigrationTests(DatabaseFixture database)
                 "seller.membership_rights", "seller.memberships", "seller.outbox_messages"
             ],
             await DatabaseFixture.QueryAsync(database.Migrator, Tables));
-        Assert.Equal(2, (await AppliedAsync("identity")).Count);
+        Assert.Equal(3, (await AppliedAsync("identity")).Count);
         Assert.Single(await AppliedAsync("audit"));
         Assert.Equal(2, (await AppliedAsync("operations")).Count);
         Assert.Single(await AppliedAsync("notification"));
@@ -53,7 +53,7 @@ public sealed class MigrationTests(DatabaseFixture database)
         var (exitCode, output) = await MigrationProcess.RunAsync(database.Migrator, CancellationToken);
 
         Assert.True(exitCode == 0, output);
-        Assert.Equal(2, (await AppliedAsync("identity")).Count);
+        Assert.Equal(3, (await AppliedAsync("identity")).Count);
         Assert.Single(await AppliedAsync("audit"));
         Assert.Equal(2, (await AppliedAsync("operations")).Count);
         Assert.Single(await AppliedAsync("notification"));
@@ -83,7 +83,7 @@ public sealed class MigrationTests(DatabaseFixture database)
             MigrationProcess.RunAsync(database.Migrator, CancellationToken));
 
         Assert.All(results, result => Assert.True(result.ExitCode == 0, result.Output));
-        Assert.Equal(2, (await AppliedAsync("identity")).Count);
+        Assert.Equal(3, (await AppliedAsync("identity")).Count);
     }
 
     [Fact]
@@ -101,7 +101,7 @@ public sealed class MigrationTests(DatabaseFixture database)
                     await module.MigrateAsync(database.Migrator, CancellationToken);
             }, CancellationToken)));
 
-            Assert.Equal(2, (await AppliedAsync("identity")).Count);
+            Assert.Equal(3, (await AppliedAsync("identity")).Count);
             Assert.Equal(2, (await AppliedAsync("reference")).Count);
         }
     }

@@ -87,15 +87,17 @@ public sealed class SignInTests(DatabaseFixture database) : DatabaseTest(databas
             HttpStatusCode.OK, "auth/enrollment", new { code = api.Clock.Code(secret), password = "twelve chars" });
     }
 
-    [Fact]
-    public async Task ASignInNeedsThePasswordAndThenACurrentCode()
+    [Theory]
+    [InlineData(Area.Admin)]
+    [InlineData(Area.Brand)]
+    public async Task ASignInNeedsThePasswordAndThenACurrentCode(Area area)
     {
         await using var api = new AdminApi(Database.App);
-        var user = await api.EnrolledAsync();
+        var user = await api.EnrolledAsync(area: area);
         var browser = await api.PasswordDoneAsync(user);
 
         Assert.Equal("mfa_required", (await browser.GetAsync("auth/session")).GetProperty("stage").GetString());
-        Assert.Equal(HttpStatusCode.Unauthorized, await browser.StatusAsync("audit-records"));
+        Assert.Equal(HttpStatusCode.Unauthorized, await browser.SignedInStatusAsync());
         Assert.Equal(HttpStatusCode.Unauthorized, await browser.StatusAsync("auth/enrollment"));
         foreach (var wrong in (string[])[api.Clock.Code(user.Secret, -2), api.Clock.Code(user.Secret, 2), "not-a-code"])
             await browser.RefusedAsync(HttpStatusCode.BadRequest, "code_invalid", "auth/verify-code", new { code = wrong });
@@ -104,14 +106,16 @@ public sealed class SignInTests(DatabaseFixture database) : DatabaseTest(databas
             HttpStatusCode.OK, "auth/verify-code", new { code = api.Clock.Code(user.Secret, -1) });
 
         Assert.Equal("active", signedIn.GetProperty("stage").GetString());
-        Assert.Equal(HttpStatusCode.OK, await browser.StatusAsync("audit-records"));
+        Assert.Equal(HttpStatusCode.OK, await browser.SignedInStatusAsync());
     }
 
-    [Fact]
-    public async Task ACodeWorksOnce()
+    [Theory]
+    [InlineData(Area.Admin)]
+    [InlineData(Area.Brand)]
+    public async Task ACodeWorksOnce(Area area)
     {
         await using var api = new AdminApi(Database.App);
-        var user = await api.EnrolledAsync();
+        var user = await api.EnrolledAsync(area: area);
         var code = api.Clock.Code(user.Secret);
         await (await api.PasswordDoneAsync(user)).ExpectAsync(HttpStatusCode.OK, "auth/verify-code", new { code });
 
@@ -121,38 +125,52 @@ public sealed class SignInTests(DatabaseFixture database) : DatabaseTest(databas
         await again.RefusedAsync(HttpStatusCode.BadRequest, "code_invalid", "auth/verify-code",
             new { code = api.Clock.Code(user.Secret, -1) });
 
-        Assert.Equal(["reused_code", "reused_code"], await ReasonsAsync());
+        Assert.Equal(["reused_code", "reused_code"], await ReasonsAsync(area));
     }
 
-    [Fact]
-    public async Task EveryStepChangesTheSessionIdentifierAndTheOldOneStops()
+    [Theory]
+    [InlineData(Area.Admin)]
+    [InlineData(Area.Brand)]
+    public async Task EveryStepChangesTheSessionIdentifierAndTheOldOneStops(Area area)
     {
         await using var api = new AdminApi(Database.App);
-        var user = await api.EnrolledAsync();
+        var user = await api.EnrolledAsync(area: area);
         var browser = await api.PasswordDoneAsync(user);
         var afterPassword = browser.Token!;
 
         await browser.ExpectAsync(HttpStatusCode.OK, "auth/verify-code", new { code = api.Clock.Code(user.Secret) });
 
         Assert.NotEqual(afterPassword, browser.Token);
-        Assert.Equal(HttpStatusCode.Unauthorized, await api.StatusWithTokenAsync(afterPassword));
-        Assert.Equal(HttpStatusCode.OK, await api.StatusWithTokenAsync(browser.Token!));
+        Assert.Equal(HttpStatusCode.Unauthorized, await api.StatusWithTokenAsync(afterPassword, area: area));
+        Assert.Equal(HttpStatusCode.OK, await api.StatusWithTokenAsync(browser.Token!, area: area));
         Assert.Empty(await DatabaseFixture.QueryAsync(Database.App,
             $"SELECT 'stored' FROM identity.sessions s WHERE strpos(s::text, '{browser.Token}') > 0"));
     }
 
-    [Fact]
-    public async Task EveryRefusedPasswordLooksTheSameAndRunsOnePasswordCheck()
+    [Theory]
+    [InlineData(Area.Admin)]
+    [InlineData(Area.Brand)]
+    public async Task EveryRefusedPasswordLooksTheSameAndRunsOnePasswordCheck(Area area)
     {
         var hasher = new CountingHasher();
         await using var api = new AdminApi(Database.App, configure: builder =>
             builder.ConfigureTestServices(services => services.AddSingleton<IPasswordHasher<Account>>(hasher)));
-        var user = await api.EnrolledAsync();
-        var other = await api.EnrolledAsync("locked@example.test");
-        var revoked = await api.EnrolledAsync("revoked@example.test");
+        var user = await api.EnrolledAsync(area: area);
+        var other = await api.EnrolledAsync("locked@example.test", area);
+        var revoked = await api.EnrolledAsync("revoked@example.test", area);
         await api.ManageAsync(operators => operators.RevokeAsync(AdminApi.Command(revoked.Email), CancellationToken));
-        await api.AddAsync("new@example.test");
-        await CreateWithoutRoleAsync(api, "consumer@example.test");
+        // An account of the other area, and one whose setup never finished.
+        var (foreign, foreignReason) = ("consumer@example.test", "not_operator");
+        if (area == Area.Admin)
+        {
+            await api.AddAsync("new@example.test");
+            await CreateWithoutRoleAsync(api, foreign);
+        }
+        else
+        {
+            Assert.True(await api.StartBrandSetupAsync(api.Browser(area), "new@example.test"));
+            (foreign, foreignReason) = ((await api.EnrolledAsync("elsewhere@example.test")).Email, "operator");
+        }
         await DatabaseFixture.ExecuteAsync(Database.App,
             $"UPDATE identity.users SET lockout_end = now() + interval '1 day' WHERE email = '{other.Email}'");
 
@@ -160,12 +178,12 @@ public sealed class SignInTests(DatabaseFixture database) : DatabaseTest(databas
         foreach (var (email, password) in new[]
                  {
                      ("nobody@example.test", AdminApi.Password), (user.Email, "wrong password here"),
-                     ("consumer@example.test", AdminApi.Password), (other.Email, AdminApi.Password),
+                     (foreign, AdminApi.Password), (other.Email, AdminApi.Password),
                      (revoked.Email, AdminApi.Password), ("new@example.test", AdminApi.Password)
                  })
         {
             var before = hasher.Checks;
-            var problem = await api.Browser().ExpectAsync(
+            var problem = await api.Browser(area).ExpectAsync(
                 HttpStatusCode.Unauthorized, "auth/sign-in", new { email, password });
             Assert.Equal(1, hasher.Checks - before);
             answers.Add(string.Join('|', problem.EnumerateObject().Where(item => item.Name != "traceId")));
@@ -174,24 +192,28 @@ public sealed class SignInTests(DatabaseFixture database) : DatabaseTest(databas
         Assert.Single(answers.Distinct());
         Assert.Contains(Failed, answers[0], StringComparison.Ordinal);
         // An unknown email leaves no record.
-        Assert.Equal(["locked", "not_operator", "not_set_up", "revoked", "wrong_password"],
-            (await ReasonsAsync()).Order(StringComparer.Ordinal));
-        Assert.Empty(await DatabaseFixture.QueryAsync(Database.App,
-            "SELECT 'email' FROM audit.records r WHERE r.action = 'operator.sign_in_failed' AND strpos(r::text, '@') > 0"));
+        Assert.Equal(new[] { "locked", foreignReason, "not_set_up", "revoked", "wrong_password" }.Order(StringComparer.Ordinal),
+            (await ReasonsAsync(area)).Order(StringComparer.Ordinal));
+        Assert.Empty(await DatabaseFixture.QueryAsync(Database.App, $"""
+            SELECT 'email' FROM audit.records r
+            WHERE r.action = '{AdminApi.AccountType(area)}.sign_in_failed' AND strpos(r::text, '@') > 0
+            """));
     }
 
-    [Fact]
-    public async Task FiveFailuresLockTheAccountOnEveryInstanceForFifteenMinutes()
+    [Theory]
+    [InlineData(Area.Admin)]
+    [InlineData(Area.Brand)]
+    public async Task FiveFailuresLockTheAccountOnEveryInstanceForFifteenMinutes(Area area)
     {
         var clock = new TestClock();
         await using var first = new AdminApi(Database.App, clock);
         await using var second = new AdminApi(Database.App, clock);
-        var user = await first.EnrolledAsync();
+        var user = await first.EnrolledAsync(area: area);
         var wrong = new { email = user.Email, password = "wrong password here" };
         var right = new { email = user.Email, password = user.Password };
 
         foreach (var api in new[] { first, second, first })
-            await api.Browser().RefusedAsync(HttpStatusCode.Unauthorized, Failed, "auth/sign-in", wrong);
+            await api.Browser(area).RefusedAsync(HttpStatusCode.Unauthorized, Failed, "auth/sign-in", wrong);
         // A code failure shares the count, and a correct password does not clear it.
         var browser = await second.PasswordDoneAsync(user);
         foreach (var _ in Enumerable.Range(0, 2))
@@ -199,20 +221,22 @@ public sealed class SignInTests(DatabaseFixture database) : DatabaseTest(databas
 
         await browser.RefusedAsync(HttpStatusCode.BadRequest, "code_invalid", "auth/verify-code",
             new { code = clock.Code(user.Secret) });
-        await first.Browser().RefusedAsync(HttpStatusCode.Unauthorized, Failed, "auth/sign-in", right);
+        await first.Browser(area).RefusedAsync(HttpStatusCode.Unauthorized, Failed, "auth/sign-in", right);
 
         clock.Advance(TimeSpan.FromMinutes(15));
-        await second.Browser().ExpectAsync(HttpStatusCode.OK, "auth/sign-in", right);
+        await second.Browser(area).ExpectAsync(HttpStatusCode.OK, "auth/sign-in", right);
     }
 
-    [Fact]
-    public async Task CompletingSignInClearsTheFailureCount()
+    [Theory]
+    [InlineData(Area.Admin)]
+    [InlineData(Area.Brand)]
+    public async Task CompletingSignInClearsTheFailureCount(Area area)
     {
         await using var api = new AdminApi(Database.App);
-        var user = await api.EnrolledAsync();
+        var user = await api.EnrolledAsync(area: area);
         foreach (var _ in Enumerable.Range(0, 4))
         {
-            await api.Browser().ExpectAsync(
+            await api.Browser(area).ExpectAsync(
                 HttpStatusCode.Unauthorized, "auth/sign-in", new { email = user.Email, password = "wrong password here" });
         }
 
@@ -222,26 +246,30 @@ public sealed class SignInTests(DatabaseFixture database) : DatabaseTest(databas
             "SELECT access_failed_count::text FROM identity.users"));
     }
 
-    [Fact]
-    public async Task ParallelGuessesCannotPassTheLimit()
+    [Theory]
+    [InlineData(Area.Admin)]
+    [InlineData(Area.Brand)]
+    public async Task ParallelGuessesCannotPassTheLimit(Area area)
     {
         await using var api = new AdminApi(Database.App);
-        var user = await api.EnrolledAsync();
-        var browsers = Enumerable.Range(0, 12).Select(_ => api.Browser()).ToList();
+        var user = await api.EnrolledAsync(area: area);
+        var browsers = Enumerable.Range(0, 12).Select(_ => api.Browser(area)).ToList();
 
         await Task.WhenAll(browsers.Select(browser => browser.ExpectAsync(
             HttpStatusCode.Unauthorized, "auth/sign-in", new { email = user.Email, password = "wrong password here" })));
 
-        var reasons = await ReasonsAsync();
+        var reasons = await ReasonsAsync(area);
         Assert.Equal(5, reasons.Count(reason => reason == "wrong_password"));
         Assert.Equal(7, reasons.Count(reason => reason == "locked"));
     }
 
-    [Fact]
-    public async Task TooManyAttemptsFromOneAddressGet429()
+    [Theory]
+    [InlineData(Area.Admin)]
+    [InlineData(Area.Brand)]
+    public async Task TooManyAttemptsFromOneAddressGet429(Area area)
     {
         await using var api = new AdminApi(Database.App);
-        var browser = api.Browser();
+        var browser = api.Browser(area);
         var body = new { email = "nobody@example.test", password = AdminApi.Password };
         foreach (var _ in Enumerable.Range(0, 20))
             await browser.ExpectAsync(HttpStatusCode.Unauthorized, "auth/sign-in", body);
@@ -249,32 +277,36 @@ public sealed class SignInTests(DatabaseFixture database) : DatabaseTest(databas
         await browser.RefusedAsync(HttpStatusCode.TooManyRequests, "rate_limited", "auth/sign-in", body);
     }
 
-    [Fact]
-    public async Task TwoSimultaneousUsesOfOneCodeGiveOneSuccess()
+    [Theory]
+    [InlineData(Area.Admin)]
+    [InlineData(Area.Brand)]
+    public async Task TwoSimultaneousUsesOfOneCodeGiveOneSuccess(Area area)
     {
         await using var api = new AdminApi(Database.App);
-        var user = await api.EnrolledAsync();
+        var user = await api.EnrolledAsync(area: area);
 
         // Repeated, because a race may not show on the first attempt.
         foreach (var _ in Enumerable.Range(0, 2))
         {
             var browsers = new[] { await api.PasswordDoneAsync(user), await api.PasswordDoneAsync(user) };
             var code = api.Clock.Code(user.Secret);
-            await AssertOneSuccessAsync(browsers, "auth/verify-code", new { code });
+            await AssertOneSuccessAsync(area, browsers, "auth/verify-code", new { code });
             api.Clock.Advance(TimeSpan.FromMinutes(1));
         }
     }
 
-    [Fact]
-    public async Task TwoSimultaneousUsesOfOneRecoveryCodeGiveOneSuccess()
+    [Theory]
+    [InlineData(Area.Admin)]
+    [InlineData(Area.Brand)]
+    public async Task TwoSimultaneousUsesOfOneRecoveryCodeGiveOneSuccess(Area area)
     {
         await using var api = new AdminApi(Database.App);
-        var user = await api.EnrolledAsync();
+        var user = await api.EnrolledAsync(area: area);
 
         foreach (var code in user.RecoveryCodes.Take(3))
         {
             var browsers = new[] { await api.PasswordDoneAsync(user), await api.PasswordDoneAsync(user) };
-            await AssertOneSuccessAsync(browsers, "auth/recovery-code", new { code });
+            await AssertOneSuccessAsync(area, browsers, "auth/recovery-code", new { code });
         }
     }
 
@@ -310,7 +342,7 @@ public sealed class SignInTests(DatabaseFixture database) : DatabaseTest(databas
         Assert.Equal(unixTime / 30, Totp.Match(secret, expected, DateTimeOffset.FromUnixTimeSeconds(unixTime)));
     }
 
-    private static async Task AssertOneSuccessAsync(IReadOnlyList<AdminBrowser> browsers, string path, object body)
+    private static async Task AssertOneSuccessAsync(Area area, IReadOnlyList<AdminBrowser> browsers, string path, object body)
     {
         // Tokens come first, so that only the requests themselves overlap.
         List<string> tokens = [];
@@ -318,7 +350,7 @@ public sealed class SignInTests(DatabaseFixture database) : DatabaseTest(databas
             tokens.Add(await browser.CsrfTokenAsync());
 
         var responses = await Task.WhenAll(browsers.Select(
-            (browser, index) => browser.PostAsync(path, body, tokens[index], AdminApi.Origin)));
+            (browser, index) => browser.PostAsync(path, body, tokens[index], AdminApi.OriginOf(area))));
 
         Assert.Equal([HttpStatusCode.OK, HttpStatusCode.BadRequest], responses.Select(item => item.StatusCode).Order());
     }
@@ -331,8 +363,8 @@ public sealed class SignInTests(DatabaseFixture database) : DatabaseTest(databas
         Assert.True((await accounts.CreateAsync(account, AdminApi.Password)).Succeeded);
     }
 
-    private Task<IReadOnlyList<string>> ReasonsAsync() => DatabaseFixture.QueryAsync(Database.App,
-        "SELECT reason FROM audit.records WHERE action = 'operator.sign_in_failed' ORDER BY id");
+    private Task<IReadOnlyList<string>> ReasonsAsync(Area area) => DatabaseFixture.QueryAsync(Database.App,
+        $"SELECT reason FROM audit.records WHERE action = '{AdminApi.AccountType(area)}.sign_in_failed' ORDER BY id");
 
     private Task<IReadOnlyList<string>> ActionsAsync(string like) => DatabaseFixture.QueryAsync(Database.App,
         $"SELECT action FROM audit.records WHERE action LIKE '{like}' AND action NOT IN ('operator.added', 'operator.sign_in_failed') ORDER BY action");

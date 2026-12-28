@@ -35,7 +35,7 @@ internal sealed class AddOperatorCommandHandler(
         (await accounts.AddToRoleAsync(account, RoleNames.Operator)).EnsureSucceeded();
 
         var issued = context.IssueSetupCode(account, time);
-        context.AuditOperator(AuditActions.OperatorAdded, account, request, time);
+        context.AuditServerCommand(AuditActions.OperatorAdded, AuthArea.Admin, account, request, time);
         await context.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return issued;

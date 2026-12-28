@@ -32,8 +32,16 @@ internal sealed class GetSessionQueryHandler(IdentityDbContext context, IActorCo
 
 internal sealed class GetSessionEndpoint : IEndpoint
 {
-    public static void MapEndpoint(IEndpointRouteBuilder endpoints) =>
-        endpoints.MapGet($"{AuthEndpoints.Path}/session", async (ISender sender, CancellationToken cancellationToken) =>
+    public static void MapEndpoint(IEndpointRouteBuilder endpoints)
+    {
+        foreach (var area in AuthArea.All)
+        {
+            Map(endpoints, area);
+        }
+    }
+
+    private static void Map(IEndpointRouteBuilder endpoints, AuthArea area) =>
+        endpoints.MapGet($"{area.Path}/session", async (ISender sender, CancellationToken cancellationToken) =>
                 (await sender.Send(new GetSessionQuery(), cancellationToken))
                     .ToHttpResult(session => TypedResults.Ok(session)))
             .RequireAuthorization(AuthenticationSetup.AnySession)
@@ -41,6 +49,6 @@ internal sealed class GetSessionEndpoint : IEndpoint
             .WithMetadata(new NotActivityAttribute())
             .Produces<SessionResponse>()
             .ProducesProblems(StatusCodes.Status401Unauthorized)
-            .WithName("GetSession")
-            .WithTags(AuthEndpoints.Tag);
+            .WithName($"{area.NamePrefix}GetSession")
+            .WithTags(area.Tag);
 }

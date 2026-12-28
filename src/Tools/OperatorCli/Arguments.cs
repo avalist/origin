@@ -16,6 +16,8 @@ internal static class Arguments
           OperatorCli add    --email <email> --by <name> --reason <text>
           OperatorCli reset  --email <email> --by <name> --reason <text>
           OperatorCli revoke --email <email> --by <name> --reason <text>
+
+        add creates an operator. reset and revoke work on any account, of an operator or of a brand user.
         """;
 
     /// <summary>

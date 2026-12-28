@@ -1,4 +1,5 @@
 using FluentValidation;
+using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
@@ -14,7 +15,12 @@ using Origin.Modules.Identity.Infrastructure.Persistence;
 
 namespace Origin.Modules.Identity.Features.SignIn;
 
-internal sealed record SignInCommand(string Email, string Password) : ICommand<Result<SessionStarted>>;
+internal sealed record SignInCommand(string Email, string Password) : ICommand<Result<SessionStarted>>
+{
+    /// <summary>Set by the endpoint, never read from the request body.</summary>
+    [JsonIgnore]
+    public AuthArea Area { get; init; } = null!;
+}
 
 internal sealed class SignInValidator : AbstractValidator<SignInCommand>
 {
@@ -41,7 +47,7 @@ internal sealed class SignInCommandHandler(
             return SignInError.Failed();
         }
 
-        var refusal = await RefusalAsync(account, cancellationToken);
+        var refusal = await RefusalAsync(request.Area, account, cancellationToken);
         if (refusal is not null)
             decoy.Check(request.Password);
         else if (!await accounts.CheckPasswordAsync(account, request.Password))
@@ -49,24 +55,25 @@ internal sealed class SignInCommandHandler(
 
         if (refusal is not null)
         {
-            await context.RecordFailureAsync(account.Id, refusal, time, metrics, cancellationToken);
+            await context.RecordFailureAsync(request.Area, account.Id, refusal, time, metrics, cancellationToken);
             return SignInError.Failed();
         }
 
         await context.ReleaseAttemptAsync(account.Id, cancellationToken);
         await context.EndSessionAsync(actor.SessionId, time, cancellationToken);
-        var started = context.StartSession(account.Id, SessionStage.MfaRequired, time);
+        var started = context.StartSession(request.Area, account.Id, SessionStage.MfaRequired, time);
         await context.SaveChangesAsync(cancellationToken);
         return started;
     }
 
     /// <summary>Why the password is not even checked, or null after counting this attempt.</summary>
-    private async Task<string?> RefusalAsync(Account account, CancellationToken cancellationToken)
+    private async Task<string?> RefusalAsync(AuthArea area, Account account, CancellationToken cancellationToken)
     {
         if (account.RevokedAt is not null)
             return "revoked";
-        if (!await context.IsOperatorAsync(account.Id, cancellationToken))
-            return "not_operator";
+        var isOperator = await context.IsOperatorAsync(account.Id, cancellationToken);
+        if (!area.Admits(isOperator))
+            return isOperator ? "operator" : "not_operator";
         if (account.PasswordHash is null || !account.TwoFactorEnabled)
             return "not_set_up";
 
@@ -76,13 +83,21 @@ internal sealed class SignInCommandHandler(
 
 internal sealed class SignInEndpoint : IEndpoint
 {
-    public static void MapEndpoint(IEndpointRouteBuilder endpoints) =>
-        endpoints.MapPost($"{AuthEndpoints.Path}/sign-in",
+    public static void MapEndpoint(IEndpointRouteBuilder endpoints)
+    {
+        foreach (var area in AuthArea.All)
+        {
+            Map(endpoints, area);
+        }
+    }
+
+    private static void Map(IEndpointRouteBuilder endpoints, AuthArea area) =>
+        endpoints.MapPost($"{area.Path}/sign-in",
                 async (SignInCommand command, ISender sender, HttpContext context, CancellationToken cancellationToken) =>
-                    (await sender.Send(command, cancellationToken)).ToSessionResult(context))
+                    (await sender.Send(command with { Area = area }, cancellationToken)).ToSessionResult(context, area))
             .AllowAnonymous()
             .AsSecretCheck()
             .Produces<SessionStageResponse>()
-            .WithName("SignIn")
-            .WithTags(AuthEndpoints.Tag);
+            .WithName($"{area.NamePrefix}SignIn")
+            .WithTags(area.Tag);
 }

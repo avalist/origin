@@ -15,7 +15,7 @@ using Origin.Modules.Identity.Infrastructure.Persistence;
 
 namespace Origin.Modules.Identity.Features.SignOut;
 
-internal sealed record SignOutCommand : ICommand<Result>;
+internal sealed record SignOutCommand(AuthArea Area) : ICommand<Result>;
 
 internal sealed class SignOutCommandHandler(IdentityDbContext context, IActorContext actor, TimeProvider time)
     : ICommandHandler<SignOutCommand, Result>
@@ -27,7 +27,7 @@ internal sealed class SignOutCommandHandler(IdentityDbContext context, IActorCon
             .SingleAsync(row => row.Id == actor.SessionId, cancellationToken);
         if (await context.EndSessionAsync(session.Id, time, cancellationToken) && session.Stage == SessionStage.Active)
         {
-            context.AuditAccount(AuditActions.OperatorSignedOut, session.AccountId, time);
+            context.AuditAccount(request.Area, request.Area.SignedOut, session.AccountId, time);
             await context.SaveChangesAsync(cancellationToken);
         }
 
@@ -38,17 +38,25 @@ internal sealed class SignOutCommandHandler(IdentityDbContext context, IActorCon
 
 internal sealed class SignOutEndpoint : IEndpoint
 {
-    public static void MapEndpoint(IEndpointRouteBuilder endpoints) =>
-        endpoints.MapPost($"{AuthEndpoints.Path}/sign-out",
+    public static void MapEndpoint(IEndpointRouteBuilder endpoints)
+    {
+        foreach (var area in AuthArea.All)
+        {
+            Map(endpoints, area);
+        }
+    }
+
+    private static void Map(IEndpointRouteBuilder endpoints, AuthArea area) =>
+        endpoints.MapPost($"{area.Path}/sign-out",
                 async (ISender sender, HttpContext context, CancellationToken cancellationToken) =>
-                    (await sender.Send(new SignOutCommand(), cancellationToken)).ToHttpResult(() =>
+                    (await sender.Send(new SignOutCommand(area), cancellationToken)).ToHttpResult(() =>
                     {
-                        SessionCookie.Delete(context.Response);
+                        SessionCookie.Delete(context.Response, area.Audience);
                         return TypedResults.NoContent();
                     }))
             .RequireAuthorization(AuthenticationSetup.AnySession)
             .Produces(StatusCodes.Status204NoContent)
             .ProducesProblems(StatusCodes.Status401Unauthorized, StatusCodes.Status403Forbidden)
-            .WithName("SignOut")
-            .WithTags(AuthEndpoints.Tag);
+            .WithName($"{area.NamePrefix}SignOut")
+            .WithTags(area.Tag);
 }

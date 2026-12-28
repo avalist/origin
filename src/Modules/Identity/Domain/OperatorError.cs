@@ -10,7 +10,7 @@ internal static class OperatorError
     public static Error InvalidEmail() =>
         Error.Validation("operator.invalid_email", "Give a valid email address.", "email");
 
-    public static Error NotFound() => Error.NotFound("operator.not_found", "No operator has this email.");
+    public static Error NotFound() => Error.NotFound("operator.not_found", "No account has this email.");
 
-    public static Error Revoked() => Error.Conflict("operator.revoked", "This operator is revoked.");
+    public static Error Revoked() => Error.Conflict("operator.revoked", "This account is revoked.");
 }

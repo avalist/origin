@@ -33,14 +33,15 @@ internal sealed class SessionAuthentication(
 
     protected override async Task<AuthenticateResult> HandleAuthenticateAsync()
     {
-        if (!Request.Cookies.TryGetValue(SessionCookie.Name, out var token) || string.IsNullOrEmpty(token))
+        var area = AuthArea.Of(Request).Audience;
+        if (!Request.Cookies.TryGetValue(SessionCookie.Name(area), out var token) || string.IsNullOrEmpty(token))
             return AuthenticateResult.NoResult();
 
         var hash = SecretCode.Hash(token);
         var now = time.GetUtcNow();
         var session = await context.Sessions.AsNoTracking()
             .SingleOrDefaultAsync(row => row.TokenHash == hash, Context.RequestAborted);
-        if (session is null || !session.IsUsable(now) || !await context.Users.AnyAsync(
+        if (session is null || session.Audience != area || !session.IsUsable(now) || !await context.Users.AnyAsync(
                 user => user.Id == session.AccountId && user.RevokedAt == null, Context.RequestAborted))
             return AuthenticateResult.NoResult();
 
@@ -50,7 +51,8 @@ internal sealed class SessionAuthentication(
             new(SessionClaims.AccountId, session.AccountId.ToString()),
             new(SessionClaims.Stage, SessionClaims.Name(session.Stage))
         ];
-        if (session.Stage == SessionStage.Active && await context.IsOperatorAsync(session.AccountId, Context.RequestAborted))
+        // Brand accounts hold no permission. What they may do in a brand is decided by the Seller module.
+        if (area == SessionAudience.Admin && session.Stage == SessionStage.Active && await context.IsOperatorAsync(session.AccountId, Context.RequestAborted))
             claims.AddRange(Permissions.All.Select(permission => new Claim(Permissions.ClaimType, permission)));
 
         if (session.ShouldRecordActivity(now) && Context.GetEndpoint()?.Metadata.GetMetadata<NotActivityAttribute>() is null)
@@ -83,7 +85,7 @@ internal sealed class SessionAuthentication(
         var account = Context.User.FindFirstValue(SessionClaims.AccountId)!;
         var route = (Context.GetEndpoint() as RouteEndpoint)?.RoutePattern.RawText;
         context.AppendAudit(
-            new AuditEntry(AuditActions.AccessDenied, new AuditActor("operator", account),
+            new AuditEntry(AuditActions.AccessDenied, new AuditActor(AuthArea.Of(Request).AccountType, account),
                 new AuditTarget("endpoint", route), AuditOutcome.Denied),
             time);
         await context.SaveChangesAsync(Context.RequestAborted);
