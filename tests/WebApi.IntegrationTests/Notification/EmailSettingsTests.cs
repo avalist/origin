@@ -26,7 +26,7 @@ public sealed class EmailSettingsTests
     [InlineData("Production", "SendTimeout=00:00:21", "SendTimeout")]
     public async Task UnsafeOrIncompleteSettingsStopTheWorker(string environment, string changes, string problem)
     {
-        var failure = await StartAsync(environment, "smtp", changes);
+        var failure = await ValidateAsync(environment, "smtp", changes);
 
         Assert.Contains(problem, failure, StringComparison.Ordinal);
         Assert.DoesNotContain(Password, failure, StringComparison.Ordinal);
@@ -36,7 +36,7 @@ public sealed class EmailSettingsTests
     [InlineData("sendgrid")]
     [InlineData("SMTP")]
     public async Task AnUnknownProviderStopsTheWorker(string provider) =>
-        Assert.Contains("Email:Provider", await StartAsync("Production", provider, ""), StringComparison.Ordinal);
+        Assert.Contains("Email:Provider", await ValidateAsync("Production", provider, ""), StringComparison.Ordinal);
 
     [Theory]
     [InlineData("Production", "smtp", "")]
@@ -46,10 +46,10 @@ public sealed class EmailSettingsTests
     [InlineData("Development", "smtp", "Host=::1;Tls=None;UserName=;Password=")]
     [InlineData("Production", "", "Host=;Tls=None;UserName=;Password=")]
     public async Task CompleteSettingsOrNoProviderAreAccepted(string environment, string provider, string changes) =>
-        Assert.Equal("", await StartAsync(environment, provider, changes));
+        Assert.Equal("", await ValidateAsync(environment, provider, changes));
 
     /// <summary>The problem that stopped the worker, or nothing. The settings start out complete and safe.</summary>
-    private static async Task<string> StartAsync(string environment, string provider, string changes)
+    private static async Task<string> ValidateAsync(string environment, string provider, string changes)
     {
         var settings = new Dictionary<string, string>
         {
@@ -59,7 +59,7 @@ public sealed class EmailSettingsTests
         foreach (var change in changes.Split(';', StringSplitOptions.RemoveEmptyEntries))
             settings[change[..change.IndexOf('=', StringComparison.Ordinal)]] = change[(change.IndexOf('=', StringComparison.Ordinal) + 1)..];
 
-        // On hold, so that no accepted worker does anything. There is no database behind this address.
+        // Run startup validation without opening sockets or starting background jobs.
         var arguments = new WorkerSettings { Hold = "on" }.Arguments("Host=127.0.0.1;Port=1;Username=x;Password=x;Database=x")
             .Select(argument => argument.StartsWith("--environment=", StringComparison.Ordinal) ? $"--environment={environment}" : argument)
             .Append($"--Email:Provider={provider}")
@@ -70,8 +70,7 @@ public sealed class EmailSettingsTests
         await using var worker = builder.BuildWorker();
         try
         {
-            await worker.StartAsync(TestContext.Current.CancellationToken);
-            await worker.StopAsync(TestContext.Current.CancellationToken);
+            await worker.Services.GetRequiredService<IAsyncStartupValidator>().ValidateAsync(TestContext.Current.CancellationToken);
             return "";
         }
         catch (Exception exception) when (exception is OptionsValidationException

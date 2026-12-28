@@ -13,14 +13,12 @@ public sealed class StageControlTests(DatabaseFixture database) : DatabaseTest(d
 {
     private AdminApi _api = null!;
     private AdminBrowser _operator = null!;
-    private Guid _brand;
 
     async ValueTask IAsyncLifetime.InitializeAsync()
     {
         await InitializeAsync();
         _api = new AdminApi(Database.App);
         _operator = await _api.SignedInAsync(await _api.EnrolledAsync());
-        _brand = await _operator.RegisterBrandAsync();
     }
 
     async ValueTask IAsyncDisposable.DisposeAsync()
@@ -80,14 +78,15 @@ public sealed class StageControlTests(DatabaseFixture database) : DatabaseTest(d
     [Fact]
     public async Task EachChangeIsShownKeptInHistoryAndAudited()
     {
-        await _operator.ApproveAsync("brand_onboarding", brandId: _brand);
-        await _operator.PauseAsync("brand_onboarding", _brand);
+        var brandId = await _operator.RegisterBrandAsync();
+        await _operator.ApproveAsync("brand_onboarding", brandId: brandId);
+        await _operator.PauseAsync("brand_onboarding", brandId);
         var paused = Assert.Single((await _operator.ControlAsync("brand_onboarding")).GetProperty("brands").EnumerateArray());
-        await _operator.ReopenAsync("brand_onboarding", version: 2, _brand);
-        await _operator.RevokeAsync("brand_onboarding", version: 3, _brand);
+        await _operator.ReopenAsync("brand_onboarding", version: 2, brandId);
+        await _operator.RevokeAsync("brand_onboarding", version: 3, brandId);
         var revoked = Assert.Single((await _operator.ControlAsync("brand_onboarding")).GetProperty("brands").EnumerateArray());
 
-        Assert.Equal(_brand, paused.GetProperty("brandId").GetGuid());
+        Assert.Equal(brandId, paused.GetProperty("brandId").GetGuid());
         Assert.Equal("paused", paused.Text("status"));
         Assert.Equal("brand_paused", paused.Text("denialReason"));
         Assert.Equal(Stages.Reason, paused.GetProperty("pause").Text("reason"));
@@ -98,7 +97,7 @@ public sealed class StageControlTests(DatabaseFixture database) : DatabaseTest(d
         Assert.Equal(
             ["stage.approved", "stage.paused", "stage.reopened", "stage.revoked"],
             (await AuditAsync()).Select(record => record.Split(' ')[0]).Order(StringComparer.Ordinal));
-        Assert.Equal([$"brand {_brand}"], await DatabaseFixture.QueryAsync(Database.App,
+        Assert.Equal([$"brand {brandId}"], await DatabaseFixture.QueryAsync(Database.App,
             "SELECT DISTINCT scope_type || ' ' || scope_id FROM audit.records WHERE action LIKE 'stage.%'"));
     }
 
@@ -147,13 +146,14 @@ public sealed class StageControlTests(DatabaseFixture database) : DatabaseTest(d
     [Fact]
     public async Task InvalidChangesAreRefusedAndSaveNothing()
     {
+        var brandId = await _operator.RegisterBrandAsync();
         var tomorrow = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(2);
         var valid = new
         {
             version = 0, gates = (string[])["L1"], policyVersion = "policy-1", founderName = "Test Founder",
             authorizedOn = Stages.AuthorizedOn, evidenceReference = "evidence-1"
         };
-        var brandless = new { brandId = _brand, reason = Stages.Reason };
+        var brandless = new { brandId, reason = Stages.Reason };
         (string Change, object Body, string Field)[] cases =
         [
             ("approve", new { valid.version, valid.policyVersion, valid.founderName, valid.authorizedOn, valid.evidenceReference }, "gates"),
@@ -264,20 +264,21 @@ public sealed class StageControlTests(DatabaseFixture database) : DatabaseTest(d
     [Fact]
     public async Task HistoryIsPagedNewestFirstAndCanBeLimitedToOneBrand()
     {
+        var brandId = await _operator.RegisterBrandAsync();
         await _operator.ApproveAsync("brand_onboarding");
         _api.Clock.Advance(TimeSpan.FromSeconds(1));
-        await _operator.ApproveAsync("brand_onboarding", brandId: _brand);
+        await _operator.ApproveAsync("brand_onboarding", brandId: brandId);
         _api.Clock.Advance(TimeSpan.FromSeconds(1));
         await _operator.PauseAsync("brand_onboarding");
 
         var first = await _operator.GetAsync("stage-controls/brand_onboarding/history?limit=2");
         var second = await _operator.GetAsync($"stage-controls/brand_onboarding/history?limit=2&cursor={first.Text("nextCursor")}");
-        var brand = await _operator.GetAsync($"stage-controls/brand_onboarding/history?brandId={_brand}");
+        var brand = await _operator.GetAsync($"stage-controls/brand_onboarding/history?brandId={brandId}");
 
         Assert.Equal(["paused", "approved"], first.GetProperty("items").EnumerateArray().Select(item => item.Text("change")));
         Assert.Single(second.GetProperty("items").EnumerateArray());
         Assert.Null(second.Text("nextCursor"));
-        Assert.Equal(_brand, Assert.Single(brand.GetProperty("items").EnumerateArray()).GetProperty("brandId").GetGuid());
+        Assert.Equal(brandId, Assert.Single(brand.GetProperty("items").EnumerateArray()).GetProperty("brandId").GetGuid());
         foreach (var query in (string[])["limit=0", "limit=101", "cursor=nonsense"])
             Assert.Equal(HttpStatusCode.BadRequest, await _operator.StatusAsync($"stage-controls/brand_onboarding/history?{query}"));
     }
@@ -342,9 +343,12 @@ public sealed class StageControlTests(DatabaseFixture database) : DatabaseTest(d
         Assert.Equal(1, await command.ExecuteNonQueryAsync(CancellationToken));
 
         var request = _operator.PostAsync(Stages.Path(activity, change), body);
-        while ((await DatabaseFixture.QueryAsync(Database.App, "SELECT 'waiting' FROM pg_locks WHERE NOT granted")).Count == 0)
+        var started = System.Diagnostics.Stopwatch.StartNew();
+        while ((await DatabaseFixture.QueryAsync(Database.App,
+            $"SELECT 'waiting' FROM pg_stat_activity WHERE {connection.ProcessID} = ANY(pg_blocking_pids(pid))")).Count == 0)
         {
             Assert.False(request.IsCompleted, "The request did not wait for the other change.");
+            Assert.True(started.Elapsed < TimeSpan.FromSeconds(10), "The request did not block on the test transaction.");
             await Task.Delay(20, CancellationToken);
         }
 

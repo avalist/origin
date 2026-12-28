@@ -7,6 +7,7 @@ using Origin.WebApi.IntegrationTests.Common;
 namespace Origin.WebApi.IntegrationTests.Outbox;
 
 /// <summary>TF-09 and TF-10: real worker processes that are killed, run together or lose the database.</summary>
+[Trait("Category", "Crash")]
 public sealed class WorkerCrashTests(DatabaseFixture database) : OutboxTest(database)
 {
     /// <summary>Why items were retried, for the message of a failed test.</summary>
@@ -80,12 +81,14 @@ public sealed class WorkerCrashTests(DatabaseFixture database) : OutboxTest(data
     public async Task AnItemThatAlwaysKillsTheWorkerFailsAndTheItemsBesideItFinish()
     {
         var killer = await PublishAsync(JobKind.Crash, workMs: 200);
+        // Crash once alongside healthy jobs and once more on the final attempt.
+        await ExecuteAsync($"UPDATE jobs.outbox_messages SET attempts = 6 WHERE id = '{killer}'");
         for (var i = 0; i < 3; i++)
             await PublishAsync(JobKind.Normal, workMs: 600);
         for (var i = 0; i < 20; i++)
             await PublishAsync(JobKind.Normal);
 
-        Assert.Equal(8, await RunUntilSettledAsync(seconds: 90));
+        Assert.Equal(2, await RunUntilSettledAsync());
 
         Assert.Equal("failed 8 worker_lost", await StateAsync(killer));
         Assert.Equal("23", await ScalarAsync("SELECT count(processed_at)::text FROM jobs.outbox_messages"));

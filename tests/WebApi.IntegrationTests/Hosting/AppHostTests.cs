@@ -7,6 +7,7 @@ using Aspire.Hosting.Testing;
 namespace Origin.WebApi.IntegrationTests.Hosting;
 
 /// <summary>Runs AppHost without the web apps: PostgreSQL, then MigrationService, then the API.</summary>
+[Trait("Category", "Smoke")]
 public sealed class AppHostTests
 {
     private static readonly TimeSpan Limit = TimeSpan.FromMinutes(2);

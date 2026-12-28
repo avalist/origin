@@ -39,6 +39,14 @@ To run one part:
 
 Release builds treat warnings as errors.
 
+For a shorter integration run during development, start Docker and run this from the repository root.
+
+```shell
+dotnet test --project tests/WebApi.IntegrationTests/WebApi.IntegrationTests.csproj --configuration Release -- --filter-not-trait Category=Smoke Category=Stress Category=Crash
+```
+
+This skips Aspire startup, repeated concurrent migrations and worker crash recovery. Omit the filter when changing those areas. The default .NET and repository checks still run every test.
+
 ## Run locally
 
 ```shell

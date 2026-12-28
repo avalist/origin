@@ -51,13 +51,15 @@ public sealed partial class OperatorCommandTests(DatabaseFixture database) : Dat
     [Fact]
     public async Task ResetRemovesEveryWayInAndIssuesANewCode()
     {
-        var first = await AddAsync();
+        await using var api = new AdminApi(Database.App);
+        var first = await api.AddAsync(Email);
         await EnrollAsync();
 
         var (exitCode, output, errors) = await RunAsync("reset");
 
         Assert.True(exitCode == 0, errors);
         var second = SetupCodePattern().Match(output).Value;
+        Assert.NotEmpty(second);
         Assert.NotEqual(first, second);
         Assert.Equal(["no-password false 0 0 0 1 true"], await QueryAsync("""
             SELECT concat_ws(' ',
@@ -76,7 +78,8 @@ public sealed partial class OperatorCommandTests(DatabaseFixture database) : Dat
     [Fact]
     public async Task RevokeEndsAccessAndCannotBeUndoneByAnotherCommand()
     {
-        await AddAsync();
+        await using var api = new AdminApi(Database.App);
+        await api.AddAsync(Email);
         await EnrollAsync();
 
         var (exitCode, _, errors) = await RunAsync("revoke");
@@ -186,13 +189,6 @@ public sealed partial class OperatorCommandTests(DatabaseFixture database) : Dat
 
     private Task<(int ExitCode, string Output, string Errors)> RunAsync(string verb) =>
         CliProcess.RunAsync(Database.App, CancellationToken, verb, "--email", Email, "--by", By, "--reason", Reason);
-
-    private async Task<string> AddAsync()
-    {
-        var (exitCode, output, errors) = await RunAsync("add");
-        Assert.True(exitCode == 0, errors);
-        return SetupCodePattern().Match(output).Value;
-    }
 
     /// <summary>Gives the operator what sign-in will later create, so that reset and revoke have it to remove.</summary>
     private async Task EnrollAsync()

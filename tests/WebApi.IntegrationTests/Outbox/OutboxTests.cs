@@ -109,6 +109,8 @@ public sealed class OutboxTests(DatabaseFixture database) : OutboxTest(database)
         var broken = await PublishAsync(JobKind.FailInDatabase);
         var refused = await PublishAsync(JobKind.FailForGood);
         var hanging = await PublishAsync(JobKind.Hang);
+        // Exercise a retry and the final timeout without waiting through six identical timeouts.
+        await ExecuteAsync($"UPDATE jobs.outbox_messages SET attempts = 6 WHERE id = '{hanging}'");
         var unknown = await PublishAsync(new JobUnknown(Guid.CreateVersion7()));
         var good = await PublishAsync(JobKind.Normal);
 
@@ -130,9 +132,11 @@ public sealed class OutboxTests(DatabaseFixture database) : OutboxTest(database)
     public async Task ARetryWaitsForItsDelay()
     {
         var id = await PublishAsync(JobKind.Fail);
-        await using var worker = new Worker(Database.Worker, new WorkerSettings { RetryDelay = TimeSpan.FromMinutes(1) });
+        await using var worker = BuildWorker(new WorkerSettings { RetryDelay = TimeSpan.FromMinutes(1) });
+        await worker.StartAsync(CancellationToken);
 
         await UntilAsync("SELECT 'failed once' FROM jobs.outbox_messages WHERE error_code IS NOT NULL");
+        await worker.StopAsync(CancellationToken);
 
         Assert.Equal("waiting 1 handler_failed InvalidOperationException", await StateAsync(id));
         Assert.Equal("true", await ScalarAsync("""
@@ -144,9 +148,7 @@ public sealed class OutboxTests(DatabaseFixture database) : OutboxTest(database)
     public async Task ARetryRunsOnlyTheHandlerThatFailed()
     {
         var id = await PublishAsync(new JobSplit(Guid.CreateVersion7(), BadAttempts: 2, Crash: false));
-        await using var worker = new Worker(Database.Worker);
-
-        await UntilAsync(Settled);
+        await ProcessPendingWorkAsync();
 
         Assert.Equal("processed 3", await StateAsync(id));
         Assert.Equal("first second", await EffectsAsync(id));
@@ -206,8 +208,10 @@ public sealed class OutboxTests(DatabaseFixture database) : OutboxTest(database)
             UPDATE jobs.outbox_messages SET failed_at = now() - interval '30 days' WHERE id = '{failed}';
             """);
 
-        await using var worker = new Worker(Database.Worker);
+        await using var worker = BuildWorker();
+        await worker.StartAsync(CancellationToken);
         await UntilAsync("SELECT 'deleted' FROM jobs.outbox_messages HAVING count(*) < 4");
+        await worker.StopAsync(CancellationToken);
 
         Assert.Equal(new[] { recent, failed, quarantined }.Order(), (await QueryAsync("SELECT id::text FROM jobs.outbox_messages")).Select(Guid.Parse).Order());
     }
