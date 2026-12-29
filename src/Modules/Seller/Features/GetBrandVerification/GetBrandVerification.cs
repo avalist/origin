@@ -54,10 +54,10 @@ internal sealed record ReviewedSubmissionResponse(
     Guid Id, int Number, string Status, int Version, SubmissionDetails Details, IReadOnlyList<DocumentResponse> Documents,
     string? NoFoodPermitReason, bool ContentRightsConfirmed, int ChecklistVersion, int AgreementVersion, Guid SubmittedBy,
     DateTimeOffset SubmittedAt, Guid? DecidedBy, DateTimeOffset? DecidedAt, string? DecisionReason,
-    ApprovalResponse? Approval, DateOnly? LatestEndsOn);
+    SubmissionApprovalResponse? Approval, DateOnly? LatestEndsOn);
 
 /// <summary><c>Status</c> is <c>valid</c>, <c>expired</c>, <c>withdrawn</c> or <c>replaced</c>.</summary>
-internal sealed record ApprovalResponse(
+internal sealed record SubmissionApprovalResponse(
     string Status, DateTimeOffset StartedAt, DateTimeOffset ValidUntil, DateTimeOffset? EndedAt, Guid? EndedBy,
     string? EndReason);
 

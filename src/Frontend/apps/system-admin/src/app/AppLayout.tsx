@@ -1,5 +1,13 @@
 import { ConsoleShell, NavGroup, navLinkClass } from '@origin/ui'
-import { BellRing, House, ScrollText, SlidersHorizontal, Store, TriangleAlert } from 'lucide-react'
+import {
+  BellRing,
+  ClipboardCheck,
+  House,
+  ScrollText,
+  SlidersHorizontal,
+  Store,
+  TriangleAlert,
+} from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Link, NavLink, Outlet } from 'react-router'
 import { useUnreadNotices } from '../features/notices/queries'
@@ -38,6 +46,10 @@ const Menu = () => (
       <NavLink to="/brands" className={navLinkClass}>
         <Store />
         แบรนด์
+      </NavLink>
+      <NavLink to="/reviews" className={navLinkClass}>
+        <ClipboardCheck />
+        รายการรอตรวจสอบ
       </NavLink>
       <NavLink to="/stage-controls" className={navLinkClass}>
         <SlidersHorizontal />

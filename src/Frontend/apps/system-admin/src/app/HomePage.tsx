@@ -7,6 +7,7 @@ import { useNotices } from '../features/notices/queries'
 import { PlatformStatus } from '../features/platform-status/PlatformStatus'
 import { activityName } from '../features/stage-controls/labels'
 import { controlsQuery } from '../features/stage-controls/queries'
+import { useReviews } from '../features/verification/queries'
 import { RecoveryHold } from '../features/stage-controls/RecoveryHold'
 
 /** One kind of work that waits for an operator. The server gives no totals, so a count covers what is loaded. */
@@ -31,6 +32,7 @@ function useWork() {
   const failed = useFailedWork()
   const brands = useBrands()
   const notices = useNotices()
+  const reviews = useReviews('waiting')
 
   const paused = controls.data?.activities.flatMap((control) => [
     ...(control.pause ? [activityName(control.activity)] : []),
@@ -41,7 +43,17 @@ function useWork() {
   const expired = brands.data?.pages
     .flatMap((page) => page.items)
     .filter(({ ownerState }) => ownerState === 'expired')
+  const waiting = reviews.data?.pages.flatMap((page) => page.items)
   const work: Work[] = [
+    {
+      to: '/reviews',
+      name: 'แบรนด์และช่องทางที่รอตรวจสอบ',
+      query: reviews,
+      // A brand can wait for more than one thing.
+      names: [...new Set(waiting?.map((review) => review.brandName))],
+      count: waiting?.length ?? 0,
+      hasMore: reviews.hasNextPage,
+    },
     {
       to: '/stage-controls',
       name: 'กิจกรรมที่หยุดชั่วคราว',

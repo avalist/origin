@@ -7,8 +7,11 @@ import { FailedWorkPage } from '../features/failed-work/FailedWorkPage'
 import { NoticesPage } from '../features/notices/NoticesPage'
 import { ActivityPage } from '../features/stage-controls/ActivityPage'
 import { BrandActivities } from '../features/stage-controls/BrandActivities'
+import { ReviewsPage } from '../features/verification/ReviewsPage'
+import { VerificationSummary } from '../features/verification/VerificationSummary'
 import { StageControls } from '../features/stage-controls/StageControls'
 import { AppLayout } from './AppLayout'
+import { BrandVerificationPage } from './BrandVerificationPage'
 import { HomePage } from './HomePage'
 import { NotFoundPage } from './NotFoundPage'
 
@@ -40,8 +43,15 @@ export function SessionGate() {
             <Route path="brands" element={<BrandsPage />} />
             <Route
               path="brands/:id"
-              element={<BrandPage activities={(id) => <BrandActivities brandId={id} />} />}
+              element={
+                <BrandPage
+                  verification={(id) => <VerificationSummary brandId={id} />}
+                  activities={(id) => <BrandActivities brandId={id} />}
+                />
+              }
             />
+            <Route path="brands/:id/verification" element={<BrandVerificationPage />} />
+            <Route path="reviews" element={<ReviewsPage />} />
             <Route path="setup" element={<Navigate to="/" replace />} />
             <Route path="*" element={<NotFoundPage />} />
           </Route>

@@ -1539,7 +1539,7 @@ export interface components {
             /** Format: date-time */
             decidedAt: null | string;
             decisionReason: null | string;
-            approval: null | components["schemas"]["ApprovalResponse"];
+            approval: null | components["schemas"]["SubmissionApprovalResponse"];
             /** Format: date */
             latestEndsOn: null | string;
         };
@@ -1633,6 +1633,18 @@ export interface components {
         };
         /** Format: binary */
         Stream: string;
+        SubmissionApprovalResponse: {
+            status: string;
+            /** Format: date-time */
+            startedAt: string;
+            /** Format: date-time */
+            validUntil: string;
+            /** Format: date-time */
+            endedAt: null | string;
+            /** Format: uuid */
+            endedBy: null | string;
+            endReason: null | string;
+        };
         SubmissionDetails: {
             sellerType: null | string;
             legalName: null | string;

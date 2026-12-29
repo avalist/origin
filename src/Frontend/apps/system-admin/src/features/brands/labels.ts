@@ -1,15 +1,8 @@
 import type { StatusTone } from '@origin/ui'
 
-export const categories = ['coffee', 'tea', 'matcha', 'craft_chocolate'] as const
+export { categories, categoryName } from '../../shared/labels'
 
 export const ownerStates = ['none', 'invited', 'expired', 'active'] as const
-
-const categoryNames: Record<string, string> = {
-  coffee: 'กาแฟ',
-  tea: 'ชา',
-  matcha: 'มัทฉะ',
-  craft_chocolate: 'คราฟต์ช็อกโกแลต',
-}
 
 const ownerStateNames: Record<string, string> = {
   none: 'ยังไม่มีเจ้าของ',
@@ -47,7 +40,6 @@ const emailStatuses: Record<string, string> = {
 }
 
 // A value from a newer API is shown as it is, so that it is never hidden.
-export const categoryName = (code: string) => categoryNames[code] ?? code
 export const ownerStateName = (code: string) => ownerStateNames[code] ?? code
 export const invitationStatusName = (code: string) => invitationStatuses[code] ?? code
 export const emailStatusName = (code: string) => emailStatuses[code] ?? code

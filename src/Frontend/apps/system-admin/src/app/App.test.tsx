@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { beforeEach, expect, test } from 'vitest'
 import { App } from './App'
 import { fakeApi } from './fake-api'
-import { brand, control, controls, failedWork, notice, page, paused } from './test-data'
+import { brand, control, controls, failedWork, notice, page, paused, review } from './test-data'
 
 beforeEach(() => window.history.replaceState(null, '', '/'))
 
@@ -22,12 +22,17 @@ test('the home page lists the work that waits, and leads to it', async () => {
   api.answer('GET /api/v1/admin/notices', () =>
     page([notice(), notice({ id: 'notice-2', readAt: '2026-12-28T04:00:00Z' })]),
   )
+  api.answer('GET /api/v1/admin/reviews', () =>
+    page([review(), review({ id: 'check-1', kind: 'channel' })]),
+  )
   render(<App />)
   const user = userEvent.setup()
 
   expect(await screen.findByText('เชื่อมต่อระบบได้ (API v1)')).toBeVisible()
   const work = within(await screen.findByRole('table', { name: 'งานที่ต้องดู' }))
   for (const [name, href, text] of [
+    // One brand waits for two things, and is named once.
+    ['แบรนด์และช่องทางที่รอตรวจสอบ', '/reviews', 'ดอยสูง2 รายการ'],
     ['กิจกรรมที่หยุดชั่วคราว', '/stage-controls', 'การเก็บข้อมูลการใช้งานของผู้เยี่ยมชม1 รายการ'],
     // More is waiting than what is loaded.
     ['งานเบื้องหลังที่ล้มเหลวหรือถูกกักไว้', '/failed-work', 'อย่างน้อย 1'],

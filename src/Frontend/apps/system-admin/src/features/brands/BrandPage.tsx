@@ -23,13 +23,23 @@ import { brandQuery, type BrandDetail } from './queries'
 
 type Part = 'general' | 'owner'
 
-/** `activities` shows what the brand may do. It belongs to another feature, so the app passes it in. */
-export function BrandPage({ activities }: { activities: (brandId: string) => ReactNode }) {
-  const { id = '' } = useParams()
-  return <Brand key={id} id={id} activities={activities(id)} />
+/** Parts of the page that belong to other features, so the app passes them in. */
+interface OtherParts<Part> {
+  /** Whether the brand is approved, and the way to its reviews. */
+  verification: Part
+  /** What the brand may do. */
+  activities: Part
 }
 
-function Brand({ id, activities }: { id: string; activities: ReactNode }) {
+export function BrandPage({
+  verification,
+  activities,
+}: OtherParts<(brandId: string) => ReactNode>) {
+  const { id = '' } = useParams()
+  return <Brand key={id} id={id} verification={verification(id)} activities={activities(id)} />
+}
+
+function Brand({ id, verification, activities }: { id: string } & OtherParts<ReactNode>) {
   const brand = useQuery(brandQuery(id))
   const heading = useRef<HTMLHeadingElement>(null)
   const [notice, setNotice] = useState('')
@@ -79,6 +89,7 @@ function Brand({ id, activities }: { id: string; activities: ReactNode }) {
       {data && (
         <Parts
           brand={data}
+          verification={verification}
           activities={activities}
           onDone={done}
           onStart={() => setNotice('')}
@@ -92,17 +103,17 @@ function Brand({ id, activities }: { id: string; activities: ReactNode }) {
 /** Every part is for reading until it is opened, and one form is open at a time. */
 function Parts({
   brand,
+  verification,
   activities,
   onDone,
   onStart,
   focusTop,
 }: {
   brand: BrandDetail
-  activities: ReactNode
   onDone: (message: string) => void
   onStart: () => void
   focusTop: () => void
-}) {
+} & OtherParts<ReactNode>) {
   const generalHeading = useRef<HTMLHeadingElement>(null)
   const ownerHeading = useRef<HTMLHeadingElement>(null)
   const focusPart = (part: Part) =>
@@ -131,6 +142,7 @@ function Parts({
       summary: ownerStateName(brand.ownerState),
       isUnsaved: isUnsaved && editing === 'owner',
     },
+    { id: 'verification', name: 'การยืนยันแบรนด์', summary: 'ผลอนุมัติและช่องทาง' },
     { id: 'activities', name: 'กิจกรรมของแบรนด์', summary: 'สิ่งที่แบรนด์ทำได้ตอนนี้' },
   ]
   const hasOwner = brand.ownerState === 'active'
@@ -209,6 +221,12 @@ function Parts({
               />
             )}
             <OwnerInvitations brand={brand} onDone={onDone} focusTop={focusTop} />
+          </Panel>
+        </div>
+
+        <div id="verification" className="scroll-mt-5">
+          <Panel flush title="การยืนยันแบรนด์">
+            {verification}
           </Panel>
         </div>
 

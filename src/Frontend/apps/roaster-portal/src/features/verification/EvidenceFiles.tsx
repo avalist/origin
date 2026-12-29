@@ -1,11 +1,10 @@
 import { ErrorAlert } from '@origin/account'
-import { Alert, Button, ConfirmDialog, Spinner, Status } from '@origin/ui'
+import { Alert, Button, ConfirmDialog, saveFile, Spinner, Status } from '@origin/ui'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Download, Trash2, Upload } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { api } from '../../shared/api'
 import { formatDay, formatTime, today } from '../../shared/labels'
-import { saveFile } from '../../shared/save-file'
 import { documentHints, documentName, documentProblem, verificationErrors } from './labels'
 import {
   verificationQuery,

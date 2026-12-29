@@ -1,7 +1,5 @@
-import type { DownloadedFile } from '@origin/api-client'
-
 /** Hands a file to the browser as a download, and lets go of it afterwards. */
-export function saveFile({ content, name }: DownloadedFile) {
+export function saveFile({ content, name }: { content: Blob; name: string }) {
   const url = URL.createObjectURL(content)
   const link = document.createElement('a')
   link.href = url

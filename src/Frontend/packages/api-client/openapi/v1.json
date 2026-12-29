@@ -7349,7 +7349,7 @@
                 "type": "null"
               },
               {
-                "$ref": "#/components/schemas/ApprovalResponse"
+                "$ref": "#/components/schemas/SubmissionApprovalResponse"
               }
             ]
           },
@@ -7725,6 +7725,50 @@
       "Stream": {
         "type": "string",
         "format": "binary"
+      },
+      "SubmissionApprovalResponse": {
+        "required": [
+          "status",
+          "startedAt",
+          "validUntil",
+          "endedAt",
+          "endedBy",
+          "endReason"
+        ],
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string"
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "validUntil": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "endedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "endedBy": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "endReason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
       },
       "SubmissionDetails": {
         "required": [

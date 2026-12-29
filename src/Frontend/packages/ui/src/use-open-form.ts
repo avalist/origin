@@ -13,11 +13,14 @@ export function useOpenForm<Form>(focusOn: (form: Form) => void) {
   /** What to do once the person agrees to lose what was typed. */
   const [asked, setAsked] = useState<{ then: () => void }>()
   const last = useRef<Form>(undefined)
+  /** Kept outside the state, because a dialog that closes still holds the values from before. */
+  const isOpen = useRef(false)
   const blocker = useLeaveGuard(isUnsaved)
   const isLeaving = blocker.state === 'blocked'
 
   const show = (next?: Form) => {
     last.current = next ?? editing ?? last.current
+    isOpen.current = !!next
     // A new form takes focus itself.
     if (!next && editing) focusOn(editing)
     setIsUnsaved(false)
@@ -36,6 +39,7 @@ export function useOpenForm<Form>(focusOn: (form: Form) => void) {
     /** Closes the form for something else on the page. */
     leave: (then: () => void) =>
       ask(() => {
+        isOpen.current = false
         setIsUnsaved(false)
         setEditing(undefined)
         then()
@@ -55,7 +59,8 @@ export function useOpenForm<Form>(focusOn: (form: Form) => void) {
         else asked?.then()
       },
       onClosed: () => {
-        if (last.current) focusOn(last.current)
+        // A form that was opened instead has taken focus itself.
+        if (last.current && !isOpen.current) focusOn(last.current)
       },
     },
   }

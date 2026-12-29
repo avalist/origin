@@ -1,7 +1,6 @@
 import { LoadState } from '@origin/account'
-import { Facts, Panel } from '@origin/ui'
+import { Facts, Panel, VerifiedBadge } from '@origin/ui'
 import { useQuery } from '@tanstack/react-query'
-import { BadgeCheck } from 'lucide-react'
 import { categoryName, channelTypeName, formatDay } from '../../shared/labels'
 import { sellerRoleName } from './labels'
 import { previewQuery, type PublicFacts } from './queries'
@@ -33,16 +32,7 @@ function Shown({ facts }: { facts: PublicFacts }) {
   const { address, channels } = facts
   return (
     <>
-      <div className="mx-4 mb-3 flex gap-2.5 rounded-thumb bg-card px-3 py-2.5">
-        <BadgeCheck className="mt-0.5 size-5 shrink-0 text-primary" />
-        <div className="min-w-0">
-          <p className="font-semibold">ตรวจสอบผู้ขายแล้วเมื่อ {formatDay(facts.checkedAt)}</p>
-          <p className="text-sm">
-            Coffee Collective ตรวจตัวตน ที่ตั้ง และช่องทางของผู้ขาย ป้ายนี้ไม่ใช่การรับประกันคุณภาพสินค้า การคืนเงิน
-            หรือการรับรองจากหน่วยงานราชการ
-          </p>
-        </div>
-      </div>
+      <VerifiedBadge checkedOn={formatDay(facts.checkedAt)} />
       <Facts
         items={[
           ['ชื่อแบรนด์', facts.publicName],

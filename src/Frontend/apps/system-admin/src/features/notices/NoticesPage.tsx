@@ -1,8 +1,8 @@
 import { ErrorAlert, LoadState } from '@origin/account'
-import { Button, PageHeader, Panel } from '@origin/ui'
+import { Button, buttonVariants, PageHeader, Panel } from '@origin/ui'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
-import { useSearchParams } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import { api } from '../../shared/api'
 import { formatTime } from '../../shared/time'
 import { noticesKey, useNotices, type Notice } from './queries'
@@ -113,11 +113,18 @@ function NoticeText({ notice, onRead }: { notice: Notice; onRead: () => void }) 
         </p>
       ))}
       <ErrorAlert error={read.error} />
-      {!notice.readAt && (
-        <Button variant="quiet" loading={read.isPending} onClick={() => read.mutate()}>
-          ทำเครื่องหมายว่าอ่านแล้ว
-        </Button>
-      )}
+      <div className="flex flex-wrap gap-2">
+        {notice.brandId && (
+          <Link to={`/brands/${notice.brandId}/verification`} className={buttonVariants()}>
+            เปิดหน้าตรวจสอบแบรนด์
+          </Link>
+        )}
+        {!notice.readAt && (
+          <Button variant="quiet" loading={read.isPending} onClick={() => read.mutate()}>
+            ทำเครื่องหมายว่าอ่านแล้ว
+          </Button>
+        )}
+      </div>
     </Panel>
   )
 }
