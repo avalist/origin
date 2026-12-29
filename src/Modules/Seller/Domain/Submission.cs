@@ -140,12 +140,12 @@ internal sealed class Submission
     public DateTimeOffset? SubmittedAt { get; private set; }
 
     /// <summary>The operator. The decision itself is the status.</summary>
-    public Guid? DecidedBy { get; init; }
+    public Guid? DecidedBy { get; private set; }
 
-    public DateTimeOffset? DecidedAt { get; init; }
+    public DateTimeOffset? DecidedAt { get; private set; }
 
-    /// <summary>Shown to the owner.</summary>
-    public string? DecisionReason { get; init; }
+    /// <summary>Shown to the owner. Empty for an approval.</summary>
+    public string? DecisionReason { get; private set; }
 
     /// <summary>Raised when the details or answers change, but not when files are added or removed.</summary>
     public int Version { get; private set; } = 1;
@@ -222,6 +222,69 @@ internal sealed class Submission
         return Result.Success();
     }
 
+    /// <summary>
+    /// The end that an approval gets now unless the operator chooses an earlier one: 12 months ahead, or when the
+    /// first required document expires.
+    /// </summary>
+    private DateTimeOffset LatestEnd(IEnumerable<DraftDocument> documents, DateTimeOffset now)
+    {
+        var end = now.AddMonths(Approval.Months);
+        return VerificationChecklist.Of(ChecklistVersion).FirstExpiry(documents) is { } expiry && ThaiDay.EndOf(expiry) < end
+            ? ThaiDay.EndOf(expiry)
+            : end;
+    }
+
+    /// <summary>
+    /// The latest day that can be the last one of an approval now. Null if this version does not wait for a decision or
+    /// cannot be approved, because a required document has expired.
+    /// </summary>
+    public DateOnly? LatestEndsOn(IReadOnlyCollection<DraftDocument> documents, DateTimeOffset now) =>
+        Status != SubmissionStatus.Submitted
+            || VerificationChecklist.Of(ChecklistVersion).Problems(this, documents, now).Any()
+            ? null
+            : ThaiDay.Of(LatestEnd(documents, now)).AddDays(-1);
+
+    /// <summary>
+    /// Approves this version. <paramref name="endsOn"/> is the last day that the operator chose, or null for the
+    /// latest one possible. End the earlier approval too.
+    /// </summary>
+    public Result<Approval> Approve(
+        IReadOnlyCollection<DraftDocument> documents, DateOnly? endsOn, Guid operatorId, DateTimeOffset now)
+    {
+        ThrowIfNotWaiting();
+        // Everything was complete when it was submitted, so only a document that expired since can be a problem.
+        var expired = VerificationChecklist.Of(ChecklistVersion).Problems(this, documents, now).ToList();
+        if (expired.Count > 0)
+            return Result<Approval>.Failure(expired.Prepend(ApprovalError.EvidenceExpired()));
+
+        var latest = LatestEnd(documents, now);
+        var end = endsOn is { } day ? ThaiDay.EndOf(day) : latest;
+        if (end <= now || end > latest)
+            return ApprovalError.EndInvalid();
+
+        Decide(SubmissionStatus.Approved, null, operatorId, now);
+        return Approval.Of(this, end, operatorId, now);
+    }
+
+    /// <summary>
+    /// Asks for corrections or rejects this version. <paramref name="status"/> is one of
+    /// <see cref="SubmissionStatus.CorrectionRequired"/> and <see cref="SubmissionStatus.Rejected"/>.
+    /// </summary>
+    public void Decline(string status, string reason, Guid operatorId, DateTimeOffset now)
+    {
+        ThrowIfNotWaiting();
+        Decide(status, reason.Trim(), operatorId, now);
+    }
+
+    private void Decide(string status, string? reason, Guid operatorId, DateTimeOffset now)
+    {
+        Status = status;
+        DecisionReason = reason;
+        DecidedBy = operatorId;
+        DecidedAt = now;
+        Version++;
+    }
+
     private IEnumerable<Error> MissingDetails()
     {
         (string Field, bool IsMissing)[] required =
@@ -273,6 +336,12 @@ internal sealed class Submission
     {
         if (Status != SubmissionStatus.Draft)
             throw new InvalidOperationException("The version was submitted and cannot change.");
+    }
+
+    private void ThrowIfNotWaiting()
+    {
+        if (Status != SubmissionStatus.Submitted)
+            throw new InvalidOperationException("The version does not wait for a decision.");
     }
 }
 

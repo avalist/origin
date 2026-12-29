@@ -35,6 +35,8 @@ public static class AuditActions
     public const string MembershipEnded = "membership.ended";
     public const string AgreementAccepted = "agreement.accepted";
     public const string VerificationSubmitted = "verification.submitted";
+    public const string VerificationDecided = "verification.decided";
+    public const string VerificationWithdrawn = "verification.withdrawn";
     public const string EvidenceOpened = "evidence.opened";
     public const string EvidenceRemoved = "evidence.removed";
 }

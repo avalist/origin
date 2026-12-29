@@ -213,11 +213,7 @@ public sealed class VerificationTests(DatabaseFixture server) : DatabaseTest(ser
     {
         var (file, _) = await _owner.CompleteDraftAsync();
         await _owner.SubmitAsync().ExpectAsync(HttpStatusCode.NoContent);
-        // Operators decide through the API from the next chunk on.
-        await DatabaseFixture.ExecuteAsync(Database.App, """
-            UPDATE seller.submissions SET status = 'correction_required', decided_at = now(), decided_by = gen_random_uuid(),
-                decision_reason = 'Synthetic reason'
-            """);
+        await _operator.DecideAsync(_brand, "correction_required", "Synthetic reason").ExpectAsync(HttpStatusCode.NoContent);
 
         await _owner.ExpectAsync(HttpStatusCode.NoContent, Draft);
 

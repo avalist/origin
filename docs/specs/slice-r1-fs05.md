@@ -547,7 +547,7 @@ Operator endpoints start with `/api/v1/admin`:
 
 - The Operator role gets the three new permissions.
 - An unknown ID and another brand's ID give the same 404.
-- Error codes: `agreement_changed`, `agreement_required`, `submission_waiting`, `submission_changed`, `submission_decided`, `evidence_expired`, `file_in_use`, `file_limit`, `channel_limit`, `channel_in_use`, `check_changed` (409); `submission_incomplete`, `file_type_invalid`, `file_empty`, `channel_code_wrong` (400); `uploads_disabled`, `agreement_placeholder` (403); `payload_too_large` (413); `files_unavailable` (503, a new error type); plus the existing activity, validation and security codes.
+- Error codes: `agreement_changed`, `agreement_required`, `submission_waiting`, `submission_changed`, `submission_decided`, `evidence_expired`, `file_in_use`, `file_limit`, `channel_limit`, `channel_in_use`, `check_changed`, `not_approved` (409); `submission_incomplete`, `file_type_invalid`, `file_empty`, `channel_code_wrong` (400); `uploads_disabled`, `agreement_placeholder` (403); `payload_too_large` (413); `files_unavailable` (503, a new error type); plus the existing activity, validation and security codes.
 - Audit actions: `agreement.accepted`, `verification.submitted`, `verification.decided`, `verification.withdrawn`, `evidence.opened`, `evidence.removed`, `channel.added`, `channel.changed`, `channel.removed`, `channel.check_submitted`, `channel.verified`, `channel.refused`, `channel.withdrawn`. Each has the brand as its scope and holds no submitted details or reasons.
 - `@origin/api-client` gains a raw file upload with a longer timeout, and a file download. Both report problems like other calls.
 

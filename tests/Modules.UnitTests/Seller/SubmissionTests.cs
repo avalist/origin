@@ -2,7 +2,7 @@ using Origin.Modules.Seller.Domain;
 
 namespace Origin.Modules.UnitTests.Seller;
 
-/// <summary>US-009: what a version needs before it can be submitted.</summary>
+/// <summary>US-009 and US-011: what a version needs before it can be submitted, and how long its approval lasts.</summary>
 public sealed class SubmissionTests
 {
     /// <summary>Already 1 July in Thailand.</summary>
@@ -62,6 +62,73 @@ public sealed class SubmissionTests
 
         Assert.True(draft.Submit([Document("identity"), Document("premises"), Document("food_permit")],
             Guid.NewGuid(), Guid.NewGuid(), Now).IsSuccess);
+    }
+
+    [Theory]
+    [InlineData(null, null, 365)] // 2028 has 29 February, so 12 months are 366 days, counted from day 0.
+    [InlineData(null, 30, 30)]
+    [InlineData(100, null, 100)]
+    [InlineData(100, 100, 100)]
+    [InlineData(0, null, 0)]
+    public void AnApprovalEndsAfterTwelveMonthsOrWithADocumentOrOnAnEarlierDay(int? documentDays, int? chosenDays, int lastDay)
+    {
+        var (submission, documents) = Waiting(documentDays);
+
+        Assert.True(submission.Approve(documents, Day(chosenDays), Guid.NewGuid(), Now).TryGetValue(out var approval));
+
+        // Now is the first moment of a day in Thailand, so 12 months end with a whole day too.
+        Assert.Equal(Now.AddDays(lastDay + 1), approval.ValidUntil);
+        Assert.Equal(SubmissionStatus.Approved, submission.Status);
+    }
+
+    [Theory]
+    [InlineData(null, 366)]
+    [InlineData(100, 101)]
+    [InlineData(null, -1)]
+    public void AnApprovalCannotEndLaterThanItMayOrInThePast(int? documentDays, int chosenDays)
+    {
+        var (submission, documents) = Waiting(documentDays);
+
+        var result = submission.Approve(documents, Day(chosenDays), Guid.NewGuid(), Now);
+
+        Assert.Equal("ends_on_invalid", Assert.Single(result.Errors).Code);
+        Assert.Equal(SubmissionStatus.Submitted, submission.Status);
+    }
+
+    [Fact]
+    public void AnExpiredConfirmationFileDoesNotShortenAnApproval()
+    {
+        var (submission, documents) = Waiting(null);
+
+        Assert.True(submission.Approve([.. documents, Document("content_rights", Today.AddDays(-1))], null, Guid.NewGuid(), Now)
+            .TryGetValue(out var approval));
+
+        Assert.Equal(Now.AddMonths(12), approval.ValidUntil);
+    }
+
+    /// <summary>9999-12-31 is a common way to write "never", and has no day after it.</summary>
+    [Fact]
+    public void TheLastPossibleDateNeitherShortensAnApprovalNorCanBeChosen()
+    {
+        var submission = Draft();
+        DraftDocument[] documents = [Document("identity", DateOnly.MaxValue), Document("premises", DateOnly.MaxValue)];
+        Assert.True(submission.Submit(documents, Guid.NewGuid(), Guid.NewGuid(), Now).IsSuccess);
+
+        Assert.Equal(Today.AddYears(1).AddDays(-1), submission.LatestEndsOn(documents, Now));
+        Assert.Equal("ends_on_invalid",
+            Assert.Single(submission.Approve(documents, DateOnly.MaxValue, Guid.NewGuid(), Now).Errors).Code);
+        Assert.True(submission.Approve(documents, null, Guid.NewGuid(), Now).TryGetValue(out var approval));
+        Assert.Equal(Now.AddMonths(12), approval.ValidUntil);
+    }
+
+    private static DateOnly? Day(int? days) => days is { } count ? Today.AddDays(count) : null;
+
+    private static (Submission Submission, IReadOnlyList<DraftDocument> Documents) Waiting(int? documentDays)
+    {
+        var submission = Draft();
+        DraftDocument[] documents = [Document("identity"), Document("premises", Day(documentDays))];
+        Assert.True(submission.Submit(documents, Guid.NewGuid(), Guid.NewGuid(), Now).IsSuccess);
+        return (submission, documents);
     }
 
     private static Submission Draft()

@@ -22,9 +22,6 @@ internal sealed record ChecklistItem(string Type, string Rule);
 /// </summary>
 internal sealed record VerificationChecklist(int Version, IReadOnlyList<ChecklistItem> Items)
 {
-    /// <summary>Thailand has had no other offset since 1920, so this needs no time zone data.</summary>
-    private static readonly TimeSpan ThaiTime = TimeSpan.FromHours(7);
-
     /// <summary>Oldest first. Version 1 is provisional.</summary>
     private static readonly VerificationChecklist[] Released =
     [
@@ -45,9 +42,17 @@ internal sealed record VerificationChecklist(int Version, IReadOnlyList<Checklis
     public IEnumerable<Error> Problems(
         Submission submission, IReadOnlyCollection<DraftDocument> documents, DateTimeOffset now)
     {
-        var today = DateOnly.FromDateTime(now.ToOffset(ThaiTime).DateTime);
+        var today = ThaiDay.Of(now);
         return Items.SelectMany(item => Problems(
             item, submission, [.. documents.Where(row => row.Document.Type == item.Type)], today));
+    }
+
+    /// <summary>The last valid day of the first document to expire, or null if none does.</summary>
+    public DateOnly? FirstExpiry(IEnumerable<DraftDocument> documents)
+    {
+        // The file behind a confirmation is optional, so it can expire without any effect.
+        var types = Items.Where(item => item.Rule != DocumentRules.Confirmation).Select(item => item.Type).ToList();
+        return documents.Where(row => types.Contains(row.Document.Type)).Min(row => row.Document.ExpiresOn);
     }
 
     private static IEnumerable<Error> Problems(

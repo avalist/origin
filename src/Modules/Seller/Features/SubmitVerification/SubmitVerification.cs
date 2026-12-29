@@ -45,18 +45,12 @@ internal sealed class SubmitVerificationCommandHandler(
         if (acceptanceId is null)
             return SubmissionError.AgreementRequired();
 
-        var documents = await (
-            from document in context.SubmissionDocuments
-            join file in context.EvidenceFiles
-                on new { document.BrandId, document.FileId } equals new { file.BrandId, FileId = file.Id }
-            where document.BrandId == caller.BrandId && document.SubmissionId == draft.Id
-            select new DraftDocument(document, file.State == EvidenceFileState.Stored)).ToListAsync(cancellationToken);
+        var documents = await context.LoadDocumentsAsync(draft, cancellationToken);
         var submitted = draft.Submit(documents, acceptanceId.Value, accountId, time.GetUtcNow());
         if (submitted.IsFailure)
             return submitted;
 
-        context.AuditByOwner(
-            AuditActions.VerificationSubmitted, new AuditTarget("submission", draft.Id.ToString()), caller, actor, time);
+        context.AuditByOwner(AuditActions.VerificationSubmitted, draft.ToAuditTarget(), caller, actor, time);
         await context.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return Result.Success();

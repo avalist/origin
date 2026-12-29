@@ -12,12 +12,36 @@ internal static class SubmissionError
     public static Error Changed() =>
         Error.Conflict("submission_changed", "The draft was changed in the meantime. Load it again.");
 
+    /// <summary>The same for a draft, which operators do not see, and for a version of another brand.</summary>
+    public static Error Unknown() => Error.NotFound("submission_unknown", "The submission does not exist");
+
+    /// <summary>Another operator was first.</summary>
+    public static Error Decided() =>
+        Error.Conflict("submission_decided", "The submission was already decided. Load it again.");
+
     /// <summary>Goes with one validation error for each part to fix.</summary>
     public static Error Incomplete() =>
         Error.Rejected("submission_incomplete", "Some required parts are missing or have expired");
 
     public static Error AgreementRequired() =>
         Error.Conflict("agreement_required", "Accept the current seller agreement first");
+
+    public static Error OwnerMustAcceptAgreement() =>
+        Error.Conflict("agreement_required", "The owner has not accepted the current seller agreement");
+}
+
+internal static class ApprovalError
+{
+    /// <summary>Goes with one validation error for each document that expired.</summary>
+    public static Error EvidenceExpired() =>
+        Error.Conflict("evidence_expired", "A required document has expired since the brand submitted it");
+
+    public static Error EndInvalid() => Error.Validation(
+        "ends_on_invalid", "Choose today or a later day, at most 12 months ahead and before a required document expires.",
+        "endsOn");
+
+    /// <summary>There is no approval, or it already ended.</summary>
+    public static Error NotApproved() => Error.Conflict("not_approved", "The brand has no approval that is in force");
 }
 
 internal static class EvidenceError

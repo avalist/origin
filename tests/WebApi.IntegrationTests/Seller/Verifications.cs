@@ -128,4 +128,17 @@ internal static class Verifications
 
     public static async Task<HttpResponseMessage> SubmitAsync(this AdminBrowser browser) =>
         await browser.PostAsync($"{Draft}/submit", new { version = await browser.DraftVersionAsync() });
+
+    /// <summary>What an operator sees of the brand's newest submitted version.</summary>
+    public static async Task<JsonElement> LatestSubmissionAsync(this AdminBrowser administrator, Guid brand) =>
+        (await administrator.GetAsync($"brands/{brand}/verification")).GetProperty("submissions")[0];
+
+    /// <summary>Decides the newest submitted version, as the admin portal does it.</summary>
+    public static async Task<HttpResponseMessage> DecideAsync(
+        this AdminBrowser administrator, Guid brand, string decision, string? reason = null, DateOnly? endsOn = null)
+    {
+        var submission = await administrator.LatestSubmissionAsync(brand);
+        return await administrator.PostAsync($"brands/{brand}/verification/submissions/{submission.Text("id")}/decide",
+            new { version = submission.GetProperty("version").GetInt32(), decision, reason, endsOn });
+    }
 }

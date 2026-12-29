@@ -32,9 +32,7 @@ internal sealed class SaveSubmissionDocumentsValidator : AbstractValidator<SaveS
                 && rows.DistinctBy(row => row.FileId).Count() == rows.Count)
             .WithErrorCode("documents_invalid").WithMessage("Give each file once, with a date or as never expiring.");
         RuleFor(command => command.NoFoodPermitReason)
-            .Must(value => string.IsNullOrWhiteSpace(value)
-                || (value.Trim().Length is >= VerificationLimits.ShortestReason and <= VerificationLimits.Reason
-                    && !value.Any(character => char.IsControl(character) && character is not ('\r' or '\n'))))
+            .Must(value => string.IsNullOrWhiteSpace(value) || VerificationChanges.IsReason(value))
             .WithErrorCode("reason_invalid").WithMessage("Give a reason of 10 to 1,000 characters.");
     }
 }
