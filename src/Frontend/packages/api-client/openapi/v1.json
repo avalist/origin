@@ -7334,6 +7334,10 @@
           "attributes",
           "variants",
           "availability",
+          "tastes",
+          "primaryTaste",
+          "tags",
+          "notes",
           "missing",
           "retiredTerms",
           "canEdit"
@@ -7376,6 +7380,33 @@
             }
           },
           "availability": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "tastes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "primaryTaste": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "notes": {
             "type": [
               "null",
               "string"
@@ -7882,7 +7913,11 @@
           "description",
           "claims",
           "attributes",
-          "variants"
+          "variants",
+          "tastes",
+          "primaryTaste",
+          "tags",
+          "notes"
         ],
         "type": "object",
         "properties": {
@@ -7913,6 +7948,33 @@
             "items": {
               "$ref": "#/components/schemas/VariantInput"
             }
+          },
+          "tastes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "primaryTaste": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "notes": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         },
         "additionalProperties": false

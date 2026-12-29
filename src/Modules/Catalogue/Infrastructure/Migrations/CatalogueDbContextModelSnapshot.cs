@@ -16,7 +16,7 @@ partial class CatalogueDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261229140636_ProductVariants";
+    public override string LastMigrationId => "20261229141550_DraftTasteProfile";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -116,6 +116,52 @@ partial class CatalogueDbContextModelSnapshot : ModelSnapshot
                     });
             });
 
+        modelBuilder.Entity("Origin.Modules.Catalogue.Domain.DraftTag", b =>
+            {
+                b.Property<Guid>("BrandId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("brand_id");
+
+                b.Property<Guid>("ProductId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("product_id");
+
+                b.Property<Guid>("TermId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("term_id");
+
+                b.HasKey("BrandId", "ProductId", "TermId")
+                    .HasName("pk_draft_tags");
+
+                b.HasIndex("TermId")
+                    .HasDatabaseName("ix_draft_tags_term_id");
+
+                b.ToTable("draft_tags", "catalogue");
+            });
+
+        modelBuilder.Entity("Origin.Modules.Catalogue.Domain.DraftTaste", b =>
+            {
+                b.Property<Guid>("BrandId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("brand_id");
+
+                b.Property<Guid>("ProductId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("product_id");
+
+                b.Property<Guid>("TermId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("term_id");
+
+                b.HasKey("BrandId", "ProductId", "TermId")
+                    .HasName("pk_draft_tastes");
+
+                b.HasIndex("TermId")
+                    .HasDatabaseName("ix_draft_tastes_term_id");
+
+                b.ToTable("draft_tastes", "catalogue");
+            });
+
         modelBuilder.Entity("Origin.Modules.Catalogue.Domain.Product", b =>
             {
                 b.Property<Guid>("BrandId")
@@ -160,6 +206,14 @@ partial class CatalogueDbContextModelSnapshot : ModelSnapshot
                 b.Property<string>("Description")
                     .HasColumnType("text")
                     .HasColumnName("description");
+
+                b.Property<string>("Notes")
+                    .HasColumnType("text")
+                    .HasColumnName("notes");
+
+                b.Property<Guid?>("PrimaryTaste")
+                    .HasColumnType("uuid")
+                    .HasColumnName("primary_taste");
 
                 b.Property<string>("Title")
                     .IsRequired()
@@ -330,6 +384,40 @@ partial class CatalogueDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("term_history", "catalogue");
             });
 
+        modelBuilder.Entity("Origin.Modules.Catalogue.Domain.DraftTag", b =>
+            {
+                b.HasOne("Origin.Modules.Catalogue.Domain.TaxonomyTerm", null)
+                    .WithMany()
+                    .HasForeignKey("TermId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_draft_tags_terms_term_id");
+
+                b.HasOne("Origin.Modules.Catalogue.Domain.ProductDraft", null)
+                    .WithMany("Tags")
+                    .HasForeignKey("BrandId", "ProductId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_draft_tags_drafts_brand_id_product_id");
+            });
+
+        modelBuilder.Entity("Origin.Modules.Catalogue.Domain.DraftTaste", b =>
+            {
+                b.HasOne("Origin.Modules.Catalogue.Domain.TaxonomyTerm", null)
+                    .WithMany()
+                    .HasForeignKey("TermId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_draft_tastes_terms_term_id");
+
+                b.HasOne("Origin.Modules.Catalogue.Domain.ProductDraft", null)
+                    .WithMany("Tastes")
+                    .HasForeignKey("BrandId", "ProductId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_draft_tastes_drafts_brand_id_product_id");
+            });
+
         modelBuilder.Entity("Origin.Modules.Catalogue.Domain.ProductDraft", b =>
             {
                 b.HasOne("Origin.Modules.Catalogue.Domain.Product", null)
@@ -375,6 +463,10 @@ partial class CatalogueDbContextModelSnapshot : ModelSnapshot
 
         modelBuilder.Entity("Origin.Modules.Catalogue.Domain.ProductDraft", b =>
             {
+                b.Navigation("Tags");
+
+                b.Navigation("Tastes");
+
                 b.Navigation("Variants");
             });
 #pragma warning restore 612, 618

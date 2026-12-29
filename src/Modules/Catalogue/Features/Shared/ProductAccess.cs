@@ -33,8 +33,9 @@ internal sealed class ProductAccess(IBrandContext caller, IVerifiedBrands brands
         var scope = await CategoriesAsync(cancellationToken);
         if (!scope.TryGetValue(out var categories))
             return scope.Errors[0];
-        var draft = await context.Drafts.Include(row => row.Variants).SingleOrDefaultAsync(row => row.BrandId == BrandId && row.ProductId == id,
-            cancellationToken);
+        var draft = await context.Drafts.AsSingleQuery()
+            .Include(row => row.Variants).Include(row => row.Tastes).Include(row => row.Tags)
+            .SingleOrDefaultAsync(row => row.BrandId == BrandId && row.ProductId == id, cancellationToken);
         if (draft is null)
             return Error.NotFound("product_unknown", "This draft was not found.");
         if (!categories.Contains(draft.Attributes.Category))
@@ -61,6 +62,7 @@ internal sealed record VariantResponse(Guid Id, int Grams, Guid Format, Guid? Gr
 
 internal sealed record DraftResponse(Guid Id, int Version, string Category, string Title, string? Description,
     string? Claims, AttributesV1 Attributes, VariantResponse[] Variants, string? Availability,
+    Guid[] Tastes, Guid? PrimaryTaste, Guid[] Tags, string? Notes,
     string[] Missing, TaxonomyTermResponse[] RetiredTerms, bool CanEdit)
 {
     public static DraftResponse From(ProductDraft draft, IEnumerable<TaxonomyTerm> terms)
@@ -69,6 +71,8 @@ internal sealed record DraftResponse(Guid Id, int Version, string Category, stri
         return new(draft.ProductId, draft.Version, draft.Attributes.Category, draft.Title, draft.Description,
             draft.Claims, draft.Attributes.Values, [.. draft.Variants.OrderBy(row => row.Id).Select(VariantResponse.From)],
             ProductVariant.DeriveAvailability(draft.Variants.Select(row => row.Availability)),
+            [.. draft.Tastes.Select(row => row.TermId).Order()], draft.PrimaryTaste,
+            [.. draft.Tags.Select(row => row.TermId).Order()], draft.Notes,
             [.. draft.Missing(), .. retired.Select(term => term.Field).Distinct()], retired, true);
     }
 }

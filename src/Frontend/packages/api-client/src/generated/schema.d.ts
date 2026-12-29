@@ -1465,6 +1465,11 @@ export interface components {
             attributes: components["schemas"]["AttributesV1"];
             variants: components["schemas"]["VariantResponse"][];
             availability: null | string;
+            tastes: string[];
+            /** Format: uuid */
+            primaryTaste: null | string;
+            tags: string[];
+            notes: null | string;
             missing: string[];
             retiredTerms: components["schemas"]["TaxonomyTermResponse"][];
             canEdit: boolean;
@@ -1602,6 +1607,11 @@ export interface components {
             claims: null | string;
             attributes: components["schemas"]["AttributesV1"];
             variants: components["schemas"]["VariantInput"][];
+            tastes: string[];
+            /** Format: uuid */
+            primaryTaste: null | string;
+            tags: string[];
+            notes: null | string;
         };
         ProductSummary: {
             /** Format: uuid */

@@ -51,6 +51,24 @@ internal sealed class CatalogueDbContext(DbContextOptions<CatalogueDbContext> op
             draft.HasIndex(row => new { row.BrandId, row.UpdatedAt, row.ProductId }).IsDescending(false, true, false);
         });
 
+        modelBuilder.Entity<DraftTaste>(link =>
+        {
+            link.ToTable("draft_tastes");
+            link.HasKey(row => new { row.BrandId, row.ProductId, row.TermId });
+            link.HasOne<ProductDraft>().WithMany(draft => draft.Tastes)
+                .HasForeignKey(row => new { row.BrandId, row.ProductId });
+            link.HasOne<TaxonomyTerm>().WithMany().HasForeignKey(row => row.TermId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<DraftTag>(link =>
+        {
+            link.ToTable("draft_tags");
+            link.HasKey(row => new { row.BrandId, row.ProductId, row.TermId });
+            link.HasOne<ProductDraft>().WithMany(draft => draft.Tags)
+                .HasForeignKey(row => new { row.BrandId, row.ProductId });
+            link.HasOne<TaxonomyTerm>().WithMany().HasForeignKey(row => row.TermId).OnDelete(DeleteBehavior.Restrict);
+        });
+
         modelBuilder.Entity<ProductVariant>(variant =>
         {
             variant.ToTable("variants", table =>

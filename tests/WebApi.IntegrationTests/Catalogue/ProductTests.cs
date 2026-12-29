@@ -11,6 +11,16 @@ namespace Origin.WebApi.IntegrationTests.Catalogue;
 
 public sealed class ProductTests(DatabaseFixture server)
 {
+    private sealed record Replacement(int Version, string Title, object Attributes, object[] Variants)
+    {
+        public string Description { get; init; } = "";
+        public string Claims { get; init; } = "";
+        public Guid[] Tastes { get; init; } = [];
+        public Guid? PrimaryTaste { get; init; }
+        public Guid[] Tags { get; init; } = [];
+        public string? Notes { get; init; }
+    }
+
     [Fact]
     public async Task AnOwnerCanResumeAndCompleteTheAttributesOfEachApprovedCategory()
     {
@@ -18,14 +28,7 @@ public sealed class ProductTests(DatabaseFixture server)
         await using var api = database.ApiWithFiles(server);
         var admin = await api.SignedInAsync(await api.EnrolledAsync());
         var (brand, _, owner) = await api.BrandWithOwnerAsync(database, admin, "owner@example.test");
-        await owner.CompleteDraftAsync();
-        var details = Details();
-        string[] categories = ["coffee", "tea", "matcha", "craft_chocolate"];
-        details["categories"] = categories;
-        await owner.SaveDetailsAsync(details).ExpectAsync(HttpStatusCode.NoContent);
-        await owner.SubmitAsync().ExpectAsync(HttpStatusCode.NoContent);
-        await admin.DecideAsync(brand, "approved").ExpectAsync(HttpStatusCode.NoContent);
-
+        var categories = await ApproveAllCategoriesAsync(admin, brand, owner);
         var options = await owner.GetAsync("products/options");
         foreach (var category in categories)
         {
@@ -42,7 +45,7 @@ public sealed class ProductTests(DatabaseFixture server)
             var draft = await owner.ExpectAsync(HttpStatusCode.Created, "products", new { category, title = "ตัวอย่าง" });
             var path = $"products/{draft.Text("id")}";
             Assert.Contains("description", draft.GetProperty("missing").EnumerateArray().Select(item => item.GetString()));
-            var edit = new { version = 1, title = "สินค้า", description = "รายละเอียด", claims = "Synthetic", attributes, variants = Array.Empty<object>() };
+            var edit = new Replacement(1, "สินค้า", attributes, []) { Description = "รายละเอียด", Claims = "Synthetic" };
             await owner.PutAsync(path, edit).ExpectAsync(HttpStatusCode.OK);
             var reopened = await owner.GetAsync(path);
             Assert.Equal((category, "สินค้า", "รายละเอียด", "Synthetic", 2),
@@ -53,6 +56,76 @@ public sealed class ProductTests(DatabaseFixture server)
                 Assert.Equal(field.Value.ToString(), reopened.GetProperty("attributes").GetProperty(field.Name).ToString());
         }
         Assert.Equal(2, (await owner.GetAsync("products?offset=2&limit=3")).GetArrayLength());
+    }
+
+    [Fact]
+    public async Task TasteProfilesRoundTripWithoutChangingPacksOrAddingTerms()
+    {
+        await using var database = await server.CreateMigratedAsync();
+        await using var api = database.ApiWithFiles(server);
+        var admin = await api.SignedInAsync(await api.EnrolledAsync());
+        var (brand, _, owner) = await api.BrandWithOwnerAsync(database, admin, "owner@example.test");
+        var categories = await ApproveAllCategoriesAsync(admin, brand, owner);
+        var options = await owner.GetAsync("products/options");
+        foreach (var category in categories)
+        {
+            Guid[] Choices(string field) => options.GetProperty("terms").EnumerateArray()
+                .Where(term => term.Text("category") == category && term.Text("field") == field && term.Text("code") != "ground")
+                .Select(term => term.GetProperty("id").GetGuid()).ToArray();
+            var draft = await owner.ExpectAsync(HttpStatusCode.Created, "products", new { category, title = "A" });
+            var path = $"products/{draft.Text("id")}";
+            var pack = new { grams = 100, format = Choices("format")[0], priceThb = "99.00", availability = "available" };
+            var edit = new Replacement(1, "A", new { }, [pack]);
+            await owner.PutAsync(path, edit).ExpectAsync(HttpStatusCode.OK);
+            var packs = (await owner.GetAsync(path)).GetProperty("variants");
+            var tastes = Choices("taste");
+            var profile = edit with
+            {
+                Version = 2, Variants = [packs[0]], Tastes = tastes, PrimaryTaste = tastes[1],
+                Tags = Choices("tag")[..2], Notes = "หวาน 🍯 Honey"
+            };
+            await owner.PutAsync(path, profile).ExpectAsync(HttpStatusCode.OK);
+            var saved = await owner.GetAsync(path);
+            Assert.Equal(tastes.Order(), saved.GetProperty("tastes").EnumerateArray().Select(id => id.GetGuid()));
+            Assert.Equal(profile.PrimaryTaste, saved.GetProperty("primaryTaste").GetGuid());
+            Assert.Equal(profile.Tags.Order(), saved.GetProperty("tags").EnumerateArray().Select(id => id.GetGuid()));
+            Assert.Equal(profile.Notes, saved.Text("notes"));
+            Assert.True(JsonElement.DeepEquals(packs, saved.GetProperty("variants")));
+            Assert.DoesNotContain("tastes", saved.GetProperty("missing").EnumerateArray().Select(item => item.GetString()));
+
+            var foreign = options.GetProperty("terms").EnumerateArray()
+                .First(term => term.Text("category") != category && term.Text("field") == "tag").GetProperty("id").GetGuid();
+            var next = profile with { Version = 3, Notes = "changed" };
+            await owner.PutAsync(path, next with { Tags = [foreign] }).ExpectAsync(HttpStatusCode.BadRequest);
+            await owner.PutAsync(path, next with { PrimaryTaste = null }).ExpectAsync(HttpStatusCode.BadRequest);
+            Assert.True(JsonElement.DeepEquals(saved, await owner.GetAsync(path)));
+        }
+        Assert.True(JsonElement.DeepEquals(options, await owner.GetAsync("products/options")));
+    }
+
+    [Fact]
+    public async Task RetiredTagsStayVisibleUntilRemovedAndCannotBeRestored()
+    {
+        await using var database = await server.CreateMigratedAsync();
+        await using var api = database.ApiWithFiles(server);
+        var admin = await api.SignedInAsync(await api.EnrolledAsync());
+        var (brand, _, owner) = await api.BrandWithOwnerAsync(database, admin, "owner@example.test");
+        await ApproveAsync(admin, brand, owner);
+        var draft = await owner.ExpectAsync(HttpStatusCode.Created, "products", new { category = "coffee", title = "A" });
+        var path = $"products/{draft.Text("id")}";
+        var tag = (await admin.GetAsync("taxonomy?category=coffee&field=tag"))[0];
+        var id = tag.GetProperty("id").GetGuid();
+        var edit = new Replacement(1, "A", new { }, []) { Tags = [id] };
+        await owner.PutAsync(path, edit).ExpectAsync(HttpStatusCode.OK);
+        await admin.PutAsync($"taxonomy/{id}", new { version = 1, label = tag.Text("label"), retired = true })
+            .ExpectAsync(HttpStatusCode.OK);
+        await owner.PutAsync(path, edit with { Version = 2, Notes = "new" }).ExpectAsync(HttpStatusCode.OK);
+        var saved = await owner.GetAsync(path);
+        Assert.Equal(id, saved.GetProperty("retiredTerms")[0].GetProperty("id").GetGuid());
+        Assert.Contains("tag", saved.GetProperty("missing").EnumerateArray().Select(item => item.GetString()));
+        await owner.PutAsync(path, edit with { Version = 3, Tags = [] }).ExpectAsync(HttpStatusCode.OK);
+        await owner.PutAsync(path, edit with { Version = 4 }).ExpectAsync(HttpStatusCode.BadRequest);
+        Assert.Equal(0, (await owner.GetAsync(path)).GetProperty("tags").GetArrayLength());
     }
 
     [Fact]
@@ -68,7 +141,7 @@ public sealed class ProductTests(DatabaseFixture server)
         var term = (await admin.GetAsync("taxonomy?category=coffee&field=origin"))[0];
         var origin = term.Text("id");
         Task<HttpResponseMessage> Edit(int version, object attributes) =>
-            owner.PutAsync(path, new { version, title = "B", description = "", claims = "", attributes, variants = Array.Empty<object>() });
+            owner.PutAsync(path, new Replacement(version, "B", attributes, []));
 
         await Edit(1, new { origin }).ExpectAsync(HttpStatusCode.OK);
         await admin.PutAsync($"taxonomy/{origin}", new { version = 1, label = term.Text("label"), retired = true })
@@ -107,7 +180,7 @@ public sealed class ProductTests(DatabaseFixture server)
         await ApproveAsync(admin, other, second);
         await second.RawGetAsync(path).ExpectAsync(HttpStatusCode.NotFound, "product_unknown");
         await second.RawGetAsync($"products/{Guid.NewGuid()}").ExpectAsync(HttpStatusCode.NotFound, "product_unknown");
-        var edit = new { version = 1, title = "B", description = "", claims = "", attributes = new { }, variants = Array.Empty<object>() };
+        var edit = new Replacement(1, "B", new { }, []);
         await second.PutAsync(path, edit).ExpectAsync(HttpStatusCode.NotFound, "product_unknown");
         await second.PutAsync($"products/{Guid.NewGuid()}", edit).ExpectAsync(HttpStatusCode.NotFound, "product_unknown");
         Assert.Equal("A", (await owner.GetAsync(path)).Text("title"));
@@ -154,7 +227,7 @@ public sealed class ProductTests(DatabaseFixture server)
         var ground = new { grams = 250, format = Term("format", "ground"), grind = Term("grind", "fine"),
             priceThb = "120.05", availability = "available" };
         Task<HttpResponseMessage> Save(int version, params object[] variants) =>
-            owner.PutAsync(path, new { version, title = "B", description = "", claims = "", attributes = new { }, variants });
+            owner.PutAsync(path, new Replacement(version, "B", new { }, variants));
 
         await Save(1, beans, ground).ExpectAsync(HttpStatusCode.OK);
         var saved = await owner.GetAsync(path);
@@ -200,7 +273,7 @@ public sealed class ProductTests(DatabaseFixture server)
         var ground = formats.Single(term => term.Text("code") == "ground").Text("id");
         var pack = new { grams = 100, format, availability = "available", priceThb = "50.00" };
         static object Edit(int version, params object[] variants) =>
-            new { version, title = "A", description = "", claims = "", attributes = new { }, variants };
+            new Replacement(version, "A", new { }, variants);
         await owner.PutAsync(path, Edit(1, pack)).ExpectAsync(HttpStatusCode.OK);
         var original = await owner.GetAsync(path);
         var saved = original.GetProperty("variants")[0];
@@ -215,6 +288,18 @@ public sealed class ProductTests(DatabaseFixture server)
         foreach (var row in invalid)
             await owner.PutAsync(path, Edit(2, pack, row)).ExpectAsync(HttpStatusCode.BadRequest);
         Assert.True(JsonElement.DeepEquals(original, await owner.GetAsync(path)));
+    }
+
+    private static async Task<string[]> ApproveAllCategoriesAsync(AdminBrowser admin, Guid brand, AdminBrowser owner)
+    {
+        await owner.CompleteDraftAsync();
+        var details = Details();
+        string[] categories = ["coffee", "tea", "matcha", "craft_chocolate"];
+        details["categories"] = categories;
+        await owner.SaveDetailsAsync(details).ExpectAsync(HttpStatusCode.NoContent);
+        await owner.SubmitAsync().ExpectAsync(HttpStatusCode.NoContent);
+        await admin.DecideAsync(brand, "approved").ExpectAsync(HttpStatusCode.NoContent);
+        return categories;
     }
 
     private static async Task ApproveAsync(AdminBrowser admin, Guid brand, AdminBrowser owner)

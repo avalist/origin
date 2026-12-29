@@ -4,6 +4,9 @@ namespace Origin.Modules.Catalogue.Domain;
 
 internal sealed record Product(Guid BrandId, Guid Id, string Category);
 
+internal sealed record DraftTaste(Guid BrandId, Guid ProductId, Guid TermId);
+internal sealed record DraftTag(Guid BrandId, Guid ProductId, Guid TermId);
+
 internal sealed class ProductDraft
 {
     public required Guid BrandId { get; init; }
@@ -11,6 +14,10 @@ internal sealed class ProductDraft
     public required string Title { get; set; }
     public string? Description { get; set; }
     public string? Claims { get; set; }
+    public string? Notes { get; set; }
+    public Guid? PrimaryTaste { get; set; }
+    public List<DraftTaste> Tastes { get; } = [];
+    public List<DraftTag> Tags { get; } = [];
     public required AttributeDocument Attributes { get; set; }
     public List<ProductVariant> Variants { get; } = [];
     public int Version { get; private set; }
@@ -36,7 +43,8 @@ internal sealed class ProductDraft
         if (Attributes.Category == "craft_chocolate" && Attributes.Values.CacaoPercentage is null)
             yield return "cacao_percentage";
         yield return "images";
-        yield return "tastes";
+        if (PrimaryTaste is null)
+            yield return "tastes";
         if (Variants.Count == 0)
             yield return "variants";
     }
