@@ -38,6 +38,10 @@ internal sealed class BrandContext(SellerDbContext context) : IBrandContext
         return membership;
     }
 
+    public async Task<bool> StillHasRightAsync(string right, CancellationToken cancellationToken) =>
+        _read is { } read && await ReadAsync(read.AccountId, cancellationToken) is { } current
+        && current.Id == MembershipId && current.BrandId == BrandId && current.Rights.Contains(right);
+
     private async Task<ActiveMembership?> ReadAsync(Guid accountId, CancellationToken cancellationToken)
     {
         var row = await context.Memberships.AsNoTracking()

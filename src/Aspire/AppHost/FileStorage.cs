@@ -11,7 +11,10 @@ internal static class FileStorage
     public const string EvidenceBucket = "evidence";
     public const string EvidenceAccessKey = "origin-evidence";
 
-    /// <summary>Stays in this process. Applications get a login that can only use the evidence bucket.</summary>
+    public const string ImageBucket = "product-images";
+    public const string ImageAccessKey = "origin-images";
+
+    /// <summary>Only setup has administrative access. Each application login is bucket-specific.</summary>
     private const string SetupAccessKey = "origin-setup";
 
     private static readonly TimeSpan SetupLimit = TimeSpan.FromMinutes(1);
@@ -20,7 +23,8 @@ internal static class FileStorage
         this IDistributedApplicationBuilder builder,
         string name,
         IResourceBuilder<ParameterResource> setupSecret,
-        IResourceBuilder<ParameterResource> evidenceSecret) =>
+        IResourceBuilder<ParameterResource> evidenceSecret,
+        IResourceBuilder<ParameterResource> imageSecret) =>
         builder.AddContainer(name, "chrislusf/seaweedfs")
             // Version 4.59, the one that was tried and accepted for this use.
             .WithImageSHA256("99e4fa17c0e5e449e75faa67957a6216b4c342f9c5ab868474c25d5f028c3aef")
@@ -40,7 +44,8 @@ internal static class FileStorage
                     Name = "s3.json",
                     Contents = Logins(
                         await setupSecret.Resource.GetValueAsync(cancellationToken),
-                        await evidenceSecret.Resource.GetValueAsync(cancellationToken))
+                        await evidenceSecret.Resource.GetValueAsync(cancellationToken),
+                        await imageSecret.Resource.GetValueAsync(cancellationToken))
                 }
             ])
             .WithHttpHealthCheck("/healthz")
@@ -50,13 +55,15 @@ internal static class FileStorage
                 await CreateBucketAsync(
                     files.GetEndpoint("http").Url, await setupSecret.Resource.GetValueAsync(cancellationToken), cancellationToken));
 
-    private static string Logins(string? setupSecret, string? evidenceSecret) => JsonSerializer.Serialize(new
+    private static string Logins(string? setupSecret, string? evidenceSecret, string? imageSecret) => JsonSerializer.Serialize(new
     {
         identities = new[]
         {
             Login("setup", SetupAccessKey, setupSecret, "Admin"),
             Login("evidence", EvidenceAccessKey, evidenceSecret,
-                $"Read:{EvidenceBucket}", $"Write:{EvidenceBucket}", $"List:{EvidenceBucket}")
+                $"Read:{EvidenceBucket}", $"Write:{EvidenceBucket}", $"List:{EvidenceBucket}"),
+            Login("images", ImageAccessKey, imageSecret,
+                $"Read:{ImageBucket}", $"Write:{ImageBucket}", $"List:{ImageBucket}")
         }
     });
 
@@ -79,7 +86,8 @@ internal static class FileStorage
         {
             try
             {
-                await EnsureBucketAsync(client, cancellationToken);
+                await EnsureBucketAsync(client, EvidenceBucket, cancellationToken);
+                await EnsureBucketAsync(client, ImageBucket, cancellationToken);
                 // The first write waits until the server has made room for the bucket.
                 await client.PutObjectAsync(
                     new PutObjectRequest { BucketName = EvidenceBucket, Key = "setup-check", ContentBody = "ok" }, cancellationToken);
@@ -94,11 +102,11 @@ internal static class FileStorage
         }
     }
 
-    private static async Task EnsureBucketAsync(AmazonS3Client client, CancellationToken cancellationToken)
+    private static async Task EnsureBucketAsync(AmazonS3Client client, string bucket, CancellationToken cancellationToken)
     {
         try
         {
-            await client.PutBucketAsync(EvidenceBucket, cancellationToken);
+            await client.PutBucketAsync(bucket, cancellationToken);
         }
         catch (BucketAlreadyOwnedByYouException)
         {

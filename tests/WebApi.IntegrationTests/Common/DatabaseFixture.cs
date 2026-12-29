@@ -77,6 +77,7 @@ public sealed class DatabaseFixture : IAsyncLifetime
             builder.Resources.Remove(resource);
         }
 
+        var imageSecret = builder.Resources.OfType<ParameterResource>().Single(resource => resource.Name == "files-images-secret");
         var filesSecret = builder.Resources.OfType<ParameterResource>().Single(resource => resource.Name == "files-evidence-secret");
         _app = await builder.BuildAsync();
         using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(2));
@@ -89,6 +90,10 @@ public sealed class DatabaseFixture : IAsyncLifetime
         Mailpit = _app.GetEndpoint("mailpit", "http");
         FileSettings = new Dictionary<string, string?>
         {
+            ["ProductImages:Endpoint"] = _app.GetEndpoint("files", "http").ToString(),
+            ["ProductImages:Bucket"] = "product-images",
+            ["ProductImages:AccessKey"] = "origin-images",
+            ["ProductImages:SecretKey"] = await imageSecret.GetValueAsync(timeout.Token),
             ["Files:Endpoint"] = _app.GetEndpoint("files", "http").ToString(),
             ["Files:EvidenceBucket"] = "evidence",
             ["Files:AccessKey"] = "origin-evidence",

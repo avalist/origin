@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Origin.BuildingBlocks.Auditing;
+using Origin.BuildingBlocks.Outbox;
 using Origin.BuildingBlocks.Security;
 using Origin.Modules.Catalogue.Domain;
 
@@ -11,6 +12,7 @@ internal sealed class CatalogueDbContext(DbContextOptions<CatalogueDbContext> op
     internal const string Schema = "catalogue";
     internal const string UniqueTermCode = "ix_terms_category_field_code";
 
+    public DbSet<ProductImage> Images => Set<ProductImage>();
     public DbSet<Product> Products => Set<Product>();
     public DbSet<ProductDraft> Drafts => Set<ProductDraft>();
 
@@ -29,7 +31,17 @@ internal sealed class CatalogueDbContext(DbContextOptions<CatalogueDbContext> op
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
-        modelBuilder.HasDefaultSchema(Schema).MapAuditAppend();
+        modelBuilder.HasDefaultSchema(Schema).MapOutbox().MapHandlerReceipts();
+
+        modelBuilder.Entity<ProductImage>(image =>
+        {
+            image.ToTable("images");
+            image.HasKey(row => new { row.BrandId, row.ProductId, row.Id });
+            image.HasIndex(row => row.Id).IsUnique();
+            image.HasOne<ProductDraft>().WithMany(draft => draft.Images)
+                .HasForeignKey(row => new { row.BrandId, row.ProductId });
+            image.Property(row => row.State).HasConversion<string>().IsConcurrencyToken();
+        });
 
         modelBuilder.Entity<Product>(product =>
         {
@@ -49,6 +61,24 @@ internal sealed class CatalogueDbContext(DbContextOptions<CatalogueDbContext> op
                 json => ReadAttributes(json));
             draft.HasIndex(row => row.Attributes).HasMethod("gin");
             draft.HasIndex(row => new { row.BrandId, row.UpdatedAt, row.ProductId }).IsDescending(false, true, false);
+        });
+
+        modelBuilder.Entity<DraftTaste>(link =>
+        {
+            link.ToTable("draft_tastes");
+            link.HasKey(row => new { row.BrandId, row.ProductId, row.TermId });
+            link.HasOne<ProductDraft>().WithMany(draft => draft.Tastes)
+                .HasForeignKey(row => new { row.BrandId, row.ProductId });
+            link.HasOne<TaxonomyTerm>().WithMany().HasForeignKey(row => row.TermId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<DraftTag>(link =>
+        {
+            link.ToTable("draft_tags");
+            link.HasKey(row => new { row.BrandId, row.ProductId, row.TermId });
+            link.HasOne<ProductDraft>().WithMany(draft => draft.Tags)
+                .HasForeignKey(row => new { row.BrandId, row.ProductId });
+            link.HasOne<TaxonomyTerm>().WithMany().HasForeignKey(row => row.TermId).OnDelete(DeleteBehavior.Restrict);
         });
 
         modelBuilder.Entity<ProductVariant>(variant =>

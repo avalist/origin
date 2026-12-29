@@ -44,7 +44,8 @@ var smtp = mailpit.GetEndpoint("smtp");
 
 // Holds private files, such as the documents of a brand. Files belong to database rows, so both are kept or neither is.
 var filesSecret = AddPassword("files-evidence-secret");
-var files = builder.AddFileStorage("files", AddPassword("files-setup-secret"), filesSecret);
+var imageSecret = AddPassword("files-images-secret");
+var files = builder.AddFileStorage("files", AddPassword("files-setup-secret"), filesSecret, imageSecret);
 if (keepData)
     files.WithVolume("origin-dev-files", "/data");
 
@@ -99,7 +100,11 @@ IResourceBuilder<T> WithFileSettings<T>(IResourceBuilder<T> project) where T : I
     project.WithEnvironment("Files__Endpoint", files.GetEndpoint("http"))
         .WithEnvironment("Files__EvidenceBucket", FileStorage.EvidenceBucket)
         .WithEnvironment("Files__AccessKey", FileStorage.EvidenceAccessKey)
-        .WithEnvironment("Files__SecretKey", filesSecret);
+        .WithEnvironment("Files__SecretKey", filesSecret)
+        .WithEnvironment("ProductImages__Endpoint", files.GetEndpoint("http"))
+        .WithEnvironment("ProductImages__Bucket", FileStorage.ImageBucket)
+        .WithEnvironment("ProductImages__AccessKey", FileStorage.ImageAccessKey)
+        .WithEnvironment("ProductImages__SecretKey", imageSecret);
 
 // Packages come from `npm ci`. The apps share one lockfile, so installing once per app would conflict.
 void AddWebApp(string name, int port) =>

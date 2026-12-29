@@ -5,6 +5,9 @@ using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
+using Origin.BuildingBlocks.Files;
+using Origin.BuildingBlocks.Outbox;
+using Origin.Modules.Catalogue.Features.ProductImages;
 using Origin.BuildingBlocks.Http;
 using Origin.BuildingBlocks.Modules;
 using Origin.BuildingBlocks.Persistence;
@@ -35,6 +38,10 @@ public sealed class CatalogueModule : IModule
         builder.Services.TryAddSingleton(TimeProvider.System);
         builder.Services.AddRecoverySettings();
         builder.Services.AddScoped<ProductAccess>();
+        builder.Services.AddProductImages(builder.Configuration);
+        builder.Services.AddOutbox<CatalogueDbContext>()
+            .AddEventHandler<ReservationExpired, ReservationExpiredHandler, CatalogueDbContext>("expire-product-image")
+            .AddEventHandler<ImageRemoved, ImageRemovedHandler, CatalogueDbContext>("delete-product-image");
     }
 
     public void MapEndpoints(IEndpointRouteBuilder endpoints)
@@ -51,6 +58,7 @@ public sealed class CatalogueModule : IModule
         GetProductEndpoint.MapEndpoint(products);
         GetProductOptionsEndpoint.MapEndpoint(products);
         ListProductsEndpoint.MapEndpoint(products);
+        ProductImageEndpoints.MapEndpoint(products);
 
         var taxonomy = endpoints.MapGroup("/admin/taxonomy")
             .RequirePermission(Permissions.TaxonomyManage)

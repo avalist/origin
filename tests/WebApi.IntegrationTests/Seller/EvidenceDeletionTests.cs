@@ -51,7 +51,7 @@ public sealed class EvidenceDeletionTests(DatabaseFixture server) : OutboxTest(s
         using var store = new PausedStore();
         await using var api = Database.ApiWithFiles(_server, configure: builder => builder.ConfigureTestServices(services =>
         {
-            var real = services.Single(service => service.ServiceType == typeof(IPrivateFileStore));
+            var real = services.Single(service => !service.IsKeyedService && service.ServiceType == typeof(IPrivateFileStore));
             services.AddSingleton<IPrivateFileStore>(provider => store.Over(
                 (IPrivateFileStore)ActivatorUtilities.CreateInstance(provider, real.ImplementationType!)));
         }));

@@ -17,7 +17,10 @@ namespace Origin.Modules.Catalogue.Features.EditProduct;
 [JsonNumberHandling(JsonNumberHandling.Strict)]
 internal sealed record ProductReplacement(int Version, string Title,
     [property: JsonRequired] string? Description, [property: JsonRequired] string? Claims, AttributesV1 Attributes,
-    [property: JsonRequired] VariantInput[] Variants);
+    [property: JsonRequired] VariantInput[] Variants,
+    [property: JsonRequired] Guid[] Tastes, [property: JsonRequired] Guid? PrimaryTaste,
+    [property: JsonRequired] Guid[] Tags, [property: JsonRequired] string? Notes,
+    [property: JsonRequired] Guid[] ImageIds, [property: JsonRequired] Guid? CoverImageId);
 
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 internal sealed record EditProductCommand(Guid Id, ProductReplacement Draft) : ICommand<Result<DraftResponse>>;
@@ -34,6 +37,18 @@ internal sealed class EditProductValidator : AbstractValidator<EditProductComman
             .WithErrorCode("description_invalid").WithMessage("Enter plain text.");
         RuleFor(row => row.Draft.Claims).Must(ProductDraft.IsText).OverridePropertyName("Claims")
             .WithErrorCode("claims_invalid").WithMessage("Enter plain text.");
+        RuleFor(row => row.Draft.Notes).Must(ProductDraft.IsText).OverridePropertyName("Notes")
+            .WithErrorCode("notes_invalid").WithMessage("Enter plain text.");
+        RuleFor(row => row.Draft.ImageIds).Must(Unique).OverridePropertyName("ImageIds")
+            .WithErrorCode("images_invalid").WithMessage("Send each attached image once.");
+        RuleFor(row => row.Draft.Tastes).Must(Unique).OverridePropertyName("Tastes")
+            .WithErrorCode("tastes_invalid").WithMessage("Send each taste once.");
+        RuleFor(row => row.Draft.Tags).Must(Unique).OverridePropertyName("Tags")
+            .WithErrorCode("tags_invalid").WithMessage("Send each tag once.");
+        RuleFor(row => row.Draft.PrimaryTaste).Must((row, primary) =>
+                row.Draft.Tastes is { } tastes && (primary.HasValue ? tastes.Contains(primary.Value) : tastes.Length == 0))
+            .OverridePropertyName("PrimaryTaste").WithErrorCode("primary_taste_invalid")
+            .WithMessage("Choose one primary from the selected tastes.");
         RuleFor(row => row.Draft.Attributes).NotNull().OverridePropertyName("Attributes")
             .WithErrorCode("attributes_required").WithMessage("Send the attributes.");
         RuleFor(row => row.Draft.Variants).NotNull().OverridePropertyName("Variants")
@@ -50,6 +65,8 @@ internal sealed class EditProductValidator : AbstractValidator<EditProductComman
                     .WithErrorCode("availability_invalid").WithMessage("Choose a valid availability.");
             });
     }
+
+    private static bool Unique(Guid[]? ids) => ids is not null && ids.Distinct().Count() == ids.Length;
 }
 
 internal sealed class EditProductHandler(CatalogueDbContext context, ProductAccess access)
@@ -57,23 +74,33 @@ internal sealed class EditProductHandler(CatalogueDbContext context, ProductAcce
 {
     public async Task<Result<DraftResponse>> Handle(EditProductCommand request, CancellationToken cancellationToken)
     {
-        var found = await access.FindAsync(request.Id, cancellationToken);
+        await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
+        var found = await access.FindAsync(request.Id, cancellationToken, forUpdate: true);
         if (!found.TryGetValue(out var draft))
             return found.Errors[0];
         var input = request.Draft;
         if (draft.Version != input.Version)
             return Changed();
 
+        await access.LoadSectionsAsync(draft, cancellationToken);
+        var positions = input.ImageIds.Select((id, index) => (id, index)).ToDictionary(pair => pair.id, pair => pair.index);
+        if (positions.Count != draft.Images.Count || draft.Images.Any(image => !positions.ContainsKey(image.Id)))
+            return Error.Validation("images_invalid", "Send the attached images in order.", "imageIds");
+        if (input.CoverImageId is { } cover ? !positions.ContainsKey(cover) : positions.Count != 0)
+            return Error.Validation("cover_invalid", "Choose an attached cover image.", "coverImageId");
+        foreach (var image in draft.Images)
+            image.Position = positions[image.Id];
+        draft.CoverImageId = input.CoverImageId;
         var previous = draft.Attributes;
         if (!input.Attributes.Fits(previous.Category))
             return Error.Validation("attributes_invalid", "Check category fields and cacao percentage.", "attributes");
 
         var selected = input.Attributes.Terms(previous.Category).Where(pair => pair.Id.HasValue).ToArray();
         var ids = selected.Select(pair => pair.Id!.Value)
+            .Concat(input.Tastes).Concat(input.Tags)
             .Concat(input.Variants.Select(row => row.Format))
             .Concat(input.Variants.Where(row => row.Grind.HasValue).Select(row => row.Grind!.Value))
             .Distinct().ToArray();
-        await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
         var terms = await context.Terms.FromSql(
             $"SELECT * FROM catalogue.terms WHERE id = ANY({ids}) ORDER BY id FOR SHARE")
             .ToDictionaryAsync(term => term.Id, cancellationToken);
@@ -86,6 +113,18 @@ internal sealed class EditProductHandler(CatalogueDbContext context, ProductAcce
                 return Error.Validation("product_term_invalid", "Choose an active term for this field.", $"attributes.{key}");
             }
         }
+
+        bool Allowed(Guid id, string field, bool retained) =>
+            terms.TryGetValue(id, out var term) && term.Category == previous.Category && term.Field == field
+            && (!term.Retired || retained);
+
+        var tastes = input.Tastes.Select(id => new DraftTaste(draft.BrandId, draft.ProductId, id)).ToHashSet();
+        var tags = input.Tags.Select(id => new DraftTag(draft.BrandId, draft.ProductId, id)).ToHashSet();
+        if (tastes.Any(row => !Allowed(row.TermId, "taste", draft.Tastes.Contains(row)
+                && (row.TermId != input.PrimaryTaste || row.TermId == draft.PrimaryTaste))))
+            return Error.Validation("taste_invalid", "Choose an active taste for this category.", "tastes");
+        if (tags.Any(row => !Allowed(row.TermId, "tag", draft.Tags.Contains(row))))
+            return Error.Validation("tag_invalid", "Choose an active tag for this category.", "tags");
 
         var existing = draft.Variants.ToDictionary(row => row.Id);
         var combinations = new HashSet<(int, Guid, Guid?)>();
@@ -103,6 +142,12 @@ internal sealed class EditProductHandler(CatalogueDbContext context, ProductAcce
                 row.Grams, row.Format, row.Grind, row.ToSatang()!.Value, row.Availability));
         }
 
+        draft.Tastes.RemoveAll(row => !tastes.Contains(row));
+        draft.Tastes.AddRange(tastes.Except(draft.Tastes));
+        draft.Tags.RemoveAll(row => !tags.Contains(row));
+        draft.Tags.AddRange(tags.Except(draft.Tags));
+        draft.PrimaryTaste = input.PrimaryTaste;
+        draft.Notes = input.Notes;
         draft.Title = input.Title.Trim();
         draft.Description = input.Description;
         draft.Claims = input.Claims;
