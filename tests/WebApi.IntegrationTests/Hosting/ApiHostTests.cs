@@ -7,15 +7,14 @@ using Origin.WebApi.IntegrationTests.Common;
 
 namespace Origin.WebApi.IntegrationTests.Hosting;
 
-[Collection("Database")]
-public sealed class ApiHostTests(DatabaseFixture database)
+public sealed class ApiHostTests(DatabaseFixture server)
 {
     private static CancellationToken CancellationToken => TestContext.Current.CancellationToken;
 
     [Fact]
     public async Task ApiDoesNotMigrateAtStartup()
     {
-        await database.DropSchemasAsync();
+        await using var database = await server.CreateEmptyAsync();
         await using var factory = CreateFactory(database.App);
         using var client = factory.CreateClient();
 
@@ -27,7 +26,7 @@ public sealed class ApiHostTests(DatabaseFixture database)
     [Fact]
     public async Task ApiIsAliveButNotHealthyWithoutTheDatabase()
     {
-        var unavailable = new NpgsqlConnectionStringBuilder(database.App) { Port = 1, Timeout = 1 }.ConnectionString;
+        var unavailable = new NpgsqlConnectionStringBuilder(server.App) { Port = 1, Timeout = 1 }.ConnectionString;
         await using var factory = CreateFactory(unavailable);
         using var client = factory.CreateClient();
 

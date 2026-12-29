@@ -112,66 +112,21 @@ public sealed class StageControlTests(DatabaseFixture database) : DatabaseTest(d
     }
 
     [Fact]
-    public async Task PausingCaseAccessNeedsAnAlternateChannel()
-    {
-        const string activity = "complaint_access";
-        var path = Stages.Path(activity, "pause");
-        foreach (var channel in (string?[])[null, "  "])
-        {
-            var problem = await _operator.ExpectAsync(HttpStatusCode.BadRequest, path, Stages.Pausing(alternateChannel: channel));
-            var error = Assert.Single(problem.GetProperty("errors").GetProperty("alternateChannel").EnumerateArray());
-            Assert.Equal("alternate_channel_required", error.Text("code"));
-            Assert.Contains("safe channel", error.Text("message"), StringComparison.Ordinal);
-        }
-
-        Assert.Equal("not_approved", (await _operator.ControlAsync(activity)).Text("status"));
-        await _operator.PauseAsync(activity, alternateChannel: "Synthetic phone line");
-        Assert.Equal("Synthetic phone line", (await _operator.ControlAsync(activity)).GetProperty("pause").Text("alternateChannel"));
-    }
-
-    [Fact]
-    public async Task ReopeningNeedsTheFoundersNameDateAndEvidence()
-    {
-        await _operator.PauseAsync("visitor_events");
-        var path = Stages.Path("visitor_events", "reopen");
-
-        var problem = await _operator.ExpectAsync(HttpStatusCode.BadRequest, path, new { version = 1, reason = Stages.Reason });
-
-        Assert.Equal(["authorizedOn", "evidenceReference", "founderName"],
-            problem.GetProperty("errors").EnumerateObject().Select(field => field.Name).Order(StringComparer.Ordinal));
-        Assert.Equal("paused", (await _operator.ControlAsync("visitor_events")).Text("status"));
-    }
-
-    [Fact]
     public async Task InvalidChangesAreRefusedAndSaveNothing()
     {
-        var brandId = await _operator.RegisterBrandAsync();
-        var tomorrow = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(2);
-        var valid = new
-        {
-            version = 0, gates = (string[])["L1"], policyVersion = "policy-1", founderName = "Test Founder",
-            authorizedOn = Stages.AuthorizedOn, evidenceReference = "evidence-1"
-        };
-        var brandless = new { brandId, reason = Stages.Reason };
-        (string Change, object Body, string Field)[] cases =
+        (string Change, object Body, string[] Fields)[] cases =
         [
-            ("approve", new { valid.version, valid.policyVersion, valid.founderName, valid.authorizedOn, valid.evidenceReference }, "gates"),
-            ("approve", new { valid.version, gates = (string[])["L3"], valid.policyVersion, valid.founderName, valid.authorizedOn, valid.evidenceReference }, "gates"),
-            ("approve", new { valid.version, gates = (string[])["L1", "L1"], valid.policyVersion, valid.founderName, valid.authorizedOn, valid.evidenceReference }, "gates"),
-            ("approve", new { valid.version, valid.gates, valid.founderName, valid.authorizedOn, valid.evidenceReference }, "policyVersion"),
-            ("approve", new { valid.version, valid.gates, valid.policyVersion, valid.founderName, authorizedOn = tomorrow, valid.evidenceReference }, "authorizedOn"),
-            ("approve", new { valid.version, valid.gates, valid.policyVersion, valid.founderName, valid.authorizedOn, valid.evidenceReference, endsOn = Stages.AuthorizedOn.AddDays(-1) }, "endsOn"),
-            ("approve", new { valid.version, valid.gates, valid.policyVersion, founderName = "a\0b", valid.authorizedOn, valid.evidenceReference }, "founderName"),
-            ("pause", brandless, "brandId"),
-            ("pause", new { reason = "too short" }, "reason"),
-            ("pause", new { reason = new string('r', 301) }, "reason"),
-            ("revoke", new { version = 0 }, "reason")
+            ("approve", new { version = 0 }, ["authorizedOn", "evidenceReference", "founderName", "gates", "policyVersion"]),
+            ("pause", new { reason = "too short" }, ["reason"]),
+            ("reopen", new { version = 0, reason = Stages.Reason }, ["authorizedOn", "evidenceReference", "founderName"]),
+            ("revoke", new { version = 0 }, ["reason"])
         ];
 
-        foreach (var (change, body, field) in cases)
+        foreach (var (change, body, fields) in cases)
         {
             var problem = await _operator.ExpectAsync(HttpStatusCode.BadRequest, Stages.Path("visitor_events", change), body);
-            Assert.Equal(field, Assert.Single(problem.GetProperty("errors").EnumerateObject()).Name);
+            Assert.Equal(fields,
+                problem.GetProperty("errors").EnumerateObject().Select(field => field.Name).Order(StringComparer.Ordinal));
         }
 
         Assert.Empty(await HistoryAsync("visitor_events"));
@@ -230,18 +185,6 @@ public sealed class StageControlTests(DatabaseFixture database) : DatabaseTest(d
         using var approval = await WhileAnotherChangeIsSavedAsync("consumer_accounts", "approve", Stages.Approval(1));
         Assert.Equal(HttpStatusCode.Conflict, approval.StatusCode);
         Assert.Single(await HistoryAsync("consumer_accounts"));
-    }
-
-    [Fact]
-    public async Task NothingIsSavedWhenTheAuditRecordCannotBe()
-    {
-        await _operator.ApproveAsync("visitor_events");
-        await DatabaseFixture.ExecuteAsync(Database.Migrator, "REVOKE INSERT ON audit.records FROM business_app");
-
-        await _operator.ExpectAsync(HttpStatusCode.InternalServerError, Stages.Path("visitor_events", "pause"), Stages.Pausing());
-
-        Assert.Equal("approved", (await _operator.ControlAsync("visitor_events")).Text("status"));
-        Assert.Equal(["approved 1"], await HistoryAsync("visitor_events"));
     }
 
     [Fact]

@@ -26,7 +26,7 @@
 Tests verify behavior through public interfaces, not implementation details. Code can change entirely; tests shouldn't. A good test reads like a specification: "user can checkout with valid cart" tells you exactly what capability exists, and it survives refactors because it doesn't care about internal structure.
 
 - Do not test the language or a framework, such as getters and setters, or that JSON converts a value.
-- Do not test private or internal functions. Reach them through the public interface.
+- Do not test private or internal functions. Reach them through the public interface. The exceptions are the domain types and request validators of a module: test their rules in `tests/Modules.UnitTests`, without a database or mocks. Handlers, queries, locks, constraints, transactions and permissions are tested against PostgreSQL in `tests/WebApi.IntegrationTests`, not with a mocked or in-memory database.
 - For each behavior, write the happy path and only 1–2 edge or error cases that can really happen. Coverage is not a goal.
 
 ### Seams: where tests go
@@ -46,6 +46,7 @@ A seam is the public boundary you test at: the interface where you observe behav
   2. At the end of each chunk, run the integration tests without the `Smoke` and `Crash` categories. Include `Crash` when the chunk changes transactions, the outbox, leases or the worker, and `Smoke` when it changes AppHost or migrations.
   3. Before opening a PR, run `node tools/verify.mjs`, which runs every test.
 - When changing database transaction behavior, outbox leases or worker crash recovery, run the relevant integration tests against PostgreSQL. For example, to check worker crash recovery, run `dotnet test --project tests/WebApi.IntegrationTests/WebApi.IntegrationTests.csproj --configuration Release -- --filter-class '*WorkerCrashTests'`.
+- Integration test classes run in parallel, each test with a database to itself. Respawn removes only rows afterwards, so a test must not change the schema or permissions that another test uses. Follow the collection table in [README](README.md) when a class shares anything else, and never share data between tests.
 - Also run `node tools/verify.mjs` when the user requests full verification, or when the change spans enough of the repo to warrant it. During iteration, rerun the checks affected by the latest edit. Report the checks run and any relevant checks still pending.
 
 <!-- BEGIN COVERPRO SDLC -->

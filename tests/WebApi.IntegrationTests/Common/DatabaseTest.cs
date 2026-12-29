@@ -1,18 +1,22 @@
 namespace Origin.WebApi.IntegrationTests.Common;
 
-/// <summary>Database tests share one server, so they run one at a time. Each starts with freshly migrated schemas.</summary>
-[Collection("Database")]
-public abstract class DatabaseTest(DatabaseFixture database) : IAsyncLifetime
+/// <summary>
+/// Each test has a migrated database to itself while it runs, so test classes can run in parallel. Only its rows are
+/// removed afterwards, so a test must not change the schema or permissions that another test uses.
+/// </summary>
+public abstract class DatabaseTest(DatabaseFixture server) : IAsyncLifetime
 {
     protected static CancellationToken CancellationToken => TestContext.Current.CancellationToken;
 
-    protected DatabaseFixture Database { get; } = database;
+    protected TestDatabase Database { get; private set; } = null!;
 
-    public async ValueTask InitializeAsync() => await Database.ResetAsync();
+    public async ValueTask InitializeAsync() => Database = await server.RentAsync();
 
-    public ValueTask DisposeAsync()
+    public async ValueTask DisposeAsync()
     {
         GC.SuppressFinalize(this);
-        return ValueTask.CompletedTask;
+        // Null if it could not be created.
+        if (Database is not null)
+            await server.ReturnAsync(Database);
     }
 }

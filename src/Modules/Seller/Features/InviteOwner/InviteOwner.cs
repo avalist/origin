@@ -56,36 +56,11 @@ internal sealed class InviteOwnerCommandHandler(
         await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
         await context.LockBrandAsync(request.BrandId, cancellationToken);
 
-        var email = request.Email.Trim();
-        var normalized = Invitation.Normalize(email);
-        if (await context.Invitations.AnyAsync(
-                row => row.BrandId == request.BrandId && row.Status == InvitationStatus.Pending
-                    && (row.Role == BrandRoles.Owner || row.NormalizedEmail == normalized),
-                cancellationToken))
-            return InvitationError.Pending();
+        var team = await context.LoadTeamAsync(request.BrandId, cancellationToken);
+        var invited = team.InviteOwner(request.Email, request.Reason, actor.AccountId!.Value, time.GetUtcNow());
+        if (!invited.TryGetValue(out var invitation))
+            return invited.Errors[0];
 
-        var hasOwner = await context.Memberships.AnyAsync(
-            row => row.BrandId == request.BrandId && row.Role == BrandRoles.Owner && row.EndedAt == null,
-            cancellationToken);
-        var reason = hasOwner ? request.Reason?.Trim() : null;
-        if (hasOwner && reason is null)
-            return InvitationError.ReasonRequired();
-
-        var now = time.GetUtcNow();
-        var invitation = new Invitation
-        {
-            Id = Guid.CreateVersion7(now),
-            BrandId = request.BrandId,
-            Role = BrandRoles.Owner,
-            Email = email,
-            NormalizedEmail = normalized,
-            Rights = [],
-            TokenHash = [],
-            Status = InvitationStatus.Pending,
-            InvitedBy = actor.AccountId!.Value,
-            Reason = reason,
-            CreatedAt = now
-        };
         changes.Issue(invitation);
         context.Add(invitation);
         changes.Audit(AuditActions.InvitationIssued, invitation);

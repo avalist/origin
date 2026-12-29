@@ -7,11 +7,9 @@ using Origin.WebApi.IntegrationTests.Common;
 
 namespace Origin.WebApi.IntegrationTests.Telemetry;
 
-[Collection("Database")]
-public sealed class TelemetryTests(DatabaseFixture database)
+[Collection(Collections.Exclusive)]
+public sealed class TelemetryTests(DatabaseFixture database) : DatabaseTest(database)
 {
-    private static CancellationToken CancellationToken => TestContext.Current.CancellationToken;
-
     private const string Email = "marker-email@probe.test";
     private const string Password = "marker-password-5d1c";
     private const string Code = "marker-code-8e42";
@@ -24,9 +22,8 @@ public sealed class TelemetryTests(DatabaseFixture database)
     [Fact]
     public async Task SubmittedValuesReachNoSignal()
     {
-        await database.ResetAsync();
         await PrepareDatabaseAsync();
-        await using var host = await TelemetryHost.StartAsync(database.App, CancellationToken);
+        await using var host = await TelemetryHost.StartAsync(Database.App, CancellationToken);
 
         Assert.Equal(HttpStatusCode.Unauthorized, await PostAsync(host, $"probe/sign-in?note={Query}"));
         foreach (var kind in (string[])["save", "query", "command", "json", "raise", "commit", "parse"])
@@ -71,8 +68,7 @@ public sealed class TelemetryTests(DatabaseFixture database)
     [InlineData("probe/failure/command", HttpStatusCode.InternalServerError, "22P02")]
     public async Task OneTraceIdLinksTheWholeRequest(string path, HttpStatusCode expected, string? sqlState)
     {
-        await database.ResetAsync();
-        await using var host = await TelemetryHost.StartAsync(database.App, CancellationToken);
+        await using var host = await TelemetryHost.StartAsync(Database.App, CancellationToken);
 
         using var response = await host.Client.PostAsJsonAsync(Path(path), Body, CancellationToken);
         Assert.Equal(expected, response.StatusCode);
@@ -90,7 +86,7 @@ public sealed class TelemetryTests(DatabaseFixture database)
         if (sqlState is null)
         {
             Assert.Equal([traceId.ToString()],
-                await DatabaseFixture.QueryAsync(database.App, "SELECT trace_id FROM audit.records"));
+                await DatabaseFixture.QueryAsync(Database.App, "SELECT trace_id FROM audit.records"));
         }
         else
         {
@@ -107,7 +103,7 @@ public sealed class TelemetryTests(DatabaseFixture database)
     public async Task RepeatedSignInFailuresFireTheAlert(int successes, int failures, bool fires)
     {
         var rule = AlertRule.Load();
-        await using var host = await TelemetryHost.StartAsync(database.App, CancellationToken);
+        await using var host = await TelemetryHost.StartAsync(Database.App, CancellationToken);
 
         var counters = host.SecurityMetrics;
         for (var i = 0; i < successes; i++)
@@ -128,7 +124,7 @@ public sealed class TelemetryTests(DatabaseFixture database)
         return response.StatusCode;
     }
 
-    private Task PrepareDatabaseAsync() => DatabaseFixture.ExecuteAsync(database.Migrator, """
+    private Task PrepareDatabaseAsync() => DatabaseFixture.ExecuteAsync(Database.Migrator, """
         CREATE TABLE reference.probes (value text NOT NULL);
         CREATE FUNCTION reference.probe_reject() RETURNS trigger LANGUAGE plpgsql
             AS $body$ BEGIN RAISE EXCEPTION 'rejected %', NEW.value; END $body$;

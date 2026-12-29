@@ -236,8 +236,6 @@ public sealed class OwnerInvitationTests(DatabaseFixture database) : OutboxTest(
             """);
 
         await RefusedAsync(HttpStatusCode.BadRequest, "validation_failed", Path(), new { email = Owner });
-        await RefusedAsync(HttpStatusCode.BadRequest, "validation_failed", Path(),
-            new { email = Owner, reason = "Replace owner old@example.test" });
         var issued = await _operator.ExpectAsync(HttpStatusCode.Created, Path(),
             new { email = Owner, reason = "Synthetic ownership change" });
 
@@ -257,14 +255,7 @@ public sealed class OwnerInvitationTests(DatabaseFixture database) : OutboxTest(
     public async Task WrongInputsAndOtherBrandsAreRefused()
     {
         await ApproveAsync();
-        foreach (var body in (object[])
-                 [
-                     new { email = "" }, new { email = "not-an-address" }, new { email = "Name <a@example.test>" },
-                     new { email = Owner, reason = "short" }
-                 ])
-        {
-            await RefusedAsync(HttpStatusCode.BadRequest, "validation_failed", Path(), body);
-        }
+        await RefusedAsync(HttpStatusCode.BadRequest, "validation_failed", Path(), new { email = "not-an-address" });
 
         var id = await InviteAsync();
         var other = await _operator.RegisterBrandAsync("Other brand");

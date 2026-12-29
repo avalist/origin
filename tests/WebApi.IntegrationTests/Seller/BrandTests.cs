@@ -91,31 +91,6 @@ public sealed class BrandTests(DatabaseFixture database) : DatabaseTest(database
     }
 
     [Fact]
-    public async Task InvalidDetailsAreRefusedAndSaveNothing()
-    {
-        (object Body, string Field)[] cases =
-        [
-            (new { name = "  ", categories = (string[])["coffee"] }, "name"),
-            (new { name = new string('n', 121), categories = (string[])["coffee"] }, "name"),
-            (new { name = "two\nlines", categories = (string[])["coffee"] }, "name"),
-            (new { name = "a\0b", categories = (string[])["coffee"] }, "name"),
-            (new { categories = (string[])["coffee"] }, "name"),
-            (new { name = "Brand" }, "categories"),
-            (new { name = "Brand", categories = Array.Empty<string>() }, "categories"),
-            (new { name = "Brand", categories = (string[])["wine"] }, "categories"),
-            (new { name = "Brand", categories = (string[])["tea", "tea"] }, "categories")
-        ];
-
-        foreach (var (body, field) in cases)
-        {
-            var problem = await _operator.ExpectAsync(HttpStatusCode.BadRequest, "brands", body);
-            Assert.Equal(field, Assert.Single(problem.GetProperty("errors").EnumerateObject()).Name);
-        }
-
-        Assert.Empty((await _operator.GetAsync("brands")).GetProperty("items").EnumerateArray());
-    }
-
-    [Fact]
     public async Task ASignedInAccountWithoutThePermissionIsDenied()
     {
         var id = await _operator.RegisterBrandAsync();

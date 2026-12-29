@@ -15,16 +15,11 @@ using Origin.WebApi.IntegrationTests.Common;
 
 namespace Origin.WebApi.IntegrationTests.Outbox;
 
-/// <summary>Adds the test worker's schema, and steps that publish events and watch what happens to them.</summary>
-public abstract class OutboxTest(DatabaseFixture database) : DatabaseTest(database), IAsyncLifetime
+/// <summary>Steps that publish events and watch what happens to them.</summary>
+[Collection(Collections.Worker)]
+public abstract class OutboxTest(DatabaseFixture database) : DatabaseTest(database)
 {
     protected const string Settled = "SELECT 'done' WHERE NOT EXISTS (SELECT 1 FROM jobs.outbox_messages WHERE processed_at IS NULL AND failed_at IS NULL)";
-
-    async ValueTask IAsyncLifetime.InitializeAsync()
-    {
-        await InitializeAsync();
-        await new JobsModule().MigrateAsync(Database.Migrator, CancellationToken);
-    }
 
     private protected WebApplication BuildWorker(WorkerSettings? settings = null, Action<WebApplicationBuilder>? configure = null)
     {
@@ -101,7 +96,10 @@ public abstract class OutboxTest(DatabaseFixture database) : DatabaseTest(databa
     }
 
     protected Task UntilJobsWaitAsync(int count) =>
-        UntilAsync($"SELECT 'waiting' FROM pg_locks WHERE locktype = 'advisory' AND NOT granted HAVING count(*) = {count}");
+        UntilAsync($"""
+            SELECT 'waiting' FROM pg_locks WHERE locktype = 'advisory' AND NOT granted
+                AND database = (SELECT oid FROM pg_database WHERE datname = current_database()) HAVING count(*) = {count}
+            """);
 
     private sealed class Hold(NpgsqlConnection connection) : IAsyncDisposable
     {

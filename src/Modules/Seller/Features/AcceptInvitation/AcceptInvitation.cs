@@ -110,24 +110,15 @@ internal sealed class AcceptInvitationCommandHandler(
     }
 
     /// <summary>
-    /// A new owner replaces the current one, and their own place as staff of this brand. Saved before the new
-    /// membership is added, because the database allows one active owner and one active membership at any moment.
+    /// Saved before the new membership is added, because the database allows one active owner and one active
+    /// membership at any moment.
     /// </summary>
     private async Task EndReplacedAsync(
         Invitation invitation, Guid accountId, DateTimeOffset now, CancellationToken cancellationToken)
     {
-        if (invitation.Role != BrandRoles.Owner)
-            return;
-
-        var replaced = await context.Memberships
-            .Where(row => row.BrandId == invitation.BrandId && row.EndedAt == null
-                && (row.Role == BrandRoles.Owner || row.AccountId == accountId))
-            .ToListAsync(cancellationToken);
-        foreach (var membership in replaced)
-        {
-            membership.End(invitation.InvitedBy, now);
+        var team = await context.LoadTeamAsync(invitation.BrandId, cancellationToken);
+        foreach (var membership in team.EndReplacedBy(invitation, accountId, now))
             changes.AuditByBrandUser(AuditActions.MembershipEnded, membership, invitation);
-        }
 
         await context.SaveChangesAsync(cancellationToken);
     }

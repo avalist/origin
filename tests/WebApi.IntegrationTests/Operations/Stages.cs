@@ -58,8 +58,7 @@ internal static class Stages
 }
 
 /// <summary>
-/// A second API instance whose endpoints need activities. It has its own clock and recovery settings, and it counts
-/// the reasons for each denial.
+/// A second API instance whose endpoints need activities. It counts the reasons for each denial.
 /// </summary>
 internal sealed class ActivityApi : IAsyncDisposable
 {
@@ -85,17 +84,15 @@ internal sealed class ActivityApi : IAsyncDisposable
 
     public string Logs => string.Join('\n', _host.Logs.Select(entry => $"{entry.Message} {entry.Exception}"));
 
-    public static async Task<ActivityApi> StartAsync(
-        string connectionString, string? hold = "off", string? period = "period-1", string? environment = "test",
-        TimeProvider? clock = null) =>
+    public static async Task<ActivityApi> StartAsync(string connectionString) =>
         new(await ApiTestHost.StartAsync(connectionString, "Production", TestContext.Current.CancellationToken, builder =>
         {
             builder.Configuration.AddInMemoryCollection(
             [
-                new(RecoverySettings.HoldKey, hold), new(RecoverySettings.PeriodKey, period),
-                new(RecoverySettings.EnvironmentKey, environment)
+                new(RecoverySettings.HoldKey, "off"), new(RecoverySettings.PeriodKey, "period-1"),
+                new(RecoverySettings.EnvironmentKey, "test")
             ]);
-            builder.Services.AddSingleton(clock ?? TimeProvider.System);
+            builder.Services.AddSingleton(TimeProvider.System);
             new OperationsModule().Register(builder);
         }));
 

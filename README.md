@@ -39,7 +39,13 @@ To run one part:
 
 Release builds treat warnings as errors.
 
-For shorter integration runs during development, start Docker and use these from the repository root.
+For shorter runs during development, use these from the repository root. The integration tests need Docker.
+
+The rules of the modules' domain types and request validators have unit tests, which need no Docker:
+
+```shell
+dotnet test --project tests/Modules.UnitTests/Modules.UnitTests.csproj --configuration Release
+```
 
 While writing code, run only the module you are changing, for example Seller:
 
@@ -54,6 +60,13 @@ dotnet test --project tests/WebApi.IntegrationTests/WebApi.IntegrationTests.cspr
 ```
 
 This skips Aspire startup (`Smoke`) and worker crash recovery (`Crash`). Remove `Category=Crash` from the filter when changing transactions, the outbox, leases or the worker, and `Category=Smoke` when changing AppHost or migrations. Before opening a PR, run `node tools/verify.mjs`, which runs every test.
+
+Derive a test class that needs PostgreSQL from `DatabaseTest`. Each test then has a migrated database to itself while it runs, and test classes run in parallel. [Respawn](https://github.com/jbogard/Respawn) deletes the rows afterwards and the next test uses the same database. It does not undo changes to the schema or permissions, so a test must not make any that affect another test. A test of the migrations themselves uses `DatabaseFixture.CreateEmptyAsync`. Add a collection only if the class shares more than its database:
+
+| Collection | For a class that |
+| --- | --- |
+| `Collections.Worker` | Runs workers, whose login has a connection limit for the whole server. `OutboxTest` sets it. |
+| `Collections.Exclusive` | Changes a database role, stops other connections, replaces the console, or captures metrics or traces in memory |
 
 ## Run locally
 

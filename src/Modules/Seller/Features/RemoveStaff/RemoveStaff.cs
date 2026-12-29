@@ -28,11 +28,10 @@ internal sealed class RemoveStaffCommandHandler(
         if (!await context.LockTeamAsync(caller, cancellationToken))
             return TeamError.NoLongerOwner();
 
-        var member = await context.FindMemberAsync(caller.BrandId, request.MembershipId, cancellationToken);
-        if (member is null)
-            return TeamError.MemberUnknown();
-        if (member.Role == BrandRoles.Owner)
-            return TeamError.OwnerFixed();
+        var team = await context.LoadTeamAsync(caller.BrandId, cancellationToken);
+        var changeable = team.ChangeableStaff(request.MembershipId);
+        if (!changeable.TryGetValue(out var member))
+            return changeable.Errors[0];
 
         var now = time.GetUtcNow();
         var emails = await accounts.FindEmailsAsync([member.AccountId], cancellationToken);

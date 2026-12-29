@@ -2,7 +2,6 @@ using System.Net;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
-using Origin.Modules.Identity.Domain;
 using Origin.Modules.Identity.Infrastructure;
 using Origin.WebApi.IntegrationTests.Common;
 
@@ -313,15 +312,6 @@ public sealed class SignInTests(DatabaseFixture database) : DatabaseTest(databas
         Assert.Single(responses, response => response.StatusCode == HttpStatusCode.OK);
         Assert.All(responses, response => Assert.True((int)response.StatusCode < 500));
         Assert.Equal(["10"], await DatabaseFixture.QueryAsync(Database.App, "SELECT count(*)::text FROM identity.recovery_codes"));
-    }
-
-    [Fact]
-    public void AuthenticatorCodesFollowRfc6238()
-    {
-        const long unixTime = 1111111109;
-        const string secret = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ";
-
-        Assert.Equal(unixTime / 30, Totp.Match(secret, "081804", DateTimeOffset.FromUnixTimeSeconds(unixTime)));
     }
 
     private static async Task AssertOneSuccessAsync(IReadOnlyList<AdminBrowser> browsers, string path, object body)

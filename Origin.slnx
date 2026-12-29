@@ -37,6 +37,7 @@
     <Project Path="tests/ArchitectureTests/ArchitectureTests.csproj" />
     <Project Path="tests/BackgroundJobs.TestWorker/BackgroundJobs.TestWorker.csproj" />
     <Project Path="tests/BuildingBlocks.UnitTests/BuildingBlocks.UnitTests.csproj" />
+    <Project Path="tests/Modules.UnitTests/Modules.UnitTests.csproj" />
     <Project Path="tests/WebApi.IntegrationTests/WebApi.IntegrationTests.csproj" />
   </Folder>
 </Solution>

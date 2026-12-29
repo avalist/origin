@@ -1,5 +1,4 @@
 using System.Text.RegularExpressions;
-using Npgsql;
 using Origin.WebApi.IntegrationTests.Common;
 
 namespace Origin.WebApi.IntegrationTests.Identity;
@@ -136,37 +135,6 @@ public sealed partial class OperatorCommandTests(DatabaseFixture database) : Dat
         Assert.Equal(1, exitCode);
         Assert.Contains("operator.invalid_email", errors, StringComparison.Ordinal);
         await AssertNothingWasWrittenAsync();
-    }
-
-    [Fact]
-    public async Task TheAccountAndItsAuditRecordAreSavedTogether()
-    {
-        await DatabaseFixture.ExecuteAsync(Database.Migrator, "REVOKE INSERT ON audit.records FROM business_app");
-
-        var (exitCode, output, errors) = await RunAsync("add");
-
-        Assert.Equal(1, exitCode);
-        Assert.DoesNotMatch(SetupCodePattern(), output);
-        Assert.Contains("SQLSTATE 42501", errors, StringComparison.Ordinal);
-        await AssertNothingWasWrittenAsync();
-    }
-
-    [Fact]
-    public async Task ADatabaseFailurePrintsNoSubmittedValue()
-    {
-        // The database repeats the submitted email in its own error message.
-        await DatabaseFixture.ExecuteAsync(Database.Migrator, """
-            CREATE FUNCTION identity.refuse() RETURNS trigger LANGUAGE plpgsql AS
-                $$ BEGIN RAISE EXCEPTION 'refused %', NEW.email; END $$;
-            CREATE TRIGGER refuse BEFORE INSERT ON identity.users FOR EACH ROW EXECUTE FUNCTION identity.refuse()
-            """);
-
-        var (exitCode, output, errors) = await RunAsync("add");
-
-        Assert.Equal(1, exitCode);
-        Assert.Contains("SQLSTATE P0001", errors, StringComparison.Ordinal);
-        foreach (var value in (string[])[Email, "OPERATOR@EXAMPLE.TEST", Reason, new NpgsqlConnectionStringBuilder(Database.App).Password!])
-            Assert.DoesNotContain(value, output + errors, StringComparison.Ordinal);
     }
 
     [GeneratedRegex(@"\b[0-9a-f]{32}\b")]

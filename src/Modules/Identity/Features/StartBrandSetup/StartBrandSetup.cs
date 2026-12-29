@@ -40,10 +40,14 @@ internal sealed class StartBrandSetupCommandHandler(
         await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
         var normalized = accounts.NormalizeEmail(email);
         // Locks the account before reading it, so that a reset cannot land between the check and the session.
-        await context.Users.Where(user => user.NormalizedEmail == normalized).ExecuteUpdateAsync(
+        var locked = await context.Users.Where(user => user.NormalizedEmail == normalized).ExecuteUpdateAsync(
             user => user.SetProperty(row => row.LastAuthenticatorStep, row => row.LastAuthenticatorStep),
             cancellationToken);
         var account = await accounts.FindByEmailAsync(email);
+        // A parallel request created the account after the lock found nothing, so it is not locked yet.
+        if (account is not null && locked == 0)
+            return await RestartAsync();
+
         if (await context.FindBrandStateAsync(account, cancellationToken) != BrandAccountState.New)
             return SignInError.Failed();
 
@@ -55,11 +59,7 @@ internal sealed class StartBrandSetupCommandHandler(
                 return SignInError.Failed();
             if (created.Errors.Any(error => error.Code is nameof(IdentityErrorDescriber.DuplicateEmail)
                     or nameof(IdentityErrorDescriber.DuplicateUserName)))
-            {
-                await transaction.RollbackAsync(cancellationToken);
-                context.ChangeTracker.Clear();
-                return await StartAsync(email, cancellationToken);
-            }
+                return await RestartAsync();
 
             created.EnsureSucceeded();
         }
@@ -72,5 +72,12 @@ internal sealed class StartBrandSetupCommandHandler(
         await context.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return started;
+
+        async Task<Result<SessionStarted>> RestartAsync()
+        {
+            await transaction.RollbackAsync(cancellationToken);
+            context.ChangeTracker.Clear();
+            return await StartAsync(email, cancellationToken);
+        }
     }
 }

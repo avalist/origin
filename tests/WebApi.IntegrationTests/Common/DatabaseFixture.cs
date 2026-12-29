@@ -1,23 +1,41 @@
+using System.Collections.Concurrent;
 using Aspire.Hosting;
 using Aspire.Hosting.ApplicationModel;
 using Aspire.Hosting.Testing;
 using Npgsql;
+using Origin.BackgroundJobs.TestWorker;
 using Origin.BuildingBlocks.Modules;
+using Origin.BuildingBlocks.Persistence;
 using Origin.Modules.Audit;
 using Origin.Modules.Identity;
 using Origin.Modules.Notification;
 using Origin.Modules.Operations;
 using Origin.Modules.Seller;
 using Origin.WebApi.IntegrationTests.ReferenceModule;
+using Respawn;
+using Respawn.Graph;
 
 [assembly: AssemblyFixture(typeof(Origin.WebApi.IntegrationTests.Common.DatabaseFixture))]
 
 namespace Origin.WebApi.IntegrationTests.Common;
 
-/// <summary>Starts only PostgreSQL and Mailpit from the real AppHost, so tests use the same images, roles and init script.</summary>
+/// <summary>
+/// Starts only PostgreSQL and Mailpit from the real AppHost, so tests use the same images, roles and init script.
+/// Migrations run once. Tests that run at the same time use different copies, which Respawn empties for the next test.
+/// </summary>
 public sealed class DatabaseFixture : IAsyncLifetime
 {
+    /// <summary>The database of the init script. It stays empty.</summary>
+    private const string Empty = "businessdb";
+
+    private const string Migrated = "businessdb_migrated";
+
+    /// <summary>Migrated databases without test data that no test is using.</summary>
+    private readonly ConcurrentBag<TestDatabase> _ready = [];
+
     private DistributedApplication _app = null!;
+    private Respawner _respawner = null!;
+    private int _databases;
 
     public string App { get; private set; } = null!;
 
@@ -38,7 +56,7 @@ public sealed class DatabaseFixture : IAsyncLifetime
     public Uri Mailpit { get; private set; } = null!;
 
     internal static IReadOnlyList<IModule> Modules { get; } = [new IdentityModule(), new AuditModule(), new OperationsModule(), new NotificationModule(),
-        new SellerModule(), new ReferenceTestModule()];
+        new SellerModule(), new ReferenceTestModule(), new JobsModule()];
 
     /// <summary>For every test that starts AppHost. The launch profile would otherwise open the developer's own database.</summary>
     internal static string[] AppHostArguments { get; } = ["--Postgres:KeepData=false"];
@@ -66,19 +84,52 @@ public sealed class DatabaseFixture : IAsyncLifetime
         Worker = await ConnectionStringAsync("businessdb-worker", timeout.Token);
         Superuser = await ConnectionStringAsync("postgres", timeout.Token);
         Cms = await ConnectionStringAsync("cmsdb", timeout.Token);
+
+        await CopyAsync(Empty, Migrated);
+        // PostgreSQL copies only a database that nobody is connected to, so no connection may stay in a pool.
+        var migrator = new NpgsqlConnectionStringBuilder(TestDatabase.Use(Migrator, Migrated)) { Pooling = false }.ConnectionString;
+        foreach (var module in Modules)
+            await module.MigrateAsync(migrator, timeout.Token);
+
+        await using var connection = new NpgsqlConnection(migrator);
+        await connection.OpenAsync(timeout.Token);
+        _respawner = await Respawner.CreateAsync(connection, new RespawnerOptions
+        {
+            DbAdapter = DbAdapter.Postgres,
+            // Migrations fill these.
+            TablesToIgnore = [new Table(ModuleDatabase.MigrationsHistoryTable), new Table("identity", "roles")]
+        });
     }
 
     public ValueTask DisposeAsync() => _app.DisposeAsync();
 
-    /// <summary>Removes every module schema. The migration role can do this because it owns them.</summary>
-    public Task DropSchemasAsync() =>
-        ExecuteAsync(Migrator, "DROP SCHEMA IF EXISTS identity, audit, operations, notification, seller, reference, jobs CASCADE");
+    /// <summary>A migrated database without test data. Give it back with <see cref="ReturnAsync"/>.</summary>
+    internal async Task<TestDatabase> RentAsync() => _ready.TryTake(out var database) ? database : await CreateAsync(Migrated);
 
-    public async Task ResetAsync()
+    /// <summary>Removes the rows of the test. Respawn does not undo a change to the schema or to permissions.</summary>
+    internal async Task ReturnAsync(TestDatabase database)
     {
-        await DropSchemasAsync();
-        foreach (var module in Modules)
-            await module.MigrateAsync(Migrator, TestContext.Current.CancellationToken);
+        // A killed worker's last statement could otherwise still write, and idle worker connections count towards their limit.
+        NpgsqlConnection.ClearAllPools();
+        await ExecuteAsync(Superuser, $"SELECT pg_terminate_backend(pid, 5000) FROM pg_stat_activity WHERE datname = '{database.Name}'");
+
+        await using (var connection = new NpgsqlConnection(database.Migrator))
+        {
+            await connection.OpenAsync(CancellationToken.None);
+            await _respawner.ResetAsync(connection);
+        }
+
+        _ready.Add(database);
+    }
+
+    /// <summary>A database without any migration, for one test. Disposing it drops the database.</summary>
+    public Task<TestDatabase> CreateEmptyAsync() => CreateAsync(Empty);
+
+    private async Task<TestDatabase> CreateAsync(string source)
+    {
+        var name = $"test_{Interlocked.Increment(ref _databases)}";
+        await CopyAsync(source, name);
+        return new TestDatabase(this, name);
     }
 
     public static async Task ExecuteAsync(string connectionString, string sql)
@@ -100,6 +151,18 @@ public sealed class DatabaseFixture : IAsyncLifetime
             rows.Add(reader.GetString(0));
 
         return rows;
+    }
+
+    /// <summary>A copy does not include the rights on the database itself, so those of the init script are given again.</summary>
+    private async Task CopyAsync(string source, string name)
+    {
+        await ExecuteAsync(Superuser, $"CREATE DATABASE {name} TEMPLATE {source}");
+        var grants = await QueryAsync(Superuser, $"""
+            SELECT format('GRANT %s ON DATABASE {name} TO %s', privilege_type,
+                CASE grantee WHEN 0 THEN 'PUBLIC' ELSE grantee::regrole::text END)
+            FROM pg_database, aclexplode(datacl) WHERE datname = '{Empty}'
+            """);
+        await ExecuteAsync(Superuser, string.Join("; ", grants.Prepend($"REVOKE ALL ON DATABASE {name} FROM PUBLIC")));
     }
 
     private async Task<string> ConnectionStringAsync(string name, CancellationToken cancellationToken) =>

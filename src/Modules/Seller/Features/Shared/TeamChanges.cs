@@ -24,21 +24,28 @@ internal static class TeamChanges
             cancellationToken);
     }
 
-    /// <summary>Whether another staff invitation email would pass the limit of the last 24 hours.</summary>
-    public static async Task<bool> IsSendLimitReachedAsync(
+    /// <summary>The team as it is now. Lock the brand first, and save the changes made to it afterwards.</summary>
+    public static async Task<BrandTeam> LoadTeamAsync(
+        this SellerDbContext context, Guid brandId, CancellationToken cancellationToken)
+    {
+        var active = await context.Memberships.Where(row => row.BrandId == brandId && row.EndedAt == null)
+            .ToListAsync(cancellationToken);
+        var pending = await context.Invitations
+            .Where(row => row.BrandId == brandId && row.Status == InvitationStatus.Pending)
+            .ToListAsync(cancellationToken);
+        return new BrandTeam(brandId, active, pending);
+    }
+
+    /// <summary>The staff invitation emails of the last 24 hours.</summary>
+    public static Task<int> CountRecentStaffEmailsAsync(
         this SellerDbContext context, Guid brandId, DateTimeOffset now, CancellationToken cancellationToken)
     {
         var since = now.AddHours(-24);
-        return await context.InvitationSends.CountAsync(
+        return context.InvitationSends.CountAsync(
             send => send.BrandId == brandId && send.SentAt > since
                 && context.Invitations.Any(row => row.Id == send.InvitationId && row.Role == BrandRoles.Staff),
-            cancellationToken) >= TeamLimits.DailyEmails;
+            cancellationToken);
     }
-
-    public static Task<Membership?> FindMemberAsync(
-        this SellerDbContext context, Guid brandId, Guid membershipId, CancellationToken cancellationToken) =>
-        context.Memberships.SingleOrDefaultAsync(
-            row => row.Id == membershipId && row.BrandId == brandId && row.EndedAt == null, cancellationToken);
 
     public static Task<Invitation?> FindStaffInvitationAsync(
         this SellerDbContext context, Guid brandId, Guid invitationId, CancellationToken cancellationToken) =>

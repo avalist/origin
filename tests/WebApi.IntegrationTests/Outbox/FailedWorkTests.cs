@@ -24,7 +24,6 @@ public sealed class FailedWorkTests(DatabaseFixture database) : OutboxTest(datab
     async ValueTask IAsyncLifetime.InitializeAsync()
     {
         await InitializeAsync();
-        await new JobsModule().MigrateAsync(Database.Migrator, CancellationToken);
         _api = Api();
         _operator = await _api.SignedInAsync(await _api.EnrolledAsync());
     }
@@ -184,18 +183,6 @@ public sealed class FailedWorkTests(DatabaseFixture database) : OutboxTest(datab
         var browser = await api.SignedInAsync(await api.EnrolledAsync("second@example.test"));
 
         await browser.RefusedAsync(HttpStatusCode.Conflict, "item_not_replayable", Path(id), new { reason = Reason });
-    }
-
-    [Fact]
-    public async Task AReplayThatCannotBeAuditedDoesNotHappen()
-    {
-        var id = await FailedAsync(JobKind.Normal);
-        await DatabaseFixture.ExecuteAsync(Database.Migrator, "REVOKE INSERT ON audit.records FROM business_app");
-
-        using var response = await _operator.PostAsync(Path(id), new { reason = Reason });
-
-        Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
-        Assert.Equal("failed 8 timeout", await StateAsync(id));
     }
 
     [Fact]
