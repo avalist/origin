@@ -18,6 +18,7 @@ using Origin.WebApi.IntegrationTests.Identity;
 namespace Origin.WebApi.IntegrationTests.Outbox;
 
 /// <summary>TF-09, and TF-22 for background work.</summary>
+[Collection(Collections.Exclusive)]
 public sealed class WorkerHostTests(DatabaseFixture database) : OutboxTest(database)
 {
     private const string Dispatcher = "Origin.BuildingBlocks.Outbox.OutboxDispatcher";

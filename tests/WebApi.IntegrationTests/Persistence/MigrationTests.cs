@@ -3,30 +3,29 @@ using Origin.WebApi.IntegrationTests.Common;
 
 namespace Origin.WebApi.IntegrationTests.Persistence;
 
-[Collection("Database")]
-public sealed class MigrationTests(DatabaseFixture database)
+public sealed class MigrationTests(DatabaseFixture server)
 {
     private static CancellationToken CancellationToken => TestContext.Current.CancellationToken;
 
     [Fact]
     public async Task MigrationServiceAppliesMigrationsAndExitsWithZero()
     {
-        await database.DropSchemasAsync();
+        await using var database = await server.CreateDatabaseAsync(migrated: false);
 
         var (exitCode, output) = await MigrationProcess.RunAsync(database.Migrator, CancellationToken);
 
         Assert.True(exitCode == 0, output);
-        Assert.Equal(3, (await AppliedAsync("identity")).Count);
-        Assert.Single(await AppliedAsync("audit"));
-        Assert.Equal(2, (await AppliedAsync("operations")).Count);
-        Assert.Equal(2, (await AppliedAsync("notification")).Count);
-        Assert.Single(await AppliedAsync("seller"));
+        Assert.Equal(3, (await AppliedAsync(database, "identity")).Count);
+        Assert.Single(await AppliedAsync(database, "audit"));
+        Assert.Equal(2, (await AppliedAsync(database, "operations")).Count);
+        Assert.Equal(2, (await AppliedAsync(database, "notification")).Count);
+        Assert.Single(await AppliedAsync(database, "seller"));
     }
 
     [Fact]
     public async Task FailedMigrationExitsWithNonzeroAndDoesNotLogThePassword()
     {
-        await database.DropSchemasAsync();
+        await using var database = await server.CreateDatabaseAsync(migrated: false);
 
         // The API role cannot create a schema, so the first migration fails.
         var (exitCode, output) = await MigrationProcess.RunAsync(database.App, CancellationToken);
@@ -39,16 +38,16 @@ public sealed class MigrationTests(DatabaseFixture database)
     [Fact]
     public async Task ConcurrentMigrationServicesLeaveOneCorrectSchema()
     {
-        await database.DropSchemasAsync();
+        await using var database = await server.CreateDatabaseAsync(migrated: false);
 
         var results = await Task.WhenAll(
             MigrationProcess.RunAsync(database.Migrator, CancellationToken),
             MigrationProcess.RunAsync(database.Migrator, CancellationToken));
 
         Assert.All(results, result => Assert.True(result.ExitCode == 0, result.Output));
-        Assert.Equal(3, (await AppliedAsync("identity")).Count);
+        Assert.Equal(3, (await AppliedAsync(database, "identity")).Count);
     }
 
-    private Task<IReadOnlyList<string>> AppliedAsync(string schema) => DatabaseFixture.QueryAsync(
+    private static Task<IReadOnlyList<string>> AppliedAsync(TestDatabase database, string schema) => DatabaseFixture.QueryAsync(
         database.Migrator, $"SELECT migration_id FROM {schema}.{ModuleDatabase.MigrationsHistoryTable}");
 }

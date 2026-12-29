@@ -24,7 +24,6 @@ public sealed class FailedWorkTests(DatabaseFixture database) : OutboxTest(datab
     async ValueTask IAsyncLifetime.InitializeAsync()
     {
         await InitializeAsync();
-        await new JobsModule().MigrateAsync(Database.Migrator, CancellationToken);
         _api = Api();
         _operator = await _api.SignedInAsync(await _api.EnrolledAsync());
     }

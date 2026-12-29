@@ -55,6 +55,13 @@ dotnet test --project tests/WebApi.IntegrationTests/WebApi.IntegrationTests.cspr
 
 This skips Aspire startup (`Smoke`) and worker crash recovery (`Crash`). Remove `Category=Crash` from the filter when changing transactions, the outbox, leases or the worker, and `Category=Smoke` when changing AppHost or migrations. Before opening a PR, run `node tools/verify.mjs`, which runs every test.
 
+Derive a test class that needs PostgreSQL from `DatabaseTest`. Each test then gets its own database, copied from one that is migrated once per run, and test classes run in parallel. Add a collection only if the class shares more than its database:
+
+| Collection | For a class that |
+| --- | --- |
+| `Collections.Worker` | Runs workers, whose login has a connection limit for the whole server. `OutboxTest` sets it. |
+| `Collections.Exclusive` | Changes a database role, stops other connections, replaces the console, or captures metrics or traces in memory |
+
 ## Run locally
 
 ```shell

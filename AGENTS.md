@@ -46,6 +46,7 @@ A seam is the public boundary you test at: the interface where you observe behav
   2. At the end of each chunk, run the integration tests without the `Smoke` and `Crash` categories. Include `Crash` when the chunk changes transactions, the outbox, leases or the worker, and `Smoke` when it changes AppHost or migrations.
   3. Before opening a PR, run `node tools/verify.mjs`, which runs every test.
 - When changing database transaction behavior, outbox leases or worker crash recovery, run the relevant integration tests against PostgreSQL. For example, to check worker crash recovery, run `dotnet test --project tests/WebApi.IntegrationTests/WebApi.IntegrationTests.csproj --configuration Release -- --filter-class '*WorkerCrashTests'`.
+- Integration test classes run in parallel, each test with its own database. Follow the collection table in [README](README.md) when a class shares anything else, and never share data between tests.
 - Also run `node tools/verify.mjs` when the user requests full verification, or when the change spans enough of the repo to warrant it. During iteration, rerun the checks affected by the latest edit. Report the checks run and any relevant checks still pending.
 
 <!-- BEGIN COVERPRO SDLC -->

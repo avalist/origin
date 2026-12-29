@@ -8,6 +8,7 @@ namespace Origin.WebApi.IntegrationTests.Outbox;
 
 /// <summary>TF-09 and TF-10: real worker processes that are killed, run together or lose the database.</summary>
 [Trait("Category", "Crash")]
+[Collection(Collections.Exclusive)]
 public sealed class WorkerCrashTests(DatabaseFixture database) : OutboxTest(database)
 {
     /// <summary>Why items were retried, for the message of a failed test.</summary>
