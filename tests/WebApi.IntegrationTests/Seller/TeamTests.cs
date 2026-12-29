@@ -212,10 +212,7 @@ public sealed class TeamTests(DatabaseFixture database) : DatabaseTest(database)
         var brand = await _operator.RegisterBrandAsync(name);
         await _operator.ApproveAsync("brand_onboarding", brandId: brand);
         var user = await _api.EnrolledAsync(email, Area.Brand);
-        await ExecuteAsync($"""
-            INSERT INTO seller.memberships (id, brand_id, account_id, role, started_at, version)
-            SELECT gen_random_uuid(), '{brand}', id, 'owner', now(), 1 FROM identity.users WHERE email = '{email}'
-            """);
+        await Database.JoinBrandAsync(brand, email, "owner");
         return (brand, await _api.SignedInAsync(user));
     }
 

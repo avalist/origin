@@ -10,6 +10,7 @@ using Origin.BuildingBlocks.Modules;
 using Origin.BuildingBlocks.Outbox;
 using Origin.BuildingBlocks.Persistence;
 using Origin.BuildingBlocks.Security;
+using Origin.Modules.Seller.Domain;
 using Origin.Modules.Seller.Features.Shared;
 using Origin.Modules.Seller.Infrastructure;
 using Origin.Modules.Seller.Infrastructure.Persistence;
@@ -33,6 +34,7 @@ public sealed class SellerModule : IModule
         services.AddScoped<IAuthorizationHandler, BrandAccessHandler>();
         // Built now, so that a wrong portal address stops the host.
         services.AddSingleton(new BrandPortal(builder.Configuration, builder.Environment));
+        services.AddSingleton(AgreementVersions.Released);
         services.AddSingleton<InvitationTokens>();
         services.AddScoped<IInvitationMail, InvitationMailSource>();
         services.AddScoped<InvitationChanges>();

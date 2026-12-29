@@ -16,7 +16,7 @@ partial class SellerDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261228060642_Initial";
+    public override string LastMigrationId => "20261229082254_AddVerification";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -196,6 +196,109 @@ partial class SellerDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("outbox_messages", "seller");
             });
 
+        modelBuilder.Entity("Origin.Modules.Seller.Domain.AgreementAcceptance", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<DateTimeOffset>("AcceptedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("accepted_at");
+
+                b.Property<Guid>("AccountId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("account_id");
+
+                b.Property<int>("AgreementVersion")
+                    .HasColumnType("integer")
+                    .HasColumnName("agreement_version");
+
+                b.Property<Guid>("BrandId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("brand_id");
+
+                b.Property<string>("Fingerprint")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)")
+                    .HasColumnName("fingerprint");
+
+                b.HasKey("Id")
+                    .HasName("pk_agreement_acceptances");
+
+                b.HasAlternateKey("BrandId", "Id")
+                    .HasName("ak_agreement_acceptances_brand_id_id");
+
+                b.HasIndex("BrandId", "AgreementVersion", "AccountId")
+                    .IsUnique()
+                    .HasDatabaseName("ix_agreement_acceptances_brand_id_agreement_version_account_id");
+
+                b.ToTable("agreement_acceptances", "seller");
+            });
+
+        modelBuilder.Entity("Origin.Modules.Seller.Domain.Approval", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<Guid>("ApprovedBy")
+                    .HasColumnType("uuid")
+                    .HasColumnName("approved_by");
+
+                b.Property<Guid>("BrandId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("brand_id");
+
+                b.Property<string>("EndReason")
+                    .HasMaxLength(1000)
+                    .HasColumnType("character varying(1000)")
+                    .HasColumnName("end_reason");
+
+                b.Property<DateTimeOffset?>("EndedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("ended_at");
+
+                b.Property<Guid?>("EndedBy")
+                    .HasColumnType("uuid")
+                    .HasColumnName("ended_by");
+
+                b.Property<DateTimeOffset>("StartedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("started_at");
+
+                b.Property<Guid>("SubmissionId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("submission_id");
+
+                b.Property<DateTimeOffset>("ValidUntil")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("valid_until");
+
+                b.HasKey("Id")
+                    .HasName("pk_approvals");
+
+                b.HasAlternateKey("BrandId", "Id")
+                    .HasName("ak_approvals_brand_id_id");
+
+                b.HasIndex("BrandId", "SubmissionId")
+                    .IsUnique()
+                    .HasDatabaseName("ix_approvals_brand_id_submission_id");
+
+                b.HasIndex(new[] { "BrandId" }, "ix_approvals_current")
+                    .IsUnique()
+                    .HasDatabaseName("ix_approvals_current")
+                    .HasFilter("ended_at IS NULL");
+
+                b.ToTable("approvals", "seller", t =>
+                    {
+                        t.HasCheckConstraint("ck_approvals_ended", "(ended_at IS NULL) = (ended_by IS NULL)");
+
+                        t.HasCheckConstraint("ck_approvals_valid_until", "valid_until > started_at");
+                    });
+            });
+
         modelBuilder.Entity("Origin.Modules.Seller.Domain.Brand", b =>
             {
                 b.Property<Guid>("Id")
@@ -233,6 +336,230 @@ partial class SellerDbContextModelSnapshot : ModelSnapshot
                         t.HasCheckConstraint("ck_brands_categories", "cardinality(categories) > 0 AND categories <@ ARRAY['coffee', 'tea', 'matcha', 'craft_chocolate']::text[]");
 
                         t.HasCheckConstraint("ck_brands_name", "char_length(name) > 0");
+                    });
+            });
+
+        modelBuilder.Entity("Origin.Modules.Seller.Domain.Channel", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<string>("Address")
+                    .IsRequired()
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)")
+                    .HasColumnName("address");
+
+                b.Property<int>("AddressVersion")
+                    .HasColumnType("integer")
+                    .HasColumnName("address_version");
+
+                b.Property<Guid>("BrandId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("brand_id");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<DateTimeOffset?>("RemovedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("removed_at");
+
+                b.Property<string>("Type")
+                    .IsRequired()
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)")
+                    .HasColumnName("type");
+
+                b.HasKey("Id")
+                    .HasName("pk_channels");
+
+                b.HasAlternateKey("BrandId", "Id")
+                    .HasName("ak_channels_brand_id_id");
+
+                b.HasIndex("Address")
+                    .HasDatabaseName("ix_channels_address");
+
+                b.ToTable("channels", "seller", t =>
+                    {
+                        t.HasCheckConstraint("ck_channels_type", "type IN ('website', 'facebook', 'instagram', 'line', 'tiktok', 'shopee', 'lazada', 'other')");
+                    });
+            });
+
+        modelBuilder.Entity("Origin.Modules.Seller.Domain.ChannelCheck", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<int>("AddressVersion")
+                    .HasColumnType("integer")
+                    .HasColumnName("address_version");
+
+                b.Property<Guid>("BrandId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("brand_id");
+
+                b.Property<Guid>("ChannelId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("channel_id");
+
+                b.Property<string>("Code")
+                    .IsRequired()
+                    .HasMaxLength(11)
+                    .HasColumnType("character varying(11)")
+                    .HasColumnName("code");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<DateTimeOffset?>("DecidedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("decided_at");
+
+                b.Property<Guid?>("DecidedBy")
+                    .HasColumnType("uuid")
+                    .HasColumnName("decided_by");
+
+                b.Property<string>("FoundAt")
+                    .HasMaxLength(1000)
+                    .HasColumnType("character varying(1000)")
+                    .HasColumnName("found_at");
+
+                b.Property<string>("RefusalReason")
+                    .HasMaxLength(1000)
+                    .HasColumnType("character varying(1000)")
+                    .HasColumnName("refusal_reason");
+
+                b.Property<string>("Status")
+                    .IsRequired()
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)")
+                    .HasColumnName("status");
+
+                b.Property<DateTimeOffset?>("SubmittedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("submitted_at");
+
+                b.Property<DateTimeOffset?>("ValidUntil")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("valid_until");
+
+                b.Property<string>("WithdrawalReason")
+                    .HasMaxLength(1000)
+                    .HasColumnType("character varying(1000)")
+                    .HasColumnName("withdrawal_reason");
+
+                b.Property<DateTimeOffset?>("WithdrawnAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("withdrawn_at");
+
+                b.Property<Guid?>("WithdrawnBy")
+                    .HasColumnType("uuid")
+                    .HasColumnName("withdrawn_by");
+
+                b.HasKey("Id")
+                    .HasName("pk_channel_checks");
+
+                b.HasAlternateKey("BrandId", "Id")
+                    .HasName("ak_channel_checks_brand_id_id");
+
+                b.HasIndex(new[] { "BrandId", "ChannelId" }, "ix_channel_checks_in_progress")
+                    .IsUnique()
+                    .HasDatabaseName("ix_channel_checks_in_progress")
+                    .HasFilter("status IN ('open', 'waiting')");
+
+                b.HasIndex(new[] { "SubmittedAt", "Id" }, "ix_channel_checks_waiting")
+                    .HasDatabaseName("ix_channel_checks_waiting")
+                    .HasFilter("status = 'waiting'");
+
+                b.ToTable("channel_checks", "seller", t =>
+                    {
+                        t.HasCheckConstraint("ck_channel_checks_decided", "num_nonnulls(decided_at, decided_by) = CASE WHEN status IN ('verified', 'refused') THEN 2 ELSE 0 END");
+
+                        t.HasCheckConstraint("ck_channel_checks_refused", "(status = 'refused') = (refusal_reason IS NOT NULL)");
+
+                        t.HasCheckConstraint("ck_channel_checks_status", "status IN ('open', 'waiting', 'verified', 'refused', 'cancelled')");
+
+                        t.HasCheckConstraint("ck_channel_checks_submitted", "status = 'cancelled' OR (status = 'open') = (submitted_at IS NULL)");
+
+                        t.HasCheckConstraint("ck_channel_checks_verified", "num_nonnulls(found_at, valid_until) = CASE status WHEN 'verified' THEN 2 ELSE 0 END");
+
+                        t.HasCheckConstraint("ck_channel_checks_withdrawn", "num_nonnulls(withdrawn_at, withdrawn_by, withdrawal_reason) IN (0, CASE status WHEN 'verified' THEN 3 ELSE 0 END)");
+                    });
+            });
+
+        modelBuilder.Entity("Origin.Modules.Seller.Domain.EvidenceFile", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<Guid>("AccountId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("account_id");
+
+                b.Property<Guid>("BrandId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("brand_id");
+
+                b.Property<string>("ContentType")
+                    .IsRequired()
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)")
+                    .HasColumnName("content_type");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<string>("ObjectKey")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)")
+                    .HasColumnName("object_key");
+
+                b.Property<DateTimeOffset?>("RemovedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("removed_at");
+
+                b.Property<byte[]>("Sha256")
+                    .IsRequired()
+                    .HasColumnType("bytea")
+                    .HasColumnName("sha256");
+
+                b.Property<int>("Size")
+                    .HasColumnType("integer")
+                    .HasColumnName("size");
+
+                b.Property<string>("State")
+                    .IsRequired()
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)")
+                    .HasColumnName("state");
+
+                b.Property<DateTimeOffset?>("StoredAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("stored_at");
+
+                b.HasKey("Id")
+                    .HasName("pk_evidence_files");
+
+                b.HasAlternateKey("BrandId", "Id")
+                    .HasName("ak_evidence_files_brand_id_id");
+
+                b.HasIndex("ObjectKey")
+                    .IsUnique()
+                    .HasDatabaseName("ix_evidence_files_object_key");
+
+                b.ToTable("evidence_files", "seller", t =>
+                    {
+                        t.HasCheckConstraint("ck_evidence_files_state", "state IN ('uploading', 'stored', 'removed')");
+
+                        t.HasCheckConstraint("ck_evidence_files_times", "(state = 'removed') = (removed_at IS NOT NULL) AND (state = 'removed' OR (state = 'stored') = (stored_at IS NOT NULL))");
                     });
             });
 
@@ -460,6 +787,287 @@ partial class SellerDbContextModelSnapshot : ModelSnapshot
                     });
             });
 
+        modelBuilder.Entity("Origin.Modules.Seller.Domain.Submission", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<Guid?>("AcceptanceId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("acceptance_id");
+
+                b.Property<string>("AddressLine")
+                    .HasMaxLength(300)
+                    .HasColumnType("character varying(300)")
+                    .HasColumnName("address_line");
+
+                b.Property<Guid>("BrandId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("brand_id");
+
+                b.PrimitiveCollection<string[]>("Categories")
+                    .IsRequired()
+                    .HasColumnType("text[]")
+                    .HasColumnName("categories");
+
+                b.Property<int>("ChecklistVersion")
+                    .HasColumnType("integer")
+                    .HasColumnName("checklist_version");
+
+                b.Property<string>("ContactEmail")
+                    .HasMaxLength(256)
+                    .HasColumnType("character varying(256)")
+                    .HasColumnName("contact_email");
+
+                b.Property<string>("ContactName")
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("contact_name");
+
+                b.Property<string>("ContactPhone")
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)")
+                    .HasColumnName("contact_phone");
+
+                b.Property<bool>("ContentRightsConfirmed")
+                    .HasColumnType("boolean")
+                    .HasColumnName("content_rights_confirmed");
+
+                b.Property<DateTimeOffset?>("DecidedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("decided_at");
+
+                b.Property<Guid?>("DecidedBy")
+                    .HasColumnType("uuid")
+                    .HasColumnName("decided_by");
+
+                b.Property<string>("DecisionReason")
+                    .HasMaxLength(1000)
+                    .HasColumnType("character varying(1000)")
+                    .HasColumnName("decision_reason");
+
+                b.Property<string>("District")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("district");
+
+                b.Property<bool>("FullAddressIsPublic")
+                    .HasColumnType("boolean")
+                    .HasColumnName("full_address_is_public");
+
+                b.Property<string>("LegalName")
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("legal_name");
+
+                b.Property<string>("NoFoodPermitReason")
+                    .HasMaxLength(1000)
+                    .HasColumnType("character varying(1000)")
+                    .HasColumnName("no_food_permit_reason");
+
+                b.Property<int>("Number")
+                    .HasColumnType("integer")
+                    .HasColumnName("number");
+
+                b.Property<string>("PostalCode")
+                    .HasMaxLength(5)
+                    .HasColumnType("character varying(5)")
+                    .HasColumnName("postal_code");
+
+                b.Property<string>("Province")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("province");
+
+                b.Property<string>("PublicEmail")
+                    .HasMaxLength(256)
+                    .HasColumnType("character varying(256)")
+                    .HasColumnName("public_email");
+
+                b.Property<string>("PublicName")
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("public_name");
+
+                b.Property<string>("PublicPhone")
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)")
+                    .HasColumnName("public_phone");
+
+                b.Property<string>("RegistrationNumber")
+                    .HasMaxLength(13)
+                    .HasColumnType("character varying(13)")
+                    .HasColumnName("registration_number");
+
+                b.PrimitiveCollection<string[]>("Roles")
+                    .IsRequired()
+                    .HasColumnType("text[]")
+                    .HasColumnName("roles");
+
+                b.Property<string>("SellerType")
+                    .HasMaxLength(8)
+                    .HasColumnType("character varying(8)")
+                    .HasColumnName("seller_type");
+
+                b.Property<string>("Status")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("status");
+
+                b.Property<string>("Subdistrict")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("subdistrict");
+
+                b.Property<DateTimeOffset?>("SubmittedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("submitted_at");
+
+                b.Property<Guid?>("SubmittedBy")
+                    .HasColumnType("uuid")
+                    .HasColumnName("submitted_by");
+
+                b.Property<int>("Version")
+                    .IsConcurrencyToken()
+                    .HasColumnType("integer")
+                    .HasColumnName("version");
+
+                b.HasKey("Id")
+                    .HasName("pk_submissions");
+
+                b.HasAlternateKey("BrandId", "Id")
+                    .HasName("ak_submissions_brand_id_id");
+
+                b.HasIndex("BrandId", "AcceptanceId")
+                    .HasDatabaseName("ix_submissions_brand_id_acceptance_id");
+
+                b.HasIndex("BrandId", "Number")
+                    .IsUnique()
+                    .HasDatabaseName("ix_submissions_brand_id_number");
+
+                b.HasIndex(new[] { "BrandId" }, "ix_submissions_in_progress")
+                    .IsUnique()
+                    .HasDatabaseName("ix_submissions_in_progress")
+                    .HasFilter("status IN ('draft', 'submitted')");
+
+                b.HasIndex(new[] { "SubmittedAt", "Id" }, "ix_submissions_waiting")
+                    .HasDatabaseName("ix_submissions_waiting")
+                    .HasFilter("status = 'submitted'");
+
+                b.ToTable("submissions", "seller", t =>
+                    {
+                        t.HasCheckConstraint("ck_submissions_categories", "categories <@ ARRAY['coffee', 'tea', 'matcha', 'craft_chocolate']::text[]");
+
+                        t.HasCheckConstraint("ck_submissions_decided", "num_nonnulls(decided_at, decided_by) = CASE WHEN status IN ('draft', 'submitted') THEN 0 ELSE 2 END");
+
+                        t.HasCheckConstraint("ck_submissions_reason", "status NOT IN ('correction_required', 'rejected') OR decision_reason IS NOT NULL");
+
+                        t.HasCheckConstraint("ck_submissions_roles", "roles <@ ARRAY['maker', 'importer', 'reseller']::text[]");
+
+                        t.HasCheckConstraint("ck_submissions_seller_type", "seller_type IN ('person', 'company')");
+
+                        t.HasCheckConstraint("ck_submissions_status", "status IN ('draft', 'submitted', 'correction_required', 'rejected', 'approved')");
+
+                        t.HasCheckConstraint("ck_submissions_submitted", "num_nonnulls(submitted_at, submitted_by, acceptance_id) = CASE status WHEN 'draft' THEN 0 ELSE 3 END");
+                    });
+            });
+
+        modelBuilder.Entity("Origin.Modules.Seller.Domain.SubmissionDocument", b =>
+            {
+                b.Property<Guid>("BrandId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("brand_id");
+
+                b.Property<Guid>("SubmissionId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("submission_id");
+
+                b.Property<Guid>("FileId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("file_id");
+
+                b.Property<DateOnly?>("ExpiresOn")
+                    .HasColumnType("date")
+                    .HasColumnName("expires_on");
+
+                b.Property<bool>("NeverExpires")
+                    .HasColumnType("boolean")
+                    .HasColumnName("never_expires");
+
+                b.Property<string>("Type")
+                    .IsRequired()
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)")
+                    .HasColumnName("type");
+
+                b.HasKey("BrandId", "SubmissionId", "FileId")
+                    .HasName("pk_submission_documents");
+
+                b.HasIndex("BrandId", "FileId")
+                    .HasDatabaseName("ix_submission_documents_brand_id_file_id");
+
+                b.ToTable("submission_documents", "seller", t =>
+                    {
+                        t.HasCheckConstraint("ck_submission_documents_expiry", "NOT never_expires OR expires_on IS NULL");
+
+                        t.HasCheckConstraint("ck_submission_documents_type", "type IN ('identity', 'premises', 'food_permit', 'content_rights')");
+                    });
+            });
+
+        modelBuilder.Entity("Origin.Modules.Seller.Domain.AgreementAcceptance", b =>
+            {
+                b.HasOne("Origin.Modules.Seller.Domain.Brand", null)
+                    .WithMany()
+                    .HasForeignKey("BrandId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_agreement_acceptances_brands_brand_id");
+            });
+
+        modelBuilder.Entity("Origin.Modules.Seller.Domain.Approval", b =>
+            {
+                b.HasOne("Origin.Modules.Seller.Domain.Submission", null)
+                    .WithMany()
+                    .HasForeignKey("BrandId", "SubmissionId")
+                    .HasPrincipalKey("BrandId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_approvals_submissions_brand_id_submission_id");
+            });
+
+        modelBuilder.Entity("Origin.Modules.Seller.Domain.Channel", b =>
+            {
+                b.HasOne("Origin.Modules.Seller.Domain.Brand", null)
+                    .WithMany()
+                    .HasForeignKey("BrandId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_channels_brands_brand_id");
+            });
+
+        modelBuilder.Entity("Origin.Modules.Seller.Domain.ChannelCheck", b =>
+            {
+                b.HasOne("Origin.Modules.Seller.Domain.Channel", null)
+                    .WithMany()
+                    .HasForeignKey("BrandId", "ChannelId")
+                    .HasPrincipalKey("BrandId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_channel_checks_channels_brand_id_channel_id");
+            });
+
+        modelBuilder.Entity("Origin.Modules.Seller.Domain.EvidenceFile", b =>
+            {
+                b.HasOne("Origin.Modules.Seller.Domain.Brand", null)
+                    .WithMany()
+                    .HasForeignKey("BrandId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_evidence_files_brands_brand_id");
+            });
+
         modelBuilder.Entity("Origin.Modules.Seller.Domain.Invitation", b =>
             {
                 b.HasOne("Origin.Modules.Seller.Domain.Brand", null)
@@ -500,6 +1108,42 @@ partial class SellerDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.Restrict)
                     .IsRequired()
                     .HasConstraintName("fk_membership_rights_memberships_brand_id_membership_id");
+            });
+
+        modelBuilder.Entity("Origin.Modules.Seller.Domain.Submission", b =>
+            {
+                b.HasOne("Origin.Modules.Seller.Domain.Brand", null)
+                    .WithMany()
+                    .HasForeignKey("BrandId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_submissions_brands_brand_id");
+
+                b.HasOne("Origin.Modules.Seller.Domain.AgreementAcceptance", null)
+                    .WithMany()
+                    .HasForeignKey("BrandId", "AcceptanceId")
+                    .HasPrincipalKey("BrandId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .HasConstraintName("fk_submissions_agreement_acceptances_brand_id_acceptance_id");
+            });
+
+        modelBuilder.Entity("Origin.Modules.Seller.Domain.SubmissionDocument", b =>
+            {
+                b.HasOne("Origin.Modules.Seller.Domain.EvidenceFile", null)
+                    .WithMany()
+                    .HasForeignKey("BrandId", "FileId")
+                    .HasPrincipalKey("BrandId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_submission_documents_evidence_files_brand_id_file_id");
+
+                b.HasOne("Origin.Modules.Seller.Domain.Submission", null)
+                    .WithMany()
+                    .HasForeignKey("BrandId", "SubmissionId")
+                    .HasPrincipalKey("BrandId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_submission_documents_submissions_brand_id_submission_id");
             });
 #pragma warning restore 612, 618
     }

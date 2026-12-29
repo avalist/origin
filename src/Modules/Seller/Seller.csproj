@@ -9,6 +9,9 @@
     <ProjectReference Include="../../BuildingBlocks/BuildingBlocks.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <EmbeddedResource Include="Agreements/*.txt" LogicalName="%(Filename)%(Extension)" />
+  </ItemGroup>
+  <ItemGroup>
     <InternalsVisibleTo Include="Origin.WebApi.IntegrationTests" />
     <InternalsVisibleTo Include="Origin.Modules.UnitTests" />
   </ItemGroup>

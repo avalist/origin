@@ -75,6 +75,70 @@ public sealed class SellerStorageTests(DatabaseFixture database) : DatabaseTest(
         await ExecuteAsync(Right(BrandA, membership, "reports.read"));
     }
 
+    /// <summary>US-009 and US-012: one version at a time, and the earlier ones stay.</summary>
+    [Fact]
+    public async Task ABrandHasAtMostOneVersionInProgress()
+    {
+        await ExecuteAsync(Draft(BrandA, 1));
+        await RefusedAsync(Draft(BrandA, 2), PostgresErrorCodes.UniqueViolation, "ix_submissions_in_progress");
+        // Submitted without the acceptance, person and time.
+        await RefusedAsync("UPDATE seller.submissions SET status = 'submitted'",
+            PostgresErrorCodes.CheckViolation, "ck_submissions_submitted");
+
+        await ExecuteAsync(Acceptance(BrandA));
+        await ExecuteAsync("""
+            UPDATE seller.submissions SET status = 'rejected', submitted_at = now(), submitted_by = gen_random_uuid(),
+                acceptance_id = (SELECT id FROM seller.agreement_acceptances), decided_at = now(),
+                decided_by = gen_random_uuid(), decision_reason = 'Synthetic reason'
+            """);
+        await RefusedAsync(Draft(BrandA, 1), PostgresErrorCodes.UniqueViolation, "ix_submissions_brand_id_number");
+        await ExecuteAsync(Draft(BrandA, 2));
+    }
+
+    [Fact]
+    public async Task AFileCannotBeADocumentOfAnotherBrand()
+    {
+        var (submission, file) = (Guid.CreateVersion7(), Guid.CreateVersion7());
+        await ExecuteAsync(Draft(BrandA, 1, submission));
+        await ExecuteAsync($"""
+            INSERT INTO seller.evidence_files (id, brand_id, object_key, content_type, size, sha256, state, account_id, created_at)
+            VALUES ('{file}', '{BrandB}', 'synthetic', 'image/png', 1, '', 'uploading', gen_random_uuid(), now())
+            """);
+
+        await RefusedAsync(Document(BrandA), PostgresErrorCodes.ForeignKeyViolation,
+            "fk_submission_documents_evidence_files_brand_id_file_id");
+        await RefusedAsync(Document(BrandB), PostgresErrorCodes.ForeignKeyViolation,
+            "fk_submission_documents_submissions_brand_id_submission_id");
+
+        string Document(Guid brand) => $"""
+            INSERT INTO seller.submission_documents (brand_id, submission_id, file_id, type, never_expires)
+            VALUES ('{brand}', '{submission}', '{file}', 'identity', false)
+            """;
+    }
+
+    [Fact]
+    public async Task AChannelHasAtMostOneCheckInProgress()
+    {
+        var channel = Guid.CreateVersion7();
+        await ExecuteAsync($"""
+            INSERT INTO seller.channels (id, brand_id, type, address, address_version, created_at)
+            VALUES ('{channel}', '{BrandA}', 'website', 'https://brand.example.test/', 1, now())
+            """);
+        await ExecuteAsync(Check());
+
+        await RefusedAsync(Check(), PostgresErrorCodes.UniqueViolation, "ix_channel_checks_in_progress");
+        await RefusedAsync("UPDATE seller.channel_checks SET status = 'verified', submitted_at = now()",
+            PostgresErrorCodes.CheckViolation, "ck_channel_checks_decided");
+
+        await ExecuteAsync("UPDATE seller.channel_checks SET status = 'cancelled'");
+        await ExecuteAsync(Check());
+
+        string Check() => $"""
+            INSERT INTO seller.channel_checks (id, brand_id, channel_id, address_version, code, status, created_at)
+            VALUES (gen_random_uuid(), '{BrandA}', '{channel}', 1, 'CC-ABCDEFGH', 'open', now())
+            """;
+    }
+
     [Fact]
     public void BrandOwnedTablesReferToEachOtherWithTheBrandId()
     {
@@ -114,6 +178,17 @@ public sealed class SellerStorageTests(DatabaseFixture database) : DatabaseTest(
             expires_at, status, invited_by, created_at)
         VALUES (gen_random_uuid(), '{brand}', '{role}', '{email}', upper('{email}'), '{"{}"}', 1,
             uuid_send(gen_random_uuid()), now() + interval '7 days', 'pending', gen_random_uuid(), now())
+        """;
+
+    private static string Acceptance(Guid brand) => $"""
+        INSERT INTO seller.agreement_acceptances (id, brand_id, agreement_version, fingerprint, account_id, accepted_at)
+        VALUES (gen_random_uuid(), '{brand}', 1, 'synthetic', gen_random_uuid(), now())
+        """;
+
+    private static string Draft(Guid brand, int number, Guid? id = null) => $"""
+        INSERT INTO seller.submissions (id, brand_id, number, status, categories, roles, full_address_is_public,
+            content_rights_confirmed, checklist_version, version)
+        VALUES ('{id ?? Guid.CreateVersion7()}', '{brand}', {number}, 'draft', '{"{}"}', '{"{}"}', false, false, 1, 1)
         """;
 
     private static string Right(Guid brand, Guid membership, string right) =>

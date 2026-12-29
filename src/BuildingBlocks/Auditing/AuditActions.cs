@@ -33,4 +33,5 @@ public static class AuditActions
     public const string MembershipStarted = "membership.started";
     public const string MembershipRightsChanged = "membership.rights_changed";
     public const string MembershipEnded = "membership.ended";
+    public const string AgreementAccepted = "agreement.accepted";
 }
