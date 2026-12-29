@@ -1,4 +1,5 @@
 import { ErrorAlert, LoadState } from '@origin/account'
+import { ProblemDetailsError } from '@origin/api-client'
 import { Button, ConfirmDialog, PageHeader, Panel, Status, Table } from '@origin/ui'
 import { useOpenForm } from '@origin/ui/use-open-form'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -18,6 +19,8 @@ export function ChannelsPage() {
   const client = useQueryClient()
   const heading = useRef<HTMLHeadingElement>(null)
   const [notice, setNotice] = useState('')
+  /** Kept here, because the form that failed is gone together with its channel. */
+  const [gone, setGone] = useState<Error>()
   const [removing, setRemoving] = useState<Channel>()
   const focusTop = () => heading.current?.focus()
   const form = useOpenForm<Side>(focusTop)
@@ -47,9 +50,18 @@ export function ChannelsPage() {
   const chosen =
     editing && editing.kind !== 'add' ? channels?.find(({ id }) => id === editing.id) : undefined
   const isOpen = editing?.kind === 'add' || !!chosen
-  const open = (side: Side) => {
+  const clear = () => {
     setNotice('')
+    setGone(undefined)
     start.reset()
+  }
+  const failed = (error: Error) => {
+    if (!(error instanceof ProblemDetailsError && error.code === 'channel_unknown')) return
+    form.close()
+    setGone(error)
+  }
+  const open = (side: Side) => {
+    clear()
     form.open(side)
   }
   const saved = (message: string) => {
@@ -58,8 +70,7 @@ export function ChannelsPage() {
     focusTop()
   }
   const askCode = (channel: Channel) => {
-    setNotice('')
-    start.reset()
+    clear()
     if (channel.check?.code) form.open({ kind: 'code', id: channel.id })
     else form.leave(() => start.mutate(channel))
   }
@@ -83,7 +94,7 @@ export function ChannelsPage() {
         }
       />
       <LoadState query={query} loading="กำลังโหลดช่องทาง" />
-      <ErrorAlert error={start.error} texts={channelErrors} />
+      <ErrorAlert error={start.error ?? gone ?? null} texts={channelErrors} />
       {channels && (
         <div
           className={
@@ -95,6 +106,7 @@ export function ChannelsPage() {
               key="add"
               onUnsaved={form.setIsUnsaved}
               onSaved={saved}
+              onFailed={failed}
               onCancel={() => form.open()}
             />
           )}
@@ -104,6 +116,7 @@ export function ChannelsPage() {
               channel={chosen}
               onUnsaved={form.setIsUnsaved}
               onSaved={saved}
+              onFailed={failed}
               onCancel={() => form.open()}
             />
           )}
@@ -112,6 +125,7 @@ export function ChannelsPage() {
               key={chosen.id}
               channel={chosen}
               onSubmitted={saved}
+              onFailed={failed}
               onClose={() => form.open()}
             />
           )}
@@ -130,7 +144,7 @@ export function ChannelsPage() {
                       onCode={() => askCode(channel)}
                       onChange={() => open({ kind: 'change', id: channel.id })}
                       onRemove={() => {
-                        setNotice('')
+                        clear()
                         form.leave(() => {
                           remove.reset()
                           setRemoving(channel)

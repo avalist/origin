@@ -7,6 +7,7 @@ const digits = (count: number) =>
     .string()
     .trim()
     .regex(new RegExp(`^(\\d{${count}})?$`), `กรอกตัวเลข ${count} หลัก`)
+const registrationNumber = digits(13)
 const email = z
   .string()
   .trim()
@@ -18,11 +19,10 @@ const phone = z
   .max(32, 'ใช้ไม่เกิน 32 ตัวอักษร')
   .regex(/^((?=(\D*\d){8})[\d+\-() ]+)?$/, 'กรอกเบอร์โทรศัพท์อย่างน้อย 8 หลัก')
 
-/** Mirrors the server's rules, which decide. A draft may leave anything empty. */
-export const detailsSchema = z.object({
+const fields = z.object({
   sellerType: z.string(),
   legalName: line(200),
-  registrationNumber: digits(13),
+  registrationNumber: z.string().trim(),
   publicName: line(200),
   categories: z.array(z.string()),
   roles: z.array(z.string()),
@@ -38,6 +38,15 @@ export const detailsSchema = z.object({
   publicEmail: email,
   publicPhone: phone,
 }) satisfies z.ZodType<Record<keyof Details, unknown>>
+
+/** Mirrors the server's rules, which decide. A draft may leave anything empty. */
+export const detailsSchema = fields.superRefine((details, context) => {
+  // Only a company sees this field, so nobody else could correct it.
+  if (details.sellerType !== 'company') return
+  const problem = registrationNumber.safeParse(details.registrationNumber).error?.issues[0]
+  if (problem)
+    context.addIssue({ code: 'custom', path: ['registrationNumber'], message: problem.message })
+})
 
 export type DetailsValues = z.infer<typeof detailsSchema>
 

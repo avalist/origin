@@ -12,10 +12,12 @@ import { channelsQuery, type Channel } from './queries'
 export function ChannelCode({
   channel: { id, type, address, check },
   onSubmitted,
+  onFailed,
   onClose,
 }: {
   channel: Channel
   onSubmitted: (message: string) => void
+  onFailed: (error: Error) => void
   onClose: () => void
 }) {
   const client = useQueryClient()
@@ -25,6 +27,7 @@ export function ChannelCode({
   const submit = useMutation({
     mutationFn: () => api.post('/api/v1/brand/channels/{id}/checks/submit', { path: { id } }),
     onSettled: () => client.invalidateQueries({ queryKey: channelsQuery.queryKey }),
+    onError: onFailed,
     onSuccess: () => onSubmitted(`ขอให้ตรวจ ${channelTypeName(type)} แล้ว`),
   })
   const copy = async (code: string) => {

@@ -26,11 +26,13 @@ export function ChannelForm({
   channel,
   onUnsaved,
   onSaved,
+  onFailed,
   onCancel,
 }: {
   channel?: Channel
   onUnsaved: (isUnsaved: boolean) => void
   onSaved: (message: string) => void
+  onFailed: (error: Error) => void
   onCancel: () => void
 }) {
   const client = useQueryClient()
@@ -44,6 +46,8 @@ export function ChannelForm({
   const { type = '', address = '' } = useWatch({ control })
   const isUnsaved = type !== start.type || address !== start.address
   useEffect(() => onUnsaved(isUnsaved), [onUnsaved, isUnsaved])
+  // The form also goes away when the channel was removed in another tab, and nothing can be saved then.
+  useEffect(() => () => onUnsaved(false), [onUnsaved])
 
   const save = useMutation({
     mutationFn: async (values: z.infer<typeof schema>) => {
@@ -63,6 +67,7 @@ export function ChannelForm({
           : `เพิ่ม ${channelTypeName(values.type)} แล้ว ขั้นตอนต่อไปคือขอรหัส`,
       ),
     onError: (error, values) => {
+      onFailed(error)
       if (!(error instanceof ProblemDetailsError && error.fieldErrors.address)) return
       const host = channelHosts[values.type]
       setError(

@@ -20,6 +20,9 @@ export const agreementQuery = queryOptions({
   queryFn: ({ signal }) => api.get('/api/v1/brand/agreement', { signal }),
 })
 
+/** Marks an upload, so that the page knows while one runs. */
+export const uploadKey = ['evidence-upload'] as const
+
 export const previewQuery = queryOptions({
   queryKey: ['public-preview'],
   queryFn: ({ signal }) => api.get('/api/v1/brand/verification/public-preview', { signal }),

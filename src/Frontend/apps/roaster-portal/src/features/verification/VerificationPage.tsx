@@ -1,7 +1,7 @@
 import { ErrorAlert, LoadState } from '@origin/account'
 import { Button, ConfirmDialog, Facts, PageHeader, Panel, SectionNav, Status } from '@origin/ui'
 import { useOpenForm } from '@origin/ui/use-open-form'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useIsMutating, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { FilePlus2, Pencil } from 'lucide-react'
 import { useRef, useState, type ReactNode } from 'react'
 import { api } from '../../shared/api'
@@ -21,7 +21,13 @@ import {
   type Part,
 } from './labels'
 import { PublicPreview } from './PublicPreview'
-import { agreementQuery, verificationQuery, type Submission, type Verification } from './queries'
+import {
+  agreementQuery,
+  uploadKey,
+  verificationQuery,
+  type Submission,
+  type Verification,
+} from './queries'
 import { SubmitPanel } from './SubmitPanel'
 
 const parts: Part[] = ['business', 'premises', 'documents']
@@ -77,6 +83,7 @@ function Sections({
   const focusPart = (part: Part) => headings.current[part]?.focus()
   const form = useOpenForm(focusPart)
   const editing = draft && form.editing
+  const isUploading = useIsMutating({ mutationKey: uploadKey }) > 0
   const saved = (message: string) => {
     form.close()
     onDone(message)
@@ -158,6 +165,8 @@ function Sections({
                       variant="quiet"
                       size="small"
                       aria-label={`${editNames[part]} – ${partNames[part]}`}
+                      // The form takes the place of the files, which show how an upload goes and ends.
+                      disabled={part === 'documents' && isUploading}
                       onClick={() => {
                         onNotice('')
                         form.open(part)

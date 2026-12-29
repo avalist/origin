@@ -7,6 +7,7 @@ import { api } from '../../shared/api'
 import { formatDay, formatTime, today } from '../../shared/labels'
 import { documentHints, documentName, documentProblem, verificationErrors } from './labels'
 import {
+  uploadKey,
   verificationQuery,
   type EvidenceDocument,
   type Submission,
@@ -194,6 +195,7 @@ function UploadFile({ type }: { type: string }) {
   const input = useRef<HTMLInputElement>(null)
   const [refused, setRefused] = useState('')
   const upload = useMutation({
+    mutationKey: uploadKey,
     mutationFn: (file: File) =>
       api.upload('/api/v1/brand/verification/draft/files', { query: { type }, file }),
     // An upload that failed can leave an unfinished file, which the owner has to see.

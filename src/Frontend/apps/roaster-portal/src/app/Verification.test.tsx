@@ -194,6 +194,22 @@ test('saves one part, checks it first and never sends a number for a person', as
   ])
 })
 
+test('a half-typed company number does not stop a person from saving', async () => {
+  const { api, user } = open({ inProgress: draft() })
+  api.succeed(saveDetails)
+  await user.click(await button('แก้ไข – ธุรกิจ'))
+  const number = screen.getByLabelText('เลขทะเบียนนิติบุคคล')
+  await user.clear(number)
+  await user.type(number, '123')
+  await user.selectOptions(screen.getByLabelText('ประเภทผู้ขาย'), 'person')
+  await user.click(await button('บันทึก'))
+
+  expect(await screen.findByText('บันทึกธุรกิจแล้ว')).toBeVisible()
+  expect(api.bodies(saveDetails)).toMatchObject([
+    { details: { sellerType: 'person', registrationNumber: null } },
+  ])
+})
+
 test('keeps what was typed when the draft was changed elsewhere', async () => {
   const { api, server, user } = open({ inProgress: draft() })
   await user.click(await button('แก้ไข – ธุรกิจ'))
@@ -257,6 +273,28 @@ test('uploads a file, and refuses one that is empty or too large without sending
   const files = await screen.findByRole('list', { name: 'ไฟล์ของหลักฐานตัวตน' })
   expect(files).toHaveTextContent('ยังไม่ได้ระบุวันหมดอายุ')
   expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+})
+
+test('the documents form waits for an upload, so that its result is seen', async () => {
+  const { api, user } = open({ inProgress: draft() })
+  let finish: (answer: Response) => void = () => {}
+  api.respond(upload, () => new Promise<Response>((resolve) => (finish = resolve)))
+  await user.upload(
+    await screen.findByLabelText('เลือกไฟล์ – หลักฐานตัวตน'),
+    new File(['x'], 'id.pdf', { type: 'application/pdf' }),
+  )
+  await screen.findByText(/กำลังอัปโหลด id.pdf/)
+  expect(await button('ระบุวันหมดอายุและคำยืนยัน – เอกสาร')).toBeDisabled()
+  await waitFor(() => expect(api.calls(upload)).toHaveLength(1))
+  finish(
+    Response.json(
+      { type: 'about:blank', title: 'Error', status: 400, code: 'file_type_invalid', traceId: 't' },
+      { status: 400, headers: { 'Content-Type': 'application/problem+json' } },
+    ),
+  )
+
+  expect(await screen.findByRole('alert')).toHaveTextContent('ไฟล์นี้ใช้ไม่ได้')
+  expect(await button('ระบุวันหมดอายุและคำยืนยัน – เอกสาร')).toBeEnabled()
 })
 
 test('shows a file whose upload failed, and removes it after a question', async () => {

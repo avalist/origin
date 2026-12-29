@@ -132,3 +132,17 @@ test('warns that another address needs a new check, and removes only after a que
   expect(await screen.findByText(/ยังไม่มีช่องทาง/)).toBeVisible()
   await waitFor(() => expect(screen.getByRole('heading', { level: 1 })).toHaveFocus())
 })
+
+test('says that a channel is gone when it was removed elsewhere, and lets the owner leave', async () => {
+  const { api, server, user } = open(channel())
+  await user.click(await button(`เปลี่ยน – ${row}`))
+  api.refuse(`PUT ${one}`, 404, 'channel_unknown')
+  server.channels = []
+  await user.type(screen.getByLabelText('ที่อยู่หน้าร้านหรือโปรไฟล์'), '2{Enter}')
+
+  expect(await screen.findByRole('alert')).toHaveTextContent('ไม่พบช่องทางนี้')
+  expect(await screen.findByText(/ยังไม่มีช่องทาง/)).toBeVisible()
+  expect(screen.queryByLabelText('ที่อยู่หน้าร้านหรือโปรไฟล์')).not.toBeInTheDocument()
+  await user.click(screen.getByRole('link', { name: 'หน้าแรก' }))
+  await waitFor(() => expect(window.location.pathname).toBe('/'))
+})
