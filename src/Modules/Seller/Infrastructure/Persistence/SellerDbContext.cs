@@ -39,7 +39,7 @@ internal sealed class SellerDbContext(DbContextOptions<SellerDbContext> options)
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
-        modelBuilder.HasDefaultSchema(Schema).MapOutbox();
+        modelBuilder.HasDefaultSchema(Schema).MapOutbox().MapHandlerReceipts();
         var roles = InList("role", [BrandRoles.Owner, BrandRoles.Staff]);
         var rights = Array(BrandRights.All);
 

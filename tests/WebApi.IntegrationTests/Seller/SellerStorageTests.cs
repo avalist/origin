@@ -155,8 +155,8 @@ public sealed class SellerStorageTests(DatabaseFixture database) : DatabaseTest(
             Assert.Contains(key.Properties, property => property.Name == BrandId);
             Assert.Contains(key.PrincipalKey.Properties, property => property.Name == BrandId);
         });
-        // A new table must be brand-owned, the brand itself or the module's outbox.
-        Assert.Equal(["OutboxMessage", "Brand"], context.Model.GetEntityTypes().Except(owned)
+        // A new table must be brand-owned, the brand itself or part of the module's outbox.
+        Assert.Equal(["OutboxMessage", "HandlerReceipt", "Brand"], context.Model.GetEntityTypes().Except(owned)
             .Select(entity => entity.ClrType.Name).Where(name => name != "AuditRecord")
             .OrderByDescending(name => name, StringComparer.Ordinal));
 

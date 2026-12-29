@@ -11,21 +11,26 @@ internal static class ApiProblemFactory
 
     public static ApiProblem FromErrors(HttpContext context, IReadOnlyList<Error> errors)
     {
-        // A validation failure lists every field. Any other failure is reported alone.
+        // A validation failure lists every field. Any other failure is reported alone, with the fields that caused it.
         var failure = errors.FirstOrDefault(error => error.Type != ErrorType.Validation);
+        var fields = errors.Where(error => error.Type == ErrorType.Validation)
+            .GroupBy(error => error.Field ?? "", StringComparer.Ordinal).ToDictionary(
+                field => field.Key,
+                IReadOnlyList<FieldError> (field) => [.. field.Select(error => new FieldError(error.Code, error.Message))],
+                StringComparer.Ordinal);
         if (failure is null)
         {
             return Create(context, StatusCodes.Status400BadRequest, "validation_failed", "Request is not valid") with
             {
-                Errors = errors.GroupBy(error => error.Field ?? "", StringComparer.Ordinal).ToDictionary(
-                    field => field.Key,
-                    IReadOnlyList<FieldError> (field) => [.. field.Select(error => new FieldError(error.Code, error.Message))],
-                    StringComparer.Ordinal)
+                Errors = fields
             };
         }
 
         var title = failure.Type == ErrorType.Unexpected ? UnexpectedTitle : failure.Message;
-        return Create(context, ToStatusCode(failure.Type), failure.Code, title);
+        return Create(context, ToStatusCode(failure.Type), failure.Code, title) with
+        {
+            Errors = fields.Count > 0 ? fields : null
+        };
     }
 
     /// <summary>Builds the problem for a failure that has only a status code, such as an unknown route.</summary>

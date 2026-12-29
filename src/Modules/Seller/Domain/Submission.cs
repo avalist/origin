@@ -1,3 +1,5 @@
+using Origin.BuildingBlocks.Results;
+
 namespace Origin.Modules.Seller.Domain;
 
 internal static class SubmissionStatus
@@ -44,6 +46,51 @@ internal static class VerificationLimits
     public const int Email = 256;
     public const int Phone = 32;
     public const int Reason = 1000;
+    public const int ShortestReason = 10;
+
+    /// <summary>Per version.</summary>
+    public const int Files = 20;
+}
+
+/// <summary>
+/// What a brand says about itself. Any part of a draft can be missing. Bank details and national ID numbers have no
+/// place here, so a request that sends them loses them.
+/// </summary>
+internal sealed record SubmissionDetails
+{
+    /// <summary>One of <see cref="SellerTypes.All"/>.</summary>
+    public required string? SellerType { get; init; }
+
+    public required string? LegalName { get; init; }
+
+    /// <summary>For a company only.</summary>
+    public required string? RegistrationNumber { get; init; }
+
+    public required IReadOnlyList<string> Categories { get; init; }
+
+    /// <summary>Some of <see cref="SellerRoles.All"/>.</summary>
+    public required IReadOnlyList<string> Roles { get; init; }
+
+    public required string? AddressLine { get; init; }
+    public required string? Subdistrict { get; init; }
+    public required string? District { get; init; }
+    public required string? Province { get; init; }
+    public required string? PostalCode { get; init; }
+
+    /// <summary>Whether consumers may see more of the address than its district and province.</summary>
+    public required bool FullAddressIsPublic { get; init; }
+
+    /// <summary>For operators only, like the contact's email and phone.</summary>
+    public required string? ContactName { get; init; }
+
+    public required string? ContactEmail { get; init; }
+    public required string? ContactPhone { get; init; }
+
+    /// <summary>The name that consumers will see.</summary>
+    public required string? PublicName { get; init; }
+
+    public required string? PublicEmail { get; init; }
+    public required string? PublicPhone { get; init; }
 }
 
 /// <summary>
@@ -58,50 +105,39 @@ internal sealed class Submission
     /// <summary>Counts up from 1 within the brand.</summary>
     public int Number { get; init; }
 
-    public string Status { get; init; } = SubmissionStatus.Draft;
+    public string Status { get; private set; } = SubmissionStatus.Draft;
 
-    /// <summary>One of <see cref="SellerTypes.All"/>.</summary>
-    public string? SellerType { get; init; }
-
-    public string? LegalName { get; init; }
-
-    /// <summary>For a company only. A national ID number is never asked for.</summary>
-    public string? RegistrationNumber { get; init; }
-
-    public string[] Categories { get; init; } = [];
-    public string[] Roles { get; init; } = [];
-
-    public string? AddressLine { get; init; }
-    public string? Subdistrict { get; init; }
-    public string? District { get; init; }
-    public string? Province { get; init; }
-    public string? PostalCode { get; init; }
-
-    /// <summary>Whether consumers may see more of the address than its district and province.</summary>
-    public bool FullAddressIsPublic { get; init; }
-
-    /// <summary>For operators only, like the contact's email and phone.</summary>
-    public string? ContactName { get; init; }
-
-    public string? ContactEmail { get; init; }
-    public string? ContactPhone { get; init; }
-
-    public string? PublicName { get; init; }
-    public string? PublicEmail { get; init; }
-    public string? PublicPhone { get; init; }
+    // The columns of SubmissionDetails.
+    public string? SellerType { get; private set; }
+    public string? LegalName { get; private set; }
+    public string? RegistrationNumber { get; private set; }
+    public string[] Categories { get; private set; } = [];
+    public string[] Roles { get; private set; } = [];
+    public string? AddressLine { get; private set; }
+    public string? Subdistrict { get; private set; }
+    public string? District { get; private set; }
+    public string? Province { get; private set; }
+    public string? PostalCode { get; private set; }
+    public bool FullAddressIsPublic { get; private set; }
+    public string? ContactName { get; private set; }
+    public string? ContactEmail { get; private set; }
+    public string? ContactPhone { get; private set; }
+    public string? PublicName { get; private set; }
+    public string? PublicEmail { get; private set; }
+    public string? PublicPhone { get; private set; }
 
     /// <summary>Why no food permit applies, if there is no such document.</summary>
-    public string? NoFoodPermitReason { get; init; }
+    public string? NoFoodPermitReason { get; private set; }
 
     /// <summary>The brand may use its name, logo and photos.</summary>
-    public bool ContentRightsConfirmed { get; init; }
+    public bool ContentRightsConfirmed { get; private set; }
 
     /// <summary>The checklist this version was made with.</summary>
     public int ChecklistVersion { get; init; }
 
-    public Guid? AcceptanceId { get; init; }
-    public Guid? SubmittedBy { get; init; }
-    public DateTimeOffset? SubmittedAt { get; init; }
+    public Guid? AcceptanceId { get; private set; }
+    public Guid? SubmittedBy { get; private set; }
+    public DateTimeOffset? SubmittedAt { get; private set; }
 
     /// <summary>The operator. The decision itself is the status.</summary>
     public Guid? DecidedBy { get; init; }
@@ -111,7 +147,133 @@ internal sealed class Submission
     /// <summary>Shown to the owner.</summary>
     public string? DecisionReason { get; init; }
 
-    public int Version { get; init; } = 1;
+    /// <summary>Raised when the details or answers change, but not when files are added or removed.</summary>
+    public int Version { get; private set; } = 1;
+
+    /// <summary>Starts the version after <paramref name="latest"/> with the same details, or the first one.</summary>
+    public static Submission Start(Guid brandId, Submission? latest, DateTimeOffset now)
+    {
+        var draft = new Submission
+        {
+            Id = Guid.CreateVersion7(now),
+            BrandId = brandId,
+            Number = (latest?.Number ?? 0) + 1,
+            ChecklistVersion = VerificationChecklist.Current.Version,
+            NoFoodPermitReason = latest?.NoFoodPermitReason,
+            ContentRightsConfirmed = latest?.ContentRightsConfirmed ?? false
+        };
+        if (latest is not null)
+            draft.Set(latest.Details());
+        return draft;
+    }
+
+    public SubmissionDetails Details() => new()
+    {
+        SellerType = SellerType,
+        LegalName = LegalName,
+        RegistrationNumber = RegistrationNumber,
+        Categories = Categories,
+        Roles = Roles,
+        AddressLine = AddressLine,
+        Subdistrict = Subdistrict,
+        District = District,
+        Province = Province,
+        PostalCode = PostalCode,
+        FullAddressIsPublic = FullAddressIsPublic,
+        ContactName = ContactName,
+        ContactEmail = ContactEmail,
+        ContactPhone = ContactPhone,
+        PublicName = PublicName,
+        PublicEmail = PublicEmail,
+        PublicPhone = PublicPhone
+    };
+
+    public void Change(SubmissionDetails details)
+    {
+        ThrowIfFixed();
+        Set(details);
+        Version++;
+    }
+
+    /// <summary>The answers that belong to the documents but not to one file.</summary>
+    public void Answer(string? noFoodPermitReason, bool contentRightsConfirmed)
+    {
+        ThrowIfFixed();
+        NoFoodPermitReason = Clean(noFoodPermitReason);
+        ContentRightsConfirmed = contentRightsConfirmed;
+        Version++;
+    }
+
+    /// <summary>Fixes this version and lets it wait for review, or names every part that stops it.</summary>
+    public Result Submit(
+        IReadOnlyCollection<DraftDocument> documents, Guid acceptanceId, Guid accountId, DateTimeOffset now)
+    {
+        ThrowIfFixed();
+        List<Error> problems =
+            [.. MissingDetails(), .. VerificationChecklist.Of(ChecklistVersion).Problems(this, documents, now)];
+        if (problems.Count > 0)
+            return Result.Failure(problems.Prepend(SubmissionError.Incomplete()));
+
+        Status = SubmissionStatus.Submitted;
+        AcceptanceId = acceptanceId;
+        SubmittedBy = accountId;
+        SubmittedAt = now;
+        Version++;
+        return Result.Success();
+    }
+
+    private IEnumerable<Error> MissingDetails()
+    {
+        (string Field, bool IsMissing)[] required =
+        [
+            ("sellerType", SellerType is null),
+            ("legalName", LegalName is null),
+            ("registrationNumber", SellerType == SellerTypes.Company && RegistrationNumber is null),
+            ("categories", Categories.Length == 0),
+            ("roles", Roles.Length == 0),
+            ("addressLine", AddressLine is null),
+            ("subdistrict", Subdistrict is null),
+            ("district", District is null),
+            ("province", Province is null),
+            ("postalCode", PostalCode is null),
+            ("contactName", ContactName is null),
+            ("contactEmail", ContactEmail is null),
+            ("contactPhone", ContactPhone is null),
+            ("publicName", PublicName is null)
+        ];
+        return required.Where(part => part.IsMissing)
+            .Select(part => Error.Validation("required", "Fill in this part.", $"details.{part.Field}"));
+    }
+
+    private void Set(SubmissionDetails details)
+    {
+        SellerType = Clean(details.SellerType);
+        LegalName = Clean(details.LegalName);
+        RegistrationNumber = Clean(details.RegistrationNumber);
+        Categories = [.. BrandCategories.All.Intersect(details.Categories, StringComparer.Ordinal)];
+        Roles = [.. SellerRoles.All.Intersect(details.Roles, StringComparer.Ordinal)];
+        AddressLine = Clean(details.AddressLine);
+        Subdistrict = Clean(details.Subdistrict);
+        District = Clean(details.District);
+        Province = Clean(details.Province);
+        PostalCode = Clean(details.PostalCode);
+        FullAddressIsPublic = details.FullAddressIsPublic;
+        ContactName = Clean(details.ContactName);
+        ContactEmail = Clean(details.ContactEmail);
+        ContactPhone = Clean(details.ContactPhone);
+        PublicName = Clean(details.PublicName);
+        PublicEmail = Clean(details.PublicEmail);
+        PublicPhone = Clean(details.PublicPhone);
+    }
+
+    private static string? Clean(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+
+    /// <summary>Callers look only for drafts, so this is a mistake in the code.</summary>
+    private void ThrowIfFixed()
+    {
+        if (Status != SubmissionStatus.Draft)
+            throw new InvalidOperationException("The version was submitted and cannot change.");
+    }
 }
 
 /// <summary>A file used as one of the documents of a version. A copied version can use the same file.</summary>
@@ -125,8 +287,28 @@ internal sealed class SubmissionDocument
     public required string Type { get; init; }
 
     /// <summary>The last valid day, in Thailand.</summary>
-    public DateOnly? ExpiresOn { get; init; }
+    public DateOnly? ExpiresOn { get; private set; }
 
     /// <summary>The owner said that it does not expire. Without this and a date, the owner has not answered yet.</summary>
-    public bool NeverExpires { get; init; }
+    public bool NeverExpires { get; private set; }
+
+    public void SetExpiry(DateOnly? expiresOn, bool neverExpires)
+    {
+        ExpiresOn = expiresOn;
+        NeverExpires = neverExpires;
+    }
+
+    /// <summary>The same document in a later version.</summary>
+    public SubmissionDocument CopyTo(Submission draft) => new()
+    {
+        BrandId = BrandId,
+        SubmissionId = draft.Id,
+        FileId = FileId,
+        Type = Type,
+        ExpiresOn = ExpiresOn,
+        NeverExpires = NeverExpires
+    };
 }
+
+/// <summary>A document with the state of its file.</summary>
+internal sealed record DraftDocument(SubmissionDocument Document, bool IsStored);

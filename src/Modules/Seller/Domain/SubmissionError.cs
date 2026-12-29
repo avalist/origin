@@ -1,0 +1,36 @@
+using Origin.BuildingBlocks.Results;
+
+namespace Origin.Modules.Seller.Domain;
+
+internal static class SubmissionError
+{
+    /// <summary>The owner cannot change anything until an operator decides.</summary>
+    public static Error Waiting() =>
+        Error.Conflict("submission_waiting", "The submission waits for a decision and cannot be changed");
+
+    /// <summary>There is no draft any more, or it is not the version that the owner saw.</summary>
+    public static Error Changed() =>
+        Error.Conflict("submission_changed", "The draft was changed in the meantime. Load it again.");
+
+    /// <summary>Goes with one validation error for each part to fix.</summary>
+    public static Error Incomplete() =>
+        Error.Rejected("submission_incomplete", "Some required parts are missing or have expired");
+
+    public static Error AgreementRequired() =>
+        Error.Conflict("agreement_required", "Accept the current seller agreement first");
+}
+
+internal static class EvidenceError
+{
+    /// <summary>The same for a file that was removed, is not stored yet or belongs to another brand.</summary>
+    public static Error Unknown() => Error.NotFound("file_unknown", "The file does not exist or was removed");
+
+    public static Error InUse() =>
+        Error.Conflict("file_in_use", "The file belongs to a submitted version and cannot be removed");
+
+    public static Error Limit() =>
+        Error.Conflict("file_limit", $"A version can have at most {VerificationLimits.Files} files");
+
+    /// <summary>There is no malware scanner yet, so only synthetic files in Development are taken.</summary>
+    public static Error UploadsDisabled() => Error.Forbidden("uploads_disabled", "Files cannot be uploaded here yet");
+}

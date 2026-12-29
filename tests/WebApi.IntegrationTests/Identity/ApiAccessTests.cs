@@ -35,7 +35,7 @@ public sealed class ApiAccessTests(DatabaseFixture database) : DatabaseTest(data
 
         Assert.Equal(Public, endpoints.Where(item => item.Open).Select(item => item.Name).Order(StringComparer.Ordinal));
         var closed = endpoints.Where(item => !item.Open).ToList();
-        Assert.Equal(40, closed.Count);
+        Assert.Equal(48, closed.Count);
         Assert.All(closed, item => Assert.True(item.Guarded, item.Name));
         foreach (var (name, _, _) in closed)
         {
@@ -50,6 +50,7 @@ public sealed class ApiAccessTests(DatabaseFixture database) : DatabaseTest(data
             {
                 "GET" => await browser.RawGetAsync(path),
                 "PUT" => await browser.PutAsync(path, body),
+                "DELETE" => await browser.DeleteAsync(path),
                 _ => await browser.PostAsync(path, body)
             };
             Assert.True(response.StatusCode == HttpStatusCode.Unauthorized, $"{name}: {(int)response.StatusCode}");

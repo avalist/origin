@@ -11,6 +11,7 @@ using Origin.BuildingBlocks.Outbox;
 using Origin.BuildingBlocks.Persistence;
 using Origin.BuildingBlocks.Security;
 using Origin.Modules.Seller.Domain;
+using Origin.Modules.Seller.Features.DeleteEvidence;
 using Origin.Modules.Seller.Features.Shared;
 using Origin.Modules.Seller.Infrastructure;
 using Origin.Modules.Seller.Infrastructure.Persistence;
@@ -39,7 +40,8 @@ public sealed class SellerModule : IModule
         services.AddScoped<IInvitationMail, InvitationMailSource>();
         services.AddScoped<InvitationChanges>();
         services.AddScoped<InvitationLinks>();
-        services.AddOutbox<SellerDbContext>();
+        services.AddOutbox<SellerDbContext>()
+            .AddEventHandler<EvidenceRemoved, EvidenceRemovedHandler, SellerDbContext>("delete-evidence");
         services.AddOutboxAdministration();
     }
 

@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.Metadata;
 using Microsoft.AspNetCore.Mvc;
 using Origin.BuildingBlocks.Results;
 using IHttpResult = Microsoft.AspNetCore.Http.IResult;
@@ -11,10 +12,13 @@ public static class PrivateFileHttp
 {
     /// <summary>
     /// Lets an endpoint take a file as its request body. The server also counts the framing of a body without a
-    /// declared length, so its limit is higher and <see cref="ReadPrivateFileAsync"/> decides.
+    /// declared length, so its limit is higher and <see cref="ReadPrivateFileAsync"/> decides. The same method refuses
+    /// other content types, so that every wrong file gets the same answer.
     /// </summary>
     public static TBuilder AcceptsPrivateFile<TBuilder>(this TBuilder endpoint) where TBuilder : IEndpointConventionBuilder =>
-        endpoint.WithMetadata(new RequestSizeLimitAttribute(PrivateFile.MaxSize + (1024 * 1024)));
+        endpoint.WithMetadata(
+            new RequestSizeLimitAttribute(PrivateFile.MaxSize + (1024 * 1024)),
+            new AcceptsMetadata(["*/*"], typeof(Stream)));
 
     /// <summary>Reads and checks the request body. A file that is too large becomes a 413 problem.</summary>
     public static async Task<Result<PrivateFile>> ReadPrivateFileAsync(this HttpRequest request, CancellationToken cancellationToken)

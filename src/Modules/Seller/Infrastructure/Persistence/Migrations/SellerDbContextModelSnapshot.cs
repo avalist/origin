@@ -16,7 +16,7 @@ partial class SellerDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261229082254_AddVerification";
+    public override string LastMigrationId => "20261229085622_AddEvidenceDeletion";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -114,6 +114,29 @@ partial class SellerDbContextModelSnapshot : ModelSnapshot
                     {
                         t.ExcludeFromMigrations();
                     });
+            });
+
+        modelBuilder.Entity("Origin.BuildingBlocks.Outbox.HandlerReceipt", b =>
+            {
+                b.Property<Guid>("EventId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("event_id");
+
+                b.Property<string>("Handler")
+                    .HasMaxLength(128)
+                    .HasColumnType("character varying(128)")
+                    .HasColumnName("handler");
+
+                b.Property<DateTimeOffset>("HandledAt")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("handled_at")
+                    .HasDefaultValueSql("now()");
+
+                b.HasKey("EventId", "Handler")
+                    .HasName("pk_handler_receipts");
+
+                b.ToTable("handler_receipts", "seller");
             });
 
         modelBuilder.Entity("Origin.BuildingBlocks.Outbox.OutboxMessage", b =>
