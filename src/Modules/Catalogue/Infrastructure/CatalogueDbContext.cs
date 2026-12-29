@@ -51,6 +51,23 @@ internal sealed class CatalogueDbContext(DbContextOptions<CatalogueDbContext> op
             draft.HasIndex(row => new { row.BrandId, row.UpdatedAt, row.ProductId }).IsDescending(false, true, false);
         });
 
+        modelBuilder.Entity<ProductVariant>(variant =>
+        {
+            variant.ToTable("variants", table =>
+            {
+                table.HasCheckConstraint("ck_variants_positive", "grams > 0 AND satang > 0");
+                table.HasCheckConstraint("ck_variants_availability",
+                    "availability IN ('available', 'coming_soon', 'sold_out', 'discontinued')");
+            });
+            variant.HasKey(row => new { row.BrandId, row.ProductId, row.Id });
+            variant.HasOne<ProductDraft>().WithMany(draft => draft.Variants)
+                .HasForeignKey(row => new { row.BrandId, row.ProductId });
+            variant.HasOne<TaxonomyTerm>().WithMany().HasForeignKey(row => row.Format).OnDelete(DeleteBehavior.Restrict);
+            variant.HasOne<TaxonomyTerm>().WithMany().HasForeignKey(row => row.Grind).OnDelete(DeleteBehavior.Restrict);
+            variant.HasIndex(row => new { row.BrandId, row.ProductId, row.Grams, row.Format, row.Grind })
+                .IsUnique().AreNullsDistinct(false);
+        });
+
         modelBuilder.Entity<TaxonomyTerm>(term =>
         {
             term.ToTable("terms", table => table.HasCheckConstraint("ck_terms_grind",

@@ -12,6 +12,7 @@ internal sealed class ProductDraft
     public string? Description { get; set; }
     public string? Claims { get; set; }
     public required AttributeDocument Attributes { get; set; }
+    public List<ProductVariant> Variants { get; } = [];
     public int Version { get; private set; }
     public DateTimeOffset UpdatedAt { get; private set; }
 
@@ -36,7 +37,8 @@ internal sealed class ProductDraft
             yield return "cacao_percentage";
         yield return "images";
         yield return "tastes";
-        yield return "variants";
+        if (Variants.Count == 0)
+            yield return "variants";
     }
 }
 

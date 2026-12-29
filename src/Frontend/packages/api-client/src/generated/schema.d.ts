@@ -1463,6 +1463,8 @@ export interface components {
             description: null | string;
             claims: null | string;
             attributes: components["schemas"]["AttributesV1"];
+            variants: components["schemas"]["VariantResponse"][];
+            availability: null | string;
             missing: string[];
             retiredTerms: components["schemas"]["TaxonomyTermResponse"][];
             canEdit: boolean;
@@ -1599,6 +1601,7 @@ export interface components {
             description: null | string;
             claims: null | string;
             attributes: components["schemas"]["AttributesV1"];
+            variants: components["schemas"]["VariantInput"][];
         };
         ProductSummary: {
             /** Format: uuid */
@@ -1609,6 +1612,7 @@ export interface components {
             version: number;
             /** Format: date-time */
             updatedAt: string;
+            availability: null | string;
         };
         PublicBrandAddress: {
             addressLine: string;
@@ -1877,6 +1881,30 @@ export interface components {
         };
         UseRecoveryCodeCommand: {
             code: string;
+        };
+        VariantInput: {
+            /** Format: int32 */
+            grams: number;
+            /** Format: uuid */
+            format: string;
+            /** Format: uuid */
+            grind: null | string;
+            priceThb: string;
+            availability: string;
+            /** Format: uuid */
+            id?: null | string;
+        };
+        VariantResponse: {
+            /** Format: uuid */
+            id: string;
+            /** Format: int32 */
+            grams: number;
+            /** Format: uuid */
+            format: string;
+            /** Format: uuid */
+            grind: null | string;
+            priceThb: string;
+            availability: string;
         };
         VerificationResponse: {
             approval: null | components["schemas"]["OwnerApprovalResponse"];

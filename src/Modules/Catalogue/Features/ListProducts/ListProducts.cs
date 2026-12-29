@@ -6,12 +6,13 @@ using Microsoft.EntityFrameworkCore;
 using Origin.BuildingBlocks.Http;
 using Origin.BuildingBlocks.Messaging;
 using Origin.BuildingBlocks.Results;
+using Origin.Modules.Catalogue.Domain;
 using Origin.Modules.Catalogue.Features.Shared;
 using Origin.Modules.Catalogue.Infrastructure;
 
 namespace Origin.Modules.Catalogue.Features.ListProducts;
 
-internal sealed record ProductSummary(Guid Id, string Category, string Title, int Version, DateTimeOffset UpdatedAt);
+internal sealed record ProductSummary(Guid Id, string Category, string Title, int Version, DateTimeOffset UpdatedAt, string? Availability);
 
 internal sealed record ListProductsQuery(int Offset, int Limit) : IQuery<Result<ProductSummary[]>>;
 
@@ -37,7 +38,8 @@ internal sealed class ListProductsHandler(CatalogueDbContext context, ProductAcc
                           equals new { product.BrandId, product.Id }
                       where draft.BrandId == access.BrandId && categories.Contains(product.Category)
                       orderby draft.UpdatedAt descending, draft.ProductId
-                      select new ProductSummary(product.Id, product.Category, draft.Title, draft.Version, draft.UpdatedAt))
+                      select new ProductSummary(product.Id, product.Category, draft.Title, draft.Version, draft.UpdatedAt,
+                          ProductVariant.DeriveAvailability(draft.Variants.Select(row => row.Availability).ToArray())))
             .Skip(request.Offset).Take(request.Limit).ToArrayAsync(cancellationToken);
     }
 }

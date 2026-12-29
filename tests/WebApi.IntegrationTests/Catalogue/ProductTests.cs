@@ -42,7 +42,7 @@ public sealed class ProductTests(DatabaseFixture server)
             var draft = await owner.ExpectAsync(HttpStatusCode.Created, "products", new { category, title = "ตัวอย่าง" });
             var path = $"products/{draft.Text("id")}";
             Assert.Contains("description", draft.GetProperty("missing").EnumerateArray().Select(item => item.GetString()));
-            var edit = new { version = 1, title = "สินค้า", description = "รายละเอียด", claims = "Synthetic", attributes };
+            var edit = new { version = 1, title = "สินค้า", description = "รายละเอียด", claims = "Synthetic", attributes, variants = Array.Empty<object>() };
             await owner.PutAsync(path, edit).ExpectAsync(HttpStatusCode.OK);
             var reopened = await owner.GetAsync(path);
             Assert.Equal((category, "สินค้า", "รายละเอียด", "Synthetic", 2),
@@ -68,7 +68,7 @@ public sealed class ProductTests(DatabaseFixture server)
         var term = (await admin.GetAsync("taxonomy?category=coffee&field=origin"))[0];
         var origin = term.Text("id");
         Task<HttpResponseMessage> Edit(int version, object attributes) =>
-            owner.PutAsync(path, new { version, title = "B", description = "", claims = "", attributes });
+            owner.PutAsync(path, new { version, title = "B", description = "", claims = "", attributes, variants = Array.Empty<object>() });
 
         await Edit(1, new { origin }).ExpectAsync(HttpStatusCode.OK);
         await admin.PutAsync($"taxonomy/{origin}", new { version = 1, label = term.Text("label"), retired = true })
@@ -107,7 +107,7 @@ public sealed class ProductTests(DatabaseFixture server)
         await ApproveAsync(admin, other, second);
         await second.RawGetAsync(path).ExpectAsync(HttpStatusCode.NotFound, "product_unknown");
         await second.RawGetAsync($"products/{Guid.NewGuid()}").ExpectAsync(HttpStatusCode.NotFound, "product_unknown");
-        var edit = new { version = 1, title = "B", description = "", claims = "", attributes = new { } };
+        var edit = new { version = 1, title = "B", description = "", claims = "", attributes = new { }, variants = Array.Empty<object>() };
         await second.PutAsync(path, edit).ExpectAsync(HttpStatusCode.NotFound, "product_unknown");
         await second.PutAsync($"products/{Guid.NewGuid()}", edit).ExpectAsync(HttpStatusCode.NotFound, "product_unknown");
         Assert.Equal("A", (await owner.GetAsync(path)).Text("title"));
@@ -135,6 +135,86 @@ public sealed class ProductTests(DatabaseFixture server)
             new { version = member.GetProperty("version").GetInt32(), rights = new[] { BrandRights.ReportsRead } })
             .ExpectAsync(HttpStatusCode.NoContent);
         Assert.Equal(HttpStatusCode.Forbidden, await staff.StatusAsync($"products/{draft.Text("id")}"));
+    }
+
+    [Fact]
+    public async Task PacksKeepTheirIdsAndDetermineAvailabilityUntilRemoved()
+    {
+        await using var database = await server.CreateMigratedAsync();
+        await using var api = database.ApiWithFiles(server);
+        var admin = await api.SignedInAsync(await api.EnrolledAsync());
+        var (brand, _, owner) = await api.BrandWithOwnerAsync(database, admin, "owner@example.test");
+        await ApproveAsync(admin, brand, owner);
+        var draft = await owner.ExpectAsync(HttpStatusCode.Created, "products", new { category = "coffee", title = "A" });
+        var path = $"products/{draft.Text("id")}";
+        var options = (await owner.GetAsync("products/options")).GetProperty("terms").EnumerateArray();
+        string Term(string field, string code) => options.Single(term => term.Text("category") == "coffee"
+            && term.Text("field") == field && term.Text("code") == code).Text("id")!;
+        var beans = new { grams = 250, format = Term("format", "whole_bean"), priceThb = "99.99", availability = "sold_out" };
+        var ground = new { grams = 250, format = Term("format", "ground"), grind = Term("grind", "fine"),
+            priceThb = "120.05", availability = "available" };
+        Task<HttpResponseMessage> Save(int version, params object[] variants) =>
+            owner.PutAsync(path, new { version, title = "B", description = "", claims = "", attributes = new { }, variants });
+
+        await Save(1, beans, ground).ExpectAsync(HttpStatusCode.OK);
+        var saved = await owner.GetAsync(path);
+        Assert.Equal("available", saved.Text("availability"));
+        Assert.DoesNotContain("variants", saved.GetProperty("missing").EnumerateArray().Select(item => item.GetString()));
+        var packs = saved.GetProperty("variants").EnumerateArray();
+        var whole = packs.Single(row => row.Text("format") == beans.format);
+        var fine = packs.Single(row => row.Text("format") == ground.format);
+        Assert.Equal("120.05", fine.Text("priceThb"));
+        var grind = options.Single(term => term.Text("id") == ground.grind);
+        await admin.PutAsync($"taxonomy/{ground.grind}", new { version = 1, label = grind.Text("label"), retired = true })
+            .ExpectAsync(HttpStatusCode.OK);
+        Assert.Equal(ground.grind, (await owner.GetAsync(path)).GetProperty("retiredTerms")[0].Text("id"));
+        await Save(2, whole, ground).ExpectAsync(HttpStatusCode.BadRequest);
+        var changed = new { id = fine.Text("id"), ground.grams, ground.format, ground.grind,
+            priceThb = "131.01", availability = "coming_soon" };
+        await Save(2, changed, whole).ExpectAsync(HttpStatusCode.OK);
+        Assert.Equal("coming_soon", (await owner.GetAsync("products"))[0].Text("availability"));
+        var edited = (await owner.GetAsync(path)).GetProperty("variants").EnumerateArray();
+        Assert.Equal("131.01", edited.Single(row => row.Text("id") == changed.id).Text("priceThb"));
+        Assert.Equal("99.99", edited.Single(row => row.Text("id") == whole.Text("id")).Text("priceThb"));
+        await Save(3, whole).ExpectAsync(HttpStatusCode.OK);
+        Assert.Equal("sold_out", (await owner.GetAsync(path)).Text("availability"));
+        await Save(4).ExpectAsync(HttpStatusCode.OK);
+        var empty = await owner.GetAsync(path);
+        Assert.Equal(JsonValueKind.Null, empty.GetProperty("availability").ValueKind);
+        Assert.Contains("variants", empty.GetProperty("missing").EnumerateArray().Select(item => item.GetString()));
+    }
+
+    [Fact]
+    public async Task InvalidPacksCannotReplaceExistingWorkOrImportAnotherDraftsVariant()
+    {
+        await using var database = await server.CreateMigratedAsync();
+        await using var api = database.ApiWithFiles(server);
+        var admin = await api.SignedInAsync(await api.EnrolledAsync());
+        var (brand, _, owner) = await api.BrandWithOwnerAsync(database, admin, "owner@example.test");
+        await ApproveAsync(admin, brand, owner);
+        var create = new { category = "coffee", title = "A" };
+        var draft = await owner.ExpectAsync(HttpStatusCode.Created, "products", create);
+        var path = $"products/{draft.Text("id")}";
+        var formats = (await admin.GetAsync("taxonomy?category=coffee&field=format")).EnumerateArray();
+        var format = formats.Single(term => term.Text("code") == "whole_bean").Text("id");
+        var ground = formats.Single(term => term.Text("code") == "ground").Text("id");
+        var pack = new { grams = 100, format, availability = "available", priceThb = "50.00" };
+        static object Edit(int version, params object[] variants) =>
+            new { version, title = "A", description = "", claims = "", attributes = new { }, variants };
+        await owner.PutAsync(path, Edit(1, pack)).ExpectAsync(HttpStatusCode.OK);
+        var original = await owner.GetAsync(path);
+        var saved = original.GetProperty("variants")[0];
+        var other = await owner.ExpectAsync(HttpStatusCode.Created, "products", create);
+        await owner.PutAsync($"products/{other.Text("id")}", Edit(1, saved)).ExpectAsync(HttpStatusCode.BadRequest);
+        await owner.PutAsync(path, Edit(2, saved, pack)).ExpectAsync(HttpStatusCode.Conflict, "variant_duplicate");
+        await owner.PutAsync(path, new { version = 2, title = "A", description = "", claims = "", attributes = new { } })
+            .ExpectAsync(HttpStatusCode.BadRequest);
+        var next = pack with { grams = 200 };
+        object[] invalid = [next with { grams = 0 }, next with { priceThb = "0.001" }, next with { format = ground },
+            next with { availability = "published" }, new { next.grams, format, next.priceThb, next.availability, stock = 3 }];
+        foreach (var row in invalid)
+            await owner.PutAsync(path, Edit(2, pack, row)).ExpectAsync(HttpStatusCode.BadRequest);
+        Assert.True(JsonElement.DeepEquals(original, await owner.GetAsync(path)));
     }
 
     private static async Task ApproveAsync(AdminBrowser admin, Guid brand, AdminBrowser owner)

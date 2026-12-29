@@ -16,7 +16,7 @@ partial class CatalogueDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261229134017_ProductDrafts";
+    public override string LastMigrationId => "20261229140636_ProductVariants";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -190,6 +190,64 @@ partial class CatalogueDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("drafts", "catalogue");
             });
 
+        modelBuilder.Entity("Origin.Modules.Catalogue.Domain.ProductVariant", b =>
+            {
+                b.Property<Guid>("BrandId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("brand_id");
+
+                b.Property<Guid>("ProductId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("product_id");
+
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<string>("Availability")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("availability");
+
+                b.Property<Guid>("Format")
+                    .HasColumnType("uuid")
+                    .HasColumnName("format");
+
+                b.Property<int>("Grams")
+                    .HasColumnType("integer")
+                    .HasColumnName("grams");
+
+                b.Property<Guid?>("Grind")
+                    .HasColumnType("uuid")
+                    .HasColumnName("grind");
+
+                b.Property<long>("Satang")
+                    .HasColumnType("bigint")
+                    .HasColumnName("satang");
+
+                b.HasKey("BrandId", "ProductId", "Id")
+                    .HasName("pk_variants");
+
+                b.HasIndex("Format")
+                    .HasDatabaseName("ix_variants_format");
+
+                b.HasIndex("Grind")
+                    .HasDatabaseName("ix_variants_grind");
+
+                var index = b.HasIndex("BrandId", "ProductId", "Grams", "Format", "Grind")
+                    .IsUnique()
+                    .HasDatabaseName("ix_variants_brand_id_product_id_grams_format_grind");
+
+                NpgsqlIndexBuilderExtensions.AreNullsDistinct(index, false);
+
+                b.ToTable("variants", "catalogue", t =>
+                    {
+                        t.HasCheckConstraint("ck_variants_availability", "availability IN ('available', 'coming_soon', 'sold_out', 'discontinued')");
+
+                        t.HasCheckConstraint("ck_variants_positive", "grams > 0 AND satang > 0");
+                    });
+            });
+
         modelBuilder.Entity("Origin.Modules.Catalogue.Domain.TaxonomyTerm", b =>
             {
                 b.Property<Guid>("Id")
@@ -282,6 +340,29 @@ partial class CatalogueDbContextModelSnapshot : ModelSnapshot
                     .HasConstraintName("fk_drafts_products_brand_id_product_id");
             });
 
+        modelBuilder.Entity("Origin.Modules.Catalogue.Domain.ProductVariant", b =>
+            {
+                b.HasOne("Origin.Modules.Catalogue.Domain.TaxonomyTerm", null)
+                    .WithMany()
+                    .HasForeignKey("Format")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_variants_terms_format");
+
+                b.HasOne("Origin.Modules.Catalogue.Domain.TaxonomyTerm", null)
+                    .WithMany()
+                    .HasForeignKey("Grind")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .HasConstraintName("fk_variants_terms_grind");
+
+                b.HasOne("Origin.Modules.Catalogue.Domain.ProductDraft", null)
+                    .WithMany("Variants")
+                    .HasForeignKey("BrandId", "ProductId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_variants_drafts_brand_id_product_id");
+            });
+
         modelBuilder.Entity("Origin.Modules.Catalogue.Domain.TaxonomyTermRevision", b =>
             {
                 b.HasOne("Origin.Modules.Catalogue.Domain.TaxonomyTerm", null)
@@ -290,6 +371,11 @@ partial class CatalogueDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.Restrict)
                     .IsRequired()
                     .HasConstraintName("fk_term_history_terms_term_id");
+            });
+
+        modelBuilder.Entity("Origin.Modules.Catalogue.Domain.ProductDraft", b =>
+            {
+                b.Navigation("Variants");
             });
 #pragma warning restore 612, 618
     }

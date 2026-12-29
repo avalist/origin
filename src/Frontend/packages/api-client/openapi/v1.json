@@ -7332,6 +7332,8 @@
           "description",
           "claims",
           "attributes",
+          "variants",
+          "availability",
           "missing",
           "retiredTerms",
           "canEdit"
@@ -7366,6 +7368,18 @@
           },
           "attributes": {
             "$ref": "#/components/schemas/AttributesV1"
+          },
+          "variants": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VariantResponse"
+            }
+          },
+          "availability": {
+            "type": [
+              "null",
+              "string"
+            ]
           },
           "missing": {
             "type": "array",
@@ -7867,7 +7881,8 @@
           "title",
           "description",
           "claims",
-          "attributes"
+          "attributes",
+          "variants"
         ],
         "type": "object",
         "properties": {
@@ -7892,6 +7907,12 @@
           },
           "attributes": {
             "$ref": "#/components/schemas/AttributesV1"
+          },
+          "variants": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VariantInput"
+            }
           }
         },
         "additionalProperties": false
@@ -7902,7 +7923,8 @@
           "category",
           "title",
           "version",
-          "updatedAt"
+          "updatedAt",
+          "availability"
         ],
         "type": "object",
         "properties": {
@@ -7923,6 +7945,12 @@
           "updatedAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "availability": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -9018,6 +9046,85 @@
         "type": "object",
         "properties": {
           "code": {
+            "type": "string"
+          }
+        }
+      },
+      "VariantInput": {
+        "required": [
+          "grams",
+          "format",
+          "grind",
+          "priceThb",
+          "availability"
+        ],
+        "type": "object",
+        "properties": {
+          "grams": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "format": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "grind": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "priceThb": {
+            "type": "string"
+          },
+          "availability": {
+            "type": "string"
+          },
+          "id": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          }
+        },
+        "additionalProperties": false
+      },
+      "VariantResponse": {
+        "required": [
+          "id",
+          "grams",
+          "format",
+          "grind",
+          "priceThb",
+          "availability"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "grams": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "format": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "grind": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "priceThb": {
+            "type": "string"
+          },
+          "availability": {
             "type": "string"
           }
         }

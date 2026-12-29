@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.EntityFrameworkCore;
 using Origin.BuildingBlocks.Auditing;
 using Origin.BuildingBlocks.Brands;
@@ -32,7 +33,7 @@ internal sealed class ProductAccess(IBrandContext caller, IVerifiedBrands brands
         var scope = await CategoriesAsync(cancellationToken);
         if (!scope.TryGetValue(out var categories))
             return scope.Errors[0];
-        var draft = await context.Drafts.SingleOrDefaultAsync(row => row.BrandId == BrandId && row.ProductId == id,
+        var draft = await context.Drafts.Include(row => row.Variants).SingleOrDefaultAsync(row => row.BrandId == BrandId && row.ProductId == id,
             cancellationToken);
         if (draft is null)
             return Error.NotFound("product_unknown", "This draft was not found.");
@@ -52,13 +53,22 @@ internal sealed class ProductAccess(IBrandContext caller, IVerifiedBrands brands
     }
 }
 
+internal sealed record VariantResponse(Guid Id, int Grams, Guid Format, Guid? Grind, string PriceThb, string Availability)
+{
+    public static VariantResponse From(ProductVariant row) => new(row.Id, row.Grams, row.Format, row.Grind,
+        (row.Satang / 100m).ToString("F2", CultureInfo.InvariantCulture), row.Availability);
+}
+
 internal sealed record DraftResponse(Guid Id, int Version, string Category, string Title, string? Description,
-    string? Claims, AttributesV1 Attributes, string[] Missing, TaxonomyTermResponse[] RetiredTerms, bool CanEdit)
+    string? Claims, AttributesV1 Attributes, VariantResponse[] Variants, string? Availability,
+    string[] Missing, TaxonomyTermResponse[] RetiredTerms, bool CanEdit)
 {
     public static DraftResponse From(ProductDraft draft, IEnumerable<TaxonomyTerm> terms)
     {
         var retired = terms.Where(term => term.Retired).Select(TaxonomyTermResponse.From).ToArray();
         return new(draft.ProductId, draft.Version, draft.Attributes.Category, draft.Title, draft.Description,
-            draft.Claims, draft.Attributes.Values, [.. draft.Missing(), .. retired.Select(term => term.Field)], retired, true);
+            draft.Claims, draft.Attributes.Values, [.. draft.Variants.OrderBy(row => row.Id).Select(VariantResponse.From)],
+            ProductVariant.DeriveAvailability(draft.Variants.Select(row => row.Availability)),
+            [.. draft.Missing(), .. retired.Select(term => term.Field).Distinct()], retired, true);
     }
 }
