@@ -71,16 +71,17 @@ internal static class VerificationChanges
 
     public static void AuditByOperator(
         this SellerDbContext context, string action, AuditTarget target, Guid brandId, IActorContext actor,
-        TimeProvider time, AuditChanges? changes = null) =>
-        context.AuditVerification(action, "operator", target, brandId, actor, time, changes);
+        TimeProvider time, AuditChanges? changes = null, AuditOutcome outcome = AuditOutcome.Success) =>
+        context.AuditVerification(action, "operator", target, brandId, actor, time, changes, outcome);
 
     /// <summary>The record names the brand as its scope and holds nothing that was submitted, and no reason.</summary>
     private static void AuditVerification(
         this SellerDbContext context, string action, string actorType, AuditTarget target, Guid brandId,
-        IActorContext actor, TimeProvider time, AuditChanges? changes = null) =>
+        IActorContext actor, TimeProvider time, AuditChanges? changes = null,
+        AuditOutcome outcome = AuditOutcome.Success) =>
         context.AppendAudit(
             new AuditEntry(action, new AuditActor(actorType, actor.AccountId!.Value.ToString()), target,
-                AuditOutcome.Success)
+                outcome)
             {
                 Scope = new AuditTarget("brand", brandId.ToString()),
                 Changes = changes

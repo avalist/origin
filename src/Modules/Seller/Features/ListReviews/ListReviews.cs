@@ -33,7 +33,7 @@ internal static class ReviewFilters
 }
 
 /// <summary>
-/// <c>Kind</c> is <c>submission</c>, <c>agreement</c> or <c>approval</c>. <c>At</c> depends on the filter: since when it
+/// <c>Kind</c> is <c>submission</c>, <c>channel</c>, <c>agreement</c> or <c>approval</c>. <c>At</c> depends on the filter: since when it
 /// waits, since when the owner is there, or when the approval ends.
 /// </summary>
 internal sealed record ReviewResponse
@@ -88,7 +88,7 @@ internal sealed class ListReviewsQueryHandler(SellerDbContext context, Agreement
         return new ReviewPage(page, found.Count > limit ? new PageCursor(page[^1].At, page[^1].Id).Write() : null);
     }
 
-    private IQueryable<ReviewResponse> Waiting() =>
+    private IQueryable<ReviewResponse> Waiting() => (
         from submission in context.Submissions
         join brand in context.Brands on submission.BrandId equals brand.Id
         where submission.Status == SubmissionStatus.Submitted
@@ -96,7 +96,14 @@ internal sealed class ListReviewsQueryHandler(SellerDbContext context, Agreement
         {
             Id = submission.Id, Kind = "submission", BrandId = brand.Id, BrandName = brand.Name,
             At = submission.SubmittedAt!.Value
-        };
+        }).Concat(
+        from check in context.ChannelChecks
+        join brand in context.Brands on check.BrandId equals brand.Id
+        where check.Status == ChannelCheckStatus.Waiting
+        select new ReviewResponse
+        {
+            Id = check.Id, Kind = "channel", BrandId = brand.Id, BrandName = brand.Name, At = check.SubmittedAt!.Value
+        });
 
     private IQueryable<ReviewResponse> AgreementMissing()
     {

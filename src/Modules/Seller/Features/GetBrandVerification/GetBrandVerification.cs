@@ -17,10 +17,27 @@ internal sealed record GetBrandVerificationQuery(Guid BrandId) : IQuery<Result<B
 
 /// <summary>
 /// <c>ApprovedNumber</c> is the version whose approval counts now, or null. <c>Submissions</c> are all versions,
-/// newest first. A draft is not among them, because the owner has not submitted it.
+/// newest first. A draft is not among them, because the owner has not submitted it. <c>Channels</c> are those that
+/// were not removed, oldest first.
 /// </summary>
 internal sealed record BrandVerificationResponse(
-    int? ApprovedNumber, OwnerAgreementResponse Agreement, IReadOnlyList<ReviewedSubmissionResponse> Submissions);
+    int? ApprovedNumber, OwnerAgreementResponse Agreement, IReadOnlyList<ReviewedSubmissionResponse> Submissions,
+    IReadOnlyList<BrandChannelResponse> Channels);
+
+/// <summary>
+/// <c>FoundAt</c> and <c>VerifiedBy</c> belong to <c>Verification</c>. <c>Check</c> is the one in progress, or the
+/// latest one if that was refused. A channel can have both, because a new check does not end a verification.
+/// </summary>
+internal sealed record BrandChannelResponse(
+    Guid Id, string Type, string Address, ChannelVerificationResponse? Verification, string? FoundAt, Guid? VerifiedBy,
+    BrandChannelCheckResponse? Check);
+
+/// <summary>
+/// <c>Status</c> is <c>open</c> until the owner asks for the check, then <c>waiting</c>, or <c>refused</c>. The code is
+/// left out on purpose: the operator must find it at the address.
+/// </summary>
+internal sealed record BrandChannelCheckResponse(
+    Guid Id, string Status, DateTimeOffset? SubmittedAt, Guid? DecidedBy, DateTimeOffset? DecidedAt, string? RefusalReason);
 
 /// <summary>
 /// Whether the current owner accepted the current version of the agreement. An approval needs it, but one that was
@@ -75,6 +92,8 @@ internal sealed class GetBrandVerificationQueryHandler(
                 select new { Document = document, File = file }).ToListAsync(cancellationToken))
             .ToLookup(row => row.Document.SubmissionId);
 
+        var channels = await context.LoadChannelsAsync(brandId, cancellationToken);
+
         return new BrandVerificationResponse(
             submissions.Find(item => approvals.GetValueOrDefault(item.Row.Id)?.StatusAt(now) == ApprovalStatus.Valid)?.Row.Number,
             new(agreements.Current.Number,
@@ -94,7 +113,13 @@ internal sealed class GetBrandVerificationQueryHandler(
                     row.LatestEndsOn(
                         [.. files.Select(file => new DraftDocument(file.Document, file.File.State == EvidenceFileState.Stored))],
                         now));
-            })]);
+            })],
+            [.. channels.Select(state => new BrandChannelResponse(
+                state.Channel.Id, state.Channel.Type, state.Channel.Address, state.VerificationAt(now),
+                state.Verified?.FoundAt, state.Verified?.DecidedBy,
+                state.Check is { } check
+                    ? new(check.Id, check.Status, check.SubmittedAt, check.DecidedBy, check.DecidedAt, check.RefusalReason)
+                    : null))]);
     }
 }
 

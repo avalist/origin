@@ -213,9 +213,11 @@ public sealed class BrandAccessTests(DatabaseFixture database) : DatabaseTest(da
             real.Where(item => !item.HasRule).Select(item => $"{item.Method} {item.Route}").Order(StringComparer.Ordinal));
         Assert.All(reference, item => Assert.True(item.HasRule, item.Route));
 
-        // Every one here needs a test with two brands, here, in TeamTests or in VerificationTests.
+        // Every one here needs a test with two brands, here, in TeamTests, VerificationTests or ChannelTests.
         Assert.Equal(
             [
+                "/api/v1/brand/channels/{id:guid}", "/api/v1/brand/channels/{id:guid}",
+                "/api/v1/brand/channels/{id:guid}/checks", "/api/v1/brand/channels/{id:guid}/checks/submit",
                 "/api/v1/brand/reference/notes/{id:guid}", "/api/v1/brand/team/invitations/{id:guid}/resend",
                 "/api/v1/brand/team/invitations/{id:guid}/revoke", "/api/v1/brand/team/members/{id:guid}/revoke",
                 "/api/v1/brand/team/members/{id:guid}/rights", "/api/v1/brand/verification/draft/files/{id:guid}",
