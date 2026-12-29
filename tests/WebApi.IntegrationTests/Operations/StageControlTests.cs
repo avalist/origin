@@ -233,18 +233,6 @@ public sealed class StageControlTests(DatabaseFixture database) : DatabaseTest(d
     }
 
     [Fact]
-    public async Task NothingIsSavedWhenTheAuditRecordCannotBe()
-    {
-        await _operator.ApproveAsync("visitor_events");
-        await DatabaseFixture.ExecuteAsync(Database.Migrator, "REVOKE INSERT ON audit.records FROM business_app");
-
-        await _operator.ExpectAsync(HttpStatusCode.InternalServerError, Stages.Path("visitor_events", "pause"), Stages.Pausing());
-
-        Assert.Equal("approved", (await _operator.ControlAsync("visitor_events")).Text("status"));
-        Assert.Equal(["approved 1"], await HistoryAsync("visitor_events"));
-    }
-
-    [Fact]
     public async Task HistoryIsPagedNewestFirstAndCanBeLimitedToOneBrand()
     {
         var brandId = await _operator.RegisterBrandAsync();

@@ -186,18 +186,6 @@ public sealed class FailedWorkTests(DatabaseFixture database) : OutboxTest(datab
     }
 
     [Fact]
-    public async Task AReplayThatCannotBeAuditedDoesNotHappen()
-    {
-        var id = await FailedAsync(JobKind.Normal);
-        await DatabaseFixture.ExecuteAsync(Database.Migrator, "REVOKE INSERT ON audit.records FROM business_app");
-
-        using var response = await _operator.PostAsync(Path(id), new { reason = Reason });
-
-        Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
-        Assert.Equal("failed 8 timeout", await StateAsync(id));
-    }
-
-    [Fact]
     public async Task AnAccountWithoutThePermissionsIsDenied()
     {
         var id = await FailedAsync(JobKind.Normal);

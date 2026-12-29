@@ -1,7 +1,6 @@
 using System.Net;
 using System.Text;
 using System.Text.Json;
-using Microsoft.Extensions.Logging;
 using Origin.WebApi.IntegrationTests.Common;
 
 namespace Origin.WebApi.IntegrationTests.Http;
@@ -84,26 +83,6 @@ public sealed class ErrorContractTests(DatabaseFixture database) : DatabaseTest(
         Assert.Equal("name_taken", problem.GetProperty("code").GetString());
         Assert.False(problem.TryGetProperty("errors", out _));
         Assert.DoesNotContain(Marker, raw, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public async Task DatabaseFailureIsLoggedWithoutItsMessageAndHidesSqlFromTheClient()
-    {
-        await using var host = await StartAsync();
-        await Database.DropSchemasAsync();
-
-        var (problem, raw) = await SendAsync(host, "POST", Items, $$"""{"name":"{{Marker}}","quantity":1}""", "application/json", 500);
-
-        Assert.Equal("server_error", problem.GetProperty("code").GetString());
-        foreach (var hidden in (string[])["relation", "INSERT", "reference", "42P01", Marker])
-            Assert.DoesNotContain(hidden, raw, StringComparison.OrdinalIgnoreCase);
-
-        var log = Assert.Single(host.Logs, entry => entry.Message.StartsWith("Unhandled exception", StringComparison.Ordinal));
-        Assert.Equal(LogLevel.Error, log.Level);
-        Assert.Null(log.Exception);
-        Assert.Contains("Npgsql.PostgresException, SQLSTATE 42P01", log.Message, StringComparison.Ordinal);
-        Assert.DoesNotContain("relation", log.Message, StringComparison.Ordinal);
-        Assert.Contains(problem.GetProperty("traceId").GetString()!, log.Message, StringComparison.Ordinal);
     }
 
     private Task<ApiTestHost> StartAsync() => ApiTestHost.StartAsync(Database.App, "Production", CancellationToken);

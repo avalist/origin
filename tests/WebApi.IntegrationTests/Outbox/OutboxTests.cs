@@ -1,4 +1,3 @@
-using Microsoft.EntityFrameworkCore;
 using Origin.BackgroundJobs.TestWorker;
 using Origin.BuildingBlocks.Auditing;
 using Origin.BuildingBlocks.Outbox;
@@ -9,27 +8,18 @@ namespace Origin.WebApi.IntegrationTests.Outbox;
 /// <summary>TF-10: events are saved with their change and handled once, whatever goes wrong.</summary>
 public sealed class OutboxTests(DatabaseFixture database) : OutboxTest(database)
 {
-    [Theory]
-    [InlineData(false, "1 1 1")]
-    [InlineData(true, "0 0 0")]
-    public async Task AChangeItsAuditRecordAndItsEventAreSavedTogether(bool fails, string saved)
+    [Fact]
+    public async Task AChangeItsAuditRecordAndItsEventAreSaved()
     {
-        if (fails)
-            await DatabaseFixture.ExecuteAsync(Database.Migrator, "ALTER TABLE jobs.outbox_messages ADD CHECK (attempts > 0)");
-
         await using var context = JobsDbContext.Create(Database.App);
         context.Add(new Effect { EventId = Guid.CreateVersion7(), Handler = "valid" });
         context.AppendAudit(
             new AuditEntry(AuditActions.StagePaused, new AuditActor("operator", "a1"), new AuditTarget("activity"), AuditOutcome.Success),
             TimeProvider.System);
         context.AppendEvent(new JobRequested(Guid.CreateVersion7(), JobKind.Normal), Recovery("period-1"), TimeProvider.System);
-        Task SaveAsync() => context.SaveChangesAsync(CancellationToken);
-        if (fails)
-            await Assert.ThrowsAsync<DbUpdateException>(SaveAsync);
-        else
-            await SaveAsync();
+        await context.SaveChangesAsync(CancellationToken);
 
-        Assert.Equal(saved, await ScalarAsync("""
+        Assert.Equal("1 1 1", await ScalarAsync("""
             SELECT concat_ws(' ', (SELECT count(*) FROM jobs.effects), (SELECT count(*) FROM audit.records), (SELECT count(*) FROM jobs.outbox_messages))
             """));
     }

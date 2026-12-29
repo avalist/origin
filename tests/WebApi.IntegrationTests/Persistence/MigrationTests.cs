@@ -10,7 +10,7 @@ public sealed class MigrationTests(DatabaseFixture server)
     [Fact]
     public async Task MigrationServiceAppliesMigrationsAndExitsWithZero()
     {
-        await using var database = await server.CreateDatabaseAsync(migrated: false);
+        await using var database = await server.CreateEmptyAsync();
 
         var (exitCode, output) = await MigrationProcess.RunAsync(database.Migrator, CancellationToken);
 
@@ -25,7 +25,7 @@ public sealed class MigrationTests(DatabaseFixture server)
     [Fact]
     public async Task FailedMigrationExitsWithNonzeroAndDoesNotLogThePassword()
     {
-        await using var database = await server.CreateDatabaseAsync(migrated: false);
+        await using var database = await server.CreateEmptyAsync();
 
         // The API role cannot create a schema, so the first migration fails.
         var (exitCode, output) = await MigrationProcess.RunAsync(database.App, CancellationToken);
@@ -38,7 +38,7 @@ public sealed class MigrationTests(DatabaseFixture server)
     [Fact]
     public async Task ConcurrentMigrationServicesLeaveOneCorrectSchema()
     {
-        await using var database = await server.CreateDatabaseAsync(migrated: false);
+        await using var database = await server.CreateEmptyAsync();
 
         var results = await Task.WhenAll(
             MigrationProcess.RunAsync(database.Migrator, CancellationToken),

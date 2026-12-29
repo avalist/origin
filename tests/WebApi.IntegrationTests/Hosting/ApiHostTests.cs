@@ -14,7 +14,7 @@ public sealed class ApiHostTests(DatabaseFixture server)
     [Fact]
     public async Task ApiDoesNotMigrateAtStartup()
     {
-        await using var database = await server.CreateDatabaseAsync(migrated: false);
+        await using var database = await server.CreateEmptyAsync();
         await using var factory = CreateFactory(database.App);
         using var client = factory.CreateClient();
 

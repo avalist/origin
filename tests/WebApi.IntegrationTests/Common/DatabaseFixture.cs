@@ -1,15 +1,19 @@
+using System.Collections.Concurrent;
 using Aspire.Hosting;
 using Aspire.Hosting.ApplicationModel;
 using Aspire.Hosting.Testing;
 using Npgsql;
 using Origin.BackgroundJobs.TestWorker;
 using Origin.BuildingBlocks.Modules;
+using Origin.BuildingBlocks.Persistence;
 using Origin.Modules.Audit;
 using Origin.Modules.Identity;
 using Origin.Modules.Notification;
 using Origin.Modules.Operations;
 using Origin.Modules.Seller;
 using Origin.WebApi.IntegrationTests.ReferenceModule;
+using Respawn;
+using Respawn.Graph;
 
 [assembly: AssemblyFixture(typeof(Origin.WebApi.IntegrationTests.Common.DatabaseFixture))]
 
@@ -17,7 +21,7 @@ namespace Origin.WebApi.IntegrationTests.Common;
 
 /// <summary>
 /// Starts only PostgreSQL and Mailpit from the real AppHost, so tests use the same images, roles and init script.
-/// Migrations run once, into a template that each test's database is copied from.
+/// Migrations run once. Tests that run at the same time use different copies, which Respawn empties for the next test.
 /// </summary>
 public sealed class DatabaseFixture : IAsyncLifetime
 {
@@ -26,7 +30,11 @@ public sealed class DatabaseFixture : IAsyncLifetime
 
     private const string Migrated = "businessdb_migrated";
 
+    /// <summary>Migrated databases without test data that no test is using.</summary>
+    private readonly ConcurrentBag<TestDatabase> _ready = [];
+
     private DistributedApplication _app = null!;
+    private Respawner _respawner = null!;
     private int _databases;
 
     public string App { get; private set; } = null!;
@@ -82,15 +90,45 @@ public sealed class DatabaseFixture : IAsyncLifetime
         var migrator = new NpgsqlConnectionStringBuilder(TestDatabase.Use(Migrator, Migrated)) { Pooling = false }.ConnectionString;
         foreach (var module in Modules)
             await module.MigrateAsync(migrator, timeout.Token);
+
+        await using var connection = new NpgsqlConnection(migrator);
+        await connection.OpenAsync(timeout.Token);
+        _respawner = await Respawner.CreateAsync(connection, new RespawnerOptions
+        {
+            DbAdapter = DbAdapter.Postgres,
+            // Migrations fill these.
+            TablesToIgnore = [new Table(ModuleDatabase.MigrationsHistoryTable), new Table("identity", "roles")]
+        });
     }
 
     public ValueTask DisposeAsync() => _app.DisposeAsync();
 
-    /// <summary>A new database for one test, with every migration applied or with none.</summary>
-    public async Task<TestDatabase> CreateDatabaseAsync(bool migrated = true)
+    /// <summary>A migrated database without test data. Give it back with <see cref="ReturnAsync"/>.</summary>
+    internal async Task<TestDatabase> RentAsync() => _ready.TryTake(out var database) ? database : await CreateAsync(Migrated);
+
+    /// <summary>Removes the rows of the test. Respawn does not undo a change to the schema or to permissions.</summary>
+    internal async Task ReturnAsync(TestDatabase database)
+    {
+        // A killed worker's last statement could otherwise still write, and idle worker connections count towards their limit.
+        NpgsqlConnection.ClearAllPools();
+        await ExecuteAsync(Superuser, $"SELECT pg_terminate_backend(pid, 5000) FROM pg_stat_activity WHERE datname = '{database.Name}'");
+
+        await using (var connection = new NpgsqlConnection(database.Migrator))
+        {
+            await connection.OpenAsync(CancellationToken.None);
+            await _respawner.ResetAsync(connection);
+        }
+
+        _ready.Add(database);
+    }
+
+    /// <summary>A database without any migration, for one test. Disposing it drops the database.</summary>
+    public Task<TestDatabase> CreateEmptyAsync() => CreateAsync(Empty);
+
+    private async Task<TestDatabase> CreateAsync(string source)
     {
         var name = $"test_{Interlocked.Increment(ref _databases)}";
-        await CopyAsync(migrated ? Migrated : Empty, name);
+        await CopyAsync(source, name);
         return new TestDatabase(this, name);
     }
 

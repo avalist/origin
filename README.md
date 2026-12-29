@@ -55,7 +55,7 @@ dotnet test --project tests/WebApi.IntegrationTests/WebApi.IntegrationTests.cspr
 
 This skips Aspire startup (`Smoke`) and worker crash recovery (`Crash`). Remove `Category=Crash` from the filter when changing transactions, the outbox, leases or the worker, and `Category=Smoke` when changing AppHost or migrations. Before opening a PR, run `node tools/verify.mjs`, which runs every test.
 
-Derive a test class that needs PostgreSQL from `DatabaseTest`. Each test then gets its own database, copied from one that is migrated once per run, and test classes run in parallel. Add a collection only if the class shares more than its database:
+Derive a test class that needs PostgreSQL from `DatabaseTest`. Each test then has a migrated database to itself while it runs, and test classes run in parallel. [Respawn](https://github.com/jbogard/Respawn) deletes the rows afterwards and the next test uses the same database. It does not undo changes to the schema or permissions, so a test must not make any that affect another test. A test of the migrations themselves uses `DatabaseFixture.CreateEmptyAsync`. Add a collection only if the class shares more than its database:
 
 | Collection | For a class that |
 | --- | --- |
