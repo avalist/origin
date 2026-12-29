@@ -1,0 +1,63 @@
+using System.Text.Json.Serialization;
+
+namespace Origin.Modules.Catalogue.Domain;
+
+internal sealed record Product(Guid BrandId, Guid Id, string Category);
+
+internal sealed class ProductDraft
+{
+    public required Guid BrandId { get; init; }
+    public required Guid ProductId { get; init; }
+    public required string Title { get; set; }
+    public string? Description { get; set; }
+    public string? Claims { get; set; }
+    public required AttributeDocument Attributes { get; set; }
+    public int Version { get; private set; }
+    public DateTimeOffset UpdatedAt { get; private set; }
+
+    public static bool ValidTitle(string? title) => !string.IsNullOrWhiteSpace(title) && IsText(title);
+
+    public static bool IsText(string? value) => value?.Contains('\0') != true;
+
+    public void Advance(DateTimeOffset now)
+    {
+        Version++;
+        UpdatedAt = now;
+    }
+
+    public IEnumerable<string> Missing()
+    {
+        if (string.IsNullOrWhiteSpace(Description))
+            yield return "description";
+        foreach (var (field, id) in Attributes.Values.Terms(Attributes.Category))
+            if (id is null)
+                yield return field;
+        if (Attributes.Category == "craft_chocolate" && Attributes.Values.CacaoPercentage is null)
+            yield return "cacao_percentage";
+        yield return "images";
+        yield return "tastes";
+        yield return "variants";
+    }
+}
+
+internal sealed record AttributeDocument(int Version, string Category, AttributesV1 Values);
+
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+[JsonNumberHandling(JsonNumberHandling.Strict)]
+internal sealed record AttributesV1(
+    Guid? Origin = null, Guid? Process = null, Guid? Roast = null, Guid? Type = null,
+    Guid? Processing = null, Guid? IntendedUse = null, Guid? CacaoOrigin = null, int? CacaoPercentage = null)
+{
+    private (string Field, Guid? Id)[] Fields =>
+    [
+        ("origin", Origin), ("process", Process), ("roast", Roast), ("type", Type),
+        ("processing", Processing), ("intended_use", IntendedUse), ("cacao_origin", CacaoOrigin)
+    ];
+
+    public IEnumerable<(string Field, Guid? Id)> Terms(string category) =>
+        Fields.Where(pair => TaxonomySchema.AllowsField(category, pair.Field));
+
+    public bool Fits(string category) =>
+        (CacaoPercentage is null || (category == "craft_chocolate" && CacaoPercentage is >= 1 and <= 100))
+        && Fields.All(pair => pair.Id is null || TaxonomySchema.AllowsField(category, pair.Field));
+}

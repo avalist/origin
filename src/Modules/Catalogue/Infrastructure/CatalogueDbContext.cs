@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Origin.BuildingBlocks.Auditing;
 using Origin.BuildingBlocks.Security;
@@ -10,6 +11,9 @@ internal sealed class CatalogueDbContext(DbContextOptions<CatalogueDbContext> op
     internal const string Schema = "catalogue";
     internal const string UniqueTermCode = "ix_terms_category_field_code";
 
+    public DbSet<Product> Products => Set<Product>();
+    public DbSet<ProductDraft> Drafts => Set<ProductDraft>();
+
     public DbSet<TaxonomyTerm> Terms => Set<TaxonomyTerm>();
 
     public void RecordRevision(TaxonomyTerm term, string action, IActorContext actor, TimeProvider time)
@@ -19,9 +23,33 @@ internal sealed class CatalogueDbContext(DbContextOptions<CatalogueDbContext> op
             new AuditTarget("taxonomy_term", term.Id.ToString()), AuditOutcome.Success), time);
     }
 
+    private static AttributeDocument ReadAttributes(string json) =>
+        JsonSerializer.Deserialize<AttributeDocument>(json) is { Version: 1 } document
+            ? document : throw new JsonException("Unknown attribute version.");
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.HasDefaultSchema(Schema).MapAuditAppend();
+
+        modelBuilder.Entity<Product>(product =>
+        {
+            product.ToTable("products");
+            product.HasKey(row => new { row.BrandId, row.Id });
+            product.Property(row => row.Category).HasMaxLength(TaxonomySchema.CodeLength);
+        });
+
+        modelBuilder.Entity<ProductDraft>(draft =>
+        {
+            draft.ToTable("drafts");
+            draft.HasKey(row => new { row.BrandId, row.ProductId });
+            draft.HasOne<Product>().WithOne().HasForeignKey<ProductDraft>(row => new { row.BrandId, row.ProductId });
+            draft.Property(row => row.Version).IsConcurrencyToken();
+            draft.Property(row => row.Attributes).HasColumnType("jsonb").HasConversion(
+                document => JsonSerializer.Serialize(document, JsonSerializerOptions.Default),
+                json => ReadAttributes(json));
+            draft.HasIndex(row => row.Attributes).HasMethod("gin");
+            draft.HasIndex(row => new { row.BrandId, row.UpdatedAt, row.ProductId }).IsDescending(false, true, false);
+        });
 
         modelBuilder.Entity<TaxonomyTerm>(term =>
         {

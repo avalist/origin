@@ -16,7 +16,7 @@ partial class CatalogueDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261229132323_Initial";
+    public override string LastMigrationId => "20261229134017_ProductDrafts";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -116,6 +116,80 @@ partial class CatalogueDbContextModelSnapshot : ModelSnapshot
                     });
             });
 
+        modelBuilder.Entity("Origin.Modules.Catalogue.Domain.Product", b =>
+            {
+                b.Property<Guid>("BrandId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("brand_id");
+
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<string>("Category")
+                    .IsRequired()
+                    .HasMaxLength(40)
+                    .HasColumnType("character varying(40)")
+                    .HasColumnName("category");
+
+                b.HasKey("BrandId", "Id")
+                    .HasName("pk_products");
+
+                b.ToTable("products", "catalogue");
+            });
+
+        modelBuilder.Entity("Origin.Modules.Catalogue.Domain.ProductDraft", b =>
+            {
+                b.Property<Guid>("BrandId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("brand_id");
+
+                b.Property<Guid>("ProductId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("product_id");
+
+                b.Property<string>("Attributes")
+                    .IsRequired()
+                    .HasColumnType("jsonb")
+                    .HasColumnName("attributes");
+
+                b.Property<string>("Claims")
+                    .HasColumnType("text")
+                    .HasColumnName("claims");
+
+                b.Property<string>("Description")
+                    .HasColumnType("text")
+                    .HasColumnName("description");
+
+                b.Property<string>("Title")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("title");
+
+                b.Property<DateTimeOffset>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("updated_at");
+
+                b.Property<int>("Version")
+                    .IsConcurrencyToken()
+                    .HasColumnType("integer")
+                    .HasColumnName("version");
+
+                b.HasKey("BrandId", "ProductId")
+                    .HasName("pk_drafts");
+
+                var index = b.HasIndex("Attributes")
+                    .HasDatabaseName("ix_drafts_attributes");
+
+                NpgsqlIndexBuilderExtensions.HasMethod(index, "gin");
+
+                b.HasIndex("BrandId", "UpdatedAt", "ProductId")
+                    .IsDescending(false, true, false)
+                    .HasDatabaseName("ix_drafts_brand_id_updated_at_product_id");
+
+                b.ToTable("drafts", "catalogue");
+            });
+
         modelBuilder.Entity("Origin.Modules.Catalogue.Domain.TaxonomyTerm", b =>
             {
                 b.Property<Guid>("Id")
@@ -196,6 +270,16 @@ partial class CatalogueDbContextModelSnapshot : ModelSnapshot
                     .HasName("pk_term_history");
 
                 b.ToTable("term_history", "catalogue");
+            });
+
+        modelBuilder.Entity("Origin.Modules.Catalogue.Domain.ProductDraft", b =>
+            {
+                b.HasOne("Origin.Modules.Catalogue.Domain.Product", null)
+                    .WithOne()
+                    .HasForeignKey("Origin.Modules.Catalogue.Domain.ProductDraft", "BrandId", "ProductId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_drafts_products_brand_id_product_id");
             });
 
         modelBuilder.Entity("Origin.Modules.Catalogue.Domain.TaxonomyTermRevision", b =>
