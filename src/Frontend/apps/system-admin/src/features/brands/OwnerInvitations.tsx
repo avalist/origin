@@ -1,6 +1,7 @@
 import { ErrorAlert } from '@origin/account'
 import { Button, ConfirmDialog, Status, Table } from '@origin/ui'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { RotateCw, X } from 'lucide-react'
 import { useState } from 'react'
 import { api } from '../../shared/api'
 import { formatTime } from '../../shared/time'
@@ -20,7 +21,7 @@ export function OwnerInvitations({
   const client = useQueryClient()
   const [withdrawing, setWithdrawing] = useState<OwnerInvitation>()
   const change = useMutation({
-    mutationFn: ({ send }: { send: () => Promise<unknown>; message: string }) => send(),
+    mutationFn: ({ send }: { id: string; send: () => Promise<unknown>; message: string }) => send(),
     onSettled: () => client.invalidateQueries({ queryKey: brandsKey }),
     onSuccess: (_, { message }) => {
       setWithdrawing(undefined)
@@ -41,6 +42,7 @@ export function OwnerInvitations({
           <Table.Body>
             {brand.ownerInvitations.map((invitation) => {
               const { id, email, status, emailStatus, expiresAt } = invitation
+              const isSending = change.isPending && change.variables.id === id
               return (
                 <Table.Row key={id}>
                   <Table.Head>
@@ -66,9 +68,11 @@ export function OwnerInvitations({
                           variant="quiet"
                           size="small"
                           aria-label={`ส่งอีกครั้ง – ${email}`}
-                          loading={change.isPending}
+                          loading={isSending}
+                          disabled={change.isPending && !isSending}
                           onClick={() =>
                             change.mutate({
+                              id,
                               send: () =>
                                 api.post(
                                   '/api/v1/admin/brands/{id}/owner-invitations/{invitationId}/resend',
@@ -78,6 +82,7 @@ export function OwnerInvitations({
                             })
                           }
                         >
+                          <RotateCw />
                           ส่งอีกครั้ง
                         </Button>
                         <Button
@@ -89,6 +94,7 @@ export function OwnerInvitations({
                             setWithdrawing(invitation)
                           }}
                         >
+                          <X />
                           ยกเลิกคำเชิญ
                         </Button>
                       </div>
@@ -113,6 +119,7 @@ export function OwnerInvitations({
         onConfirm={() =>
           withdrawing &&
           change.mutate({
+            id: withdrawing.id,
             send: () =>
               api.post('/api/v1/admin/brands/{id}/owner-invitations/{invitationId}/revoke', {
                 path: { id: brand.id, invitationId: withdrawing.id },

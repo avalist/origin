@@ -4,7 +4,7 @@ import { AcceptInvitation } from '../features/invitation/AcceptInvitation'
 import { InvitationEntry } from '../features/invitation/InvitationEntry'
 import { useInvitationLink } from '../features/invitation/useInvitationLink'
 import { TeamPage } from '../features/team/TeamPage'
-import { AppLayout } from './AppLayout'
+import { AccountName, AppLayout } from './AppLayout'
 import { HomePage } from './HomePage'
 import { NotFoundPage } from './NotFoundPage'
 
@@ -24,9 +24,7 @@ export function SessionGate() {
               <AppLayout
                 account={
                   <>
-                    <span className="truncate" title={session.email}>
-                      {session.email}
-                    </span>
+                    <AccountName email={session.email} />
                     <EndSessionButton>ออกจากระบบ</EndSessionButton>
                   </>
                 }

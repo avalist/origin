@@ -1,6 +1,7 @@
 import { ErrorAlert } from '@origin/account'
 import { Button, Input, PageHeader, Panel, Select, Spinner, Status, Table } from '@origin/ui'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { Plus } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { api } from '../../shared/api'
@@ -53,6 +54,7 @@ export function BrandsPage() {
                 setRegistering(true)
               }}
             >
+              <Plus />
               ลงทะเบียนแบรนด์
             </Button>
           )

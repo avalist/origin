@@ -1,4 +1,5 @@
 import { ConsoleShell, NavGroup, navLinkClass } from '@origin/ui'
+import { BellRing, House, ScrollText, SlidersHorizontal, Store, TriangleAlert } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Link, NavLink, Outlet } from 'react-router'
 import { useUnreadNotices } from '../features/notices/queries'
@@ -30,24 +31,30 @@ export function AppLayout({ account, children }: { account?: ReactNode; children
 const Menu = () => (
   <>
     <NavLink to="/" end className={navLinkClass}>
+      <House />
       หน้าแรก
     </NavLink>
     <NavGroup name="จัดการ">
       <NavLink to="/brands" className={navLinkClass}>
+        <Store />
         แบรนด์
       </NavLink>
       <NavLink to="/stage-controls" className={navLinkClass}>
+        <SlidersHorizontal />
         ควบคุมกิจกรรม
       </NavLink>
     </NavGroup>
     <NavGroup name="ดูแลระบบ">
-      <NavLink to="/notices" className={`${navLinkClass} gap-2`}>
+      <NavLink to="/notices" className={navLinkClass}>
+        <BellRing />
         การแจ้งเตือน <UnreadMark />
       </NavLink>
       <NavLink to="/failed-work" className={navLinkClass}>
+        <TriangleAlert />
         งานที่ล้มเหลว
       </NavLink>
       <NavLink to="/audit-records" className={navLinkClass}>
+        <ScrollText />
         บันทึกการตรวจสอบ
       </NavLink>
     </NavGroup>

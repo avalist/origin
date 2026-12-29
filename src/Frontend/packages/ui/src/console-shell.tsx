@@ -6,7 +6,7 @@ import { buttonVariants } from './button-variants'
 
 /** For a router link in the menu. The router marks the current page with aria-current. */
 export const navLinkClass =
-  'flex min-h-9 items-center rounded-thumb px-3 whitespace-nowrap hover:bg-foreground/5 aria-[current=page]:bg-primary aria-[current=page]:font-medium aria-[current=page]:text-primary-foreground pointer-coarse:min-h-11'
+  'flex min-h-9 items-center gap-2.5 rounded-thumb px-3 whitespace-nowrap hover:bg-foreground/5 aria-[current=page]:bg-primary aria-[current=page]:font-medium aria-[current=page]:text-primary-foreground pointer-coarse:min-h-11 [&_svg]:size-4 [&_svg]:shrink-0'
 
 /** Links of the menu that belong together, under a name. */
 export function NavGroup({ name, children }: { name: string; children: ReactNode }) {

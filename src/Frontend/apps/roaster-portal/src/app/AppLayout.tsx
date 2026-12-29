@@ -1,4 +1,5 @@
 import { ConsoleShell, navLinkClass } from '@origin/ui'
+import { House, UsersRound } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Link, NavLink, Outlet } from 'react-router'
 import { useAccess } from '../shared/access'
@@ -20,16 +21,31 @@ export function AppLayout({ account, children }: { account?: ReactNode; children
   )
 }
 
+/** Whose brand and which account is in use. The brand is left out where the header has little room. */
+export function AccountName({ email }: { email: string }) {
+  const { brand } = useAccess().data ?? {}
+  return (
+    <div className="min-w-0">
+      {brand && <p className="truncate font-medium max-lg:hidden">{brand.name}</p>}
+      <p className="truncate text-muted-foreground" title={email}>
+        {email}
+      </p>
+    </div>
+  )
+}
+
 /** Shows an owner the way to the team. The server decides who may use it. */
 function Menu() {
   const access = useAccess()
   return (
     <>
       <NavLink to="/" end className={navLinkClass}>
+        <House />
         หน้าแรก
       </NavLink>
       {access.data?.role === 'owner' && (
         <NavLink to="/team" className={navLinkClass}>
+          <UsersRound />
           ทีมงาน
         </NavLink>
       )}

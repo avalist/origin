@@ -48,6 +48,18 @@ test('staff see their rights and no way to the team', async () => {
   expect(screen.queryByRole('link', { name: 'จัดการทีมงาน' })).not.toBeInTheDocument()
 })
 
+test('an owner sees on the home page that an invitation did not go out', async () => {
+  window.history.replaceState(null, '', '/')
+  const api = fakeApi('active')
+  api.answer('GET /api/v1/brand/access', () => access('owner'))
+  api.answer(team, () => ({ members: [member('m-1', staff)], invitations: [invitation] }))
+  render(<App />)
+
+  const summary = await screen.findByRole('region', { name: 'ทีมงาน' })
+  expect(await within(summary).findByText('1 คำเชิญ')).toBeVisible()
+  expect(within(summary).getByText('ส่งอีเมลไม่สำเร็จ 1')).toBeVisible()
+})
+
 test('shows what the server answers when the team is not for this person', async () => {
   const api = fakeApi('active')
   api.refuse(team, 403, 'permission_denied')
@@ -60,19 +72,26 @@ test('shows what the server answers when the team is not for this person', async
 test('invites by keyboard with the chosen rights, and explains a limit', async () => {
   const { api, user } = open()
   api.answer(invite, () => ({ id: 'i-2', expiresAt: '2027-01-04T00:00:00Z' }))
-  const address = await screen.findByLabelText('อีเมลของทีมงาน')
+  await user.click(await button('เชิญทีมงาน'))
+  const address = screen.getByLabelText('อีเมลของทีมงาน')
+  expect(address).toHaveFocus()
   await user.click(screen.getByRole('checkbox', { name: /เปิดหลักฐานส่วนตัว/ }))
   await user.type(address, 'new@example.test{Enter}')
 
   expect(await screen.findByText('บันทึกคำเชิญถึง new@example.test แล้ว')).toBeVisible()
   expect(api.bodies(invite)).toEqual([{ email: 'new@example.test', rights: ['evidence.access'] }])
+  // Ready for the next person.
   expect(address).toHaveValue('')
+  expect(address).toHaveFocus()
 
   api.refuse(invite, 409, 'team_limit')
   await user.type(address, 'more@example.test{Enter}')
 
   expect(await screen.findByRole('alert')).toHaveTextContent('ไม่เกิน 20 คน')
   expect(address).toHaveValue('more@example.test')
+
+  await user.click(await button('ปิด'))
+  expect(screen.getByRole('heading', { level: 1 })).toHaveFocus()
 })
 
 test('a change over a newer one is refused and shows the current rights', async () => {
@@ -104,14 +123,15 @@ test('removes a member only after asking with their name', async () => {
   const { api, user, setMembers } = open()
   const revoke = 'POST /api/v1/brand/team/members/m-1/revoke'
   api.succeed(revoke)
-  await user.click(await button(`นำออก – ${staff}`))
-  expect(screen.getByText(new RegExp(`นำ ${staff} ออกจากทีมใช่ไหม`))).toHaveFocus()
+  const remove = await button(`นำออก – ${staff}`)
+  await user.click(remove)
+  expect(screen.getByRole('alertdialog', { name: `นำ ${staff} ออกจากทีมใช่ไหม` })).toBeVisible()
   await user.click(await button('ยกเลิก'))
   // Focus stays with the person, not at the top of the document.
-  expect(screen.getByText(staff).closest('tbody')).toHaveFocus()
+  expect(remove).toHaveFocus()
   expect(api.calls(revoke)).toHaveLength(0)
 
-  await user.click(await button(`นำออก – ${staff}`))
+  await user.click(remove)
   setMembers([])
   await user.click(await button('ยืนยันนำออก'))
 

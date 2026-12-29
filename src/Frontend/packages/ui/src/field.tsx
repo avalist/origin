@@ -1,4 +1,5 @@
 import { useId, type ReactNode } from 'react'
+import { FieldError } from './field-error'
 import { Label } from './label'
 
 interface ControlProps {
@@ -27,12 +28,7 @@ export function Field({
         'aria-invalid': error ? true : undefined,
         'aria-describedby': error ? errorId : undefined,
       })}
-      {error && (
-        <p id={errorId} className="font-medium text-(--error)">
-          <span aria-hidden>! </span>
-          {error}
-        </p>
-      )}
+      {error && <FieldError id={errorId}>{error}</FieldError>}
     </div>
   )
 }

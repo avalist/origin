@@ -15,6 +15,20 @@ const rightNames: Record<string, string> = {
   'evidence.access': 'เปิดหลักฐานส่วนตัว (ข้อมูลอ่อนไหว)',
 }
 
+/** For tables and headings. The full name says what the right covers. */
+const shortRightNames: Record<string, string> = {
+  'products.manage': 'สินค้า',
+  'storefront.manage': 'หน้าร้านและข่าว',
+  'complaints.reply': 'เรื่องร้องเรียน',
+  'reports.read': 'ยอดรวม',
+  'evidence.access': 'หลักฐานส่วนตัว',
+}
+
+export const shortRightName = (right: string) => shortRightNames[right] ?? right
+
+/** Opens private data of other people, so it is marked wherever it is shown. */
+export const isSensitiveRight = (right: string) => right === 'evidence.access'
+
 export const rightName = (right: string) => rightNames[right] ?? right
 
 export const roleName = (role: string) => (role === 'owner' ? 'เจ้าของแบรนด์' : 'ทีมงาน')

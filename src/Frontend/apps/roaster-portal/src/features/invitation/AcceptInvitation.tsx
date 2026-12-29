@@ -54,18 +54,20 @@ export function AcceptInvitation({
               <EndSessionButton>ออกจากระบบ</EndSessionButton>
             </>
           ) : (
-            <>
-              <ErrorAlert error={accept.error} />
-              <Button loading={accept.isPending} onClick={() => accept.mutate()}>
-                ตอบรับคำเชิญ
-              </Button>
-            </>
+            <ErrorAlert error={accept.error} />
           )}
         </>
       )}
-      <Button variant="quiet" onClick={leave}>
-        ไปหน้าแรก
-      </Button>
+      <div className="flex flex-wrap gap-2">
+        {opened && !otherAddress && (
+          <Button loading={accept.isPending} onClick={() => accept.mutate()}>
+            ตอบรับคำเชิญ
+          </Button>
+        )}
+        <Button variant="quiet" onClick={leave}>
+          ไปหน้าแรก
+        </Button>
+      </div>
     </Page>
   )
 }
