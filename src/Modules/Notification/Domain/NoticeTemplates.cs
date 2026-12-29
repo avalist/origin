@@ -14,6 +14,8 @@ internal sealed class NoticeTemplates(IReadOnlyList<NoticeTemplate> templates)
 {
     public const string ActivityPaused = "activity_paused";
     public const string ActivityReopened = "activity_reopened";
+    public const string VerificationSubmitted = "verification_submitted";
+    public const string ChannelSubmitted = "channel_submitted";
 
     private static readonly string[] Months =
     [
@@ -34,6 +36,18 @@ internal sealed class NoticeTemplates(IReadOnlyList<NoticeTemplate> templates)
             [
                 $"การหยุดกิจกรรม “{NameV1(notice)}” ถูกยกเลิกเมื่อ {TimeV1(notice.OccurredAt)}",
                 "กิจกรรมจะทำงานได้เฉพาะเมื่อการอนุมัติยังมีผล ดูสถานะล่าสุดและรายละเอียดได้ในพอร์ทัลผู้ดูแลระบบ"
+            ])),
+        new(VerificationSubmitted, 1, notice => new NoticeText(
+            "มีแบรนด์รอการตรวจสอบ",
+            [
+                $"มีแบรนด์ส่งข้อมูลให้ตรวจสอบเมื่อ {TimeV1(notice.OccurredAt)}",
+                "ดูรายละเอียดและตัดสินได้ในพอร์ทัลผู้ดูแลระบบ"
+            ])),
+        new(ChannelSubmitted, 1, notice => new NoticeText(
+            "มีช่องทางของแบรนด์รอการตรวจสอบ",
+            [
+                $"มีแบรนด์ขอให้ตรวจสอบช่องทางเมื่อ {TimeV1(notice.OccurredAt)}",
+                "ดูรายละเอียดและตัดสินได้ในพอร์ทัลผู้ดูแลระบบ"
             ]))
     ];
 

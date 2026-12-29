@@ -1,0 +1,41 @@
+using Origin.BuildingBlocks.Brands;
+using Origin.BuildingBlocks.Outbox;
+using Origin.BuildingBlocks.Stages;
+using Origin.Modules.Notification.Domain;
+using Origin.Modules.Notification.Features.SendEmail;
+using Origin.Modules.Notification.Infrastructure.Email;
+using Origin.Modules.Notification.Infrastructure.Persistence;
+
+namespace Origin.Modules.Notification.Features.CreateOwnerEmails;
+
+/// <summary>
+/// Adds an email that tells the owner of a brand about a result, to be sent as separate work. While email is off
+/// nothing is kept, because the portal shows the result.
+/// </summary>
+internal sealed class ReviewDecidedHandler(
+    NotificationDbContext context, EmailProvider email, RecoverySettings recovery, TimeProvider time)
+    : IEventHandler<VerificationDecided>, IEventHandler<ChannelDecided>
+{
+    public Task HandleAsync(VerificationDecided integrationEvent, EventDelivery delivery, CancellationToken cancellationToken) =>
+        AddAsync(OwnerTemplates.VerificationResult, integrationEvent.BrandId, delivery.EventId);
+
+    public Task HandleAsync(ChannelDecided integrationEvent, EventDelivery delivery, CancellationToken cancellationToken) =>
+        AddAsync(OwnerTemplates.ChannelResult, integrationEvent.BrandId, delivery.EventId);
+
+    private Task AddAsync(string template, Guid brandId, Guid eventId)
+    {
+        if (!email.IsOn)
+            return Task.CompletedTask;
+
+        var request = new NoticeEmail
+        {
+            Id = Guid.CreateVersion7(),
+            OwnerBrandId = brandId,
+            OwnerTemplate = template,
+            SourceEventId = eventId
+        };
+        context.Add(request);
+        context.AppendEvent(new EmailRequested(request.Id), recovery, time);
+        return Task.CompletedTask;
+    }
+}

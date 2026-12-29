@@ -226,7 +226,7 @@ public sealed class VerificationTests(DatabaseFixture server) : DatabaseTest(ser
 
         Assert.Single((await _owner.InProgressAsync()).GetProperty("documents").EnumerateArray());
         Assert.Equal(HttpStatusCode.OK, await _owner.StatusAsync($"verification/files/{file}"));
-        Assert.Empty(await QueryAsync("SELECT id::text FROM seller.outbox_messages"));
+        Assert.Empty(await QueryAsync("SELECT id::text FROM seller.outbox_messages WHERE type = 'seller.evidence_removed.v1'"));
         await _owner.DeleteAsync($"{Draft}/files/{file}").ExpectAsync(HttpStatusCode.Conflict, "file_in_use");
     }
 

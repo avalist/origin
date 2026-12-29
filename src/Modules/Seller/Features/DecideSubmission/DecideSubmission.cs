@@ -5,9 +5,11 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
 using Origin.BuildingBlocks.Auditing;
+using Origin.BuildingBlocks.Brands;
 using Origin.BuildingBlocks.Http;
 using Origin.BuildingBlocks.Messaging;
 using Origin.BuildingBlocks.Modules;
+using Origin.BuildingBlocks.Outbox;
 using Origin.BuildingBlocks.Results;
 using Origin.BuildingBlocks.Security;
 using Origin.BuildingBlocks.Stages;
@@ -55,7 +57,8 @@ internal sealed class DecideSubmissionValidator : AbstractValidator<DecideSubmis
 }
 
 internal sealed class DecideSubmissionCommandHandler(
-    SellerDbContext context, AgreementVersions agreements, IActivityGate activities, IActorContext actor, TimeProvider time)
+    SellerDbContext context, AgreementVersions agreements, IActivityGate activities, IActorContext actor,
+    RecoverySettings recovery, TimeProvider time)
     : ICommandHandler<DecideSubmissionCommand, Result>
 {
     public async Task<Result> Handle(DecideSubmissionCommand request, CancellationToken cancellationToken)
@@ -90,6 +93,8 @@ internal sealed class DecideSubmissionCommandHandler(
         context.AuditByOperator(
             AuditActions.VerificationDecided, submission.ToAuditTarget(), request.BrandId, actor, time,
             new AuditChanges("status").Add("status", SubmissionStatus.Submitted, submission.Status));
+        context.AppendEvent(
+            new VerificationDecided(submission.Id, submission.Version, submission.BrandId), recovery, time);
         await context.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return Result.Success();

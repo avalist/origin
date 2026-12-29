@@ -17,6 +17,9 @@ internal sealed record Notice
 
     public required bool IsForOneBrand { get; init; }
 
+    /// <summary>The brand to review. The text does not name it. Null if there is nothing to review.</summary>
+    public Guid? BrandId { get; init; }
+
     /// <summary>When the change happened, not when this row was added.</summary>
     public required DateTimeOffset OccurredAt { get; init; }
 

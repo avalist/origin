@@ -6793,6 +6793,7 @@
           "id",
           "title",
           "body",
+          "brandId",
           "occurredAt",
           "readAt"
         ],
@@ -6807,6 +6808,13 @@
           },
           "body": {
             "type": "string"
+          },
+          "brandId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
           },
           "occurredAt": {
             "type": "string",

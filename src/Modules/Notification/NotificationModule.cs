@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
+using Origin.BuildingBlocks.Brands;
 using Origin.BuildingBlocks.Invitations;
 using Origin.BuildingBlocks.Modules;
 using Origin.BuildingBlocks.Outbox;
@@ -12,6 +13,7 @@ using Origin.BuildingBlocks.Stages;
 using Origin.Modules.Notification.Domain;
 using Origin.Modules.Notification.Features.CreateInvitationEmails;
 using Origin.Modules.Notification.Features.CreateNotices;
+using Origin.Modules.Notification.Features.CreateOwnerEmails;
 using Origin.Modules.Notification.Features.SendEmail;
 using Origin.Modules.Notification.Infrastructure;
 using Origin.Modules.Notification.Infrastructure.Email;
@@ -33,9 +35,14 @@ public sealed class NotificationModule : IModule
         services.AddRecoverySettings();
         services.AddSingleton(new NoticeTemplates(NoticeTemplates.Current));
 
+        services.AddScoped<OperatorNotices>();
         services.AddOutbox<NotificationDbContext>()
             .AddEventHandler<ActivityPaused, StageNoticeHandler, NotificationDbContext>("stage-notices")
             .AddEventHandler<ActivityReopened, StageNoticeHandler, NotificationDbContext>("stage-notices")
+            .AddEventHandler<VerificationSubmitted, ReviewNoticeHandler, NotificationDbContext>("review-notices")
+            .AddEventHandler<ChannelSubmitted, ReviewNoticeHandler, NotificationDbContext>("review-notices")
+            .AddEventHandler<VerificationDecided, ReviewDecidedHandler, NotificationDbContext>("owner-emails")
+            .AddEventHandler<ChannelDecided, ReviewDecidedHandler, NotificationDbContext>("owner-emails")
             .AddEventHandler<InvitationIssued, InvitationIssuedHandler, NotificationDbContext>("invitation-emails")
             .AddEventHandler<EmailRequested, EmailRequestedHandler, NotificationDbContext>("send-email");
         services.AddScoped<IInvitationEmailStatus, InvitationEmailStatus>();

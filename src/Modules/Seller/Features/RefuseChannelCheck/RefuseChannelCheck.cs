@@ -4,9 +4,11 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Origin.BuildingBlocks.Auditing;
+using Origin.BuildingBlocks.Brands;
 using Origin.BuildingBlocks.Http;
 using Origin.BuildingBlocks.Messaging;
 using Origin.BuildingBlocks.Modules;
+using Origin.BuildingBlocks.Outbox;
 using Origin.BuildingBlocks.Results;
 using Origin.BuildingBlocks.Security;
 using Origin.BuildingBlocks.Stages;
@@ -34,7 +36,8 @@ internal sealed class RefuseChannelCheckValidator : AbstractValidator<RefuseChan
 }
 
 internal sealed class RefuseChannelCheckCommandHandler(
-    SellerDbContext context, IActivityGate activities, IActorContext actor, TimeProvider time)
+    SellerDbContext context, IActivityGate activities, IActorContext actor, RecoverySettings recovery,
+    TimeProvider time)
     : ICommandHandler<RefuseChannelCheckCommand, Result>
 {
     public async Task<Result> Handle(RefuseChannelCheckCommand request, CancellationToken cancellationToken)
@@ -53,6 +56,7 @@ internal sealed class RefuseChannelCheckCommandHandler(
         check.Refuse(request.Reason, actor.AccountId!.Value, time.GetUtcNow());
         context.AuditByOperator(
             AuditActions.ChannelRefused, ChannelChanges.ChannelTarget(check.ChannelId), request.BrandId, actor, time);
+        context.AppendEvent(new ChannelDecided(check.ChannelId, check.AddressVersion, check.BrandId), recovery, time);
         await context.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return Result.Success();

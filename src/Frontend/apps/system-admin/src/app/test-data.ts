@@ -72,6 +72,7 @@ export const notice = (
   id: 'notice-1',
   title: 'หยุดกิจกรรมแล้ว',
   body: 'บัญชีผู้บริโภคหยุดชั่วคราว',
+  brandId: null,
   occurredAt: '2026-12-28T03:00:00Z',
   readAt: null,
   ...values,

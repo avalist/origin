@@ -5,9 +5,11 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
 using Origin.BuildingBlocks.Auditing;
+using Origin.BuildingBlocks.Brands;
 using Origin.BuildingBlocks.Http;
 using Origin.BuildingBlocks.Messaging;
 using Origin.BuildingBlocks.Modules;
+using Origin.BuildingBlocks.Outbox;
 using Origin.BuildingBlocks.Results;
 using Origin.BuildingBlocks.Security;
 using Origin.BuildingBlocks.Stages;
@@ -46,7 +48,8 @@ internal sealed class VerifyChannelValidator : AbstractValidator<VerifyChannelCo
 }
 
 internal sealed class VerifyChannelCommandHandler(
-    SellerDbContext context, IActivityGate activities, IActorContext actor, TimeProvider time)
+    SellerDbContext context, IActivityGate activities, IActorContext actor, RecoverySettings recovery,
+    TimeProvider time)
     : ICommandHandler<VerifyChannelCommand, Result>
 {
     public async Task<Result> Handle(VerifyChannelCommand request, CancellationToken cancellationToken)
@@ -83,6 +86,7 @@ internal sealed class VerifyChannelCommandHandler(
 
         check.Verify(request.FoundAt, actor.AccountId!.Value, now);
         Audit(AuditOutcome.Success);
+        context.AppendEvent(new ChannelDecided(check.ChannelId, check.AddressVersion, check.BrandId), recovery, time);
         await context.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return Result.Success();

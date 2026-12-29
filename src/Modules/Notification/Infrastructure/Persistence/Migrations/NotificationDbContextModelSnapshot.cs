@@ -16,7 +16,7 @@ partial class NotificationDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261228081615_AddInvitationEmails";
+    public override string LastMigrationId => "20261229100449_AddReviewNotices";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -273,6 +273,10 @@ partial class NotificationDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character varying(32)")
                     .HasColumnName("activity");
 
+                b.Property<Guid?>("BrandId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("brand_id");
+
                 b.Property<Guid>("EventId")
                     .HasColumnType("uuid")
                     .HasColumnName("event_id");
@@ -330,9 +334,22 @@ partial class NotificationDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("uuid")
                     .HasColumnName("notice_id");
 
+                b.Property<Guid?>("OwnerBrandId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("owner_brand_id");
+
+                b.Property<string>("OwnerTemplate")
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)")
+                    .HasColumnName("owner_template");
+
                 b.Property<DateTimeOffset?>("SkippedAt")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("skipped_at");
+
+                b.Property<Guid?>("SourceEventId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("source_event_id");
 
                 b.HasKey("Id")
                     .HasName("pk_emails");
@@ -341,13 +358,17 @@ partial class NotificationDbContextModelSnapshot : ModelSnapshot
                     .IsUnique()
                     .HasDatabaseName("ix_emails_notice_id");
 
+                b.HasIndex("SourceEventId")
+                    .IsUnique()
+                    .HasDatabaseName("ix_emails_source_event_id");
+
                 b.HasIndex("InvitationId", "IssueNumber")
                     .IsUnique()
                     .HasDatabaseName("ix_emails_invitation_id_issue_number");
 
                 b.ToTable("emails", "notification", t =>
                     {
-                        t.HasCheckConstraint("ck_emails_one_kind", "(notice_id IS NOT NULL AND invitation_id IS NULL AND issue_number IS NULL) OR (notice_id IS NULL AND invitation_id IS NOT NULL AND issue_number IS NOT NULL)");
+                        t.HasCheckConstraint("ck_emails_one_kind", "num_nonnulls(notice_id, invitation_id, owner_brand_id) = 1 AND (invitation_id IS NULL) = (issue_number IS NULL) AND (owner_brand_id IS NULL) = (owner_template IS NULL) AND (owner_brand_id IS NULL) = (source_event_id IS NULL)");
                     });
             });
 

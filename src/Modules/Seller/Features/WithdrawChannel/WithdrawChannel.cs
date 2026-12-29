@@ -5,11 +5,14 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
 using Origin.BuildingBlocks.Auditing;
+using Origin.BuildingBlocks.Brands;
 using Origin.BuildingBlocks.Http;
 using Origin.BuildingBlocks.Messaging;
 using Origin.BuildingBlocks.Modules;
+using Origin.BuildingBlocks.Outbox;
 using Origin.BuildingBlocks.Results;
 using Origin.BuildingBlocks.Security;
+using Origin.BuildingBlocks.Stages;
 using Origin.Modules.Seller.Domain;
 using Origin.Modules.Seller.Features.Shared;
 using Origin.Modules.Seller.Infrastructure.Persistence;
@@ -32,7 +35,8 @@ internal sealed class WithdrawChannelValidator : AbstractValidator<WithdrawChann
 }
 
 /// <summary>Does not ask whether onboarding is allowed, so that a pause never keeps a verification in force.</summary>
-internal sealed class WithdrawChannelCommandHandler(SellerDbContext context, IActorContext actor, TimeProvider time)
+internal sealed class WithdrawChannelCommandHandler(
+    SellerDbContext context, IActorContext actor, RecoverySettings recovery, TimeProvider time)
     : ICommandHandler<WithdrawChannelCommand, Result>
 {
     public async Task<Result> Handle(WithdrawChannelCommand request, CancellationToken cancellationToken)
@@ -55,6 +59,8 @@ internal sealed class WithdrawChannelCommandHandler(SellerDbContext context, IAc
             check.Withdraw(request.Reason, actor.AccountId!.Value, now);
         context.AuditByOperator(
             AuditActions.ChannelWithdrawn, channel.ToAuditTarget(), request.BrandId, actor, time);
+        // One event, however many verifications ended.
+        context.AppendEvent(new ChannelDecided(channel.Id, channel.AddressVersion, channel.BrandId), recovery, time);
         await context.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return Result.Success();

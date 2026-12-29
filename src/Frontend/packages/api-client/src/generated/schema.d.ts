@@ -1400,6 +1400,8 @@ export interface components {
             id: string;
             title: string;
             body: string;
+            /** Format: uuid */
+            brandId: null | string;
             /** Format: date-time */
             occurredAt: string;
             /** Format: date-time */

@@ -3,9 +3,11 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
 using Origin.BuildingBlocks.Auditing;
+using Origin.BuildingBlocks.Brands;
 using Origin.BuildingBlocks.Http;
 using Origin.BuildingBlocks.Messaging;
 using Origin.BuildingBlocks.Modules;
+using Origin.BuildingBlocks.Outbox;
 using Origin.BuildingBlocks.Results;
 using Origin.BuildingBlocks.Security;
 using Origin.BuildingBlocks.Stages;
@@ -20,7 +22,7 @@ internal sealed record SubmitVerificationCommand(int Version) : ICommand<Result>
 
 internal sealed class SubmitVerificationCommandHandler(
     SellerDbContext context, AgreementVersions agreements, IActivityGate activities, IBrandContext caller,
-    IActorContext actor, TimeProvider time)
+    IActorContext actor, RecoverySettings recovery, TimeProvider time)
     : ICommandHandler<SubmitVerificationCommand, Result>
 {
     public async Task<Result> Handle(SubmitVerificationCommand request, CancellationToken cancellationToken)
@@ -46,11 +48,13 @@ internal sealed class SubmitVerificationCommandHandler(
             return SubmissionError.AgreementRequired();
 
         var documents = await context.LoadDocumentsAsync(draft, cancellationToken);
-        var submitted = draft.Submit(documents, acceptanceId.Value, accountId, time.GetUtcNow());
+        var now = time.GetUtcNow();
+        var submitted = draft.Submit(documents, acceptanceId.Value, accountId, now);
         if (submitted.IsFailure)
             return submitted;
 
         context.AuditByOwner(AuditActions.VerificationSubmitted, draft.ToAuditTarget(), caller, actor, time);
+        context.AppendEvent(new VerificationSubmitted(draft.Id, draft.Version, draft.BrandId, now), recovery, time);
         await context.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return Result.Success();

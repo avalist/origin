@@ -32,6 +32,7 @@ public sealed class SellerModule : IModule
         services.AddPrivateFiles(builder.Configuration);
         services.AddScoped<IBrandDirectory, BrandDirectory>();
         services.AddScoped<IVerifiedBrands, VerifiedBrands>();
+        services.AddScoped<IBrandOwners, BrandOwners>();
         services.AddScoped<BrandContext>();
         services.AddScoped<IBrandContext>(provider => provider.GetRequiredService<BrandContext>());
         services.AddScoped<IAuthorizationHandler, BrandAccessHandler>();

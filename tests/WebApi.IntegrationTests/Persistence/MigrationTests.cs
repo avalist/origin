@@ -18,7 +18,7 @@ public sealed class MigrationTests(DatabaseFixture server)
         Assert.Equal(3, (await AppliedAsync(database, "identity")).Count);
         Assert.Single(await AppliedAsync(database, "audit"));
         Assert.Equal(2, (await AppliedAsync(database, "operations")).Count);
-        Assert.Equal(2, (await AppliedAsync(database, "notification")).Count);
+        Assert.Equal(3, (await AppliedAsync(database, "notification")).Count);
         Assert.Equal(3, (await AppliedAsync(database, "seller")).Count);
     }
 
