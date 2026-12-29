@@ -1182,11 +1182,12 @@ issues:
     kind: spike
     story_ref: github:#94
     story_revision: 1
-    status: unrefined
-    spec: null
-    revision: null
+    status: ready
+    spec: issue-94.md
+    revision: 1
     depends_on:
     - '89'
+    dependency_revisions: {"89": 4}
   "95":
     title: TSP-07 — PostgreSQL dispatcher and worker; 1 pd
     kind: spike
