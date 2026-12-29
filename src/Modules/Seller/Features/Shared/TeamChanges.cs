@@ -47,11 +47,6 @@ internal static class TeamChanges
             cancellationToken);
     }
 
-    public static Task<Membership?> FindMemberAsync(
-        this SellerDbContext context, Guid brandId, Guid membershipId, CancellationToken cancellationToken) =>
-        context.Memberships.SingleOrDefaultAsync(
-            row => row.Id == membershipId && row.BrandId == brandId && row.EndedAt == null, cancellationToken);
-
     public static Task<Invitation?> FindStaffInvitationAsync(
         this SellerDbContext context, Guid brandId, Guid invitationId, CancellationToken cancellationToken) =>
         context.Invitations.SingleOrDefaultAsync(

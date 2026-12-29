@@ -207,18 +207,6 @@ public sealed class TeamTests(DatabaseFixture database) : DatabaseTest(database)
         await AssertNoBrandAsync(staff);
     }
 
-    /// <summary>US-007-AC07.</summary>
-    [Fact]
-    public async Task TheOwnerCannotBeRemovedOrGivenOtherRights()
-    {
-        var (owner, version) = await MemberAsync("owner@example.test");
-
-        await _owner.RefusedAsync(HttpStatusCode.Forbidden, "permission_denied", $"team/members/{owner}/revoke");
-        Assert.Equal("permission_denied", await ChangeRightsAsync(owner, version, HttpStatusCode.Forbidden));
-
-        await AssertAccessAsync(_owner, "owner", [.. BrandRights.All]);
-    }
-
     private async Task<(Guid Brand, AdminBrowser Owner)> BrandWithOwnerAsync(string name, string email)
     {
         var brand = await _operator.RegisterBrandAsync(name);

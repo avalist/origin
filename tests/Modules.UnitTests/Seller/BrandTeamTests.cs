@@ -3,7 +3,7 @@ using Origin.Modules.Seller.Domain;
 
 namespace Origin.Modules.UnitTests.Seller;
 
-/// <summary>US-006 and US-008: who can be invited to a brand. TeamTests checks what is loaded and saved.</summary>
+/// <summary>US-006 and US-008: who can be invited to, changed in or removed from a brand. TeamTests checks what is loaded and saved.</summary>
 public sealed class BrandTeamTests
 {
     private const string Email = "next@example.test";
@@ -70,6 +70,55 @@ public sealed class BrandTeamTests
         Assert.Equal("invitation_unknown", Problem(Team([], invitation).StaffInvitationToResend(invitation.Id, 0)));
     }
 
+    [Fact]
+    public void TheOwnerCannotBeRemovedOrGivenOtherRights()
+    {
+        var owner = Member(BrandRoles.Owner);
+        var team = Team([owner, .. Staff(1)]);
+
+        Assert.Equal("permission_denied", Problem(team.ChangeableStaff(owner.Id)));
+        Assert.Equal("permission_denied", Problem(team.ChangeableStaff(owner.Id, owner.Version)));
+    }
+
+    [Fact]
+    public void AChangeBasedOnAnOlderVersionIsRefusedButRemovalIsNot()
+    {
+        var staff = Member(BrandRoles.Staff);
+        var team = Team([staff]);
+        var seen = staff.Version;
+        Assert.Null(Problem(team.ChangeableStaff(staff.Id, seen)));
+
+        staff.RightsChanged();
+
+        Assert.Equal("member_changed", Problem(team.ChangeableStaff(staff.Id, seen)));
+        Assert.Null(Problem(team.ChangeableStaff(staff.Id)));
+        Assert.Equal("member_unknown", Problem(team.ChangeableStaff(Guid.NewGuid())));
+    }
+
+    [Fact]
+    public void ANewOwnerReplacesTheOldOneAndTheirOwnStaffPlace()
+    {
+        var owner = Member(BrandRoles.Owner);
+        var promoted = Member(BrandRoles.Staff);
+        var other = Member(BrandRoles.Staff);
+
+        var ended = Team([owner, promoted, other])
+            .EndReplacedBy(OwnerInvitation(Email), promoted.AccountId, Now);
+
+        Assert.Equal([owner, promoted], ended);
+        Assert.All(ended, member => Assert.Equal((Now, Inviter), (member.EndedAt, member.EndedBy)));
+        Assert.Null(other.EndedAt);
+    }
+
+    [Fact]
+    public void NewStaffReplaceNobody()
+    {
+        var owner = Member(BrandRoles.Owner);
+
+        Assert.Empty(Team([owner]).EndReplacedBy(StaffInvitation(Email), Guid.NewGuid(), Now));
+        Assert.Null(owner.EndedAt);
+    }
+
     private static BrandTeam Team(Membership[] active, params Invitation[] pending) => new(Brand, active, pending);
 
     private static Result<Invitation> InviteStaff(BrandTeam team, int recentEmails = 0) =>
@@ -91,7 +140,7 @@ public sealed class BrandTeamTests
 
     private static Invitation OwnerInvitation(string email) => Invitation.ForOwner(Brand, email, null, Inviter, Now);
 
-    private static string? Problem(Result<Invitation> result) => result.Errors.SingleOrDefault()?.Code;
+    private static string? Problem<T>(Result<T> result) => result.Errors.SingleOrDefault()?.Code;
 
     private static Invitation Value(Result<Invitation> result)
     {

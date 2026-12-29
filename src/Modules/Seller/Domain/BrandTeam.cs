@@ -49,6 +49,39 @@ internal sealed class BrandTeam(
         return invitation;
     }
 
+    /// <summary>
+    /// The member, if the owner can change or remove them. <paramref name="versionSeen"/> is the version the change
+    /// is based on, or null if any version will do.
+    /// </summary>
+    public Result<Membership> ChangeableStaff(Guid membershipId, int? versionSeen = null)
+    {
+        var member = active.SingleOrDefault(row => row.Id == membershipId);
+        if (member is null)
+            return TeamError.MemberUnknown();
+        if (member.Role == BrandRoles.Owner)
+            return TeamError.OwnerFixed();
+        if (versionSeen is not null && member.Version != versionSeen)
+            return TeamError.MemberChanged();
+
+        return member;
+    }
+
+    /// <summary>
+    /// Ends the memberships that an accepted invitation replaces, and returns them. A new owner replaces the current
+    /// one, and their own place as staff of this brand. New staff replace nobody.
+    /// </summary>
+    public IReadOnlyList<Membership> EndReplacedBy(Invitation accepted, Guid accountId, DateTimeOffset now)
+    {
+        if (accepted.Role != BrandRoles.Owner)
+            return [];
+
+        var replaced = active.Where(row => row.Role == BrandRoles.Owner || row.AccountId == accountId).ToList();
+        foreach (var membership in replaced)
+            membership.End(accepted.InvitedBy, now);
+
+        return replaced;
+    }
+
     private bool IsInvited(string email)
     {
         var normalized = Invitation.Normalize(email.Trim());
