@@ -2,6 +2,8 @@ import type { paths as ApiPaths } from './generated/schema'
 import { ApiConnectionError, isApiProblem, ProblemDetailsError } from './errors'
 
 export const DEFAULT_TIMEOUT_MS = 15_000
+/** Long enough for the largest file on a slow connection, and for the server to store it. */
+export const UPLOAD_TIMEOUT_MS = 300_000
 
 type Method = 'get' | 'post' | 'put' | 'patch' | 'delete'
 type PathsWith<Paths, M extends Method> = {
@@ -53,7 +55,42 @@ type Call<Paths, M extends Method> = <Path extends PathsWith<Paths, M>>(
   ...args: OptionalArgument<RequestOptions<Operation<Paths, Path, M>>>
 ) => Promise<Success<Operation<Paths, Path, M>>>
 
-export type ApiClient<Paths = ApiPaths> = { readonly [M in Method]: Call<Paths, M> }
+/** Paths that take a file as the request body. */
+type UploadPath<Paths> = {
+  [Path in keyof Paths]: Paths[Path] extends {
+    post: { requestBody: { content: { '*/*': unknown } } }
+  }
+    ? Path
+    : never
+}[keyof Paths] &
+  string
+/** Paths that answer with a file. */
+type DownloadPath<Paths> = {
+  [Path in keyof Paths]: Paths[Path] extends {
+    get: { responses: { 200: { content: { 'application/pdf': unknown } } } }
+  }
+    ? Path
+    : never
+}[keyof Paths] &
+  string
+
+/** A file from the API, with the name that the server gave it. */
+export interface DownloadedFile {
+  content: Blob
+  name: string
+}
+
+export type ApiClient<Paths = ApiPaths> = { readonly [M in Method]: Call<Paths, M> } & {
+  /** Sends the file itself as the body, with its own type and more time than other calls. */
+  readonly upload: <Path extends UploadPath<Paths>>(
+    path: Path,
+    options: RequestOptions<Operation<Paths, Path, 'post'>> & { file: Blob },
+  ) => Promise<Success<Operation<Paths, Path, 'post'>>>
+  readonly download: <Path extends DownloadPath<Paths>>(
+    path: Path,
+    ...args: OptionalArgument<RequestOptions<Operation<Paths, Path, 'get'>>>
+  ) => Promise<DownloadedFile>
+}
 
 export interface ApiClientOptions {
   /** Origin of the API, for server-side callers. Browsers leave it out and use their own origin. */
@@ -71,6 +108,7 @@ interface UntypedOptions {
   path?: Record<string, string | number | boolean>
   query?: Record<string, unknown>
   body?: unknown
+  file?: Blob
   signal?: AbortSignal
   timeoutMs?: number
 }
@@ -91,6 +129,10 @@ export function createApiClient<Paths = ApiPaths>(config: ApiClientOptions = {})
     put: call('put'),
     patch: call('patch'),
     delete: call('delete'),
+    upload: (path: string, options: UntypedOptions) =>
+      send(config, 'post', path, { timeoutMs: UPLOAD_TIMEOUT_MS, ...options }),
+    download: (path: string, options: UntypedOptions = {}) =>
+      send(config, 'get', path, { timeoutMs: UPLOAD_TIMEOUT_MS, ...options }, true),
   } as ApiClient<Paths>
 }
 
@@ -99,34 +141,42 @@ async function send(
   method: Method,
   path: string,
   options: UntypedOptions,
+  expectsFile = false,
 ): Promise<unknown> {
   const url = (config.baseUrl ?? '').replace(/\/$/, '') + buildPath(path, options)
   const timeout = AbortSignal.timeout(options.timeoutMs ?? config.timeoutMs ?? DEFAULT_TIMEOUT_MS)
   const headers: Record<string, string> = { Accept: 'application/json, application/problem+json' }
   if (options.body !== undefined) headers['Content-Type'] = 'application/json'
+  if (options.file) headers['Content-Type'] = options.file.type || 'application/octet-stream'
   // If no token can be read, the request is not sent.
   if (config.csrfPath && method !== 'get') {
-    const { signal, timeoutMs } = options
+    const { signal } = options
+    // The longer time of an upload is not for this.
+    const timeoutMs = options.file ? undefined : options.timeoutMs
     const answer = await send(config, 'get', config.csrfPath, { signal, timeoutMs })
     headers['X-CSRF-Token'] = (answer as { token: string }).token
   }
 
   let response: Response
   let text: string
+  let file: Blob | undefined
   try {
     response = await (config.fetch ?? globalThis.fetch)(url, {
       method: method.toUpperCase(),
       headers,
-      body: options.body === undefined ? undefined : JSON.stringify(options.body),
+      body: options.file ?? (options.body === undefined ? undefined : JSON.stringify(options.body)),
       signal: options.signal ? AbortSignal.any([options.signal, timeout]) : timeout,
       cache: 'no-store',
     })
-    text = await response.text()
+    if (expectsFile && response.ok) file = await response.blob()
+    text = file ? '' : await response.text()
   } catch (error) {
     // A caller that cancels gets its own reason back, so it can tell this apart from a failure.
     if (options.signal?.aborted) throw options.signal.reason
     throw new ApiConnectionError(timeout.aborted ? 'timeout' : 'network', { cause: error })
   }
+
+  if (file) return { content: file, name: fileName(response) }
 
   let body: unknown
   try {
@@ -139,6 +189,10 @@ async function send(
   if (isApiProblem(body)) throw new ProblemDetailsError(body)
   throw new ApiConnectionError('invalid_response', { status: response.status })
 }
+
+/** The server generates the name, so it is plain ASCII. */
+const fileName = (response: Response) =>
+  /filename="?([\w.-]+)/.exec(response.headers.get('Content-Disposition') ?? '')?.[1] ?? 'file'
 
 function buildPath(template: string, { path = {}, query = {} }: UntypedOptions): string {
   const pathname = template.replace(/\{(\w+)\}/g, (_, name: string) => {

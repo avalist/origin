@@ -2,13 +2,15 @@ import { useRef, useState } from 'react'
 import { useLeaveGuard } from './use-leave-guard'
 
 /**
+ * Needs a data router, so it has an entry of its own and the storefront never loads it.
+ *
  * Keeps one form open at a time on a page, and asks before anything typed in it is lost. Spread `discard` onto a
  * ConfirmDialog. `focusOn` returns focus to what a form was about, once that form is gone.
  */
 export function useOpenForm<Form>(focusOn: (form: Form) => void) {
   const [editing, setEditing] = useState<Form>()
   const [isUnsaved, setIsUnsaved] = useState(false)
-  /** What to do once the operator agrees to lose what was typed. */
+  /** What to do once the person agrees to lose what was typed. */
   const [asked, setAsked] = useState<{ then: () => void }>()
   const last = useRef<Form>(undefined)
   const blocker = useLeaveGuard(isUnsaved)

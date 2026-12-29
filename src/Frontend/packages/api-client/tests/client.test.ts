@@ -33,6 +33,19 @@ interface SamplePaths {
       responses: { 204: { content?: never } }
     }
   }
+  '/api/v1/files': {
+    post: {
+      parameters: { query: { type: string } }
+      requestBody: { content: { '*/*': string } }
+      responses: { 200: { content: { 'application/json': { id: string } } } }
+    }
+  }
+  '/api/v1/files/{id}': {
+    get: {
+      parameters: { path: { id: string } }
+      responses: { 200: { content: { 'application/pdf': string } } }
+    }
+  }
 }
 
 const problem: ApiProblem = {
@@ -180,6 +193,63 @@ describe('requests', () => {
       createApiClient().get('/api/v1/platform/status', { body: {} }),
     ]
     expect(invalid).toBeTypeOf('function')
+  })
+})
+
+describe('files', () => {
+  const file = new Blob(['%PDF-1.7 test'], { type: 'application/pdf' })
+
+  test('sends a file as it is, with its own type and more time than other calls', async () => {
+    const api = createApiClient<SamplePaths>({
+      timeoutMs: 100,
+      baseUrl: await serve((request, response) => {
+        setTimeout(() => answer(200, { id: 'file-1' })(request, response), 300)
+      }),
+    })
+
+    const uploaded = await api.upload('/api/v1/files', { query: { type: 'identity' }, file })
+
+    expect(uploaded).toEqual({ id: 'file-1' })
+    expect(requests).toEqual([
+      {
+        method: 'POST',
+        url: '/api/v1/files?type=identity',
+        contentType: 'application/pdf',
+        body: '%PDF-1.7 test',
+      },
+    ])
+  })
+
+  test('reads a file with the name from the server', async () => {
+    const api = createApiClient<SamplePaths>({
+      baseUrl: await serve((_, response) => {
+        response.writeHead(200, {
+          'Content-Type': 'application/pdf',
+          'Content-Disposition': 'attachment; filename=evidence-1.pdf',
+        })
+        response.end('%PDF-1.7 test')
+      }),
+    })
+
+    const { content, name } = await api.download('/api/v1/files/{id}', { path: { id: '1' } })
+
+    expect(name).toBe('evidence-1.pdf')
+    expect(await content.text()).toBe('%PDF-1.7 test')
+  })
+
+  test('reports problems like every other call', async () => {
+    const api = createApiClient<SamplePaths>({
+      baseUrl: await serve(answer(503, { ...problem, status: 503, code: 'files_unavailable' })),
+    })
+
+    for (const call of [
+      () => api.upload('/api/v1/files', { query: { type: 'identity' }, file }),
+      () => api.download('/api/v1/files/{id}', { path: { id: '1' } }),
+    ]) {
+      const error = await failure(call())
+      expect(error).toBeInstanceOf(ProblemDetailsError)
+      expect(error).toMatchObject({ code: 'files_unavailable' })
+    }
   })
 })
 

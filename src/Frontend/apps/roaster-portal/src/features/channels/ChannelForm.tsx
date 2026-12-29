@@ -1,0 +1,133 @@
+import { zodResolver } from '@hookform/resolvers/zod'
+import { ErrorAlert } from '@origin/account'
+import { ProblemDetailsError } from '@origin/api-client'
+import { Button, Field, Input, Panel, Select } from '@origin/ui'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useEffect } from 'react'
+import { useForm, useWatch } from 'react-hook-form'
+import { z } from 'zod'
+import { api } from '../../shared/api'
+import { channelTypeName, channelTypes } from '../../shared/labels'
+import { channelErrors, channelHosts } from './labels'
+import { channelsQuery, type Channel } from './queries'
+
+const schema = z.object({
+  type: z.string().min(1, 'เลือกประเภท'),
+  // The server checks the rest, because it decides which hosts are public.
+  address: z
+    .string()
+    .trim()
+    .max(500, 'ใช้ไม่เกิน 500 ตัวอักษร')
+    .regex(/^https:\/\/\S+$/i, 'กรอกที่อยู่ที่ขึ้นต้นด้วย https://'),
+})
+
+/** Adds a channel, or changes the address of one. The type stays, because another type is another channel. */
+export function ChannelForm({
+  channel,
+  onUnsaved,
+  onSaved,
+  onCancel,
+}: {
+  channel?: Channel
+  onUnsaved: (isUnsaved: boolean) => void
+  onSaved: (message: string) => void
+  onCancel: () => void
+}) {
+  const client = useQueryClient()
+  const start = { type: channel?.type ?? '', address: channel?.address ?? '' }
+  const { register, control, handleSubmit, setFocus, setError, formState } = useForm({
+    resolver: zodResolver(schema),
+    defaultValues: start,
+  })
+  const isNew = !channel
+  useEffect(() => setFocus(isNew ? 'type' : 'address'), [setFocus, isNew])
+  const { type = '', address = '' } = useWatch({ control })
+  const isUnsaved = type !== start.type || address !== start.address
+  useEffect(() => onUnsaved(isUnsaved), [onUnsaved, isUnsaved])
+
+  const save = useMutation({
+    mutationFn: async (values: z.infer<typeof schema>) => {
+      if (channel)
+        await api.put('/api/v1/brand/channels/{id}', {
+          path: { id: channel.id },
+          body: { address: values.address },
+        })
+      else await api.post('/api/v1/brand/channels', { body: values })
+    },
+    // Without an answer the change may have been saved, so the list is read again either way.
+    onSettled: () => client.invalidateQueries({ queryKey: channelsQuery.queryKey }),
+    onSuccess: (_, values) =>
+      onSaved(
+        channel
+          ? `บันทึกที่อยู่ของ ${channelTypeName(values.type)} แล้ว`
+          : `เพิ่ม ${channelTypeName(values.type)} แล้ว ขั้นตอนต่อไปคือขอรหัส`,
+      ),
+    onError: (error, values) => {
+      if (!(error instanceof ProblemDetailsError && error.fieldErrors.address)) return
+      const host = channelHosts[values.type]
+      setError(
+        'address',
+        {
+          message: host
+            ? `ใช้ที่อยู่เต็มของ ${host} ลิงก์แบบย่อใช้ไม่ได้`
+            : 'ใช้ที่อยู่ https ที่เปิดได้สาธารณะ และไม่มีชื่อผู้ใช้หรือพอร์ต',
+        },
+        { shouldFocus: true },
+      )
+    },
+  })
+
+  const title = channel ? `เปลี่ยนที่อยู่ ${channelTypeName(channel.type)}` : 'เพิ่มช่องทาง'
+  return (
+    <Panel title={title}>
+      <form
+        noValidate
+        aria-label={title}
+        className="space-y-4"
+        onSubmit={(event) => void handleSubmit((values) => save.mutate(values))(event)}
+      >
+        <ErrorAlert error={save.error} texts={channelErrors} />
+        {!channel && (
+          <Field label="ประเภท" error={formState.errors.type?.message}>
+            {(props) => (
+              <Select {...props} {...register('type')} className="block w-full">
+                <option value="">เลือกประเภท</option>
+                {channelTypes.map((value) => (
+                  <option key={value} value={value}>
+                    {channelTypeName(value)}
+                  </option>
+                ))}
+              </Select>
+            )}
+          </Field>
+        )}
+        <Field label="ที่อยู่หน้าร้านหรือโปรไฟล์" error={formState.errors.address?.message}>
+          {(props) => (
+            <Input
+              {...props}
+              {...register('address')}
+              type="url"
+              autoComplete="off"
+              placeholder={`https://${channelHosts[type] ?? 'example.com'}/…`}
+            />
+          )}
+        </Field>
+        {(channel?.verification?.status === 'valid' ||
+          channel?.check?.status === 'open' ||
+          channel?.check?.status === 'waiting') && (
+          <p className="rounded-thumb bg-status-wait-bg px-3 py-2 text-status-wait">
+            เมื่อเปลี่ยนที่อยู่ ผลตรวจและรหัสเดิมจะใช้ไม่ได้ ต้องขอรหัสและขอตรวจใหม่
+          </p>
+        )}
+        <div className="flex flex-wrap gap-2">
+          <Button type="submit" loading={save.isPending}>
+            {channel ? 'บันทึกที่อยู่' : 'เพิ่มช่องทาง'}
+          </Button>
+          <Button variant="quiet" onClick={onCancel}>
+            ยกเลิก
+          </Button>
+        </div>
+      </form>
+    </Panel>
+  )
+}

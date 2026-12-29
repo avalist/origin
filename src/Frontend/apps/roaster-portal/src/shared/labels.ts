@@ -33,6 +33,41 @@ export const rightName = (right: string) => rightNames[right] ?? right
 
 export const roleName = (role: string) => (role === 'owner' ? 'เจ้าของแบรนด์' : 'ทีมงาน')
 
+export const categories = ['coffee', 'tea', 'matcha', 'craft_chocolate'] as const
+
+const categoryNames: Record<string, string> = {
+  coffee: 'กาแฟ',
+  tea: 'ชา',
+  matcha: 'มัทฉะ',
+  craft_chocolate: 'คราฟต์ช็อกโกแลต',
+}
+
+export const categoryName = (code: string) => categoryNames[code] ?? code
+
+export const channelTypes = [
+  'website',
+  'facebook',
+  'instagram',
+  'line',
+  'tiktok',
+  'shopee',
+  'lazada',
+  'other',
+] as const
+
+const channelTypeNames: Record<string, string> = {
+  website: 'เว็บไซต์',
+  facebook: 'Facebook',
+  instagram: 'Instagram',
+  line: 'LINE',
+  tiktok: 'TikTok',
+  shopee: 'Shopee',
+  lazada: 'Lazada',
+  other: 'อื่น ๆ',
+}
+
+export const channelTypeName = (code: string) => channelTypeNames[code] ?? code
+
 const time = new Intl.DateTimeFormat('th-TH', {
   dateStyle: 'medium',
   timeStyle: 'short',
@@ -40,3 +75,13 @@ const time = new Intl.DateTimeFormat('th-TH', {
 })
 
 export const formatTime = (value: string) => time.format(new Date(value))
+
+const day = new Intl.DateTimeFormat('th-TH', { dateStyle: 'medium', timeZone: 'Asia/Bangkok' })
+
+/** For a moment, or for a date without a time. */
+export const formatDay = (value: string) => day.format(new Date(value))
+
+const isoDay = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Bangkok' })
+
+/** The date in Thailand, as the API writes dates. */
+export const today = () => isoDay.format(new Date())

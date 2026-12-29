@@ -1,10 +1,9 @@
-import { ErrorAlert } from '@origin/account'
+import { ErrorAlert, LoadState } from '@origin/account'
 import { Button, PageHeader, Panel } from '@origin/ui'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { api } from '../../shared/api'
-import { LoadState } from '../../shared/LoadState'
 import { formatTime } from '../../shared/time'
 import { noticesKey, useNotices, type Notice } from './queries'
 

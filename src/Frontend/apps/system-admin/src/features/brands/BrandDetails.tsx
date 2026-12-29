@@ -1,6 +1,6 @@
 import { ErrorAlert } from '@origin/account'
 import { ProblemDetailsError } from '@origin/api-client'
-import { Button } from '@origin/ui'
+import { Button, Facts, FormActions } from '@origin/ui'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { useWatch } from 'react-hook-form'
@@ -9,7 +9,6 @@ import { formatDay } from '../../shared/time'
 import { BrandFields, useBrandForm, type BrandValues } from './BrandForm'
 import { categoryName } from './labels'
 import { brandQuery, brandsKey, type BrandDetail } from './queries'
-import { Facts, FormActions } from '../../shared/Section'
 
 export const BrandFacts = ({ brand }: { brand: BrandDetail }) => (
   <Facts

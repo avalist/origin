@@ -1,5 +1,5 @@
-import { ErrorAlert } from '@origin/account'
 import { Button, Spinner } from '@origin/ui'
+import { ErrorAlert } from './ErrorAlert'
 
 /** What a list shows while it loads or after it could not be loaded. */
 export function LoadState({

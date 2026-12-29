@@ -1,9 +1,11 @@
-import { ErrorAlert } from '@origin/account'
+import { ErrorAlert, LoadState } from '@origin/account'
 import { zodResolver } from '@hookform/resolvers/zod'
 import {
   Button,
   ConfirmDialog,
+  Facts,
   Field,
+  FormActions,
   PageHeader,
   Panel,
   Status,
@@ -15,10 +17,8 @@ import { useEffect, useRef, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
 import { api } from '../../shared/api'
-import { LoadState } from '../../shared/LoadState'
-import { Facts, FormActions } from '../../shared/Section'
 import { formatTime } from '../../shared/time'
-import { useOpenForm } from '../../shared/use-open-form'
+import { useOpenForm } from '@origin/ui/use-open-form'
 import { failedWorkKey, useFailedWork, type FailedWork } from './queries'
 
 // A value from a newer API is shown as it is, so that it is never hidden.

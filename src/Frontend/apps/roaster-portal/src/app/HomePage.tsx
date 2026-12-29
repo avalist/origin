@@ -3,6 +3,7 @@ import { Button, PageHeader, Panel, Spinner } from '@origin/ui'
 import { Check, LockKeyhole } from 'lucide-react'
 import { PlatformStatus } from '../features/platform-status/PlatformStatus'
 import { TeamSummary } from '../features/team/TeamSummary'
+import { VerificationSummary } from '../features/verification/VerificationSummary'
 import { useAccess } from '../shared/access'
 import { isSensitiveRight, rightName, roleName, shortRightName } from '../shared/labels'
 
@@ -33,14 +34,15 @@ export function HomePage() {
       )}
       <div
         className={
-          brand ? 'grid items-start gap-4 lg:grid-cols-2 lg:grid-rows-[auto_1fr]' : undefined
+          brand ? 'grid items-start gap-4 lg:grid-cols-2 lg:grid-rows-[auto_auto_1fr]' : undefined
         }
       >
+        {role === 'owner' && <VerificationSummary />}
         {role === 'owner' && <TeamSummary />}
         {brand && (
           <Panel
             title="สิทธิ์ของคุณ"
-            className={role === 'owner' ? 'lg:col-start-2 lg:row-span-2 lg:row-start-1' : undefined}
+            className={role === 'owner' ? 'lg:col-start-2 lg:row-span-3 lg:row-start-1' : undefined}
           >
             {rights.length ? (
               <ul aria-label="สิทธิ์ของคุณ" className="space-y-2.5">

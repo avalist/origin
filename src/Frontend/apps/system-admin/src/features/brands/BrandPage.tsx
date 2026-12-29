@@ -3,8 +3,10 @@ import {
   Button,
   buttonVariants,
   ConfirmDialog,
+  Facts,
   PageHeader,
   Panel,
+  SectionNav,
   Spinner,
   Status,
 } from '@origin/ui'
@@ -12,8 +14,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Pencil, ScrollText, UserPlus } from 'lucide-react'
 import { useRef, useState, type ReactNode } from 'react'
 import { Link, useParams } from 'react-router'
-import { Facts, SectionNav } from '../../shared/Section'
-import { useOpenForm } from '../../shared/use-open-form'
+import { useOpenForm } from '@origin/ui/use-open-form'
 import { BrandFacts, EditBrand } from './BrandDetails'
 import { InviteOwnerForm } from './InviteOwnerForm'
 import { categoryName, ownerStateName, ownerStateTone } from './labels'

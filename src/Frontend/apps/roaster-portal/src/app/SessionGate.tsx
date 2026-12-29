@@ -1,9 +1,11 @@
 import { EndSessionButton, SessionGate as AccountGate } from '@origin/account'
 import { Navigate, Route, Routes } from 'react-router'
+import { ChannelsPage } from '../features/channels/ChannelsPage'
 import { AcceptInvitation } from '../features/invitation/AcceptInvitation'
 import { InvitationEntry } from '../features/invitation/InvitationEntry'
 import { useInvitationLink } from '../features/invitation/useInvitationLink'
 import { TeamPage } from '../features/team/TeamPage'
+import { VerificationPage } from '../features/verification/VerificationPage'
 import { AccountName, AppLayout } from './AppLayout'
 import { HomePage } from './HomePage'
 import { NotFoundPage } from './NotFoundPage'
@@ -37,6 +39,8 @@ export function SessionGate() {
               path="invitation"
               element={<AcceptInvitation token={token} email={session.email} forget={forget} />}
             />
+            <Route path="verification" element={<VerificationPage />} />
+            <Route path="channels" element={<ChannelsPage />} />
             <Route path="team" element={<TeamPage />} />
             <Route path="setup" element={<Navigate to="/" replace />} />
             <Route path="*" element={<NotFoundPage />} />
