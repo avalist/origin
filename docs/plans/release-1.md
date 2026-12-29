@@ -48,3 +48,19 @@ The project developer approved these changes and confirmed the founder's agreeme
 - The registry now has 95 slice members and 12 standalone evidence items.
 
 Next: `cp-implement-spec R1-FS03`, starting with chunk E01 or C01.
+
+## R1-FS05 replan, 2026-12-29
+
+The project developer approved these changes and confirmed the founder's agreement. They replace the matching TF-08 and TSP-15 grouping and scope in slice plan 2.1.
+
+- TSP-15 (#103) joins R1-FS05 as a nonblocking evidence item, limited to local proof with synthetic files. Its source revision is now 2. Its result must be accepted before storage code is built, and a result that changes the design sends the spec back for revision.
+- TF-08 (#71) is now at source revision 2. It covers private evidence with type and size checks. Malware scanning needs a new work item, and uploads stay off outside Development until it is delivered.
+- Storage of public media moves to the first slice that needs it, with delivery in TF-21. The specs of R1-FS06, R1-FS08 and R1-FS09 must check which of them comes first.
+- AWS permissions, encryption and CDN isolation move to TF-18 (#81), and backup and restore of files to TSP-17 (#105).
+- TSP-02 (#90) still depends on TSP-15. Its spec must check that the local proof is enough.
+- Retention, legal hold and the final checklist, agreement and badge wording stay open under BRD-VAL-02, BRD-VAL-05, TVAL-15 and TVAL-23.
+- The registry now has 96 slice members and 11 standalone evidence items.
+
+Chunk E01 is done. The project developer accepted the TSP-15 result on 2026-12-29, and spec revision 2 includes it.
+
+Next: `cp-implement-spec R1-FS05`, starting with chunk C01 or C02.
