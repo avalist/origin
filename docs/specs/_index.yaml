@@ -197,57 +197,62 @@ issues:
     kind: story
     story_ref: github:#15
     story_revision: 1
-    status: unrefined
-    spec: null
-    revision: null
+    status: ready
+    spec: slice-r1-fs06.md
+    revision: 1
     depends_on:
     - '4'
+    dependency_revisions: {"4": 4}
     planned_slice: R1-FS06
   "16":
     title: US-016 — Brand Creates & Edits Product
     kind: story
     story_ref: github:#16
     story_revision: 1
-    status: unrefined
-    spec: null
-    revision: null
+    status: ready
+    spec: slice-r1-fs06.md
+    revision: 1
     depends_on:
     - '94'
     - '11'
     - '15'
+    dependency_revisions: {"94": 1, "11": 2, "15": 1}
     planned_slice: R1-FS06
   "17":
     title: US-017 — Brand Manages Product Variants & Prices
     kind: story
     story_ref: github:#17
     story_revision: 1
-    status: unrefined
-    spec: null
-    revision: null
+    status: ready
+    spec: slice-r1-fs06.md
+    revision: 1
     depends_on:
     - '16'
+    dependency_revisions: {"16": 1}
     planned_slice: R1-FS06
   "18":
     title: US-018 — Brand Classifies Product Taste Profile
     kind: story
     story_ref: github:#18
     story_revision: 1
-    status: unrefined
-    spec: null
-    revision: null
+    status: ready
+    spec: slice-r1-fs06.md
+    revision: 1
     depends_on:
     - '16'
+    dependency_revisions: {"16": 1}
     planned_slice: R1-FS06
   "19":
     title: US-019 — Brand Manages Product Availability
     kind: story
     story_ref: github:#19
     story_revision: 1
-    status: unrefined
-    spec: null
-    revision: null
+    status: ready
+    spec: slice-r1-fs06.md
+    revision: 1
     depends_on:
     - '16'
+    dependency_revisions: {"16": 1}
     planned_slice: R1-FS06
   "20":
     title: US-020 — Brand Publishes & Unpublishes Product
