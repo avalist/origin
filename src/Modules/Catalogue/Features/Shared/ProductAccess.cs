@@ -81,13 +81,13 @@ internal sealed record DraftResponse(Guid Id, int Version, string Category, stri
 {
     public static DraftResponse From(ProductDraft draft, IEnumerable<TaxonomyTerm> terms)
     {
-        var retired = terms.Where(term => term.Retired).Select(TaxonomyTermResponse.From).ToArray();
+        var retired = terms.Where(term => term.Retired).ToArray();
         return new(draft.ProductId, draft.Version, draft.Attributes.Category, draft.Title, draft.Description,
             draft.Claims, draft.Attributes.Values, [.. draft.Variants.OrderBy(row => row.Id).Select(VariantResponse.From)],
             ProductVariant.DeriveAvailability(draft.Variants.Select(row => row.Availability)),
             [.. draft.Tastes.Select(row => row.TermId).Order()], draft.PrimaryTaste,
             [.. draft.Tags.Select(row => row.TermId).Order()], draft.Notes,
             [.. draft.Images.OrderBy(row => row.Position).Select(row => row.Id)], draft.CoverImageId,
-            [.. draft.Missing(), .. retired.Select(term => term.Field).Distinct()], retired, true);
+            draft.Missing(retired), [.. retired.Select(TaxonomyTermResponse.From)], true);
     }
 }

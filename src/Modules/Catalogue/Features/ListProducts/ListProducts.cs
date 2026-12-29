@@ -12,7 +12,8 @@ using Origin.Modules.Catalogue.Infrastructure;
 
 namespace Origin.Modules.Catalogue.Features.ListProducts;
 
-internal sealed record ProductSummary(Guid Id, string Category, string Title, int Version, DateTimeOffset UpdatedAt, string? Availability);
+internal sealed record ProductSummary(Guid Id, string Category, string Title, int Version, DateTimeOffset UpdatedAt,
+    string? Availability, string[] Missing);
 
 internal sealed record ListProductsQuery(int Offset, int Limit) : IQuery<Result<ProductSummary[]>>;
 
@@ -33,14 +34,25 @@ internal sealed class ListProductsHandler(CatalogueDbContext context, ProductAcc
         var scope = await access.CategoriesAsync(cancellationToken);
         if (!scope.TryGetValue(out var categories))
             return scope.Errors[0];
-        return await (from draft in context.Drafts
-                      join product in context.Products on new { draft.BrandId, Id = draft.ProductId }
-                          equals new { product.BrandId, product.Id }
-                      where draft.BrandId == access.BrandId && categories.Contains(product.Category)
-                      orderby draft.UpdatedAt descending, draft.ProductId
-                      select new ProductSummary(product.Id, product.Category, draft.Title, draft.Version, draft.UpdatedAt,
-                          ProductVariant.DeriveAvailability(draft.Variants.Select(row => row.Availability).ToArray())))
-            .Skip(request.Offset).Take(request.Limit).ToArrayAsync(cancellationToken);
+        await using var snapshot = await context.Database.BeginTransactionAsync(
+            System.Data.IsolationLevel.RepeatableRead, cancellationToken);
+        var drafts = await (from draft in context.Drafts
+                            join product in context.Products on new { draft.BrandId, Id = draft.ProductId }
+                                equals new { product.BrandId, product.Id }
+                            where draft.BrandId == access.BrandId && categories.Contains(product.Category)
+                            orderby draft.UpdatedAt descending, draft.ProductId
+                            select draft)
+            .Skip(request.Offset).Take(request.Limit)
+            .Include(draft => draft.Variants).Include(draft => draft.Tastes).Include(draft => draft.Tags)
+            .AsSplitQuery().AsNoTracking().ToListAsync(cancellationToken);
+        var ids = drafts.SelectMany(draft => draft.TermIds()).Distinct().ToArray();
+        var retired = await context.Terms.AsNoTracking().Where(term => ids.Contains(term.Id) && term.Retired)
+            .ToDictionaryAsync(term => term.Id, cancellationToken);
+        await snapshot.CommitAsync(cancellationToken);
+
+        return drafts.Select(draft => new ProductSummary(draft.ProductId, draft.Attributes.Category, draft.Title,
+            draft.Version, draft.UpdatedAt, ProductVariant.DeriveAvailability(draft.Variants.Select(row => row.Availability)),
+            draft.Missing(draft.TermIds().Where(retired.ContainsKey).Select(id => retired[id])))).ToArray();
     }
 }
 

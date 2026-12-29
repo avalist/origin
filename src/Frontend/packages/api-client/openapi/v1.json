@@ -8390,7 +8390,8 @@
           "title",
           "version",
           "updatedAt",
-          "availability"
+          "availability",
+          "missing"
         ],
         "type": "object",
         "properties": {
@@ -8417,6 +8418,12 @@
               "null",
               "string"
             ]
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         }
       },

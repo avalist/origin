@@ -5,6 +5,7 @@ import { ErrorAlert } from './ErrorAlert'
 export function LoadState({
   query: { data, error, isPending, isFetching, refetch },
   loading,
+  texts,
 }: {
   query: {
     data: unknown
@@ -14,6 +15,8 @@ export function LoadState({
     refetch: () => unknown
   }
   loading: string
+  /** Messages by code for this screen, as in ErrorAlert. */
+  texts?: Record<string, string>
 }) {
   if (isPending) return <Spinner>{loading}</Spinner>
   return (
@@ -21,6 +24,7 @@ export function LoadState({
       <div className="space-y-3">
         <ErrorAlert
           error={error}
+          texts={texts}
           hint={data ? 'ข้อมูลด้านล่างเป็นข้อมูลก่อนหน้า และอาจไม่ตรงกับตอนนี้' : undefined}
         />
         <Button variant="quiet" loading={isFetching} onClick={() => void refetch()}>

@@ -35,7 +35,17 @@ internal sealed class ProductDraft
         UpdatedAt = now;
     }
 
-    public IEnumerable<string> Missing()
+    public IEnumerable<Guid> TermIds() =>
+        Attributes.Values.Terms(Attributes.Category).Where(pair => pair.Id.HasValue).Select(pair => pair.Id!.Value)
+            .Concat(Variants.SelectMany(row => row.TermIds()))
+            .Concat(Tastes.Select(row => row.TermId)).Concat(Tags.Select(row => row.TermId))
+            .Distinct();
+
+    /// <summary>What a complete draft still needs, including the fields whose retired terms must be replaced.</summary>
+    public string[] Missing(IEnumerable<TaxonomyTerm> retired) =>
+        [.. MissingSections(), .. retired.Select(term => term.Field).Distinct()];
+
+    private IEnumerable<string> MissingSections()
     {
         if (string.IsNullOrWhiteSpace(Description))
             yield return "description";

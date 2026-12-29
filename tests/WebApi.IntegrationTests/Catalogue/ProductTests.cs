@@ -165,6 +165,7 @@ public sealed class ProductTests(DatabaseFixture server)
         var saved = await owner.GetAsync(path);
         Assert.Equal(id, saved.GetProperty("retiredTerms")[0].GetProperty("id").GetGuid());
         Assert.Contains("tag", saved.GetProperty("missing").EnumerateArray().Select(item => item.GetString()));
+        Assert.True(JsonElement.DeepEquals(saved.GetProperty("missing"), (await owner.GetAsync("products"))[0].GetProperty("missing")));
         await owner.PutAsync(path, edit with { Version = 3, Tags = [] }).ExpectAsync(HttpStatusCode.OK);
         await owner.PutAsync(path, edit with { Version = 4 }).ExpectAsync(HttpStatusCode.BadRequest);
         Assert.Equal(0, (await owner.GetAsync(path)).GetProperty("tags").GetArrayLength());
@@ -276,6 +277,7 @@ public sealed class ProductTests(DatabaseFixture server)
         Assert.Equal("available", saved.Text("availability"));
         Assert.DoesNotContain("variants", saved.GetProperty("missing").EnumerateArray().Select(item => item.GetString()));
         var packs = saved.GetProperty("variants").EnumerateArray();
+        Assert.Equal([beans.format, ground.format], packs.Select(row => row.Text("format")));
         var whole = packs.Single(row => row.Text("format") == beans.format);
         var fine = packs.Single(row => row.Text("format") == ground.format);
         Assert.Equal("120.05", fine.Text("priceThb"));
@@ -287,7 +289,11 @@ public sealed class ProductTests(DatabaseFixture server)
         var changed = new { id = fine.Text("id"), ground.grams, ground.format, ground.grind,
             priceThb = "131.01", availability = "coming_soon" };
         await Save(2, changed, whole).ExpectAsync(HttpStatusCode.OK);
-        Assert.Equal("coming_soon", (await owner.GetAsync("products"))[0].Text("availability"));
+        var summary = (await owner.GetAsync("products"))[0];
+        Assert.Equal("coming_soon", summary.Text("availability"));
+        var missing = summary.GetProperty("missing").EnumerateArray().Select(item => item.GetString()).ToArray();
+        Assert.Contains("grind", missing);
+        Assert.DoesNotContain("variants", missing);
         var edited = (await owner.GetAsync(path)).GetProperty("variants").EnumerateArray();
         Assert.Equal("131.01", edited.Single(row => row.Text("id") == changed.id).Text("priceThb"));
         Assert.Equal("99.99", edited.Single(row => row.Text("id") == whole.Text("id")).Text("priceThb"));

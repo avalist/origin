@@ -129,6 +129,7 @@ internal sealed class EditProductHandler(CatalogueDbContext context, ProductAcce
         var existing = draft.Variants.ToDictionary(row => row.Id);
         var combinations = new HashSet<(int, Guid, Guid?)>();
         var replacements = new List<ProductVariant>();
+        var now = DateTimeOffset.UtcNow;
         foreach (var row in input.Variants)
         {
             ProductVariant? original = null;
@@ -138,7 +139,9 @@ internal sealed class EditProductHandler(CatalogueDbContext context, ProductAcce
                 return Error.Validation("variant_terms_invalid", "Check the format and grind.", $"variants[{replacements.Count}].format");
             if (!combinations.Add((row.Grams, row.Format, row.Grind)))
                 return Error.Conflict("variant_duplicate", "Each weight, format and grind must be unique.");
-            replacements.Add(new ProductVariant(draft.BrandId, draft.ProductId, row.Id ?? Guid.CreateVersion7(),
+            // Variants are read in the order of their IDs, so new ones get a time each to stay in the order sent.
+            var id = row.Id ?? Guid.CreateVersion7(now.AddMilliseconds(replacements.Count));
+            replacements.Add(new ProductVariant(draft.BrandId, draft.ProductId, id,
                 row.Grams, row.Format, row.Grind, row.ToSatang()!.Value, row.Availability));
         }
 

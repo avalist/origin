@@ -40,6 +40,14 @@ interface SamplePaths {
       responses: { 200: { content: { 'application/json': { id: string } } } }
     }
   }
+  '/api/v1/images': {
+    post: {
+      requestBody: {
+        content: { 'multipart/form-data': { file: string; confirmed: boolean; version: number } }
+      }
+      responses: { 200: { content: { 'application/json': { id: string } } } }
+    }
+  }
   '/api/v1/files/{id}': {
     get: {
       parameters: { path: { id: string } }
@@ -218,6 +226,26 @@ describe('files', () => {
         body: '%PDF-1.7 test',
       },
     ])
+  })
+
+  test('sends a file with other fields as a form', async () => {
+    const api = createApiClient<SamplePaths>({
+      baseUrl: await serve(answer(200, { id: 'image-1' })),
+    })
+
+    const uploaded = await api.uploadForm('/api/v1/images', {
+      form: { file, confirmed: true, version: 3 },
+    })
+
+    expect(uploaded).toEqual({ id: 'image-1' })
+    const [request] = requests
+    expect(request?.contentType).toMatch(/^multipart\/form-data; boundary=/)
+    const form = await new Response(request?.body, {
+      headers: { 'Content-Type': request?.contentType ?? '' },
+    }).formData()
+    expect([form.get('confirmed'), form.get('version')]).toEqual(['true', '3'])
+    const sent = form.get('file') as File
+    expect([sent.type, await sent.text()]).toEqual(['application/pdf', '%PDF-1.7 test'])
   })
 
   test('reads a file with the name from the server', async () => {

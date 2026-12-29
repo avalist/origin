@@ -1677,6 +1677,7 @@ export interface components {
             /** Format: date-time */
             updatedAt: string;
             availability: null | string;
+            missing: string[];
         };
         PublicBrandAddress: {
             addressLine: string;

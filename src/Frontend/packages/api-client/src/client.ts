@@ -64,10 +64,29 @@ type UploadPath<Paths> = {
     : never
 }[keyof Paths] &
   string
+/** Paths that take a file together with other fields. */
+type FormPath<Paths> = {
+  [Path in keyof Paths]: Paths[Path] extends {
+    post: { requestBody: { content: { 'multipart/form-data': unknown } } }
+  }
+    ? Path
+    : never
+}[keyof Paths] &
+  string
+/** The contract describes a file as text. */
+type FormInput<Op> = Op extends {
+  requestBody: { content: { 'multipart/form-data': infer Fields } }
+}
+  ? { [Name in keyof Fields]: Fields[Name] extends string ? Blob | string : Fields[Name] }
+  : never
 /** Paths that answer with a file. */
 type DownloadPath<Paths> = {
   [Path in keyof Paths]: Paths[Path] extends {
-    get: { responses: { 200: { content: { 'application/pdf': unknown } } } }
+    get: {
+      responses: {
+        200: { content: { 'application/pdf': unknown } | { 'image/jpeg': unknown } }
+      }
+    }
   }
     ? Path
     : never
@@ -85,6 +104,13 @@ export type ApiClient<Paths = ApiPaths> = { readonly [M in Method]: Call<Paths, 
   readonly upload: <Path extends UploadPath<Paths>>(
     path: Path,
     options: RequestOptions<Operation<Paths, Path, 'post'>> & { file: Blob },
+  ) => Promise<Success<Operation<Paths, Path, 'post'>>>
+  /** Sends a file with other fields as a form, with more time than other calls. */
+  readonly uploadForm: <Path extends FormPath<Paths>>(
+    path: Path,
+    options: RequestOptions<Operation<Paths, Path, 'post'>> & {
+      form: FormInput<Operation<Paths, Path, 'post'>>
+    },
   ) => Promise<Success<Operation<Paths, Path, 'post'>>>
   readonly download: <Path extends DownloadPath<Paths>>(
     path: Path,
@@ -109,6 +135,7 @@ interface UntypedOptions {
   query?: Record<string, unknown>
   body?: unknown
   file?: Blob
+  form?: Record<string, Blob | string | number | boolean>
   signal?: AbortSignal
   timeoutMs?: number
 }
@@ -131,6 +158,8 @@ export function createApiClient<Paths = ApiPaths>(config: ApiClientOptions = {})
     delete: call('delete'),
     upload: (path: string, options: UntypedOptions) =>
       send(config, 'post', path, { timeoutMs: UPLOAD_TIMEOUT_MS, ...options }),
+    uploadForm: (path: string, options: UntypedOptions) =>
+      send(config, 'post', path, { timeoutMs: UPLOAD_TIMEOUT_MS, ...options }),
     download: (path: string, options: UntypedOptions = {}) =>
       send(config, 'get', path, { timeoutMs: UPLOAD_TIMEOUT_MS, ...options }, true),
   } as ApiClient<Paths>
@@ -152,7 +181,7 @@ async function send(
   if (config.csrfPath && method !== 'get') {
     const { signal } = options
     // The longer time of an upload is not for this.
-    const timeoutMs = options.file ? undefined : options.timeoutMs
+    const timeoutMs = options.file || options.form ? undefined : options.timeoutMs
     const answer = await send(config, 'get', config.csrfPath, { signal, timeoutMs })
     headers['X-CSRF-Token'] = (answer as { token: string }).token
   }
@@ -164,7 +193,7 @@ async function send(
     response = await (config.fetch ?? globalThis.fetch)(url, {
       method: method.toUpperCase(),
       headers,
-      body: options.file ?? (options.body === undefined ? undefined : JSON.stringify(options.body)),
+      body: requestBody(options),
       signal: options.signal ? AbortSignal.any([options.signal, timeout]) : timeout,
       cache: 'no-store',
     })
@@ -188,6 +217,16 @@ async function send(
   if (response.ok) return body
   if (isApiProblem(body)) throw new ProblemDetailsError(body)
   throw new ApiConnectionError('invalid_response', { status: response.status })
+}
+
+/** The browser adds the content type of a form itself, because it holds the boundary. */
+function requestBody({ body, file, form }: UntypedOptions) {
+  if (file) return file
+  if (!form) return body === undefined ? undefined : JSON.stringify(body)
+  const data = new FormData()
+  for (const [name, value] of Object.entries(form))
+    data.append(name, value instanceof Blob ? value : String(value))
+  return data
 }
 
 /** The server generates the name, so it is plain ASCII. */

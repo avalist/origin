@@ -135,6 +135,7 @@ The API and the background worker need the `Operations` settings with the same v
 | `Email:Provider` | For the worker: `smtp`, or empty to turn email off |
 | `Email:Smtp:*` | `Host`, `Port`, `Tls` (`StartTls` or `Implicit`), `UserName`, `Password`, `SenderAddress` and `SendingHost`. Development accepts only a mail server on the same computer. |
 | `Files:Endpoint`, `Files:EvidenceBucket`, `Files:AccessKey` and `Files:SecretKey` | Private file storage with an S3 API, for the API and the worker. Set all four or none. Without them, uploads and downloads answer `files_unavailable` and everything else works. Outside Development the endpoint must use HTTPS. |
+| `ProductImages:Endpoint`, `ProductImages:Bucket`, `ProductImages:AccessKey` and `ProductImages:SecretKey` | Private storage for product images, for the API and the worker. The bucket must differ from `Files:EvidenceBucket`, which must also be set. Otherwise product images answer `files_unavailable`. |
 | `Admin:Origin` | The admin portal's origin. Set for Development. Without it, the API refuses every admin request that changes something. |
 | `Brand:Origin` | The brand portal's origin, for the API and the worker. AppHost sets it for local use. Without it, the API refuses every brand request that changes something, and invitation emails fail with `brand_origin_missing`. |
 | `DataProtection:CertificatePath` and `DataProtection:CertificatePassword` | A PKCS #12 certificate that encrypts the keys behind sessions and stored authenticator secrets. Outside Development, the API does not start without it. |
@@ -163,6 +164,14 @@ Use synthetic data and files only. Uploads work only in Development, because fil
 3. The owner adds shops and profiles under ช่องทาง, gets a code, puts it on the page and asks for a check. The operator opens the address, enters the code found there and says where it was. The server never opens the address, so for local use read the code in the brand portal. Reserved host names such as `.test` are refused, so use `example.com`.
 
 An approval lasts at most 12 months, and ends earlier when a required document expires or an operator withdraws it. Both portals preview what consumers may see.
+
+## Prepare products
+
+Product drafts work only in Development, with synthetic data. The brand must be approved, and onboarding must still be approved for it. Drafts are private. Nothing here submits or publishes them.
+
+1. In the admin portal, open คำที่ใช้กับสินค้า to add, rename or retire the terms that brands choose from.
+2. In the brand portal, the owner, or staff with the product right, opens สินค้า and creates a draft with a title and an approved category. The category cannot change later.
+3. Fill in the details, packs, tastes and images in any order. The page lists what is still missing. A retired term stays on the draft until it is replaced, and the draft is incomplete until then.
 
 ## Approve and pause activities
 
@@ -255,4 +264,4 @@ This rewrites the pages in `site/`. Set `OUT` to write them to another directory
 | `site`, `tools` | Static demo and its generator, and `tools/verify.mjs` |
 | `docs` | Product, architecture and delivery documents |
 
-Package versions live in `Directory.Packages.props` and `src/Frontend/package-lock.json`. The current specifications are [R1-FS01](docs/specs/slice-r1-fs01.md) for the platform, [R1-FS02](docs/specs/slice-r1-fs02.md) for operator access and audit, [R1-FS03](docs/specs/slice-r1-fs03.md) for stage controls, background work and notices, [R1-FS04](docs/specs/slice-r1-fs04.md) for brand onboarding and team access, and [R1-FS05](docs/specs/slice-r1-fs05.md) for brand verification and channels.
+Package versions live in `Directory.Packages.props` and `src/Frontend/package-lock.json`. The current specifications are [R1-FS01](docs/specs/slice-r1-fs01.md) for the platform, [R1-FS02](docs/specs/slice-r1-fs02.md) for operator access and audit, [R1-FS03](docs/specs/slice-r1-fs03.md) for stage controls, background work and notices, [R1-FS04](docs/specs/slice-r1-fs04.md) for brand onboarding and team access, [R1-FS05](docs/specs/slice-r1-fs05.md) for brand verification and channels, and [R1-FS06](docs/specs/slice-r1-fs06.md) for product terms and drafts.

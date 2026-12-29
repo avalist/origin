@@ -24,11 +24,7 @@ internal sealed class GetProductHandler(CatalogueDbContext context, ProductAcces
             return found.Errors[0];
 
         await access.LoadSectionsAsync(draft, cancellationToken);
-        var document = draft.Attributes;
-        var ids = document.Values.Terms(document.Category).Where(pair => pair.Id.HasValue)
-            .Select(pair => pair.Id!.Value).Concat(draft.Variants.SelectMany(row => row.TermIds()))
-            .Concat(draft.Tastes.Select(row => row.TermId)).Concat(draft.Tags.Select(row => row.TermId))
-            .Distinct().ToArray();
+        var ids = draft.TermIds().ToArray();
         var retired = await context.Terms.AsNoTracking().Where(term => ids.Contains(term.Id) && term.Retired)
             .ToListAsync(cancellationToken);
         await snapshot.CommitAsync(cancellationToken);
