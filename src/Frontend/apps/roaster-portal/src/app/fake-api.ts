@@ -7,9 +7,23 @@ type Stage = 'mfa_required' | 'setup' | 'active'
 
 const brand = { id: 'brand-1', name: 'ดอยทดสอบ' }
 const noContent = () => new Response(null, { status: 204 })
-const problem = (status: number, code: string) =>
+const problem = (status: number, code: string, errors?: Record<string, { code: string }[]>) =>
   Response.json(
-    { type: 'about:blank', title: 'Error', status, code, traceId: 'trace-1' },
+    {
+      type: 'about:blank',
+      title: 'Error',
+      status,
+      code,
+      traceId: 'trace-1',
+      errors:
+        errors &&
+        Object.fromEntries(
+          Object.entries(errors).map(([field, all]) => [
+            field,
+            all.map((error) => ({ ...error, message: 'Error' })),
+          ]),
+        ),
+    },
     { status, headers: { 'Content-Type': 'application/problem+json' } },
   )
 
@@ -33,7 +47,7 @@ export function fakeApi(initial?: Stage) {
   let stage: Stage | undefined = initial
   const sent: { route: string; body: unknown }[] = []
   /** Answers that replace the normal ones, by route. */
-  const answers = new Map<string, () => Response>()
+  const answers = new Map<string, () => Response | Promise<Response>>()
   const to = (next: Stage) => {
     stage = next
     return Response.json({ stage })
@@ -76,7 +90,9 @@ export function fakeApi(initial?: Stage) {
   const fetchMock = vi.fn<typeof fetch>((input, init) => {
     // The api-client always passes a path as a string.
     const route = `${init?.method ?? 'GET'} ${input as string}`
-    sent.push({ route, body: typeof init?.body === 'string' ? JSON.parse(init.body) : undefined })
+    // Anything but text is a file, which is kept as it is.
+    const body: unknown = typeof init?.body === 'string' ? JSON.parse(init.body) : init?.body
+    sent.push({ route, body })
     const answer = answers.get(route) ?? routes[route]
     return Promise.resolve(answer ? answer() : problem(404, 'not_found'))
   })
@@ -85,9 +101,16 @@ export function fakeApi(initial?: Stage) {
   return {
     /** Replaces the answer of a route, or adds one. */
     answer: (route: string, body: () => unknown) => answers.set(route, () => Response.json(body())),
+    /** The same for an answer that is not JSON, or that comes later. */
+    respond: (route: string, answer: () => Response | Promise<Response>) =>
+      answers.set(route, answer),
     succeed: (route: string) => answers.set(route, noContent),
-    refuse: (route: string, status: number, code: string) =>
-      answers.set(route, () => problem(status, code)),
+    refuse: (
+      route: string,
+      status: number,
+      code: string,
+      errors?: Record<string, { code: string }[]>,
+    ) => answers.set(route, () => problem(status, code, errors)),
     calls: (route: string) => sent.filter((call) => call.route === route),
     bodies: (route: string) => sent.filter((call) => call.route === route).map((call) => call.body),
   }

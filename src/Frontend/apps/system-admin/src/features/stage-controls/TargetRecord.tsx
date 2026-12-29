@@ -1,5 +1,4 @@
-import { Button } from '@origin/ui'
-import { Facts } from '../../shared/Section'
+import { Button, Facts } from '@origin/ui'
 import { formatTime } from '../../shared/time'
 import type { Action } from './change-schema'
 import type { Target } from './decision'

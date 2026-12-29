@@ -6,3 +6,6 @@
 *.png binary
 *.webp binary
 *.woff2 binary
+
+# The fingerprint of an agreement covers its exact bytes.
+src/Modules/Seller/Agreements/*.txt text eol=lf

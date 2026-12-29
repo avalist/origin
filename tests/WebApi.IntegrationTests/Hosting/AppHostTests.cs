@@ -1,8 +1,10 @@
+using System.Diagnostics;
 using System.Net;
 using Aspire.Hosting;
 using Aspire.Hosting.ApplicationModel;
 using Aspire.Hosting.JavaScript;
 using Aspire.Hosting.Testing;
+using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Origin.WebApi.IntegrationTests.Common;
 
 namespace Origin.WebApi.IntegrationTests.Hosting;
@@ -21,6 +23,7 @@ public sealed class AppHostTests
 
         await app.ResourceNotifications.WaitForResourceHealthyAsync("api", timeout.Token);
         await app.ResourceNotifications.WaitForResourceHealthyAsync("background-jobs", timeout.Token);
+        await app.ResourceNotifications.WaitForResourceHealthyAsync("files", timeout.Token);
         foreach (var host in (string[])["api", "background-jobs"])
         {
             using var client = app.CreateHttpClient(host, "http");
@@ -50,6 +53,49 @@ public sealed class AppHostTests
 
         Assert.Equal(KnownResourceStates.FailedToStart, api.Snapshot.State?.Text);
         Assert.Equal(1, await MigrationExitCodeAsync(app, timeout.Token));
+    }
+
+    /// <summary>TF-08-TC08. Looks only at the plan of what to start, so it never opens a developer's volume.</summary>
+    [Theory]
+    [InlineData(true, "origin-dev-postgres", "origin-dev-files")]
+    [InlineData(false)]
+    public async Task FilesAreKeptOrThrownAwayTogetherWithTheDatabase(bool keepData, params string[] expected)
+    {
+        await using var builder = await DistributedApplicationTestingBuilder.CreateAsync<Projects.AppHost>(
+            [$"--Postgres:KeepData={keepData}"], TestContext.Current.CancellationToken);
+
+        var volumes = builder.Resources.SelectMany(resource => resource.Annotations.OfType<ContainerMountAnnotation>())
+            .Where(mount => mount.Type == ContainerMountType.Volume).Select(mount => mount.Source);
+
+        Assert.Equal(expected.Order(), volumes.Order());
+    }
+
+    /// <summary>TF-08-TC08. The second start finds the bucket that the first one made, as on a developer's computer.</summary>
+    [Fact]
+    public async Task StorageStartsAgainWithKeptFiles()
+    {
+        var volume = $"origin-test-files-{Guid.NewGuid():N}";
+        try
+        {
+            for (var start = 0; start < 2; start++)
+            {
+                using var timeout = Timeout();
+                await using var app = await StartAsync(builder =>
+                {
+                    foreach (var other in builder.Resources.Where(resource => resource is not ParameterResource && resource.Name != "files").ToList())
+                        builder.Resources.Remove(other);
+                    builder.CreateResourceBuilder(builder.Resources.OfType<ContainerResource>().Single()).WithVolume(volume, "/data");
+                }, timeout.Token);
+
+                // This also waits until the bucket can be used.
+                var files = await app.ResourceNotifications.WaitForResourceHealthyAsync("files", timeout.Token);
+                Assert.Equal(HealthStatus.Healthy, files.Snapshot.HealthStatus);
+            }
+        }
+        finally
+        {
+            await RemoveVolumeAsync(volume);
+        }
     }
 
     private static CancellationTokenSource Timeout()
@@ -82,5 +128,24 @@ public sealed class AppHostTests
         var migrations = await app.ResourceNotifications.WaitForResourceAsync("migrations",
             state => state.Snapshot.ExitCode is not null, cancellationToken);
         return migrations.Snapshot.ExitCode;
+    }
+
+    /// <summary>The containers of a stopped AppHost can take a moment to disappear, and until then the volume is in use.</summary>
+    private static async Task RemoveVolumeAsync(string volume)
+    {
+        for (var attempt = 0; attempt < 20; attempt++)
+        {
+            using var docker = Process.Start(new ProcessStartInfo("docker", ["volume", "rm", "--force", volume])
+            {
+                RedirectStandardOutput = true,
+                RedirectStandardError = true
+            })!;
+            await docker.WaitForExitAsync(CancellationToken.None);
+            if (docker.ExitCode == 0)
+                return;
+            await Task.Delay(TimeSpan.FromMilliseconds(500), CancellationToken.None);
+        }
+
+        TestContext.Current.AddWarning($"The volume {volume} could not be removed.");
     }
 }

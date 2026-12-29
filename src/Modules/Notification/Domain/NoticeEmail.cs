@@ -1,8 +1,8 @@
 namespace Origin.Modules.Notification.Domain;
 
 /// <summary>
-/// The email for one notice, or for one issue of an invitation. It holds no address: that is looked up just before
-/// sending.
+/// The email for one notice, for one issue of an invitation, or for the owner of a brand. It holds no address: that is
+/// looked up just before sending.
 /// </summary>
 internal sealed class NoticeEmail
 {
@@ -11,9 +11,18 @@ internal sealed class NoticeEmail
     public Guid? InvitationId { get; init; }
     public int? IssueNumber { get; init; }
 
+    /// <summary>Set, with the next two, for an email to whoever owns this brand when it is sent.</summary>
+    public Guid? OwnerBrandId { get; init; }
+
+    /// <summary>One of the keys in <see cref="OwnerTemplates"/>.</summary>
+    public string? OwnerTemplate { get; init; }
+
+    /// <summary>The event that the email is about.</summary>
+    public Guid? SourceEventId { get; init; }
+
     /// <summary>
-    /// Set if nothing was to be sent: the operator was no longer active, the invitation had ended or been replaced,
-    /// or email was off when the invitation was issued.
+    /// Set if nothing was to be sent: the operator was no longer active, the brand had no owner, the invitation had
+    /// ended or been replaced, or email was off when the invitation was issued.
     /// </summary>
     public DateTimeOffset? SkippedAt { get; set; }
 }

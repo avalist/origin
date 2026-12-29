@@ -1,6 +1,6 @@
 import { ErrorAlert } from '@origin/account'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { Button, ConfirmDialog, Field, Input, Textarea } from '@origin/ui'
+import { Button, ConfirmDialog, Field, FormActions, Input, Textarea } from '@origin/ui'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { useForm } from 'react-hook-form'
@@ -8,7 +8,6 @@ import { z } from 'zod'
 import { api } from '../../shared/api'
 import { invitationErrors } from './invitation-errors'
 import { brandsKey, type BrandDetail } from './queries'
-import { FormActions } from '../../shared/Section'
 
 const email = z.string().trim().min(1, 'กรุณากรอกอีเมล').max(254, 'อีเมลยาวเกินไป')
 

@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { beforeEach, expect, test } from 'vitest'
 import { App } from './App'
 import { fakeApi } from './fake-api'
-import { notice, page } from './test-data'
+import { brandId, notice, page } from './test-data'
 
 const read = 'POST /api/v1/admin/notices/notice-1/read'
 const unreadLink = { name: 'การแจ้งเตือน มีรายการที่ยังไม่ได้อ่าน' }
@@ -48,4 +48,15 @@ test('a notice stays unread when that could not be saved', async () => {
   expect(await screen.findByRole('alert')).toHaveTextContent('ทำรายการไม่สำเร็จ')
   expect(screen.getByRole('link', unreadLink)).toBeVisible()
   expect(screen.getByRole('button', { name: 'ทำเครื่องหมายว่าอ่านแล้ว' })).toBeEnabled()
+})
+
+test('a notice about a brand leads to its verification', async () => {
+  window.history.replaceState(null, '', '/notices?notice=notice-1')
+  const { server } = open()
+  server.notice = notice({ title: 'มีแบรนด์รอการตรวจสอบ', brandId })
+
+  expect(await screen.findByRole('link', { name: 'เปิดหน้าตรวจสอบแบรนด์' })).toHaveAttribute(
+    'href',
+    `/brands/${brandId}/verification`,
+  )
 })

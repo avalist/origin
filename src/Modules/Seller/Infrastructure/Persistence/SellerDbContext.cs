@@ -23,9 +23,23 @@ internal sealed class SellerDbContext(DbContextOptions<SellerDbContext> options)
 
     public DbSet<MembershipRight> MembershipRights => Set<MembershipRight>();
 
+    public DbSet<AgreementAcceptance> AgreementAcceptances => Set<AgreementAcceptance>();
+
+    public DbSet<Submission> Submissions => Set<Submission>();
+
+    public DbSet<SubmissionDocument> SubmissionDocuments => Set<SubmissionDocument>();
+
+    public DbSet<EvidenceFile> EvidenceFiles => Set<EvidenceFile>();
+
+    public DbSet<Approval> Approvals => Set<Approval>();
+
+    public DbSet<Channel> Channels => Set<Channel>();
+
+    public DbSet<ChannelCheck> ChannelChecks => Set<ChannelCheck>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
-        modelBuilder.HasDefaultSchema(Schema).MapOutbox();
+        modelBuilder.HasDefaultSchema(Schema).MapOutbox().MapHandlerReceipts();
         var roles = InList("role", [BrandRoles.Owner, BrandRoles.Staff]);
         var rights = Array(BrandRights.All);
 
@@ -105,11 +119,13 @@ internal sealed class SellerDbContext(DbContextOptions<SellerDbContext> options)
             right.HasOne<Membership>().WithMany().HasForeignKey(row => new { row.BrandId, row.MembershipId })
                 .HasPrincipalKey(row => new { row.BrandId, row.Id }).OnDelete(DeleteBehavior.Restrict);
         });
+
+        modelBuilder.MapVerification();
     }
 
-    private static string InList(string column, IEnumerable<string> values) => $"{column} IN ({Quoted(values)})";
+    internal static string InList(string column, IEnumerable<string> values) => $"{column} IN ({Quoted(values)})";
 
-    private static string Array(IEnumerable<string> values) => $"ARRAY[{Quoted(values)}]::text[]";
+    internal static string Array(IEnumerable<string> values) => $"ARRAY[{Quoted(values)}]::text[]";
 
     private static string Quoted(IEnumerable<string> values) => string.Join(", ", values.Select(value => $"'{value}'"));
 }

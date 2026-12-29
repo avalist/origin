@@ -20,7 +20,7 @@ using Respawn.Graph;
 namespace Origin.WebApi.IntegrationTests.Common;
 
 /// <summary>
-/// Starts only PostgreSQL and Mailpit from the real AppHost, so tests use the same images, roles and init script.
+/// Starts only PostgreSQL, Mailpit and the file storage from the real AppHost, so tests use the same images, roles and init script.
 /// Migrations run once. Tests that run at the same time use different copies, which Respawn empties for the next test.
 /// </summary>
 public sealed class DatabaseFixture : IAsyncLifetime
@@ -55,10 +55,15 @@ public sealed class DatabaseFixture : IAsyncLifetime
     /// <summary>The web page and API of the mail server, for reading what arrived.</summary>
     public Uri Mailpit { get; private set; } = null!;
 
+    /// <summary>
+    /// The settings that let a host use the file storage. All tests share its one bucket, so a test uses keys of its own.
+    /// </summary>
+    internal IReadOnlyDictionary<string, string?> FileSettings { get; private set; } = null!;
+
     internal static IReadOnlyList<IModule> Modules { get; } = [new IdentityModule(), new AuditModule(), new OperationsModule(), new NotificationModule(),
         new SellerModule(), new ReferenceTestModule(), new JobsModule()];
 
-    /// <summary>For every test that starts AppHost. The launch profile would otherwise open the developer's own database.</summary>
+    /// <summary>For every test that starts AppHost. The launch profile would otherwise open the developer's own data.</summary>
     internal static string[] AppHostArguments { get; } = ["--Postgres:KeepData=false"];
 
     public async ValueTask InitializeAsync()
@@ -66,18 +71,28 @@ public sealed class DatabaseFixture : IAsyncLifetime
         var builder = await DistributedApplicationTestingBuilder.CreateAsync<Projects.AppHost>(AppHostArguments);
         foreach (var resource in builder.Resources.Where(resource =>
                      resource is not (PostgresServerResource or ParameterResource or ConnectionStringResource)
-                     && resource.Name != "mailpit").ToList())
+                     && resource.Name is not ("mailpit" or "files")).ToList())
         {
             builder.Resources.Remove(resource);
         }
 
+        var filesSecret = builder.Resources.OfType<ParameterResource>().Single(resource => resource.Name == "files-evidence-secret");
         _app = await builder.BuildAsync();
         using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(2));
         await _app.StartAsync(timeout.Token);
         await _app.ResourceNotifications.WaitForResourceHealthyAsync("postgres", timeout.Token);
         await _app.ResourceNotifications.WaitForResourceHealthyAsync("mailpit", timeout.Token);
+        // This also waits until the bucket can be used.
+        await _app.ResourceNotifications.WaitForResourceHealthyAsync("files", timeout.Token);
         Smtp = _app.GetEndpoint("mailpit", "smtp");
         Mailpit = _app.GetEndpoint("mailpit", "http");
+        FileSettings = new Dictionary<string, string?>
+        {
+            ["Files:Endpoint"] = _app.GetEndpoint("files", "http").ToString(),
+            ["Files:EvidenceBucket"] = "evidence",
+            ["Files:AccessKey"] = "origin-evidence",
+            ["Files:SecretKey"] = await filesSecret.GetValueAsync(timeout.Token)
+        };
 
         App = await ConnectionStringAsync("businessdb", timeout.Token);
         Migrator = await ConnectionStringAsync("businessdb-migrations", timeout.Token);

@@ -1,4 +1,5 @@
 import { vi } from 'vitest'
+import { brandId, verification } from './test-data'
 
 export const email = 'operator@example.test'
 export const recoveryCodes = ['aaaa-1111', 'bbbb-2222']
@@ -32,6 +33,10 @@ export function fakeApi(initial?: Stage) {
     'GET /api/v1/admin/notices': nothing,
     'GET /api/v1/admin/failed-work': nothing,
     'GET /api/v1/admin/brands': nothing,
+    'GET /api/v1/admin/reviews': nothing,
+    // The brand page has a section about it.
+    [`GET /api/v1/admin/brands/${brandId}/verification`]: () =>
+      signedIn(() => Response.json(verification())),
     'GET /api/v1/admin/stage-controls': () =>
       signedIn(() =>
         Response.json({

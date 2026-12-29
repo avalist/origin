@@ -66,12 +66,34 @@ export const brand = (
   ...values,
 })
 
+export const verification = (
+  values: Partial<Schemas['BrandVerificationResponse']> = {},
+): Schemas['BrandVerificationResponse'] => ({
+  approvedNumber: null,
+  agreement: { currentVersion: 1, acceptedAt: null },
+  submissions: [],
+  channels: [],
+  ...values,
+})
+
+export const review = (
+  values: Partial<Schemas['ReviewResponse']> = {},
+): Schemas['ReviewResponse'] => ({
+  id: 'submission-2',
+  kind: 'submission',
+  brandId,
+  brandName: 'ดอยสูง',
+  at: '2026-12-28T03:00:00Z',
+  ...values,
+})
+
 export const notice = (
   values: Partial<Schemas['NoticeResponse']> = {},
 ): Schemas['NoticeResponse'] => ({
   id: 'notice-1',
   title: 'หยุดกิจกรรมแล้ว',
   body: 'บัญชีผู้บริโภคหยุดชั่วคราว',
+  brandId: null,
   occurredAt: '2026-12-28T03:00:00Z',
   readAt: null,
   ...values,

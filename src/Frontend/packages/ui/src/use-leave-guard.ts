@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import { useBlocker } from 'react-router'
 
-/** Holds back leaving the page while there is something unsaved. Ask the operator while the state is `blocked`. */
+/** Holds back leaving the page while there is something unsaved. Ask the person while the state is `blocked`. */
 export function useLeaveGuard(isUnsaved: boolean) {
   // Closing or reloading the tab is outside the router. The browser asks in its own words.
   useEffect(() => {

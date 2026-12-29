@@ -115,69 +115,83 @@ issues:
     kind: story
     story_ref: github:#9
     story_revision: 1
-    status: unrefined
-    spec: null
-    revision: null
+    status: ready
+    spec: slice-r1-fs05.md
+    revision: 2
     depends_on:
     - '71'
     - '5'
     planned_slice: R1-FS05
+    dependency_revisions:
+      '71': 2
+      '5': 2
   "10":
     title: US-010 — Brand Accepts Versioned Seller Agreement
     kind: story
     story_ref: github:#10
     story_revision: 1
-    status: unrefined
-    spec: null
-    revision: null
+    status: ready
+    spec: slice-r1-fs05.md
+    revision: 2
     depends_on:
     - '5'
     planned_slice: R1-FS05
+    dependency_revisions:
+      '5': 2
   "11":
     title: US-011 — Operator Reviews & Approves Brand
     kind: story
     story_ref: github:#11
     story_revision: 1
-    status: unrefined
-    spec: null
-    revision: null
+    status: ready
+    spec: slice-r1-fs05.md
+    revision: 2
     depends_on:
     - '9'
     - '10'
     planned_slice: R1-FS05
+    dependency_revisions:
+      '9': 2
+      '10': 2
   "12":
     title: US-012 — Brand Corrects Rejected Verification Information
     kind: story
     story_ref: github:#12
     story_revision: 1
-    status: unrefined
-    spec: null
-    revision: null
+    status: ready
+    spec: slice-r1-fs05.md
+    revision: 2
     depends_on:
     - '11'
     planned_slice: R1-FS05
+    dependency_revisions:
+      '11': 2
   "13":
     title: US-013 — Verified Seller Profile & Verification Badge
     kind: story
     story_ref: github:#13
     story_revision: 1
-    status: unrefined
-    spec: null
-    revision: null
+    status: ready
+    spec: slice-r1-fs05.md
+    revision: 2
     depends_on:
     - '11'
     planned_slice: R1-FS05
+    dependency_revisions:
+      '11': 2
   "14":
     title: US-014 — External Purchase Channel Verification
     kind: story
     story_ref: github:#14
     story_revision: 1
-    status: unrefined
-    spec: null
-    revision: null
+    status: ready
+    spec: slice-r1-fs05.md
+    revision: 2
     depends_on:
     - '9'
     planned_slice: R1-FS05
+    dependency_revisions:
+      '9': 2
   "15":
     title: US-015 — Operator Manages Category Taxonomy
     kind: story
@@ -870,14 +884,17 @@ issues:
     title: TF-08 — Public Media & Private Evidence Storage
     kind: technical
     story_ref: github:#71
-    story_revision: 1
-    status: unrefined
-    spec: null
-    revision: null
+    story_revision: 2
+    status: ready
+    spec: slice-r1-fs05.md
+    revision: 2
     depends_on:
     - '70'
     - '103'
     planned_slice: R1-FS05
+    dependency_revisions:
+      '70': 2
+      '103': 2
   "72":
     title: TF-09 — Background Worker & Processing
     kind: technical
@@ -1267,12 +1284,15 @@ issues:
     title: TSP-15 — S3 private evidence/public media access and file safety; 2 pd
     kind: spike
     story_ref: github:#103
-    story_revision: 1
-    status: unrefined
-    spec: null
-    revision: null
+    story_revision: 2
+    status: ready
+    spec: slice-r1-fs05.md
+    revision: 2
     depends_on:
     - '89'
+    planned_slice: R1-FS05
+    dependency_revisions:
+      '89': 4
   "104":
     title: TSP-16 — OTel/redaction/alerts; 1 pd
     kind: spike

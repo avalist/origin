@@ -4,6 +4,8 @@ namespace Origin.ArchitectureTests;
 
 public sealed class ModuleTests
 {
+    private const string S3Implementation = "Origin.BuildingBlocks.Files.S3";
+
     public static TheoryData<string> Modules => [.. Solution.ModuleNames];
 
     [Theory]
@@ -58,6 +60,21 @@ public sealed class ModuleTests
     [MemberData(nameof(Modules))]
     public void OnlyTheSmtpProviderUsesMailKit(string name) =>
         Assert.Empty(Rules.MailKitUsers(Solution.ModuleAssembly(name), "Origin.Modules.Notification.Infrastructure.Email.Smtp"));
+
+    [Theory]
+    [MemberData(nameof(Modules))]
+    public void ModuleStoresFilesOnlyThroughTheSharedContract(string name) =>
+        Assert.Empty(Rules.AwsSdkUsers(Solution.ModuleAssembly(name), S3Implementation));
+
+    [Fact]
+    public void OnlyTheS3ImplementationUsesTheAwsSdk()
+    {
+        var buildingBlocks = typeof(IDomainEvent).Assembly;
+
+        Assert.Empty(Rules.AwsSdkUsers(buildingBlocks, S3Implementation));
+        // Without the exception the rule must find the implementation, or it would pass without checking anything.
+        Assert.NotEmpty(Rules.AwsSdkUsers(buildingBlocks, "None"));
+    }
 
     [Fact]
     public void NoOutOfScopeModuleExists() => Assert.Empty(Rules.OutOfScope(Solution.ModuleNames));

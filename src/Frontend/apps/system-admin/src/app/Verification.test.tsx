@@ -1,0 +1,495 @@
+import type { components } from '@origin/api-client'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { App } from './App'
+import { fakeApi } from './fake-api'
+import { brand, brandId, page, review, verification } from './test-data'
+
+type Schemas = components['schemas']
+type Verification = Schemas['BrandVerificationResponse']
+type Submission = Schemas['ReviewedSubmissionResponse']
+type Channel = Schemas['BrandChannelResponse']
+
+const one = `/api/v1/admin/brands/${brandId}`
+const read = `GET ${one}/verification`
+const decide = `POST ${one}/verification/submissions/submission-2/decide`
+const withdraw = `POST ${one}/verification/withdraw`
+const check = `${one}/channels/channel-1/checks/check-1`
+const accepted = { currentVersion: 1, acceptedAt: '2026-12-20T03:00:00Z' }
+const reason = 'ที่อยู่ไม่ตรงกับเอกสารที่แนบมา'
+const lastDay = '2099-12-27'
+
+const details: Schemas['SubmissionDetails'] = {
+  sellerType: 'company',
+  legalName: 'บริษัท ดอยทดสอบ จำกัด',
+  registrationNumber: '0105500000000',
+  categories: ['coffee'],
+  roles: ['maker'],
+  addressLine: '1 ถนนทดสอบ',
+  subdistrict: 'สุเทพ',
+  district: 'เมือง',
+  province: 'เชียงใหม่',
+  postalCode: '50200',
+  fullAddressIsPublic: false,
+  contactName: 'ผู้ติดต่อ ทดสอบ',
+  contactEmail: 'contact@example.test',
+  contactPhone: '0800000000',
+  publicName: 'ดอยทดสอบ',
+  publicEmail: null,
+  publicPhone: null,
+}
+
+const file = (values: Partial<Schemas['DocumentResponse']> = {}) => ({
+  fileId: 'file-1',
+  type: 'identity',
+  state: 'stored',
+  contentType: 'application/pdf',
+  size: 2048,
+  expiresOn: null,
+  neverExpires: true,
+  addedAt: '2026-12-20T03:00:00Z',
+  ...values,
+})
+
+/** Version 2, which waits. */
+const waiting = (values: Partial<Submission> = {}): Submission => ({
+  id: 'submission-2',
+  number: 2,
+  status: 'submitted',
+  version: 4,
+  details,
+  documents: [file()],
+  noFoodPermitReason: 'ขายเฉพาะเมล็ดกาแฟดิบ',
+  contentRightsConfirmed: true,
+  checklistVersion: 1,
+  agreementVersion: 1,
+  submittedBy: 'owner-1',
+  submittedAt: '2026-12-28T03:00:00Z',
+  decidedBy: null,
+  decidedAt: null,
+  decisionReason: null,
+  approval: null,
+  latestEndsOn: lastDay,
+  ...values,
+})
+
+const approved = (values: Partial<Submission> = {}) =>
+  waiting({
+    id: 'submission-1',
+    number: 1,
+    status: 'approved',
+    decidedBy: 'operator-7',
+    decidedAt: '2026-12-21T03:00:00Z',
+    latestEndsOn: null,
+    approval: {
+      status: 'valid',
+      startedAt: '2026-12-21T03:00:00Z',
+      validUntil: '2099-12-21T03:00:00Z',
+      endedAt: null,
+      endedBy: null,
+      endReason: null,
+    },
+    ...values,
+  })
+
+const channel = (values: Partial<Channel> = {}): Channel => ({
+  id: 'channel-1',
+  type: 'website',
+  address: 'https://doi.example.com/shop',
+  verification: null,
+  foundAt: null,
+  verifiedBy: null,
+  check: {
+    id: 'check-1',
+    status: 'waiting',
+    submittedAt: '2026-12-28T03:00:00Z',
+    decidedBy: null,
+    decidedAt: null,
+    refusalReason: null,
+  },
+  ...values,
+})
+const verified = {
+  status: 'verified',
+  verifiedAt: '2026-12-28T04:00:00Z',
+  validUntil: '2027-12-28T04:00:00Z',
+  withdrawnAt: null,
+  withdrawalReason: null,
+}
+
+beforeEach(() => window.history.replaceState(null, '', `/brands/${brandId}/verification`))
+afterEach(() => vi.restoreAllMocks())
+
+/** The verification page of a brand. Set `server.data` to change what the server says next. */
+function open(values: Partial<Verification> = {}) {
+  const api = fakeApi('active')
+  const server: { data: Verification; facts: Schemas['PublicBrandFacts'] | null } = {
+    data: verification({ agreement: accepted, ...values }),
+    facts: null,
+  }
+  api.answer(`GET ${one}`, () => Response.json(brand()))
+  api.answer(read, () => Response.json(server.data))
+  api.answer(`GET ${one}/public-preview`, () => Response.json({ facts: server.facts }))
+  /** Saves, after which the server says something else. */
+  const saves = (route: string, next: Partial<Verification>) =>
+    api.answer(route, () => {
+      server.data = { ...server.data, ...next }
+      return new Response(null, { status: 204 })
+    })
+  const bodies = (route: string) => api.calls(route).map(({ body }) => body)
+  render(<App />)
+  return { api, server, saves, bodies, user: userEvent.setup() }
+}
+
+const button = (name: string | RegExp) => screen.findByRole('button', { name })
+const part = (name: string) => screen.findByRole('region', { name })
+const reasonField = () => screen.getByLabelText(/^เหตุผลที่เจ้าของแบรนด์จะเห็น/)
+
+test('lists what waits, leads to the brand, and keeps a filter in the address', async () => {
+  window.history.replaceState(null, '', '/reviews')
+  const api = fakeApi('active')
+  api.answer('GET /api/v1/admin/reviews', () =>
+    page([review(), review({ id: 'check-1', kind: 'channel', brandName: 'Slow Hill' })]),
+  )
+  api.answer('GET /api/v1/admin/reviews?Filter=agreement_missing', () => page([]))
+  render(<App />)
+  const user = userEvent.setup()
+
+  const table = within(await screen.findByRole('table', { name: 'รอการตรวจสอบ' }))
+  expect(table.getByRole('row', { name: /Slow Hill/ })).toHaveTextContent('ช่องทาง')
+  expect(table.getByRole('link', { name: 'ดอยสูง' })).toHaveAttribute(
+    'href',
+    `/brands/${brandId}/verification`,
+  )
+
+  await user.selectOptions(screen.getByLabelText('แสดงรายการ'), 'ยังไม่ยอมรับข้อตกลงฉบับปัจจุบัน')
+  expect(await screen.findByText('ไม่มีรายการ')).toBeVisible()
+  expect(window.location.search).toBe('?filter=agreement_missing')
+})
+
+test('the brand page shows the status and leads to the verification', async () => {
+  window.history.replaceState(null, '', `/brands/${brandId}`)
+  open({ approvedNumber: 1, submissions: [waiting(), approved()], channels: [channel()] })
+
+  const section = within(await part('การยืนยันแบรนด์'))
+  expect(await section.findByText('ผลอนุมัติใช้ได้')).toBeVisible()
+  expect(section.getByText('ข้อมูลฉบับที่ 2 · ช่องทาง 1 รายการ')).toBeVisible()
+  expect(section.getByRole('link', { name: 'เปิดหน้าตรวจสอบแบรนด์' })).toHaveAttribute(
+    'href',
+    `/brands/${brandId}/verification`,
+  )
+})
+
+test('approves a changed version after showing what differs from the approved one', async () => {
+  const changed = waiting({
+    details: { ...details, categories: ['coffee', 'tea'] },
+    documents: [file(), file({ fileId: 'file-2', type: 'premises', expiresOn: '2098-01-31' })],
+  })
+  const { server, saves, bodies, user } = open({
+    approvedNumber: 1,
+    submissions: [changed, approved()],
+  })
+  const data = within(await part('ข้อมูลที่ส่ง ฉบับที่ 2'))
+  expect(data.getByText('กาแฟ · ชา')).toBeVisible()
+  expect(data.getByText('ที่อนุมัติไว้: กาแฟ')).toBeVisible()
+  expect(data.getAllByText('เปลี่ยน')).toHaveLength(1)
+  const documents = within(await part('เอกสาร'))
+  expect(documents.getByRole('row', { name: /หลักฐานที่ตั้ง/ })).toHaveTextContent('ไฟล์ใหม่')
+  expect(documents.getByRole('row', { name: /หลักฐานตัวตน/ })).not.toHaveTextContent('ไฟล์ใหม่')
+
+  await user.click(await button('บันทึกผลการตรวจสอบ'))
+  expect(screen.getByRole('heading', { name: 'บันทึกผลของฉบับที่ 2' })).toHaveFocus()
+  await user.click(await button('บันทึกผล'))
+  expect(await screen.findByText('เลือกผลการตรวจสอบ')).toBeVisible()
+  await user.click(screen.getByRole('radio', { name: /^อนุมัติ/ }))
+  const day = screen.getByLabelText('วันสุดท้ายที่ผลอนุมัติใช้ได้')
+  expect(day).toHaveValue(lastDay)
+  fireEvent.change(day, { target: { value: '2099-12-28' } })
+  await user.click(await button('บันทึกผล'))
+  expect(await screen.findByText(/^เลือกตั้งแต่วันนี้/)).toBeVisible()
+  expect(bodies(decide)).toEqual([])
+
+  fireEvent.change(day, { target: { value: '2099-06-30' } })
+  saves(decide, {
+    approvedNumber: 2,
+    submissions: [
+      approved({ ...changed, status: 'approved', approval: approved().approval }),
+      server.data.submissions[1]!,
+    ],
+  })
+  await user.click(await button('บันทึกผล'))
+
+  expect(await screen.findByText('บันทึกผลของฉบับที่ 2 แล้ว: อนุมัติ')).toBeVisible()
+  expect(bodies(decide)).toEqual([
+    { version: 4, decision: 'approved', reason: null, endsOn: '2099-06-30' },
+  ])
+  expect(screen.queryByRole('button', { name: 'บันทึกผลการตรวจสอบ' })).not.toBeInTheDocument()
+  expect(screen.getByRole('heading', { level: 1 })).toHaveFocus()
+})
+
+test('says why a version cannot be approved, before and after the server refuses', async () => {
+  const { api, server, user } = open({ submissions: [waiting()] })
+  await user.click(await button('บันทึกผลการตรวจสอบ'))
+  await user.click(screen.getByRole('radio', { name: /^อนุมัติ/ }))
+  api.answer(decide, () => {
+    // A new version of the agreement came out, and a document has expired.
+    server.data = {
+      ...server.data,
+      agreement: { currentVersion: 2, acceptedAt: null },
+      submissions: [waiting({ latestEndsOn: null })],
+    }
+    return Response.json(
+      {
+        type: 'about:blank',
+        title: 'Error',
+        status: 409,
+        code: 'agreement_required',
+        traceId: 't',
+      },
+      { status: 409, headers: { 'Content-Type': 'application/problem+json' } },
+    )
+  })
+  await user.click(await button('บันทึกผล'))
+
+  expect(await screen.findByRole('alert')).toHaveTextContent('ยังไม่ได้ยอมรับข้อตกลงฉบับปัจจุบัน')
+  const choice = await screen.findByRole('radio', { name: /ยังอนุมัติไม่ได้/ })
+  expect(choice).toBeDisabled()
+  expect(choice).toHaveAccessibleName(/ฉบับที่ 2.*เอกสารที่ต้องใช้หมดอายุ/)
+})
+
+test('asks for corrections with a reason, and asks first before rejecting', async () => {
+  const { saves, bodies, user } = open({ submissions: [waiting()] })
+  await user.click(await button('บันทึกผลการตรวจสอบ'))
+  await user.click(screen.getByRole('radio', { name: /^ให้แก้ไข/ }))
+  await user.type(reasonField(), 'สั้นไป')
+  await user.click(await button('บันทึกผล'))
+  expect(await screen.findByText('ใช้อย่างน้อย 10 ตัวอักษร')).toBeVisible()
+  await user.clear(reasonField())
+  await user.type(reasonField(), reason)
+
+  await user.click(screen.getByRole('radio', { name: /^ไม่ผ่าน/ }))
+  await user.click(await button('บันทึกผล'))
+  await user.click(within(await screen.findByRole('alertdialog')).getByText('กลับไปแก้ไข'))
+  expect(bodies(decide)).toEqual([])
+  expect(reasonField()).toHaveValue(reason)
+
+  await user.click(screen.getByRole('radio', { name: /^ให้แก้ไข/ }))
+  saves(decide, {
+    submissions: [waiting({ status: 'correction_required', decisionReason: reason })],
+  })
+  await user.click(await button('บันทึกผล'))
+  expect(await screen.findByText('บันทึกผลของฉบับที่ 2 แล้ว: ให้แก้ไข')).toBeVisible()
+  expect(bodies(decide)).toEqual([
+    { version: 4, decision: 'correction_required', reason, endsOn: null },
+  ])
+})
+
+test('keeps what was typed when another operator decided first', async () => {
+  const { api, server, user } = open({ submissions: [waiting()] })
+  await user.click(await button('บันทึกผลการตรวจสอบ'))
+  await user.click(screen.getByRole('radio', { name: /^ให้แก้ไข/ }))
+  await user.type(reasonField(), reason)
+  api.refuse(decide, 409, 'submission_decided')
+  server.data = {
+    ...server.data,
+    approvedNumber: 2,
+    submissions: [approved({ id: 'submission-2', number: 2 })],
+  }
+  await user.click(await button('บันทึกผล'))
+
+  expect(await screen.findByRole('alert')).toHaveTextContent('มีผู้ดูแลคนอื่นบันทึกผล')
+  expect(await screen.findByText(/^รายการนี้ไม่รอผลแล้ว/)).toBeVisible()
+  expect(reasonField()).toHaveValue(reason)
+  expect(await button('บันทึกผล')).toBeDisabled()
+
+  // Leaving would lose the reason.
+  await user.click(screen.getByRole('link', { name: 'ข้อมูลแบรนด์' }))
+  await user.click(await button('ทิ้งการแก้ไข'))
+  await waitFor(() => expect(window.location.pathname).toBe(`/brands/${brandId}`))
+})
+
+test('one form is open at a time, and the one opened instead takes focus', async () => {
+  const { user } = open({ submissions: [waiting()], channels: [channel()] })
+  await user.click(await button('บันทึกผลการตรวจสอบ'))
+  await user.click(screen.getByRole('radio', { name: /^ให้แก้ไข/ }))
+  await user.click(await button(/^กรอกรหัส – เว็บไซต์/))
+  await user.click(await button('ทิ้งการแก้ไข'))
+
+  await waitFor(() =>
+    expect(screen.getByRole('heading', { name: /^กรอกรหัสของ เว็บไซต์/ })).toHaveFocus(),
+  )
+  expect(screen.queryByRole('heading', { name: /^บันทึกผลของฉบับ/ })).not.toBeInTheDocument()
+})
+
+test('explains that nothing can be decided while onboarding is paused', async () => {
+  const { api, user } = open({ submissions: [waiting()] })
+  api.refuse(decide, 403, 'activity_unavailable')
+  await user.click(await button('บันทึกผลการตรวจสอบ'))
+  await user.click(screen.getByRole('radio', { name: /^อนุมัติ/ }))
+  await user.click(await button('บันทึกผล'))
+
+  expect(await screen.findByRole('alert')).toHaveTextContent('การรับแบรนด์เข้าร่วมไม่ได้เปิด')
+  expect(await button('บันทึกผล')).toBeEnabled()
+})
+
+test('withdraws an approval with a reason, after a question', async () => {
+  const { server, saves, bodies, user } = open({ approvedNumber: 1, submissions: [approved()] })
+  await user.click(await button('ยกเลิกผลอนุมัติ'))
+  await user.type(reasonField(), reason)
+  await user.click(await button('ยกเลิกผลอนุมัติ'))
+  expect(bodies(withdraw)).toEqual([])
+  const ended = {
+    status: 'withdrawn',
+    endedAt: '2026-12-29T03:00:00Z',
+    endedBy: 'operator-8',
+    endReason: reason,
+  }
+  const old = server.data.submissions[0]!
+  saves(withdraw, {
+    approvedNumber: null,
+    submissions: [{ ...old, approval: { ...old.approval!, ...ended } }],
+  })
+  await user.click(await button('ยืนยันยกเลิกผลอนุมัติ'))
+
+  expect(await screen.findByText('ยกเลิกผลอนุมัติแล้ว')).toBeVisible()
+  expect(bodies(withdraw)).toEqual([{ reason }])
+  expect(within(await part('สถานะ')).getByText('ผลอนุมัติถูกยกเลิก')).toBeVisible()
+  expect(screen.queryByRole('button', { name: 'ยกเลิกผลอนุมัติ' })).not.toBeInTheDocument()
+  await waitFor(() => expect(screen.getByRole('heading', { level: 1 })).toHaveFocus())
+})
+
+test('keeps every version, with its data, reason and operator', async () => {
+  const { user } = open({
+    submissions: [
+      waiting(),
+      waiting({
+        id: 'submission-1',
+        number: 1,
+        status: 'rejected',
+        details: { ...details, legalName: 'ชื่อเดิม' },
+        decidedBy: 'operator-7',
+        decidedAt: '2026-12-21T03:00:00Z',
+        decisionReason: reason,
+      }),
+    ],
+  })
+  const row = within(await part('ประวัติ')).getByRole('row', { name: /ฉบับที่ 1/ })
+  expect(row).toHaveTextContent(reason)
+  expect(row).toHaveTextContent('operator-7')
+
+  await user.click(await button('ดูข้อมูล – ฉบับที่ 1'))
+  expect(within(await part('ข้อมูลที่ส่ง ฉบับที่ 1')).getByText('ชื่อเดิม')).toBeVisible()
+  expect(screen.queryByRole('button', { name: 'บันทึกผลการตรวจสอบ' })).not.toBeInTheDocument()
+  expect(window.location.search).toBe('?version=1')
+  await user.click(await button(/^กลับไปฉบับล่าสุด/))
+  expect(await part('ข้อมูลที่ส่ง ฉบับที่ 2')).toBeVisible()
+})
+
+test('downloads a document, and explains when files cannot be opened', async () => {
+  const { api, user } = open({ submissions: [waiting()] })
+  const route = `GET ${one}/verification/files/file-1`
+  api.refuse(route, 503, 'files_unavailable')
+  await user.click(await button('ดาวน์โหลด – หลักฐานตัวตน'))
+  expect(await screen.findByRole('alert')).toHaveTextContent('ตอนนี้เปิดไฟล์ไม่ได้')
+
+  URL.createObjectURL = vi.fn(() => 'blob:file')
+  URL.revokeObjectURL = vi.fn()
+  const saved: string[] = []
+  vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
+    this: HTMLAnchorElement,
+  ) {
+    saved.push(this.download)
+  })
+  api.answer(
+    route,
+    () =>
+      new Response('%PDF-', {
+        headers: { 'Content-Disposition': 'attachment; filename=identity-1.pdf' },
+      }),
+  )
+  await user.click(await button('ดาวน์โหลด – หลักฐานตัวตน'))
+  await waitFor(() => expect(saved).toEqual(['identity-1.pdf']))
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+})
+
+test('verifies a channel only with the code that was found at its address', async () => {
+  const { api, saves, bodies, user } = open({ channels: [channel()] })
+  const link = await screen.findByRole('link', { name: /doi\.example\.com/ })
+  expect(link).toHaveAttribute('target', '_blank')
+  expect(link).toHaveAttribute('rel', 'noopener noreferrer')
+
+  await user.click(await button(/^กรอกรหัส – เว็บไซต์/))
+  await user.type(screen.getByLabelText('รหัสที่พบ'), 'CC-WRONG')
+  await user.type(screen.getByLabelText('พบที่ส่วนใดของหน้า'), 'ท้ายหน้าแรก')
+  api.refuse(`POST ${check}/verify`, 400, 'channel_code_wrong')
+  await user.click(await button('ตรวจรหัส'))
+  expect(await screen.findByRole('alert')).toHaveTextContent('รหัสไม่ตรงกัน')
+  expect(await button('ตรวจรหัส')).toBeEnabled()
+
+  await user.clear(screen.getByLabelText('รหัสที่พบ'))
+  await user.type(screen.getByLabelText('รหัสที่พบ'), 'CC-RIGHT234')
+  saves(`POST ${check}/verify`, {
+    channels: [channel({ verification: verified, foundAt: 'ท้ายหน้าแรก', check: null })],
+  })
+  await user.click(await button('ตรวจรหัส'))
+
+  expect(await screen.findByText(/^ตรวจ เว็บไซต์ .* แล้ว/)).toBeVisible()
+  expect(bodies(`POST ${check}/verify`).at(-1)).toEqual({
+    code: 'CC-RIGHT234',
+    foundAt: 'ท้ายหน้าแรก',
+  })
+  expect(within(await part('ช่องทาง')).getByText('พบรหัสที่: ท้ายหน้าแรก')).toBeVisible()
+})
+
+test('refuses a check and withdraws a verification of the same channel', async () => {
+  const { saves, bodies, user } = open({ channels: [channel({ verification: verified })] })
+  await user.click(await button(/^ไม่ผ่าน – เว็บไซต์/))
+  await user.type(reasonField(), reason)
+  await user.click(await button('บันทึกว่าไม่ผ่าน'))
+  saves(`POST ${check}/refuse`, { channels: [channel({ verification: verified, check: null })] })
+  await user.click(await button('ยืนยันบันทึกว่าไม่ผ่าน'))
+  expect(await screen.findByText(/ไม่ผ่านการตรวจแล้ว$/)).toBeVisible()
+  expect(bodies(`POST ${check}/refuse`)).toEqual([{ reason }])
+
+  const end = `POST ${one}/channels/channel-1/withdraw`
+  await user.click(await button(/^ยกเลิกผลตรวจ – เว็บไซต์/))
+  await user.type(reasonField(), reason)
+  await user.click(await button('ยกเลิกผลตรวจ'))
+  saves(end, { channels: [channel({ check: null })] })
+  await user.click(await button('ยืนยันยกเลิกผลตรวจ'))
+  expect(await screen.findByText(/^ยกเลิกผลตรวจของ เว็บไซต์ .* แล้ว$/)).toBeVisible()
+  expect(bodies(end)).toEqual([{ reason }])
+})
+
+test('the preview shows public facts, and a badge that promises no more than was checked', async () => {
+  const { server } = open()
+  server.facts = {
+    publicName: 'ดอยทดสอบ',
+    legalName: 'บริษัท ดอยทดสอบ จำกัด',
+    categories: ['coffee'],
+    roles: ['maker'],
+    district: 'เมือง',
+    province: 'เชียงใหม่',
+    address: null,
+    publicEmail: null,
+    publicPhone: null,
+    checkedAt: '2026-12-21T03:00:00Z',
+    channels: [
+      { type: 'website', address: 'https://doi.example.com/', checkedAt: '2026-12-22T03:00:00Z' },
+    ],
+  }
+  const preview = within(await part('ตัวอย่างข้อมูลสาธารณะ'))
+  expect(await preview.findByText('ตรวจสอบผู้ขายแล้วเมื่อ 21 ธ.ค. 2569')).toBeVisible()
+  expect(preview.getByText(/ตรวจตัวตน ที่ตั้ง และช่องทาง/)).toHaveTextContent(
+    'ไม่ใช่การรับประกันคุณภาพสินค้า การคืนเงิน',
+  )
+  expect(preview.getByText('เมือง เชียงใหม่')).toBeVisible()
+})
+
+test('without an approval the preview shows no facts and no badge', async () => {
+  open()
+  const preview = within(await part('ตัวอย่างข้อมูลสาธารณะ'))
+  expect(await preview.findByText(/^ยังไม่มีข้อมูลสาธารณะ/)).toBeVisible()
+  expect(preview.queryByText(/ตรวจสอบผู้ขายแล้ว/)).not.toBeInTheDocument()
+})

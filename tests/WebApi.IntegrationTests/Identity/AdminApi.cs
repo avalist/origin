@@ -237,12 +237,15 @@ internal sealed class AdminBrowser(HttpClient client, CookieContainer cookies, A
     public async Task<HttpResponseMessage> PutAsync(string path, object? body) =>
         await SendAsync(HttpMethod.Put, path, body, await CsrfTokenAsync(), AdminApi.OriginOf(area));
 
+    public async Task<HttpResponseMessage> DeleteAsync(string path) =>
+        await SendAsync(HttpMethod.Delete, path, null, await CsrfTokenAsync(), AdminApi.OriginOf(area));
+
     private async Task<HttpResponseMessage> SendAsync(
         HttpMethod method, string path, object? body, string? csrfToken, string? origin, string? forwardedFor = null)
     {
         using var request = new HttpRequestMessage(method, AdminApi.BaseOf(area) + path);
         if (body is not null)
-            request.Content = JsonContent.Create(body);
+            request.Content = body as HttpContent ?? JsonContent.Create(body);
         if (csrfToken is not null)
             request.Headers.Add("X-CSRF-Token", csrfToken);
         if (origin is not null)

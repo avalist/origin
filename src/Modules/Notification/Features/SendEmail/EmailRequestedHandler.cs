@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Origin.BuildingBlocks.Brands;
 using Origin.BuildingBlocks.Invitations;
 using Origin.BuildingBlocks.Outbox;
 using Origin.BuildingBlocks.Security;
@@ -21,8 +22,7 @@ internal sealed record EmailRequested(Guid AggregateId) : IIntegrationEvent
 /// </summary>
 internal sealed class EmailRequestedHandler(
     NotificationDbContext context, IOperatorDirectory operators, NoticeTemplates templates, EmailProvider provider,
-    EmailMetrics metrics, IInvitationMail invitations,
-    TimeProvider time)
+    EmailMetrics metrics, IInvitationMail invitations, IBrandOwners owners, TimeProvider time)
     : IEventHandler<EmailRequested>
 {
     public async Task HandleAsync(EmailRequested integrationEvent, EventDelivery delivery, CancellationToken cancellationToken)
@@ -61,6 +61,13 @@ internal sealed class EmailRequestedHandler(
     /// <summary>Looks up the address now. Null if nothing is to be sent.</summary>
     private async Task<EmailMessage?> ComposeAsync(NoticeEmail email, CancellationToken cancellationToken)
     {
+        if (email.OwnerBrandId is { } brandId)
+        {
+            return await owners.FindEmailAsync(brandId, cancellationToken) is { } address
+                ? EmailMessage.For(email.Id, address, OwnerTemplates.Write(email.OwnerTemplate!))
+                : null;
+        }
+
         if (email.InvitationId is not { } invitationId)
         {
             var notice = await context.Notices.AsNoTracking().SingleAsync(row => row.Id == email.NoticeId, cancellationToken);

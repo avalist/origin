@@ -1,5 +1,5 @@
 import { ConsoleShell, navLinkClass } from '@origin/ui'
-import { House, UsersRound } from 'lucide-react'
+import { BadgeCheck, House, Link2, UsersRound } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Link, NavLink, Outlet } from 'react-router'
 import { useAccess } from '../shared/access'
@@ -14,6 +14,7 @@ export function AppLayout({ account, children }: { account?: ReactNode; children
         </Link>
       }
       nav={account && <Menu />}
+      menu={account && 'เมนู'}
       account={account}
     >
       {children ?? <Outlet />}
@@ -34,7 +35,7 @@ export function AccountName({ email }: { email: string }) {
   )
 }
 
-/** Shows an owner the way to the team. The server decides who may use it. */
+/** Shows an owner the way to what only owners use. The server decides who may use it. */
 function Menu() {
   const access = useAccess()
   return (
@@ -44,10 +45,20 @@ function Menu() {
         หน้าแรก
       </NavLink>
       {access.data?.role === 'owner' && (
-        <NavLink to="/team" className={navLinkClass}>
-          <UsersRound />
-          ทีมงาน
-        </NavLink>
+        <>
+          <NavLink to="/verification" className={navLinkClass}>
+            <BadgeCheck />
+            ยืนยันแบรนด์
+          </NavLink>
+          <NavLink to="/channels" className={navLinkClass}>
+            <Link2 />
+            ช่องทาง
+          </NavLink>
+          <NavLink to="/team" className={navLinkClass}>
+            <UsersRound />
+            ทีมงาน
+          </NavLink>
+        </>
       )}
     </>
   )

@@ -15,8 +15,12 @@ namespace Origin.Modules.Notification.Features.ListNotices;
 
 internal sealed record ListNoticesQuery(string? Cursor, int? Limit) : IQuery<Result<NoticePage>>;
 
-/// <summary>Title and body are Thai text. A blank line separates paragraphs.</summary>
-internal sealed record NoticeResponse(Guid Id, string Title, string Body, DateTimeOffset OccurredAt, DateTimeOffset? ReadAt);
+/// <summary>
+/// Title and body are Thai text. A blank line separates paragraphs. <c>BrandId</c> is the brand to review, or null if
+/// the notice asks for no review.
+/// </summary>
+internal sealed record NoticeResponse(
+    Guid Id, string Title, string Body, Guid? BrandId, DateTimeOffset OccurredAt, DateTimeOffset? ReadAt);
 
 internal sealed record NoticePage(IReadOnlyList<NoticeResponse> Items, string? NextCursor);
 
@@ -57,7 +61,8 @@ internal sealed class ListNoticesQueryHandler(NotificationDbContext context, IAc
     private NoticeResponse ToResponse(Notice notice)
     {
         var text = templates.Write(notice);
-        return new NoticeResponse(notice.Id, text.Title, string.Join("\n\n", text.Paragraphs), notice.OccurredAt, notice.ReadAt);
+        return new NoticeResponse(
+            notice.Id, text.Title, string.Join("\n\n", text.Paragraphs), notice.BrandId, notice.OccurredAt, notice.ReadAt);
     }
 }
 

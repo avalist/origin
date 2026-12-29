@@ -2,7 +2,7 @@
 
 ## Project context and terminology
 
-Coffee Collective is a Thai-first discovery and marketing platform for independent coffee, tea, matcha and craft chocolate brands. R1 is Discovery Foundation, R2 is the free Marketing Pilot, and R3 is the Paid Membership Pilot. The repository contains the platform foundation, with operator sign-in and its audit trail, stage controls, background work and operator notices, brand registration, invitations and team access, and a static coffee demo with sample roasters, reviews and browser-local carts. Use [DESIGN.md](../DESIGN.md) for the visual system of both.
+Coffee Collective is a Thai-first discovery and marketing platform for independent coffee, tea, matcha and craft chocolate brands. R1 is Discovery Foundation, R2 is the free Marketing Pilot, and R3 is the Paid Membership Pilot. The repository contains the platform foundation, with operator sign-in and its audit trail, stage controls, background work and operator notices, brand registration, invitations and team access, brand verification with private evidence and external channels, and a static coffee demo with sample roasters, reviews and browser-local carts. Use [DESIGN.md](../DESIGN.md) for the visual system of both.
 
 ## Shared business rules
 
@@ -38,12 +38,15 @@ Coffee Collective is a Thai-first discovery and marketing platform for independe
 - A change that must be audited appends its record in the same transaction. The API's database role can add and read audit records, never alter them.
 - Every real activity asks `IActivityGate` before it acts: endpoints through `RequireActivity`, jobs just before each effect. The answer is no unless a current approval exists and nothing is paused or on hold. Never cache the answer. A new activity is added to `Activity`.
 - Work that must survive a crash is an event in the module's outbox, saved in the same transaction as the change that causes it. Delivery is at least once and in no fixed order, so a handler leaves its changes unsaved, to be saved together with a receipt, and tolerates a repeat. Before an external call it checks that it still holds the lease. An event carries IDs, never personal data.
+- A brand counts as approved only while `IVerifiedBrands` says so. Every feature that depends on it asks each time, never caches the answer, and stays within the approved categories and roles. It approves no product or campaign. Public facts about a brand come only from there, never from what an operator entered at registration.
+- Private files are stored only through `IPrivateFileStore`. The API sends their bytes after checking the caller, and no storage address or key reaches a browser. The row is saved before the object, and an outbox handler deletes objects. Uploads are refused outside Development until malware scanning exists.
+- Submitted versions, decisions and agreement acceptances are never changed or deleted. A released agreement text is never edited.
 - Only `Origin.BackgroundJobs` runs background work, with its own database login. Missing or invalid `Operations` settings count as a recovery hold, so no real activity and no background work runs.
 - Logs, traces, metrics and console output never contain submitted values, secrets or database error messages.
 - The API defines the contract. After changing it, run `npm run api:update` and commit the OpenAPI snapshot and TypeScript types. Web apps call the API only through `@origin/api-client`.
 - `src/Frontend` is an npm workspace with the Next.js storefront, two React/Vite portals, `@origin/api-client`, `@origin/ui` and `@origin/account`. Lint blocks imports between apps and between features. The storefront must work without JavaScript. Web apps make no role or permission decisions.
-- Admin portal tests render the whole `<App />` and replace only the API, with `fake-api.ts`.
-- Local runs keep their database. Anything that starts AppHost for a test passes `--Postgres:KeepData=false`, so that it never touches the developer's data.
+- Portal tests render the whole `<App />` and replace only the API, with `fake-api.ts`.
+- Local runs keep their database and files. Anything that starts AppHost for a test passes `--Postgres:KeepData=false`, so that it never touches the developer's data.
 - Pin exact versions in `global.json`, `Directory.Packages.props` and `src/Frontend/package-lock.json`. [R1-FS01](specs/slice-r1-fs01.md) records the accepted versions and the .NET upgrade dates.
 - Run `node tools/verify.mjs` before handing off a change. It is the only quality gate until CI exists. The [README](../README.md) lists the commands for setup, local running and single checks.
 - The demo uses dependency-free Node.js generation in `tools/build.mjs`, catalogue and trust fixtures under `tools/`, and browser HTML, CSS and JavaScript under `site/`. Run `node tools/build.mjs` to regenerate pages and data. Set `OUT` to a scratch directory for a build check, and serve `site/` over HTTP for browser checks.

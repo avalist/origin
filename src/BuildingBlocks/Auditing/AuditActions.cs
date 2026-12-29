@@ -33,4 +33,17 @@ public static class AuditActions
     public const string MembershipStarted = "membership.started";
     public const string MembershipRightsChanged = "membership.rights_changed";
     public const string MembershipEnded = "membership.ended";
+    public const string AgreementAccepted = "agreement.accepted";
+    public const string VerificationSubmitted = "verification.submitted";
+    public const string VerificationDecided = "verification.decided";
+    public const string VerificationWithdrawn = "verification.withdrawn";
+    public const string EvidenceOpened = "evidence.opened";
+    public const string EvidenceRemoved = "evidence.removed";
+    public const string ChannelAdded = "channel.added";
+    public const string ChannelChanged = "channel.changed";
+    public const string ChannelRemoved = "channel.removed";
+    public const string ChannelCheckSubmitted = "channel.check_submitted";
+    public const string ChannelVerified = "channel.verified";
+    public const string ChannelRefused = "channel.refused";
+    public const string ChannelWithdrawn = "channel.withdrawn";
 }
