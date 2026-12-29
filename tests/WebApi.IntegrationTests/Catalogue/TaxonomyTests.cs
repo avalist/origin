@@ -39,9 +39,13 @@ public sealed class TaxonomyTests(DatabaseFixture server)
             term => term.GetProperty("code").GetString() == "wet_hulled");
         Assert.Equal(id, listed.GetProperty("id").GetGuid());
         Assert.True(listed.GetProperty("retired").GetBoolean());
-        Assert.Equal(["1 กะเทาะเปียก false", "2 สีเปียก false", "3 สีเปียก true"], await DatabaseFixture.QueryAsync(database.App,
+
+        // One save can change both. Each change is audited.
+        await EditAsync(browser, url, new { version = 3, label = "กะเทาะเปียก", retired = false });
+        Assert.Equal(["1 กะเทาะเปียก false", "2 สีเปียก false", "3 สีเปียก true", "4 กะเทาะเปียก false"], await DatabaseFixture.QueryAsync(database.App,
             $"SELECT concat_ws(' ', version, label, retired::text) FROM catalogue.term_history WHERE term_id = '{id}' ORDER BY version"));
-        Assert.Equal(["taxonomy_term.created", "taxonomy_term.label_corrected", "taxonomy_term.retired"],
+        Assert.Equal(["taxonomy_term.created", "taxonomy_term.label_corrected", "taxonomy_term.label_corrected",
+                "taxonomy_term.restored", "taxonomy_term.retired"],
             await DatabaseFixture.QueryAsync(database.App,
                 $"SELECT action FROM audit.records WHERE target_id = '{id}' AND actor_type = 'operator' ORDER BY action"));
     }

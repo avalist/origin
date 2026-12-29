@@ -167,6 +167,12 @@ test('asks before another list or term replaces something unsaved', async () => 
 
 test('hides the terms from an operator who loses the permission', async () => {
   const { api, user } = open()
+  const roasts = list('coffee', 'roast')
+  api.answer(roasts, () => Response.json([term({ field: 'roast', code: 'dark', label: 'คั่วเข้ม' })]))
+  await user.selectOptions(await screen.findByLabelText('รายการคำ'), 'ระดับการคั่ว')
+  expect(await row(/คั่วเข้ม/)).toBeVisible()
+  await user.selectOptions(screen.getByLabelText('รายการคำ'), 'แหล่งปลูก')
+
   await user.click(await button('แก้ไข – เชียงราย'))
   api.refuse(change, 403, 'permission_denied')
   api.refuse(origins, 403, 'permission_denied')
@@ -176,4 +182,16 @@ test('hides the terms from an operator who loses the permission', async () => {
   await waitFor(() => expect(screen.queryByRole('table')).not.toBeInTheDocument())
   expect(screen.queryByLabelText('ชื่อที่แสดง')).not.toBeInTheDocument()
   expect(within(screen.getByRole('main')).queryByText('เชียงราย')).not.toBeInTheDocument()
+
+  // A list that was read earlier is gone too, even while the server has yet to answer.
+  api.answer(roasts, () => new Promise<Response>(() => {}))
+  await user.selectOptions(screen.getByLabelText('รายการคำ'), 'ระดับการคั่ว')
+  expect(await screen.findByText('กำลังโหลดคำ')).toBeVisible()
+  expect(screen.queryByText('คั่วเข้ม')).not.toBeInTheDocument()
+})
+
+test('says that terms are held during recovery', async () => {
+  const { api } = open()
+  api.refuse(origins, 403, 'recovery_hold')
+  expect(await screen.findByRole('alert')).toHaveTextContent('ช่วงกู้คืนระบบ')
 })

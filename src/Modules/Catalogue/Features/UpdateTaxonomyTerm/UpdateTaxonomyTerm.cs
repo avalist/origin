@@ -50,14 +50,13 @@ internal sealed class UpdateTaxonomyTermHandler(CatalogueDbContext context, IAct
         if (term.Label == label && term.Retired == request.Retired)
             return Result<TaxonomyTermResponse>.Success(TaxonomyTermResponse.From(term));
 
-        var action = (term.Retired, request.Retired) switch
-        {
-            (false, true) => "taxonomy_term.retired",
-            (true, false) => "taxonomy_term.restored",
-            _ => "taxonomy_term.label_corrected"
-        };
+        List<string> actions = [];
+        if (term.Label != label)
+            actions.Add("taxonomy_term.label_corrected");
+        if (term.Retired != request.Retired)
+            actions.Add(request.Retired ? "taxonomy_term.retired" : "taxonomy_term.restored");
         term.Revise(label, request.Retired);
-        context.RecordRevision(term, action, actor, time);
+        context.RecordRevision(term, actor, time, actions);
         try
         {
             await context.SaveChangesAsync(cancellationToken);

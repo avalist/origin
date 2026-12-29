@@ -10,12 +10,20 @@ import {
   Table,
 } from '@origin/ui'
 import { useOpenForm } from '@origin/ui/use-open-form'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Pencil, Plus, ScrollText } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router'
-import { allowsAddition, categories, categoryName, fieldName, fieldsOf, termState } from './labels'
-import { termsQuery, type Term, type TermList } from './queries'
+import {
+  allowsAddition,
+  categories,
+  categoryName,
+  fieldName,
+  fieldsOf,
+  taxonomyErrors,
+  termState,
+} from './labels'
+import { taxonomyKey, termsQuery, type Term, type TermList } from './queries'
 import { AddTerm, EditTerm } from './TermForms'
 
 /**
@@ -108,6 +116,10 @@ function Terms({
   const isDenied =
     terms.error instanceof ProblemDetailsError && terms.error.code === 'permission_denied'
   const data = isDenied ? undefined : terms.data
+  const client = useQueryClient()
+  useEffect(() => {
+    if (isDenied) client.removeQueries({ queryKey: taxonomyKey, type: 'inactive' })
+  }, [client, isDenied])
   /** The id of the term that is being changed, or `new`. */
   const form = useOpenForm<string>(focusTop)
   const { editing } = form
@@ -137,7 +149,7 @@ function Terms({
 
   return (
     <>
-      <LoadState query={{ ...terms, data }} loading="กำลังโหลดคำ" />
+      <LoadState query={{ ...terms, data }} loading="กำลังโหลดคำ" texts={taxonomyErrors} />
       {data && (
         <div
           className={

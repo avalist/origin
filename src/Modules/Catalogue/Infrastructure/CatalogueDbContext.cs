@@ -18,11 +18,15 @@ internal sealed class CatalogueDbContext(DbContextOptions<CatalogueDbContext> op
 
     public DbSet<TaxonomyTerm> Terms => Set<TaxonomyTerm>();
 
-    public void RecordRevision(TaxonomyTerm term, string action, IActorContext actor, TimeProvider time)
+    /// <summary>One revision can hold more than one change, such as a new label and the retirement. Each is audited.</summary>
+    public void RecordRevision(TaxonomyTerm term, IActorContext actor, TimeProvider time, params IEnumerable<string> actions)
     {
         Add(new TaxonomyTermRevision(term.Id, term.Version, term.Label, term.Retired));
-        this.AppendAudit(new AuditEntry(action, new AuditActor("operator", actor.AccountId!.Value.ToString()),
-            new AuditTarget("taxonomy_term", term.Id.ToString()), AuditOutcome.Success), time);
+        foreach (var action in actions)
+        {
+            this.AppendAudit(new AuditEntry(action, new AuditActor("operator", actor.AccountId!.Value.ToString()),
+                new AuditTarget("taxonomy_term", term.Id.ToString()), AuditOutcome.Success), time);
+        }
     }
 
     private static AttributeDocument ReadAttributes(string json) =>

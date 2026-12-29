@@ -10,9 +10,12 @@ export interface TermList {
   field: string
 }
 
+/** The first part of every key here, so that all of it can be dropped together. */
+export const taxonomyKey = ['taxonomy'] as const
+
 export const termsQuery = ({ category, field }: TermList) =>
   queryOptions({
-    queryKey: ['taxonomy', category, field],
+    queryKey: [...taxonomyKey, category, field],
     queryFn: ({ signal }) =>
       api.get('/api/v1/admin/taxonomy', { query: { category, field }, signal }),
   })

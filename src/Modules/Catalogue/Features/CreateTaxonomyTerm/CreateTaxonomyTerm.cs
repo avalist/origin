@@ -47,7 +47,7 @@ internal sealed class CreateTaxonomyTermHandler(CatalogueDbContext context, IAct
 
         var term = new TaxonomyTerm(Guid.NewGuid(), request.Category, request.Field, request.Code, request.Label.Trim());
         context.Add(term);
-        context.RecordRevision(term, "taxonomy_term.created", actor, time);
+        context.RecordRevision(term, actor, time, "taxonomy_term.created");
         try
         {
             await context.SaveChangesAsync(cancellationToken);
