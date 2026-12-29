@@ -26,6 +26,7 @@
     <Project Path="src/Modules/Notification/Notification.csproj" />
     <Project Path="src/Modules/Operations/Operations.csproj" />
     <Project Path="src/Modules/Seller/Seller.csproj" />
+    <Project Path="src/Modules/Catalogue/Catalogue.csproj" />
   </Folder>
   <Folder Name="/src/Tools/">
     <Project Path="src/Tools/OperatorCli/OperatorCli.csproj" />

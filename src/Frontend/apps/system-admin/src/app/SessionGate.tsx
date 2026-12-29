@@ -10,6 +10,7 @@ import { BrandActivities } from '../features/stage-controls/BrandActivities'
 import { ReviewsPage } from '../features/verification/ReviewsPage'
 import { VerificationSummary } from '../features/verification/VerificationSummary'
 import { StageControls } from '../features/stage-controls/StageControls'
+import { TaxonomyPage } from '../features/taxonomy/TaxonomyPage'
 import { AppLayout } from './AppLayout'
 import { BrandVerificationPage } from './BrandVerificationPage'
 import { HomePage } from './HomePage'
@@ -52,6 +53,7 @@ export function SessionGate() {
             />
             <Route path="brands/:id/verification" element={<BrandVerificationPage />} />
             <Route path="reviews" element={<ReviewsPage />} />
+            <Route path="taxonomy/:category?/:field?" element={<TaxonomyPage />} />
             <Route path="setup" element={<Navigate to="/" replace />} />
             <Route path="*" element={<NotFoundPage />} />
           </Route>

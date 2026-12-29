@@ -1,5 +1,5 @@
 import { ConsoleShell, navLinkClass } from '@origin/ui'
-import { BadgeCheck, House, Link2, UsersRound } from 'lucide-react'
+import { BadgeCheck, House, Link2, Package, UsersRound } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Link, NavLink, Outlet } from 'react-router'
 import { useAccess } from '../shared/access'
@@ -35,7 +35,7 @@ export function AccountName({ email }: { email: string }) {
   )
 }
 
-/** Shows an owner the way to what only owners use. The server decides who may use it. */
+/** Shows the way to what the role and rights of this person cover. The server decides who may use it. */
 function Menu() {
   const access = useAccess()
   return (
@@ -44,6 +44,12 @@ function Menu() {
         <House />
         หน้าแรก
       </NavLink>
+      {access.data?.rights.includes('products.manage') && (
+        <NavLink to="/products" className={navLinkClass}>
+          <Package />
+          สินค้า
+        </NavLink>
+      )}
       {access.data?.role === 'owner' && (
         <>
           <NavLink to="/verification" className={navLinkClass}>

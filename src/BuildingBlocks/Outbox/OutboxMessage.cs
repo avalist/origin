@@ -36,7 +36,8 @@ internal sealed class OutboxMessage
     /// <summary>A fixed code, sometimes with an exception type and SQLSTATE. Never an exception message.</summary>
     public string? ErrorCode { get; init; }
 
-    public static OutboxMessage From<TEvent>(TEvent integrationEvent, string? recoveryPeriod, DateTimeOffset occurredAt)
+    public static OutboxMessage From<TEvent>(TEvent integrationEvent, string? recoveryPeriod, DateTimeOffset occurredAt,
+        DateTimeOffset? notBefore = null)
         where TEvent : IIntegrationEvent => new()
         {
             Id = Guid.CreateVersion7(occurredAt),
@@ -45,6 +46,7 @@ internal sealed class OutboxMessage
             AggregateId = integrationEvent.AggregateId,
             AggregateVersion = integrationEvent.AggregateVersion,
             OccurredAt = occurredAt,
+            NextAttemptAt = notBefore.GetValueOrDefault(),
             RecoveryPeriod = recoveryPeriod,
             TraceParent = Activity.Current is { IdFormat: ActivityIdFormat.W3C } activity ? activity.Id : null
         };

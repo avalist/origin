@@ -56,7 +56,9 @@ public static class ApiSecurityExtensions
             {
                 context.Response.OnStarting(() =>
                 {
-                    context.Response.Headers.CacheControl = "no-store";
+                    var headers = context.Response.Headers;
+                    if (headers.CacheControl != "private, no-store")
+                        headers.CacheControl = "no-store";
                     return Task.CompletedTask;
                 });
             }

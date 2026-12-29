@@ -6,6 +6,7 @@ import {
   ScrollText,
   SlidersHorizontal,
   Store,
+  Tags,
   TriangleAlert,
 } from 'lucide-react'
 import type { ReactNode } from 'react'
@@ -50,6 +51,10 @@ const Menu = () => (
       <NavLink to="/reviews" className={navLinkClass}>
         <ClipboardCheck />
         รายการรอตรวจสอบ
+      </NavLink>
+      <NavLink to="/taxonomy" className={navLinkClass}>
+        <Tags />
+        คำที่ใช้กับสินค้า
       </NavLink>
       <NavLink to="/stage-controls" className={navLinkClass}>
         <SlidersHorizontal />

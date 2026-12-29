@@ -7,6 +7,7 @@ using Origin.BackgroundJobs.TestWorker;
 using Origin.BuildingBlocks.Modules;
 using Origin.BuildingBlocks.Persistence;
 using Origin.Modules.Audit;
+using Origin.Modules.Catalogue;
 using Origin.Modules.Identity;
 using Origin.Modules.Notification;
 using Origin.Modules.Operations;
@@ -61,7 +62,7 @@ public sealed class DatabaseFixture : IAsyncLifetime
     internal IReadOnlyDictionary<string, string?> FileSettings { get; private set; } = null!;
 
     internal static IReadOnlyList<IModule> Modules { get; } = [new IdentityModule(), new AuditModule(), new OperationsModule(), new NotificationModule(),
-        new SellerModule(), new ReferenceTestModule(), new JobsModule()];
+        new SellerModule(), new CatalogueModule(), new ReferenceTestModule(), new JobsModule()];
 
     /// <summary>For every test that starts AppHost. The launch profile would otherwise open the developer's own data.</summary>
     internal static string[] AppHostArguments { get; } = ["--Postgres:KeepData=false"];
@@ -76,6 +77,7 @@ public sealed class DatabaseFixture : IAsyncLifetime
             builder.Resources.Remove(resource);
         }
 
+        var imageSecret = builder.Resources.OfType<ParameterResource>().Single(resource => resource.Name == "files-images-secret");
         var filesSecret = builder.Resources.OfType<ParameterResource>().Single(resource => resource.Name == "files-evidence-secret");
         _app = await builder.BuildAsync();
         using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(2));
@@ -88,6 +90,10 @@ public sealed class DatabaseFixture : IAsyncLifetime
         Mailpit = _app.GetEndpoint("mailpit", "http");
         FileSettings = new Dictionary<string, string?>
         {
+            ["ProductImages:Endpoint"] = _app.GetEndpoint("files", "http").ToString(),
+            ["ProductImages:Bucket"] = "product-images",
+            ["ProductImages:AccessKey"] = "origin-images",
+            ["ProductImages:SecretKey"] = await imageSecret.GetValueAsync(timeout.Token),
             ["Files:Endpoint"] = _app.GetEndpoint("files", "http").ToString(),
             ["Files:EvidenceBucket"] = "evidence",
             ["Files:AccessKey"] = "origin-evidence",
@@ -112,7 +118,8 @@ public sealed class DatabaseFixture : IAsyncLifetime
         {
             DbAdapter = DbAdapter.Postgres,
             // Migrations fill these.
-            TablesToIgnore = [new Table(ModuleDatabase.MigrationsHistoryTable), new Table("identity", "roles")]
+            TablesToIgnore = [new Table(ModuleDatabase.MigrationsHistoryTable), new Table("identity", "roles"),
+                new Table("catalogue", "terms"), new Table("catalogue", "term_history")]
         });
     }
 
@@ -139,6 +146,9 @@ public sealed class DatabaseFixture : IAsyncLifetime
 
     /// <summary>A database without any migration, for one test. Disposing it drops the database.</summary>
     public Task<TestDatabase> CreateEmptyAsync() => CreateAsync(Empty);
+
+    /// <summary>A fresh copy for tests that change migration seed data. Dispose it after use.</summary>
+    internal Task<TestDatabase> CreateMigratedAsync() => CreateAsync(Migrated);
 
     private async Task<TestDatabase> CreateAsync(string source)
     {

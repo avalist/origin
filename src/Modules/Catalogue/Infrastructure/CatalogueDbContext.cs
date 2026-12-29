@@ -1,0 +1,127 @@
+using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
+using Origin.BuildingBlocks.Auditing;
+using Origin.BuildingBlocks.Outbox;
+using Origin.BuildingBlocks.Security;
+using Origin.Modules.Catalogue.Domain;
+
+namespace Origin.Modules.Catalogue.Infrastructure;
+
+internal sealed class CatalogueDbContext(DbContextOptions<CatalogueDbContext> options) : DbContext(options)
+{
+    internal const string Schema = "catalogue";
+    internal const string UniqueTermCode = "ix_terms_category_field_code";
+
+    public DbSet<ProductImage> Images => Set<ProductImage>();
+    public DbSet<Product> Products => Set<Product>();
+    public DbSet<ProductDraft> Drafts => Set<ProductDraft>();
+
+    public DbSet<TaxonomyTerm> Terms => Set<TaxonomyTerm>();
+
+    /// <summary>One revision can hold more than one change, such as a new label and the retirement. Each is audited.</summary>
+    public void RecordRevision(TaxonomyTerm term, IActorContext actor, TimeProvider time, params IEnumerable<string> actions)
+    {
+        Add(new TaxonomyTermRevision(term.Id, term.Version, term.Label, term.Retired));
+        foreach (var action in actions)
+        {
+            this.AppendAudit(new AuditEntry(action, new AuditActor("operator", actor.AccountId!.Value.ToString()),
+                new AuditTarget("taxonomy_term", term.Id.ToString()), AuditOutcome.Success), time);
+        }
+    }
+
+    private static AttributeDocument ReadAttributes(string json) =>
+        JsonSerializer.Deserialize<AttributeDocument>(json) is { Version: 1 } document
+            ? document : throw new JsonException("Unknown attribute version.");
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        modelBuilder.HasDefaultSchema(Schema).MapOutbox().MapHandlerReceipts();
+
+        modelBuilder.Entity<ProductImage>(image =>
+        {
+            image.ToTable("images");
+            image.HasKey(row => new { row.BrandId, row.ProductId, row.Id });
+            image.HasIndex(row => row.Id).IsUnique();
+            image.HasOne<ProductDraft>().WithMany(draft => draft.Images)
+                .HasForeignKey(row => new { row.BrandId, row.ProductId });
+            image.Property(row => row.State).HasConversion<string>().IsConcurrencyToken();
+        });
+
+        modelBuilder.Entity<Product>(product =>
+        {
+            product.ToTable("products");
+            product.HasKey(row => new { row.BrandId, row.Id });
+            product.Property(row => row.Category).HasMaxLength(TaxonomySchema.CodeLength);
+        });
+
+        modelBuilder.Entity<ProductDraft>(draft =>
+        {
+            draft.ToTable("drafts");
+            draft.HasKey(row => new { row.BrandId, row.ProductId });
+            draft.HasOne<Product>().WithOne().HasForeignKey<ProductDraft>(row => new { row.BrandId, row.ProductId });
+            draft.Property(row => row.Version).IsConcurrencyToken();
+            draft.Property(row => row.Attributes).HasColumnType("jsonb").HasConversion(
+                document => JsonSerializer.Serialize(document, JsonSerializerOptions.Default),
+                json => ReadAttributes(json));
+            draft.HasIndex(row => row.Attributes).HasMethod("gin");
+            draft.HasIndex(row => new { row.BrandId, row.UpdatedAt, row.ProductId }).IsDescending(false, true, false);
+        });
+
+        modelBuilder.Entity<DraftTaste>(link =>
+        {
+            link.ToTable("draft_tastes");
+            link.HasKey(row => new { row.BrandId, row.ProductId, row.TermId });
+            link.HasOne<ProductDraft>().WithMany(draft => draft.Tastes)
+                .HasForeignKey(row => new { row.BrandId, row.ProductId });
+            link.HasOne<TaxonomyTerm>().WithMany().HasForeignKey(row => row.TermId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<DraftTag>(link =>
+        {
+            link.ToTable("draft_tags");
+            link.HasKey(row => new { row.BrandId, row.ProductId, row.TermId });
+            link.HasOne<ProductDraft>().WithMany(draft => draft.Tags)
+                .HasForeignKey(row => new { row.BrandId, row.ProductId });
+            link.HasOne<TaxonomyTerm>().WithMany().HasForeignKey(row => row.TermId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<ProductVariant>(variant =>
+        {
+            variant.ToTable("variants", table =>
+            {
+                table.HasCheckConstraint("ck_variants_positive", "grams > 0 AND satang > 0");
+                table.HasCheckConstraint("ck_variants_availability",
+                    "availability IN ('available', 'coming_soon', 'sold_out', 'discontinued')");
+            });
+            variant.HasKey(row => new { row.BrandId, row.ProductId, row.Id });
+            variant.HasOne<ProductDraft>().WithMany(draft => draft.Variants)
+                .HasForeignKey(row => new { row.BrandId, row.ProductId });
+            variant.HasOne<TaxonomyTerm>().WithMany().HasForeignKey(row => row.Format).OnDelete(DeleteBehavior.Restrict);
+            variant.HasOne<TaxonomyTerm>().WithMany().HasForeignKey(row => row.Grind).OnDelete(DeleteBehavior.Restrict);
+            variant.HasIndex(row => new { row.BrandId, row.ProductId, row.Grams, row.Format, row.Grind })
+                .IsUnique().AreNullsDistinct(false);
+        });
+
+        modelBuilder.Entity<TaxonomyTerm>(term =>
+        {
+            term.ToTable("terms", table => table.HasCheckConstraint("ck_terms_grind",
+                "requires_grind = (category = 'coffee' AND field = 'format' AND code = 'ground')"));
+            term.Property(row => row.Id).ValueGeneratedNever();
+            term.Property(row => row.Category).HasMaxLength(TaxonomySchema.CodeLength);
+            term.Property(row => row.Field).HasMaxLength(TaxonomySchema.CodeLength);
+            term.Property(row => row.Code).HasMaxLength(TaxonomySchema.CodeLength);
+            term.Property(row => row.Label).HasMaxLength(TaxonomySchema.LabelLength);
+            term.Property(row => row.RequiresGrind);
+            term.Property(row => row.Version).IsConcurrencyToken();
+            term.HasIndex(row => new { row.Category, row.Field, row.Code }).IsUnique().HasDatabaseName(UniqueTermCode);
+        });
+
+        modelBuilder.Entity<TaxonomyTermRevision>(revision =>
+        {
+            revision.ToTable("term_history");
+            revision.HasKey(row => new { row.TermId, row.Version });
+            revision.Property(row => row.Label).HasMaxLength(TaxonomySchema.LabelLength);
+            revision.HasOne<TaxonomyTerm>().WithMany().HasForeignKey(row => row.TermId).OnDelete(DeleteBehavior.Restrict);
+        });
+    }
+}

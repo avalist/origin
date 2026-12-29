@@ -14,12 +14,14 @@ public static class Permissions
     public const string VerificationRead = "verification.read";
     public const string VerificationDecide = "verification.decide";
 
+    public const string TaxonomyManage = "taxonomy.manage";
+
     /// <summary>Opens the documents of a brand, which can hold personal data.</summary>
     public const string EvidenceRead = "evidence.read";
 
     public static IReadOnlyList<string> All { get; } = 
         [AuditRead, StageRead, StageManage, WorkRead, WorkReplay, NoticeRead, BrandRead, BrandManage, VerificationRead,
-            VerificationDecide, EvidenceRead];
+            VerificationDecide, EvidenceRead, TaxonomyManage];
 
     /// <summary>The claim type that carries a held permission.</summary>
     public const string ClaimType = "origin:permission";

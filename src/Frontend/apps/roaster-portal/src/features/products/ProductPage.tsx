@@ -1,0 +1,400 @@
+import { zodResolver } from '@hookform/resolvers/zod'
+import { ErrorAlert, LoadState } from '@origin/account'
+import { ProblemDetailsError } from '@origin/api-client'
+import {
+  Button,
+  ConfirmDialog,
+  FormActions,
+  PageHeader,
+  Panel,
+  SectionNav,
+  Status,
+} from '@origin/ui'
+import { useOpenForm } from '@origin/ui/use-open-form'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useForm, type FieldPath } from 'react-hook-form'
+import { Link, useParams } from 'react-router'
+import { api } from '../../shared/api'
+import { categoryName } from '../../shared/labels'
+import { DetailsFields } from './DetailsFields'
+import { draftSchema, toReplacement, toValues, type DraftValues } from './draft-values'
+import { ImageFields } from './ImageFields'
+import {
+  attributesOf,
+  availabilityState,
+  fieldErrors,
+  missingItem,
+  productErrors,
+  sectionNames,
+  type Section,
+} from './labels'
+import { draftQuery, optionsQuery, useLostAccess, type Draft, type Term } from './queries'
+import { TasteFields } from './TasteFields'
+import { Terms } from './terms'
+import { VariantFields } from './VariantFields'
+
+export function ProductPage() {
+  const { id = '' } = useParams()
+  return <Product key={id} id={id} />
+}
+
+function Product({ id }: { id: string }) {
+  const heading = useRef<HTMLHeadingElement>(null)
+  const focusTop = () => heading.current?.focus()
+  useEffect(() => heading.current?.focus(), [])
+  const [notice, setNotice] = useState('')
+  const product = useQuery(draftQuery(id))
+  const options = useQuery(optionsQuery)
+  const isLost = useLostAccess(product.error ?? options.error)
+  const draft = isLost ? undefined : product.data
+  const isReady = !!draft && !!options.data
+  const failing = product.error || !options.error ? product : options
+  const title = draft?.title ?? 'แบบร่างสินค้า'
+
+  return (
+    <div className="space-y-4">
+      <title>{`${title} | Coffee Collective`}</title>
+      <PageHeader
+        title={title}
+        headingRef={heading}
+        back={
+          <Link to="/products" className="underline underline-offset-4">
+            สินค้า
+          </Link>
+        }
+        description={draft && `${categoryName(draft.category)} · แบบร่างที่เห็นเฉพาะแบรนด์ของคุณ`}
+        notice={notice}
+      />
+      <LoadState
+        query={{
+          ...failing,
+          data: isReady || undefined,
+          isPending: !failing.error && !isReady,
+        }}
+        loading="กำลังโหลดแบบร่าง"
+        texts={productErrors}
+      />
+      {draft && options.data && (
+        <Editor
+          draft={draft}
+          activeTerms={options.data.terms}
+          onNotice={setNotice}
+          focusTop={focusTop}
+        />
+      )}
+    </div>
+  )
+}
+
+const sections: Section[] = ['details', 'variants', 'taste', 'images']
+
+/**
+ * The API replaces the whole draft, so all sections are one form with one version. `draft` follows the server. The form
+ * keeps the version it started from until the person loads a newer one.
+ */
+function Editor({
+  draft,
+  activeTerms,
+  onNotice,
+  focusTop,
+}: {
+  draft: Draft
+  activeTerms: Term[]
+  onNotice: (message: string) => void
+  focusTop: () => void
+}) {
+  const client = useQueryClient()
+  const { id, category } = draft
+  const { queryKey } = draftQuery(id)
+  const [base, setBase] = useState(draft)
+  // The same version can still learn that one of its terms was retired.
+  const saved = draft.version === base.version ? draft : base
+  const terms = new Terms(activeTerms, [...base.retiredTerms, ...draft.retiredTerms], category)
+  const form = useForm<DraftValues>({
+    resolver: zodResolver(draftSchema(terms.needsGrind)),
+    defaultValues: toValues(draft),
+    // Added variants would come last. The first one on the page is focused below instead.
+    shouldFocusError: false,
+  })
+  const { isDirty, submitCount } = form.formState
+  const element = useRef<HTMLFormElement>(null)
+  const focusInvalid = () =>
+    element.current
+      ?.querySelector<HTMLElement>('[aria-invalid="true"], [data-invalid] button')
+      ?.focus()
+  useEffect(focusInvalid, [submitCount])
+  const guard = useOpenForm(focusTop)
+  const { setIsUnsaved } = guard
+  useEffect(() => {
+    setIsUnsaved(isDirty)
+    if (isDirty) onNotice('')
+  }, [setIsUnsaved, isDirty, onNotice])
+  const headings = useRef<Partial<Record<Section, HTMLHeadingElement | null>>>({})
+  const focusSection = (section: Section) => headings.current[section]?.focus()
+
+  const adopt = (next: Draft) => {
+    setBase(next)
+    form.reset(toValues(next))
+  }
+  /** Someone else may have changed the draft or a term, or a change was applied although no answer arrived. */
+  const refresh = () =>
+    Promise.all([
+      client.invalidateQueries({ queryKey }),
+      client.invalidateQueries({ queryKey: optionsQuery.queryKey }),
+    ])
+  /** An image changes the version and not what else was saved, so the form starts again from the new version. */
+  const changedImages = async (message: string) => {
+    await client.invalidateQueries({ queryKey })
+    const latest = client.getQueryData(queryKey)
+    if (latest) adopt(latest)
+    onNotice(message)
+  }
+
+  const save = useMutation({
+    mutationFn: (values: DraftValues) =>
+      api.put('/api/v1/brand/products/{id}', {
+        path: { id },
+        body: toReplacement(values, base.version, terms.needsGrind),
+      }),
+    onSuccess: async (next) => {
+      await client.cancelQueries({ queryKey })
+      client.setQueryData(queryKey, next)
+      adopt(next)
+      onNotice('บันทึกแบบร่างแล้ว')
+    },
+    onError: async (error) => {
+      if (showFieldErrors(error)) focusNext.current = focusInvalid
+      await refresh()
+    },
+  })
+  const attach = useMutation({
+    mutationFn: ({ file, version }: { file: File; version: number }) =>
+      api.uploadForm('/api/v1/brand/products/{id}/images', {
+        path: { id },
+        form: { file, rightsConfirmed: true, version },
+      }),
+    onSuccess: () => changedImages('เพิ่มภาพแล้ว'),
+    onError: refresh,
+    onSettled: () => {
+      focusNext.current = () => focusSection('images')
+    },
+  })
+  const detach = useMutation({
+    mutationFn: ({ imageId, version }: { imageId: string; version: number }) =>
+      api.delete('/api/v1/brand/products/{id}/images/{imageId}', {
+        path: { id, imageId },
+        query: { version },
+      }),
+    onSuccess: () => changedImages('นำภาพออกแล้ว'),
+    onError: refresh,
+  })
+
+  const isBusy = save.isPending || attach.isPending || detach.isPending
+  const isStale = !isBusy && draft.version !== base.version
+  const isLocked = isBusy || !saved.canEdit
+  /** Fields are disabled while something is saved, and a disabled field cannot take focus. */
+  const focusNext = useRef<() => void>(undefined)
+  useEffect(() => {
+    if (isLocked) return
+    focusNext.current?.()
+    focusNext.current = undefined
+  }, [isLocked])
+
+  const showFieldErrors = (error: Error) => {
+    if (!(error instanceof ProblemDetailsError)) return false
+    const names = Object.keys(error.fieldErrors).filter(isField)
+    for (const name of names) {
+      const code = error.fieldErrors[name]?.[0]?.code ?? ''
+      form.setError(toPath(name), { message: fieldErrors[code] ?? 'ตรวจสอบช่องนี้' })
+    }
+    return names.length > 0
+  }
+  const resetErrors = () => {
+    save.reset()
+    attach.reset()
+    detach.reset()
+  }
+  /** Gives the version to work on, after saving what is unsaved. If that fails, `then` does not run. */
+  const afterSaving = (then: (version: number) => void) => {
+    resetErrors()
+    if (isStale) return
+    if (!isDirty) then(base.version)
+    else
+      void form.handleSubmit((values) =>
+        save.mutate(values, { onSuccess: ({ version }) => then(version) }),
+      )()
+  }
+  const load = () =>
+    guard.leave(() => {
+      resetErrors()
+      adopt(draft)
+      onNotice('โหลดข้อมูลล่าสุดแล้ว')
+      focusTop()
+    })
+
+  const show = (code: string) => {
+    const attribute = attributesOf(category).find(({ field }) => field === code)
+    const retiredVariant = form
+      .getValues('variants')
+      .findIndex((variant) => terms.isRetired(variant[code === 'grind' ? 'grind' : 'format']))
+    if (attribute) form.setFocus(`attributes.${attribute.key}`)
+    else if (code === 'cacao_percentage') form.setFocus('attributes.cacaoPercentage')
+    else if (code === 'description') form.setFocus('description')
+    else if (code === 'tastes' || code === 'taste') form.setFocus('tastes')
+    else if (code === 'tag') form.setFocus('tags')
+    else if ((code === 'format' || code === 'grind') && retiredVariant >= 0)
+      form.setFocus(`variants.${retiredVariant}.${code}`)
+    else focusSection(missingItem(code).section)
+  }
+
+  const summary = (section: Section) => {
+    const count = saved.missing.filter((code) => missingItem(code).section === section).length
+    return count > 0 ? `ยังขาด ${count} รายการ` : 'ครบแล้ว'
+  }
+
+  const body: Record<Section, ReactNode> = {
+    details: <DetailsFields form={form} saved={saved} terms={terms} />,
+    variants: (
+      <VariantFields
+        form={form}
+        saved={saved}
+        terms={terms}
+        focusSection={() => focusSection('variants')}
+      />
+    ),
+    taste: <TasteFields form={form} saved={saved} terms={terms} />,
+    images: (
+      <ImageFields
+        form={form}
+        productId={id}
+        uploading={attach.isPending ? attach.variables.file : undefined}
+        error={attach.error ?? detach.error}
+        onUpload={(file, onDone) =>
+          afterSaving((version) => attach.mutate({ file, version }, { onSuccess: onDone }))
+        }
+        onRemove={(imageId) => afterSaving((version) => detach.mutate({ imageId, version }))}
+        focusSection={() => focusSection('images')}
+      />
+    ),
+  }
+
+  return (
+    <div className="grid items-start gap-4 xl:grid-cols-[13rem_minmax(0,60rem)]">
+      <SectionNav
+        parts={sections.map((section) => ({
+          id: section,
+          name: sectionNames[section],
+          summary: summary(section),
+        }))}
+      />
+      <form
+        ref={element}
+        noValidate
+        aria-label="แก้ไขแบบร่างสินค้า"
+        className="min-w-0 space-y-4"
+        onSubmit={(event) => {
+          event.preventDefault()
+          if (!isBusy && isDirty) afterSaving(() => {})
+        }}
+      >
+        <MissingPanel draft={saved} onShow={show} />
+        <fieldset disabled={isLocked} className="min-w-0 space-y-4">
+          {sections.map((section) => (
+            <div key={section} id={section} className="scroll-mt-5">
+              <Panel
+                title={sectionNames[section]}
+                headingRef={(element) => {
+                  headings.current[section] = element
+                }}
+              >
+                {body[section]}
+              </Panel>
+            </div>
+          ))}
+        </fieldset>
+        {/* In view wherever the person is in the form, so that the result of saving is seen. */}
+        <div className="sticky bottom-0 overflow-clip rounded-plate border bg-background">
+          {isStale ? (
+            <div
+              role="alert"
+              className="m-3 flex flex-wrap items-center justify-between gap-2 rounded-thumb bg-status-wait-bg px-3 py-2 text-status-wait"
+            >
+              <p className="min-w-0">{productErrors.product_changed} โหลดข้อมูลล่าสุดก่อน จึงจะบันทึกได้</p>
+              <Button variant="quiet" size="small" onClick={load}>
+                โหลดข้อมูลล่าสุด
+              </Button>
+            </div>
+          ) : (
+            save.error && (
+              <div className="p-3">
+                <ErrorAlert error={save.error} texts={productErrors} />
+              </div>
+            )
+          )}
+          {/* The bar has a line above it, which takes the place of the box's own. */}
+          <div className="-mt-px">
+            <FormActions
+              note={
+                save.isPending
+                  ? 'กำลังบันทึก'
+                  : isDirty
+                    ? 'มีการแก้ไขที่ยังไม่ได้บันทึก'
+                    : 'บันทึกครบแล้ว ยังไม่มีการแก้ไขใหม่'
+              }
+            >
+              <Button
+                type="submit"
+                loading={save.isPending}
+                disabled={isStale || !saved.canEdit || attach.isPending || detach.isPending}
+              >
+                บันทึกแบบร่าง
+              </Button>
+            </FormActions>
+          </div>
+        </div>
+      </form>
+      <ConfirmDialog {...guard.discard} onClosed={focusTop}>
+        <p>สิ่งที่แก้ไขในแบบร่างนี้และยังไม่ได้บันทึกจะหายไป</p>
+      </ConfirmDialog>
+    </div>
+  )
+}
+
+const isField = (name: string) =>
+  /^(title|description|claims|notes|tastes|primaryTaste|tags|attributes\.\w+|variants\[\d+\]\.(grams|format|grind|priceThb|availability))$/.test(
+    name,
+  )
+/** The server writes `variants[0].grams`, and the form `variants.0.grams`. */
+const toPath = (name: string) => name.replace(/\[(\d+)\]/, '.$1') as FieldPath<DraftValues>
+
+/** What the server says about the saved draft. It is never an approval. */
+function MissingPanel({ draft, onShow }: { draft: Draft; onShow: (code: string) => void }) {
+  const state = availabilityState(draft.availability)
+  const retired = new Map(draft.retiredTerms.map((term) => [term.field, term.label]))
+  return (
+    <Panel title="ความครบถ้วนของแบบร่าง" aside={<Status tone={state.tone}>{state.name}</Status>}>
+      {draft.missing.length === 0 ? (
+        <p>ข้อมูลครบตามรายการแล้ว ยังไม่ใช่การอนุมัติ และผู้บริโภคยังไม่เห็นสินค้านี้</p>
+      ) : (
+        <>
+          <p>จากข้อมูลที่บันทึกล่าสุด ยังขาด</p>
+          <ul aria-label="ข้อมูลที่ยังขาด" className="flex flex-wrap gap-x-4 gap-y-1">
+            {draft.missing.map((code) => (
+              <li key={code}>
+                <button
+                  type="button"
+                  className="min-h-9 text-left underline underline-offset-4 pointer-coarse:min-h-11"
+                  onClick={() => onShow(code)}
+                >
+                  {missingItem(code).name}
+                  {retired.has(code) && ` (เลือกแทน “${retired.get(code)}” ที่เลิกใช้แล้ว)`}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </Panel>
+  )
+}

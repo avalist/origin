@@ -215,11 +215,14 @@ public sealed class WorkerHostTests(DatabaseFixture database) : OutboxTest(datab
         using (new Activity("test queries").Start())
             await UntilAsync(Settled);
         await worker.StopAsync(CancellationToken);
+        await worker.DisposeAsync(); // Ends the export, so the lists no longer change.
 
         var work = spans.Where(span => span.Source.Name == "Origin.Outbox").ToList();
         Assert.Equal(9, work.Count);
         Assert.All(work, span => Assert.Equal(traceId, span.TraceId));
-        var queries = spans.Where(span => span.Source.Name == "Npgsql");
+        // The exporter sees every connection in this process, such as the test server's health checks. Only this test uses its database.
+        var name = new NpgsqlConnectionStringBuilder(Database.Worker).Database;
+        var queries = spans.Where(span => span.Source.Name == "Npgsql" && name!.Equals(span.GetTagItem("db.namespace"))).ToList();
         Assert.Contains(queries, span => span.Kind == ActivityKind.Client && span.TraceId == traceId && work.Exists(item => item.SpanId == span.ParentSpanId));
         // Polling the database leaves no spans. Loading the data protection keys does, once, while the host starts.
         Assert.All(queries.Where(span => span.StartTimeUtc > started), span => Assert.Equal(traceId, span.TraceId));
