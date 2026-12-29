@@ -1,11 +1,12 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Origin.AppHost;
 
 var builder = DistributedApplication.CreateBuilder(args);
 
-// Keeps the database and its passwords between runs. The launch profiles turn it on. Tests turn it off, because they
-// need an empty database and must never open the developer's own.
+// Keeps the database, the private files and their passwords between runs. The launch profiles turn it on. Tests turn
+// it off, because they need empty ones and must never open the developer's own.
 var keepData = builder.Configuration.GetValue("Postgres:KeepData", false);
 
 var migratorPassword = AddPassword("business-migrator-password");
@@ -41,14 +42,20 @@ var mailpit = builder.AddContainer("mailpit", "axllent/mailpit", "v1.35.1")
     .WithHttpHealthCheck("/readyz");
 var smtp = mailpit.GetEndpoint("smtp");
 
-var api = WithRecoverySettings(
-        builder.AddDotnetProject("api", "../../Web/WebApi/WebApi.csproj", options => options.LaunchProfileName = "http"))
+// Holds private files, such as the documents of a brand. Files belong to database rows, so both are kept or neither is.
+var filesSecret = AddPassword("files-evidence-secret");
+var files = builder.AddFileStorage("files", AddPassword("files-setup-secret"), filesSecret);
+if (keepData)
+    files.WithVolume("origin-dev-files", "/data");
+
+var api = WithFileSettings(WithRecoverySettings(
+        builder.AddDotnetProject("api", "../../Web/WebApi/WebApi.csproj", options => options.LaunchProfileName = "http")))
     .WithReference(businessDatabase)
     .WithHttpHealthCheck("/health")
     .WaitForCompletion(migrations);
 
-WithRecoverySettings(builder.AddDotnetProject(
-        "background-jobs", "../BackgroundJobs/BackgroundJobs.csproj", options => options.LaunchProfileName = "http"))
+WithFileSettings(WithRecoverySettings(builder.AddDotnetProject(
+        "background-jobs", "../BackgroundJobs/BackgroundJobs.csproj", options => options.LaunchProfileName = "http")))
     // The same connection name as the API, with the worker's own login.
     .WithReference(workerDatabase, connectionName: "businessdb")
     // Where invitation links lead. The API has it in its Development settings.
@@ -86,6 +93,13 @@ static IResourceBuilder<T> WithRecoverySettings<T>(IResourceBuilder<T> project) 
     project.WithEnvironment("Operations__Environment", "local")
         .WithEnvironment("Operations__RecoveryHold", "off")
         .WithEnvironment("Operations__RecoveryPeriod", "local-1");
+
+// Nothing waits for the storage, because everything except uploads and downloads must work while it is down.
+IResourceBuilder<T> WithFileSettings<T>(IResourceBuilder<T> project) where T : IResourceWithEnvironment =>
+    project.WithEnvironment("Files__Endpoint", files.GetEndpoint("http"))
+        .WithEnvironment("Files__EvidenceBucket", FileStorage.EvidenceBucket)
+        .WithEnvironment("Files__AccessKey", FileStorage.EvidenceAccessKey)
+        .WithEnvironment("Files__SecretKey", filesSecret);
 
 // Packages come from `npm ci`. The apps share one lockfile, so installing once per app would conflict.
 void AddWebApp(string name, int port) =>

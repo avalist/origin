@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
+using Origin.BuildingBlocks.Files;
 using Origin.BuildingBlocks.Invitations;
 using Origin.BuildingBlocks.Modules;
 using Origin.BuildingBlocks.Outbox;
@@ -25,6 +26,7 @@ public sealed class SellerModule : IModule
         var services = builder.Services;
         services.AddModuleDbContext<SellerDbContext>(builder.Configuration, SellerDbContext.Schema);
         services.TryAddSingleton(TimeProvider.System);
+        services.AddPrivateFiles(builder.Configuration);
         services.AddScoped<IBrandDirectory, BrandDirectory>();
         services.AddScoped<BrandContext>();
         services.AddScoped<IBrandContext>(provider => provider.GetRequiredService<BrandContext>());

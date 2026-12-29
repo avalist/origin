@@ -11,7 +11,9 @@ public enum ErrorType
     Conflict,
     RateLimited,
     /// <summary>A well-formed request that is refused with its own code, such as a wrong one-time code.</summary>
-    Rejected
+    Rejected,
+    /// <summary>Something this request needs cannot be used right now. Trying again later can work.</summary>
+    Unavailable
 }
 
 /// <summary>
@@ -39,4 +41,6 @@ public sealed record Error(ErrorType Type, string Code, string Message)
     public static Error RateLimited(string code, string message) => new(ErrorType.RateLimited, code, message);
 
     public static Error Rejected(string code, string message) => new(ErrorType.Rejected, code, message);
+
+    public static Error Unavailable(string code, string message) => new(ErrorType.Unavailable, code, message);
 }

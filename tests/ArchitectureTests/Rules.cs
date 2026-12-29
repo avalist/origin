@@ -14,7 +14,7 @@ internal static partial class Rules
     private static readonly string[] OutsideDomain =
     [
         "Microsoft.AspNetCore", "Microsoft.EntityFrameworkCore", "Microsoft.Extensions", "Npgsql", "Amazon",
-        "FluentValidation", "Origin.BuildingBlocks.Auditing", "Origin.BuildingBlocks.Http", "Origin.BuildingBlocks.Messaging",
+        "FluentValidation", "Origin.BuildingBlocks.Auditing", "Origin.BuildingBlocks.Files", "Origin.BuildingBlocks.Http", "Origin.BuildingBlocks.Messaging",
         "Origin.BuildingBlocks.Modules", "Origin.BuildingBlocks.Persistence", "Origin.BuildingBlocks.Security"
     ];
 
@@ -45,6 +45,13 @@ internal static partial class Rules
         [.. Types.InAssembly(assembly)
             .That().DoNotResideInNamespaceStartingWith(provider)
             .ShouldNot().HaveDependencyOnAny("MailKit", "MimeKit")
+            .GetResult().FailingTypeNames ?? []];
+
+    /// <summary>Types that use the AWS SDK outside the S3 implementation of the private file store.</summary>
+    public static IReadOnlyList<string> AwsSdkUsers(Assembly assembly, string implementation) =>
+        [.. Types.InAssembly(assembly)
+            .That().DoNotResideInNamespaceStartingWith(implementation)
+            .ShouldNot().HaveDependencyOnAny("Amazon")
             .GetResult().FailingTypeNames ?? []];
 
     /// <summary>Each module has exactly one DbContext.</summary>
