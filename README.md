@@ -74,7 +74,7 @@ Derive a test class that needs PostgreSQL from `DatabaseTest`. Each test then ha
 dotnet run --project src/Aspire/AppHost
 ```
 
-This starts PostgreSQL and Mailpit, applies the migrations, then starts the API, the background worker and the web apps:
+This starts PostgreSQL, Mailpit and a file server with an S3 API ([SeaweedFS](https://github.com/seaweedfs/seaweedfs)), applies the migrations, then starts the API, the background worker and the web apps:
 
 | Application | Address |
 | --- | --- |
@@ -83,7 +83,7 @@ This starts PostgreSQL and Mailpit, applies the migrations, then starts the API,
 | System admin | `http://localhost:3002` |
 | API | `http://localhost:5018` |
 
-The Aspire dashboard shows every application's state and logs, and links to Mailpit, which catches every email. Nothing is sent outside your computer. The database is kept in the Docker volume `origin-dev-postgres`, and its generated passwords in `.aspire/secrets/origin-apphost` in your home folder. See [Local data](#local-data). The API reports its status at `/alive` and `/health`, and its documentation is at `/swagger` in Development only.
+The Aspire dashboard shows every application's state and logs, and links to Mailpit, which catches every email. Nothing is sent outside your computer. The database is kept in the Docker volume `origin-dev-postgres`, uploaded files in `origin-dev-files`, and the generated passwords in `.aspire/secrets/origin-apphost` in your home folder. See [Local data](#local-data). The API reports its status at `/alive` and `/health`, and its documentation is at `/swagger` in Development only.
 
 The dashboard uses the .NET development certificate. If the browser does not trust it, run `dotnet dev-certs https --trust`, or add `--launch-profile http` to the command above.
 
@@ -93,11 +93,11 @@ The storefront calls the API from its server, and each portal proxies `/api` to 
 
 | To | Do |
 | --- | --- |
-| Run once with an empty database, and leave the kept one alone | `dotnet run --project src/Aspire/AppHost -- --Postgres:KeepData=false` |
+| Run once with an empty database and no files, and leave the kept ones alone | `dotnet run --project src/Aspire/AppHost -- --Postgres:KeepData=false` |
 | Always start empty | Set `Postgres__KeepData` to `false` in `src/Aspire/AppHost/Properties/launchSettings.json` |
-| Delete the kept data | Stop AppHost, then `docker volume rm origin-dev-postgres` |
+| Delete the kept data | Stop AppHost, then `docker volume rm origin-dev-postgres origin-dev-files` |
 
-Tests and `node tools/verify.mjs` always use an empty database of their own. The volume and the passwords belong together. If the passwords are lost, delete the volume too.
+Tests and `node tools/verify.mjs` always use an empty database and file server of their own. The two volumes and the passwords belong together, because each file belongs to a database row. Delete both volumes or neither, and delete them if the passwords are lost.
 
 ## Sign in to the admin portal
 
@@ -134,6 +134,7 @@ The API and the background worker need the `Operations` settings with the same v
 | `Operations:RecoveryPeriod` | Any label. Change it after restoring a database, so that earlier approvals and waiting work do not start again by themselves. |
 | `Email:Provider` | For the worker: `smtp`, or empty to turn email off |
 | `Email:Smtp:*` | `Host`, `Port`, `Tls` (`StartTls` or `Implicit`), `UserName`, `Password`, `SenderAddress` and `SendingHost`. Development accepts only a mail server on the same computer. |
+| `Files:Endpoint`, `Files:EvidenceBucket`, `Files:AccessKey` and `Files:SecretKey` | Private file storage with an S3 API, for the API and the worker. Set all four or none. Without them, uploads and downloads answer `files_unavailable` and everything else works. Outside Development the endpoint must use HTTPS. |
 | `Admin:Origin` | The admin portal's origin. Set for Development. Without it, the API refuses every admin request that changes something. |
 | `Brand:Origin` | The brand portal's origin, for the API and the worker. AppHost sets it for local use. Without it, the API refuses every brand request that changes something, and invitation emails fail with `brand_origin_missing`. |
 | `DataProtection:CertificatePath` and `DataProtection:CertificatePassword` | A PKCS #12 certificate that encrypts the keys behind sessions and stored authenticator secrets. Outside Development, the API does not start without it. |
@@ -152,6 +153,16 @@ The brand portal is for brand owners and their staff. Accounts start from an inv
 3. The owner invites staff from the team page and chooses their rights.
 
 To change the owner, invite the new one with a reason. To restore lost access, check the person's identity outside the system, run `reset` with their address and give them the setup code to enter at `http://localhost:3001/setup`.
+
+## Verify a brand
+
+Use synthetic data and files only. Uploads work only in Development, because files are not scanned for malware yet. Onboarding must be approved for the brand (see below).
+
+1. In the brand portal, the owner opens ยืนยันแบรนด์, accepts the seller agreement, fills in each part, uploads the documents and submits. The agreement is a placeholder and can be accepted only in Development.
+2. In the admin portal, open รายการรอตรวจสอบ from the menu, or the link in the notice. Approve the version, ask for corrections or reject it. The owner reads the reason and can submit a new version.
+3. The owner adds shops and profiles under ช่องทาง, gets a code, puts it on the page and asks for a check. The operator opens the address, enters the code found there and says where it was. The server never opens the address, so for local use read the code in the brand portal. Reserved host names such as `.test` are refused, so use `example.com`.
+
+An approval lasts at most 12 months, and ends earlier when a required document expires or an operator withdraws it. Both portals preview what consumers may see.
 
 ## Approve and pause activities
 
@@ -185,6 +196,16 @@ Every failure is an RFC 9457 problem with a stable `code` and a `traceId`. Retur
 
 An endpoint for a real activity also needs `RequireActivity`. If the brand is known only inside the handler, call `IActivityGate` there.
 
+Before showing or allowing anything that needs an approved brand, ask `IVerifiedBrands` each time. It gives the public facts, the approved categories and roles, and the end date, or nothing.
+
+## Store private files
+
+Use `IPrivateFileStore`, which only the module that owns the data calls. Save the row before the object, so that an interrupted upload can be found, and delete objects from an outbox handler. Read uploads and send downloads with `PrivateFileHttp`, after checking who asks. `UploadEvidence` and `DeleteEvidence` in `Seller` are the working example. Never log keys or names of files.
+
+## Change the seller agreement
+
+Never edit a released text. Add `agreement-<number>.txt` to `src/Modules/Seller/Agreements`, and its date and SHA-256 fingerprint to `AgreementVersions`. A unit test fails if they differ. Owners must accept a new version before their next submission or approval.
+
 ## Add background work
 
 1. Implement `IIntegrationEvent` with a stable, versioned type name, and carry IDs instead of personal data.
@@ -214,7 +235,7 @@ This rewrites the pages in `site/`. Set `OUT` to write them to another directory
 
 | Path | Contents |
 | --- | --- |
-| `src/BuildingBlocks` | Shared domain, result, messaging, HTTP, security, auditing, outbox, stage control, module and persistence types |
+| `src/BuildingBlocks` | Shared domain, result, messaging, HTTP, security, auditing, outbox, private file, stage control, module and persistence types |
 | `src/Modules` | Business modules. A module never references another module. |
 | `src/Web/WebApi` | API host |
 | `src/Tools/OperatorCli` | Server command that adds operators, and resets and revokes accounts |
@@ -225,7 +246,7 @@ This rewrites the pages in `site/`. Set `OUT` to write them to another directory
 | `src/Frontend/apps/roaster-portal` | Portal for brand owners and staff (`@origin/roaster-portal`) |
 | `src/Frontend/apps/system-admin` | Portal for platform administrators |
 | `src/Frontend/e2e` | Browser smoke tests |
-| `src/Aspire/AppHost` | Local orchestration and the database role script |
+| `src/Aspire/AppHost` | Local orchestration, the file server and the database role script |
 | `src/Aspire/BackgroundJobs` | Background worker, which handles outbox events |
 | `src/Aspire/MigrationService` | Applies every module's migrations once, then exits |
 | `src/Aspire/ServiceDefaults` | Telemetry, health checks and HTTP resilience for .NET hosts |
@@ -234,4 +255,4 @@ This rewrites the pages in `site/`. Set `OUT` to write them to another directory
 | `site`, `tools` | Static demo and its generator, and `tools/verify.mjs` |
 | `docs` | Product, architecture and delivery documents |
 
-Package versions live in `Directory.Packages.props` and `src/Frontend/package-lock.json`. The current specifications are [R1-FS01](docs/specs/slice-r1-fs01.md) for the platform, [R1-FS02](docs/specs/slice-r1-fs02.md) for operator access and audit, [R1-FS03](docs/specs/slice-r1-fs03.md) for stage controls, background work and notices, and [R1-FS04](docs/specs/slice-r1-fs04.md) for brand onboarding and team access.
+Package versions live in `Directory.Packages.props` and `src/Frontend/package-lock.json`. The current specifications are [R1-FS01](docs/specs/slice-r1-fs01.md) for the platform, [R1-FS02](docs/specs/slice-r1-fs02.md) for operator access and audit, [R1-FS03](docs/specs/slice-r1-fs03.md) for stage controls, background work and notices, [R1-FS04](docs/specs/slice-r1-fs04.md) for brand onboarding and team access, and [R1-FS05](docs/specs/slice-r1-fs05.md) for brand verification and channels.

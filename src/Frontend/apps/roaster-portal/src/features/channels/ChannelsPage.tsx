@@ -199,9 +199,11 @@ function ChannelRow({
 }) {
   const { type, address, verification, check } = channel
   const name = `${channelTypeName(type)} ${address}`
-  const reason =
-    check?.refusalReason ??
-    (verification?.status === 'withdrawn' ? verification.withdrawalReason : null)
+  // A channel can be refused and withdrawn at once, and each has a reason of its own.
+  const reasons = [
+    verification?.withdrawalReason && `เหตุผลที่ยกเลิก: ${verification.withdrawalReason}`,
+    check?.refusalReason && `เหตุผลที่ไม่ผ่าน: ${check.refusalReason}`,
+  ].filter((reason): reason is string => !!reason)
   const codeAction = !check?.code ? 'ขอรหัส' : check.status === 'open' ? 'ดูรหัสและขอให้ตรวจ' : 'ดูรหัส'
   return (
     <Table.Row>
@@ -217,11 +219,11 @@ function ChannelRow({
             </Status>
           ))}
         </div>
-        {reason && (
-          <span className="mt-1 block text-sm wrap-anywhere whitespace-pre-line">
-            เหตุผล: {reason}
+        {reasons.map((reason) => (
+          <span key={reason} className="mt-1 block text-sm wrap-anywhere whitespace-pre-line">
+            {reason}
           </span>
-        )}
+        ))}
       </Table.Cell>
       <Table.Cell>
         {verification && verification.status !== 'withdrawn' ? (

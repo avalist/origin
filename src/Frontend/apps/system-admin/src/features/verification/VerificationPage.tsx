@@ -347,7 +347,7 @@ function ChannelForm({
         consequence="ช่องทางนี้จะไม่นับว่าตรวจแล้วทันที และเจ้าของจะได้รับแจ้ง การขอตรวจที่รออยู่ไม่เปลี่ยน"
         action="ยกเลิกผลตรวจ"
         saved={`ยกเลิกผลตรวจของ ${name} แล้ว`}
-        isOver={current?.verification?.status !== 'valid'}
+        isOver={current?.verification?.status !== 'verified'}
         send={(body) =>
           api.post('/api/v1/admin/brands/{id}/channels/{channelId}/withdraw', {
             path: { id: brandId, channelId: seen.id },

@@ -117,7 +117,7 @@ export function ChannelForm({
             />
           )}
         </Field>
-        {(channel?.verification?.status === 'valid' ||
+        {(channel?.verification?.status === 'verified' ||
           channel?.check?.status === 'open' ||
           channel?.check?.status === 'waiting') && (
           <p className="rounded-thumb bg-status-wait-bg px-3 py-2 text-status-wait">

@@ -111,7 +111,7 @@ const channel = (values: Partial<Channel> = {}): Channel => ({
   ...values,
 })
 const verified = {
-  status: 'valid',
+  status: 'verified',
   verifiedAt: '2026-12-28T04:00:00Z',
   validUntil: '2027-12-28T04:00:00Z',
   withdrawnAt: null,

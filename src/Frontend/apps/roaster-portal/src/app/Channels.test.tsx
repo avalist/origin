@@ -94,7 +94,7 @@ test('shows why a check was refused beside a verification that still holds', asy
   open(
     channel({
       verification: {
-        status: 'valid',
+        status: 'verified',
         verifiedAt: '2026-03-01T03:00:00Z',
         validUntil: '2027-03-01T03:00:00Z',
         withdrawnAt: null,
@@ -109,6 +109,24 @@ test('shows why a check was refused beside a verification that still holds', asy
   expect(within(table).getByText('ไม่ผ่านการตรวจ')).toBeVisible()
   expect(within(table).getByText(/ไม่พบรหัสในหน้านี้/)).toBeVisible()
   expect(within(table).getByRole('button', { name: `ขอรหัส – ${row}` })).toBeVisible()
+})
+
+test('shows both reasons when a check was refused and the verification withdrawn', async () => {
+  open(
+    channel({
+      verification: {
+        status: 'withdrawn',
+        verifiedAt: '2026-03-01T03:00:00Z',
+        validUntil: '2027-03-01T03:00:00Z',
+        withdrawnAt: '2026-12-01T03:00:00Z',
+        withdrawalReason: 'หน้าร้านเปลี่ยนเจ้าของแล้ว',
+      },
+      check: check('refused', { code: null, refusalReason: 'ไม่พบรหัสในหน้านี้' }),
+    }),
+  )
+
+  expect(await screen.findByText('เหตุผลที่ยกเลิก: หน้าร้านเปลี่ยนเจ้าของแล้ว')).toBeVisible()
+  expect(screen.getByText('เหตุผลที่ไม่ผ่าน: ไม่พบรหัสในหน้านี้')).toBeVisible()
 })
 
 test('warns that another address needs a new check, and removes only after a question', async () => {

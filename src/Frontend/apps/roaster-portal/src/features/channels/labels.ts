@@ -2,7 +2,7 @@ import type { StatusTone } from '@origin/ui'
 import type { Channel } from './queries'
 
 const verificationStates: Record<string, { name: string; tone: StatusTone }> = {
-  valid: { name: 'ตรวจแล้ว', tone: 'ok' },
+  verified: { name: 'ตรวจแล้ว', tone: 'ok' },
   expired: { name: 'ผลตรวจหมดอายุ', tone: 'stop' },
   withdrawn: { name: 'ผลตรวจถูกยกเลิก', tone: 'stop' },
 }

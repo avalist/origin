@@ -87,7 +87,7 @@ function ChannelRow({
               {button('refuse', 'ไม่ผ่าน')}
             </>
           )}
-          {verification?.status === 'valid' && button('withdraw_channel', 'ยกเลิกผลตรวจ')}
+          {verification?.status === 'verified' && button('withdraw_channel', 'ยกเลิกผลตรวจ')}
         </div>
       </Table.Cell>
     </Table.Row>
