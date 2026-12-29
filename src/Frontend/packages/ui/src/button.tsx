@@ -2,6 +2,7 @@
 
 import type { VariantProps } from 'class-variance-authority'
 import { cn } from 'cn'
+import { LoaderCircle } from 'lucide-react'
 import type { ComponentProps } from 'react'
 import { buttonVariants } from './button-variants'
 
@@ -18,6 +19,7 @@ export function Button({
   loading = false,
   type = 'button',
   onClick,
+  children,
   ...props
 }: ButtonProps) {
   return (
@@ -26,12 +28,20 @@ export function Button({
       type={type}
       aria-busy={loading || undefined}
       aria-disabled={loading || undefined}
-      className={cn(buttonVariants({ variant, size }), className)}
+      className={cn(
+        buttonVariants({ variant, size }),
+        // The turning icon takes the place of the button's own.
+        loading && '[&>svg:not(:first-child)]:hidden',
+        className,
+      )}
       onClick={(event) => {
         // Also stops a form from submitting twice, because Enter presses the submit button.
         if (loading) event.preventDefault()
         else onClick?.(event)
       }}
-    />
+    >
+      {loading && <LoaderCircle className="motion-safe:animate-spin" />}
+      {children}
+    </button>
   )
 }

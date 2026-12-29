@@ -3,7 +3,7 @@ import { ProblemDetailsError } from '@origin/api-client'
 import { Button } from '@origin/ui'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
-import { useForm } from 'react-hook-form'
+import { Controller, useForm } from 'react-hook-form'
 import { api } from '../../shared/api'
 import { teamQuery, type Member } from './queries'
 import { RightsChoices } from './RightsChoices'
@@ -22,7 +22,7 @@ export function RightsForm({
   useEffect(() => heading.current?.focus(), [])
   // The version the owner saw, so that a newer change is not overwritten unseen.
   const [version, setVersion] = useState(member.version)
-  const { register, handleSubmit, reset } = useForm({ defaultValues: { rights: member.rights } })
+  const { control, handleSubmit, reset } = useForm({ defaultValues: { rights: member.rights } })
 
   const save = useMutation({
     mutationFn: ({ rights }: { rights: string[] }) =>
@@ -50,14 +50,20 @@ export function RightsForm({
     <form
       noValidate
       aria-label={`สิทธิ์ของ ${member.email}`}
-      className="space-y-3 rounded-plate border border-input bg-background p-4"
+      className="mb-2 space-y-3 rounded-thumb bg-card p-4"
       onSubmit={(event) => void handleSubmit((values) => save.mutate(values))(event)}
     >
-      <h3 ref={heading} tabIndex={-1} className="font-semibold break-all">
+      <h3 ref={heading} tabIndex={-1} className="font-semibold wrap-anywhere">
         สิทธิ์ของ {member.email}
       </h3>
       <ErrorAlert error={save.error} />
-      <RightsChoices {...register('rights')} />
+      <Controller
+        control={control}
+        name="rights"
+        render={({ field }) => (
+          <RightsChoices field={field} className="grid gap-x-6 sm:grid-cols-2" />
+        )}
+      />
       <div className="flex flex-wrap gap-2">
         <Button type="submit" loading={save.isPending}>
           บันทึกสิทธิ์

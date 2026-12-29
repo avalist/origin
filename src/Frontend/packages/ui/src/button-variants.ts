@@ -2,7 +2,7 @@ import { cva } from 'class-variance-authority'
 
 /** Kept apart from Button so that links and server components can use the same look. */
 export const buttonVariants = cva(
-  'inline-flex items-center justify-center gap-2 rounded-(--control-radius) font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-60 aria-disabled:cursor-progress aria-disabled:opacity-60',
+  'inline-flex items-center justify-center gap-2 rounded-(--control-radius) font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-60 aria-disabled:cursor-progress aria-disabled:opacity-60 [&_svg]:size-4 [&_svg]:shrink-0',
   {
     variants: {
       variant: {

@@ -1,10 +1,10 @@
 import { ErrorAlert } from '@origin/account'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { ProblemDetailsError } from '@origin/api-client'
-import { Button, Field, Input, Textarea } from '@origin/ui'
+import { Button, CheckboxList, Field, FieldError, Input, Textarea } from '@origin/ui'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
-import { useForm, useWatch } from 'react-hook-form'
+import { Controller, useForm, useWatch } from 'react-hook-form'
 import { api } from '../../shared/api'
 import { FormActions } from '../../shared/Section'
 import { changeSchema, type Action, type ChangeValues } from './change-schema'
@@ -159,15 +159,19 @@ export function ChangeForm({
         {action === 'approve' && (
           <>
             <Choices legend="เงื่อนไขที่ผ่านแล้ว" error={errors.gates?.message}>
-              {['L1', 'L2'].map((gate) => (
-                <label
-                  key={gate}
-                  className="flex min-h-8 items-center gap-2 pointer-coarse:min-h-11"
-                >
-                  <input type="checkbox" value={gate} {...register('gates')} className="size-4" />
-                  {gate}
-                </label>
-              ))}
+              <Controller
+                control={form}
+                name="gates"
+                render={({ field }) => (
+                  <CheckboxList
+                    ref={field.ref}
+                    value={field.value}
+                    onChange={field.onChange}
+                    options={['L1', 'L2'].map((gate) => ({ value: gate, label: gate }))}
+                    className="flex flex-wrap gap-x-5"
+                  />
+                )}
+              />
             </Choices>
             <div className="grid items-start gap-4 sm:grid-cols-2">
               <Field label="เวอร์ชันของนโยบาย" error={errors.policyVersion?.message}>
@@ -364,12 +368,7 @@ function Choices({
     <fieldset className="space-y-1" aria-describedby={error ? errorId : undefined}>
       <legend className="font-medium">{legend}</legend>
       <div className="flex flex-wrap gap-x-5">{children}</div>
-      {error && (
-        <p id={errorId} className="font-medium text-(--error)">
-          <span aria-hidden>! </span>
-          {error}
-        </p>
-      )}
+      {error && <FieldError id={errorId}>{error}</FieldError>}
     </fieldset>
   )
 }

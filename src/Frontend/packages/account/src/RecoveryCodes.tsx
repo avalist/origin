@@ -1,4 +1,5 @@
-import { Button, buttonVariants } from '@origin/ui'
+import { Button, buttonVariants, Checkbox } from '@origin/ui'
+import { Copy, Download } from 'lucide-react'
 import { useState } from 'react'
 import { useAccount } from './account'
 import { Page } from './Page'
@@ -28,6 +29,7 @@ export function RecoveryCodes({ codes, onSaved }: { codes: string[]; onSaved: ()
             )
           }
         >
+          <Copy />
           คัดลอก
         </Button>
         <a
@@ -35,6 +37,7 @@ export function RecoveryCodes({ codes, onSaved }: { codes: string[]; onSaved: ()
           href={`data:text/plain;charset=utf-8,${encodeURIComponent(text)}`}
           download="coffee-collective-recovery-codes.txt"
         >
+          <Download />
           ดาวน์โหลด
         </a>
       </div>
@@ -43,12 +46,7 @@ export function RecoveryCodes({ codes, onSaved }: { codes: string[]; onSaved: ()
         {copy === 'failed' && 'คัดลอกไม่ได้ ให้ดาวน์โหลดหรือจดรหัสแทน'}
       </p>
       <label className="flex min-h-12 items-center gap-3">
-        <input
-          type="checkbox"
-          className="size-5"
-          checked={saved}
-          onChange={(event) => setSaved(event.target.checked)}
-        />
+        <Checkbox checked={saved} onCheckedChange={(checked) => setSaved(checked === true)} />
         ฉันบันทึกรหัสกู้คืนแล้ว
       </label>
       <Button disabled={!saved} onClick={onSaved}>

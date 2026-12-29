@@ -1,16 +1,30 @@
-import type { ComponentProps } from 'react'
-import { rightName, rights } from '../../shared/labels'
+import { CheckboxList } from '@origin/ui'
+import type { ControllerRenderProps } from 'react-hook-form'
+import { rightName, rights, shortRightName } from '../../shared/labels'
 
-export function RightsChoices(props: ComponentProps<'input'>) {
+const options = rights.map((right) => ({
+  value: right,
+  label: <span className="font-medium">{shortRightName(right)}</span>,
+  description: rightName(right),
+}))
+
+export function RightsChoices({
+  field: { ref, value, onChange },
+  className,
+}: {
+  field: Pick<ControllerRenderProps<{ rights: string[] }, 'rights'>, 'ref' | 'value' | 'onChange'>
+  className?: string
+}) {
   return (
     <fieldset>
       <legend className="mb-1 font-medium">สิทธิ์ (ไม่เลือกเลยก็ได้)</legend>
-      {rights.map((right) => (
-        <label key={right} className="flex min-h-9 items-center gap-2 pointer-coarse:min-h-11">
-          <input {...props} type="checkbox" value={right} className="size-4 shrink-0" />
-          {rightName(right)}
-        </label>
-      ))}
+      <CheckboxList
+        ref={ref}
+        value={value}
+        onChange={onChange}
+        options={options}
+        className={className}
+      />
     </fieldset>
   )
 }

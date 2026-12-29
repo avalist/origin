@@ -9,6 +9,7 @@ import {
   Status,
 } from '@origin/ui'
 import { useQuery } from '@tanstack/react-query'
+import { Pencil, ScrollText, UserPlus } from 'lucide-react'
 import { useRef, useState, type ReactNode } from 'react'
 import { Link, useParams } from 'react-router'
 import { Facts, SectionNav } from '../../shared/Section'
@@ -52,6 +53,7 @@ function Brand({ id, activities }: { id: string; activities: ReactNode }) {
             to={`/audit-records?type=brand&target=${id}`}
             className={buttonVariants({ variant: 'quiet' })}
           >
+            <ScrollText />
             ดูบันทึกการแก้ไข
           </Link>
         }
@@ -150,6 +152,7 @@ function Parts({
                   aria-label="แก้ไข – ข้อมูลทั่วไป"
                   onClick={() => open('general')}
                 >
+                  <Pencil />
                   แก้ไข
                 </Button>
               )
@@ -176,6 +179,7 @@ function Parts({
             aside={
               editing !== 'owner' && (
                 <Button variant="quiet" size="small" onClick={() => open('owner')}>
+                  <UserPlus />
                   {hasOwner ? 'เปลี่ยนเจ้าของ' : 'เชิญเจ้าของ'}
                 </Button>
               )

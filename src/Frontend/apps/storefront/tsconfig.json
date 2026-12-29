@@ -2,6 +2,8 @@
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
     "types": ["node"],
+    // `next dev` generates types with unused imports. ESLint still reports unused code in our own files.
+    "noUnusedLocals": false,
     "allowJs": false,
     "esModuleInterop": true,
     "resolveJsonModule": true,

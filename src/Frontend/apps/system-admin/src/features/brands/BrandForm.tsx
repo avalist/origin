@@ -1,7 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { Button, Field, Input } from '@origin/ui'
+import { Button, CheckboxList, Field, FieldError, Input } from '@origin/ui'
 import { useId, type ReactNode } from 'react'
-import { useForm } from 'react-hook-form'
+import { Controller, useForm } from 'react-hook-form'
 import { z } from 'zod'
 import { categories, categoryName } from './labels'
 
@@ -43,27 +43,21 @@ export function BrandFields({
       <div className="space-y-2">
         <fieldset aria-describedby={errors.categories ? errorId : undefined}>
           <legend className="mb-1 font-medium">หมวดสินค้า</legend>
-          <div className="grid grid-cols-2 gap-x-4">
-            {categories.map((category) => (
-              <label
-                key={category}
-                className="flex min-h-9 items-center gap-2 pointer-coarse:min-h-11"
-              >
-                <input
-                  {...form.register('categories')}
-                  type="checkbox"
-                  value={category}
-                  className="size-4 shrink-0"
-                />
-                {categoryName(category)}
-              </label>
-            ))}
-          </div>
-          {errors.categories && (
-            <p id={errorId} className="font-medium text-(--error)">
-              <span aria-hidden>! </span>
-              {errors.categories.message}
-            </p>
+          <Controller
+            control={form.control}
+            name="categories"
+            render={({ field }) => (
+              <CheckboxList
+                ref={field.ref}
+                value={field.value}
+                onChange={field.onChange}
+                options={categories.map((value) => ({ value, label: categoryName(value) }))}
+                className="grid grid-cols-2 gap-x-4"
+              />
+            )}
+          />
+          {errors.categories?.message && (
+            <FieldError id={errorId}>{errors.categories.message}</FieldError>
           )}
         </fieldset>
         {newer.categories && (
