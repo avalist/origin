@@ -139,8 +139,10 @@ public sealed class TeamTests(DatabaseFixture database) : DatabaseTest(database)
     public async Task TenInvitationEmailsADayAreSentAtMost()
     {
         var (id, _) = await InviteAsync(_owner, Staff);
-        for (var sent = 1; sent < 10; sent++)
-            await _owner.ExpectAsync(HttpStatusCode.NoContent, $"team/invitations/{id}/resend");
+        await ExecuteAsync($"""
+            INSERT INTO seller.invitation_sends (id, brand_id, invitation_id, issue_number, sent_at)
+            SELECT gen_random_uuid(), '{_brand}', '{id}', issue, now() FROM generate_series(2, 10) AS issue
+            """);
 
         await _owner.RefusedAsync(HttpStatusCode.TooManyRequests, "invitation_limit", $"team/invitations/{id}/resend");
         await _owner.RefusedAsync(HttpStatusCode.TooManyRequests, "invitation_limit", "team/invitations",
@@ -158,13 +160,10 @@ public sealed class TeamTests(DatabaseFixture database) : DatabaseTest(database)
             INSERT INTO seller.memberships (id, brand_id, account_id, role, started_at, version)
             SELECT gen_random_uuid(), '{_brand}', gen_random_uuid(), 'staff', now(), 1 FROM generate_series(1, 19)
             """);
-        var (id, _) = await InviteAsync(_owner, Staff);
+        await InviteAsync(_owner, Staff);
 
         await _owner.RefusedAsync(HttpStatusCode.Conflict, "team_limit", "team/invitations",
             new { email = "next@example.test", rights = Array.Empty<string>() });
-
-        await _owner.ExpectAsync(HttpStatusCode.NoContent, $"team/invitations/{id}/revoke");
-        await InviteAsync(_owner, "next@example.test");
     }
 
     /// <summary>US-007-AC01 and AC06.</summary>

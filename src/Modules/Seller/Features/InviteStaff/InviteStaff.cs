@@ -48,41 +48,14 @@ internal sealed class InviteStaffCommandHandler(
         if (!await context.LockTeamAsync(caller, cancellationToken))
             return TeamError.NoLongerOwner();
 
-        var email = request.Email.Trim();
-        var normalized = Invitation.Normalize(email);
-        if (await context.Invitations.AnyAsync(
-                row => row.BrandId == caller.BrandId && row.Status == InvitationStatus.Pending
-                    && row.NormalizedEmail == normalized,
-                cancellationToken))
-            return InvitationError.Pending();
-
-        var staff = await context.Memberships.CountAsync(
-            row => row.BrandId == caller.BrandId && row.Role == BrandRoles.Staff && row.EndedAt == null,
-            cancellationToken);
-        var waiting = await context.Invitations.CountAsync(
-            row => row.BrandId == caller.BrandId && row.Role == BrandRoles.Staff
-                && row.Status == InvitationStatus.Pending,
-            cancellationToken);
-        if (staff + waiting >= TeamLimits.Staff)
-            return TeamError.Full();
-
         var now = time.GetUtcNow();
-        if (await context.IsSendLimitReachedAsync(caller.BrandId, now, cancellationToken))
-            return TeamError.SendLimit();
+        var team = await context.LoadTeamAsync(caller.BrandId, cancellationToken);
+        var recentEmails = await context.CountRecentStaffEmailsAsync(caller.BrandId, now, cancellationToken);
+        var invited = team.InviteStaff(
+            request.Email, request.Rights.Ordered(), recentEmails, actor.AccountId!.Value, now);
+        if (!invited.TryGetValue(out var invitation))
+            return invited.Errors[0];
 
-        var invitation = new Invitation
-        {
-            Id = Guid.CreateVersion7(now),
-            BrandId = caller.BrandId,
-            Role = BrandRoles.Staff,
-            Email = email,
-            NormalizedEmail = normalized,
-            Rights = request.Rights.Ordered(),
-            TokenHash = [],
-            Status = InvitationStatus.Pending,
-            InvitedBy = actor.AccountId!.Value,
-            CreatedAt = now
-        };
         changes.Issue(invitation);
         context.Add(invitation);
         changes.AuditByBrandUser(AuditActions.InvitationIssued, invitation);

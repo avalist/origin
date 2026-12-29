@@ -32,11 +32,12 @@ internal sealed class ResendStaffInvitationCommandHandler(
         if (!await context.LockTeamAsync(caller, cancellationToken))
             return TeamError.NoLongerOwner();
 
-        var invitation = await context.FindStaffInvitationAsync(caller.BrandId, request.InvitationId, cancellationToken);
-        if (invitation is null)
-            return InvitationError.Unknown();
-        if (await context.IsSendLimitReachedAsync(caller.BrandId, time.GetUtcNow(), cancellationToken))
-            return TeamError.SendLimit();
+        var team = await context.LoadTeamAsync(caller.BrandId, cancellationToken);
+        var recentEmails = await context.CountRecentStaffEmailsAsync(
+            caller.BrandId, time.GetUtcNow(), cancellationToken);
+        var resendable = team.StaffInvitationToResend(request.InvitationId, recentEmails);
+        if (!resendable.TryGetValue(out var invitation))
+            return resendable.Errors[0];
 
         changes.Issue(invitation);
         changes.AuditByBrandUser(AuditActions.InvitationResent, invitation);
