@@ -10,5 +10,6 @@
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Origin.WebApi.IntegrationTests" />
+    <InternalsVisibleTo Include="Origin.Modules.UnitTests" />
   </ItemGroup>
 </Project>

@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>Origin.Modules.UnitTests</RootNamespace>
+    <AssemblyName>Origin.Modules.UnitTests</AssemblyName>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="xunit.v3" />
+  </ItemGroup>
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/Modules/Identity/Identity.csproj" />
+    <ProjectReference Include="../../src/Modules/Operations/Operations.csproj" />
+    <ProjectReference Include="../../src/Modules/Seller/Seller.csproj" />
+  </ItemGroup>
+</Project>

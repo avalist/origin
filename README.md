@@ -39,7 +39,13 @@ To run one part:
 
 Release builds treat warnings as errors.
 
-For shorter integration runs during development, start Docker and use these from the repository root.
+For shorter runs during development, use these from the repository root. The integration tests need Docker.
+
+The rules of the modules' domain types and request validators have unit tests, which need no Docker:
+
+```shell
+dotnet test --project tests/Modules.UnitTests/Modules.UnitTests.csproj --configuration Release
+```
 
 While writing code, run only the module you are changing, for example Seller:
 

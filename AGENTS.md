@@ -26,7 +26,7 @@
 Tests verify behavior through public interfaces, not implementation details. Code can change entirely; tests shouldn't. A good test reads like a specification: "user can checkout with valid cart" tells you exactly what capability exists, and it survives refactors because it doesn't care about internal structure.
 
 - Do not test the language or a framework, such as getters and setters, or that JSON converts a value.
-- Do not test private or internal functions. Reach them through the public interface.
+- Do not test private or internal functions. Reach them through the public interface. The exceptions are the domain types and request validators of a module: test their rules in `tests/Modules.UnitTests`, without a database or mocks. Handlers, queries, locks, constraints, transactions and permissions are tested against PostgreSQL in `tests/WebApi.IntegrationTests`, not with a mocked or in-memory database.
 - For each behavior, write the happy path and only 1–2 edge or error cases that can really happen. Coverage is not a goal.
 
 ### Seams: where tests go

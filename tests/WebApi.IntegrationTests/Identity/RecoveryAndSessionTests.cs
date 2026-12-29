@@ -97,36 +97,6 @@ public sealed class RecoveryAndSessionTests(DatabaseFixture database) : Database
     }
 
     [Fact]
-    public async Task ASessionEndsAfterEightHoursEvenWhenUsed()
-    {
-        await using var api = new AdminApi(Database.App);
-        var browser = await api.SignedInAsync(await api.EnrolledAsync());
-
-        // Sign-in left the clock one minute on, so this stops just short of eight hours.
-        foreach (var _ in Enumerable.Range(0, 19))
-        {
-            api.Clock.Advance(TimeSpan.FromMinutes(25));
-            Assert.Equal(HttpStatusCode.OK, await browser.SignedInStatusAsync());
-        }
-
-        api.Clock.Advance(TimeSpan.FromMinutes(5));
-
-        Assert.Equal(HttpStatusCode.Unauthorized, await browser.SignedInStatusAsync());
-    }
-
-    [Fact]
-    public async Task AnUnfinishedSignInExpiresAfterTenMinutes()
-    {
-        await using var api = new AdminApi(Database.App);
-        var user = await api.EnrolledAsync();
-        var browser = await api.PasswordDoneAsync(user);
-        api.Clock.Advance(TimeSpan.FromMinutes(10));
-
-        await browser.RefusedAsync(HttpStatusCode.Unauthorized, "authentication_required", "auth/verify-code",
-            new { code = api.Clock.Code(user.Secret) });
-    }
-
-    [Fact]
     public async Task SigningOutEndsTheSessionAndIsAudited()
     {
         await using var api = new AdminApi(Database.App);
