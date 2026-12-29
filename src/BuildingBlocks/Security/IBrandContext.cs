@@ -12,4 +12,7 @@ public interface IBrandContext
     Guid MembershipId { get; }
 
     BrandRole Role { get; }
+
+    /// <summary>Recheck the admitted membership after a slow operation such as an upload.</summary>
+    Task<bool> StillHasRightAsync(string right, CancellationToken cancellationToken);
 }

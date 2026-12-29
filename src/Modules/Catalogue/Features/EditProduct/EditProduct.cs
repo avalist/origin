@@ -19,7 +19,8 @@ internal sealed record ProductReplacement(int Version, string Title,
     [property: JsonRequired] string? Description, [property: JsonRequired] string? Claims, AttributesV1 Attributes,
     [property: JsonRequired] VariantInput[] Variants,
     [property: JsonRequired] Guid[] Tastes, [property: JsonRequired] Guid? PrimaryTaste,
-    [property: JsonRequired] Guid[] Tags, [property: JsonRequired] string? Notes);
+    [property: JsonRequired] Guid[] Tags, [property: JsonRequired] string? Notes,
+    [property: JsonRequired] Guid[] ImageIds, [property: JsonRequired] Guid? CoverImageId);
 
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 internal sealed record EditProductCommand(Guid Id, ProductReplacement Draft) : ICommand<Result<DraftResponse>>;
@@ -38,6 +39,8 @@ internal sealed class EditProductValidator : AbstractValidator<EditProductComman
             .WithErrorCode("claims_invalid").WithMessage("Enter plain text.");
         RuleFor(row => row.Draft.Notes).Must(ProductDraft.IsText).OverridePropertyName("Notes")
             .WithErrorCode("notes_invalid").WithMessage("Enter plain text.");
+        RuleFor(row => row.Draft.ImageIds).Must(Unique).OverridePropertyName("ImageIds")
+            .WithErrorCode("images_invalid").WithMessage("Send each attached image once.");
         RuleFor(row => row.Draft.Tastes).Must(Unique).OverridePropertyName("Tastes")
             .WithErrorCode("tastes_invalid").WithMessage("Send each taste once.");
         RuleFor(row => row.Draft.Tags).Must(Unique).OverridePropertyName("Tags")
@@ -71,13 +74,23 @@ internal sealed class EditProductHandler(CatalogueDbContext context, ProductAcce
 {
     public async Task<Result<DraftResponse>> Handle(EditProductCommand request, CancellationToken cancellationToken)
     {
-        var found = await access.FindAsync(request.Id, cancellationToken);
+        await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
+        var found = await access.FindAsync(request.Id, cancellationToken, forUpdate: true);
         if (!found.TryGetValue(out var draft))
             return found.Errors[0];
         var input = request.Draft;
         if (draft.Version != input.Version)
             return Changed();
 
+        await access.LoadSectionsAsync(draft, cancellationToken);
+        var positions = input.ImageIds.Select((id, index) => (id, index)).ToDictionary(pair => pair.id, pair => pair.index);
+        if (positions.Count != draft.Images.Count || draft.Images.Any(image => !positions.ContainsKey(image.Id)))
+            return Error.Validation("images_invalid", "Send the attached images in order.", "imageIds");
+        if (input.CoverImageId is { } cover ? !positions.ContainsKey(cover) : positions.Count != 0)
+            return Error.Validation("cover_invalid", "Choose an attached cover image.", "coverImageId");
+        foreach (var image in draft.Images)
+            image.Position = positions[image.Id];
+        draft.CoverImageId = input.CoverImageId;
         var previous = draft.Attributes;
         if (!input.Attributes.Fits(previous.Category))
             return Error.Validation("attributes_invalid", "Check category fields and cacao percentage.", "attributes");
@@ -88,7 +101,6 @@ internal sealed class EditProductHandler(CatalogueDbContext context, ProductAcce
             .Concat(input.Variants.Select(row => row.Format))
             .Concat(input.Variants.Where(row => row.Grind.HasValue).Select(row => row.Grind!.Value))
             .Distinct().ToArray();
-        await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
         var terms = await context.Terms.FromSql(
             $"SELECT * FROM catalogue.terms WHERE id = ANY({ids}) ORDER BY id FOR SHARE")
             .ToDictionaryAsync(term => term.Id, cancellationToken);

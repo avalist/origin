@@ -1,4 +1,5 @@
 using System.Net;
+using Npgsql;
 using System.Text.Json;
 using Origin.BuildingBlocks.Security;
 using Origin.WebApi.IntegrationTests.Common;
@@ -11,14 +12,55 @@ namespace Origin.WebApi.IntegrationTests.Catalogue;
 
 public sealed class ProductTests(DatabaseFixture server)
 {
-    private sealed record Replacement(int Version, string Title, object Attributes, object[] Variants)
+    internal sealed record Replacement(int Version, string Title, object Attributes, object[] Variants)
     {
         public string Description { get; init; } = "";
         public string Claims { get; init; } = "";
         public Guid[] Tastes { get; init; } = [];
         public Guid? PrimaryTaste { get; init; }
         public Guid[] Tags { get; init; } = [];
+        public Guid[] ImageIds { get; init; } = [];
+        public Guid? CoverImageId { get; init; }
         public string? Notes { get; init; }
+    }
+
+    [Fact]
+    public async Task ConcurrentSelectionsOfTheSameTasteSaveOnceAndReturnAConflict()
+    {
+        await using var database = await server.CreateMigratedAsync();
+        await using var api = database.ApiWithFiles(server);
+        var admin = await api.SignedInAsync(await api.EnrolledAsync());
+        var (brand, _, owner) = await api.BrandWithOwnerAsync(database, admin, "owner@example.test");
+        await ApproveAllCategoriesAsync(admin, brand, owner);
+        var draft = await owner.ExpectAsync(HttpStatusCode.Created, "products", new { category = "coffee", title = "A" });
+        var path = $"products/{draft.Text("id")}";
+        var taste = (await owner.GetAsync("products/options")).GetProperty("terms").EnumerateArray()
+            .First(term => term.Text("category") == "coffee" && term.Text("field") == "taste").GetProperty("id").GetGuid();
+        var edit = new Replacement(1, "A", new { }, []) { Tastes = [taste], PrimaryTaste = taste };
+
+        // Hold the row until both requests are waiting to write this draft.
+        var token = TestContext.Current.CancellationToken;
+        await using var connection = new NpgsqlConnection(database.App);
+        await connection.OpenAsync(token);
+        await using var transaction = await connection.BeginTransactionAsync(token);
+        await using var hold = new NpgsqlCommand("SELECT 1 FROM catalogue.drafts FOR UPDATE", connection);
+        await hold.ExecuteNonQueryAsync(token);
+        var first = owner.PutAsync(path, edit);
+        var second = owner.PutAsync(path, edit);
+        await using var waiting = new NpgsqlCommand(
+            "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'", connection);
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
+        deadline.CancelAfter(TimeSpan.FromSeconds(10));
+        await using var refresh = new NpgsqlCommand("SELECT pg_stat_clear_snapshot()", connection);
+        while ((long)(await waiting.ExecuteScalarAsync(deadline.Token))! < 2)
+        {
+            await Task.Delay(20, deadline.Token);
+            await refresh.ExecuteNonQueryAsync(deadline.Token);
+        }
+        await transaction.CommitAsync(token);
+        var responses = await Task.WhenAll(first, second);
+        Assert.Equal([HttpStatusCode.OK, HttpStatusCode.Conflict], responses.Select(row => row.StatusCode).Order());
+        Assert.Equal(2, (await owner.GetAsync(path)).GetProperty("version").GetInt32());
     }
 
     [Fact]

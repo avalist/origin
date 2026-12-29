@@ -19,6 +19,8 @@ internal sealed class ProductDraft
     public List<DraftTaste> Tastes { get; } = [];
     public List<DraftTag> Tags { get; } = [];
     public required AttributeDocument Attributes { get; set; }
+    public Guid? CoverImageId { get; set; }
+    public List<ProductImage> Images { get; } = [];
     public List<ProductVariant> Variants { get; } = [];
     public int Version { get; private set; }
     public DateTimeOffset UpdatedAt { get; private set; }
@@ -42,7 +44,8 @@ internal sealed class ProductDraft
                 yield return field;
         if (Attributes.Category == "craft_chocolate" && Attributes.Values.CacaoPercentage is null)
             yield return "cacao_percentage";
-        yield return "images";
+        if (CoverImageId is null)
+            yield return "images";
         if (PrimaryTaste is null)
             yield return "tastes";
         if (Variants.Count == 0)

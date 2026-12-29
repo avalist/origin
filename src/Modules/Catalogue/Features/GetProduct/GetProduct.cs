@@ -17,10 +17,13 @@ internal sealed class GetProductHandler(CatalogueDbContext context, ProductAcces
 {
     public async Task<Result<DraftResponse>> Handle(GetProductQuery request, CancellationToken cancellationToken)
     {
+        await using var snapshot = await context.Database.BeginTransactionAsync(
+            System.Data.IsolationLevel.RepeatableRead, cancellationToken);
         var found = await access.FindAsync(request.Id, cancellationToken);
         if (!found.TryGetValue(out var draft))
             return found.Errors[0];
 
+        await access.LoadSectionsAsync(draft, cancellationToken);
         var document = draft.Attributes;
         var ids = document.Values.Terms(document.Category).Where(pair => pair.Id.HasValue)
             .Select(pair => pair.Id!.Value).Concat(draft.Variants.SelectMany(row => row.TermIds()))
@@ -28,6 +31,7 @@ internal sealed class GetProductHandler(CatalogueDbContext context, ProductAcces
             .Distinct().ToArray();
         var retired = await context.Terms.AsNoTracking().Where(term => ids.Contains(term.Id) && term.Retired)
             .ToListAsync(cancellationToken);
+        await snapshot.CommitAsync(cancellationToken);
         return DraftResponse.From(draft, retired);
     }
 }

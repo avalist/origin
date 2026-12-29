@@ -16,7 +16,7 @@ partial class CatalogueDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261229141550_DraftTasteProfile";
+    public override string LastMigrationId => "20261229142811_ProductImages";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -116,6 +116,109 @@ partial class CatalogueDbContextModelSnapshot : ModelSnapshot
                     });
             });
 
+        modelBuilder.Entity("Origin.BuildingBlocks.Outbox.HandlerReceipt", b =>
+            {
+                b.Property<Guid>("EventId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("event_id");
+
+                b.Property<string>("Handler")
+                    .HasMaxLength(128)
+                    .HasColumnType("character varying(128)")
+                    .HasColumnName("handler");
+
+                b.Property<DateTimeOffset>("HandledAt")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("handled_at")
+                    .HasDefaultValueSql("now()");
+
+                b.HasKey("EventId", "Handler")
+                    .HasName("pk_handler_receipts");
+
+                b.ToTable("handler_receipts", "catalogue");
+            });
+
+        modelBuilder.Entity("Origin.BuildingBlocks.Outbox.OutboxMessage", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<Guid>("AggregateId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("aggregate_id");
+
+                b.Property<int>("AggregateVersion")
+                    .HasColumnType("integer")
+                    .HasColumnName("aggregate_version");
+
+                b.Property<int>("Attempts")
+                    .HasColumnType("integer")
+                    .HasColumnName("attempts");
+
+                b.Property<string>("ErrorCode")
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("error_code");
+
+                b.Property<DateTimeOffset?>("FailedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("failed_at");
+
+                b.Property<Guid?>("LeaseId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("lease_id");
+
+                b.Property<DateTimeOffset?>("LeaseUntil")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("lease_until");
+
+                b.Property<DateTimeOffset>("NextAttemptAt")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("next_attempt_at")
+                    .HasDefaultValueSql("now()");
+
+                b.Property<DateTimeOffset>("OccurredAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("occurred_at");
+
+                b.Property<string>("Payload")
+                    .IsRequired()
+                    .HasColumnType("jsonb")
+                    .HasColumnName("payload");
+
+                b.Property<DateTimeOffset?>("ProcessedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("processed_at");
+
+                b.Property<string>("RecoveryPeriod")
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)")
+                    .HasColumnName("recovery_period");
+
+                b.Property<string>("TraceParent")
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)")
+                    .HasColumnName("trace_parent");
+
+                b.Property<string>("Type")
+                    .IsRequired()
+                    .HasMaxLength(128)
+                    .HasColumnType("character varying(128)")
+                    .HasColumnName("type");
+
+                b.HasKey("Id")
+                    .HasName("pk_outbox_messages");
+
+                b.HasIndex("NextAttemptAt")
+                    .HasDatabaseName("ix_outbox_messages_waiting")
+                    .HasFilter("processed_at IS NULL AND failed_at IS NULL");
+
+                b.ToTable("outbox_messages", "catalogue");
+            });
+
         modelBuilder.Entity("Origin.Modules.Catalogue.Domain.DraftTag", b =>
             {
                 b.Property<Guid>("BrandId")
@@ -203,6 +306,10 @@ partial class CatalogueDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("text")
                     .HasColumnName("claims");
 
+                b.Property<Guid?>("CoverImageId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("cover_image_id");
+
                 b.Property<string>("Description")
                     .HasColumnType("text")
                     .HasColumnName("description");
@@ -242,6 +349,58 @@ partial class CatalogueDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("ix_drafts_brand_id_updated_at_product_id");
 
                 b.ToTable("drafts", "catalogue");
+            });
+
+        modelBuilder.Entity("Origin.Modules.Catalogue.Domain.ProductImage", b =>
+            {
+                b.Property<Guid>("BrandId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("brand_id");
+
+                b.Property<Guid>("ProductId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("product_id");
+
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<string>("ContentType")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("content_type");
+
+                b.Property<string>("ObjectKey")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("object_key");
+
+                b.Property<int>("Position")
+                    .HasColumnType("integer")
+                    .HasColumnName("position");
+
+                b.Property<DateTimeOffset>("RightsConfirmedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("rights_confirmed_at");
+
+                b.Property<Guid>("RightsConfirmedBy")
+                    .HasColumnType("uuid")
+                    .HasColumnName("rights_confirmed_by");
+
+                b.Property<string>("State")
+                    .IsConcurrencyToken()
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("state");
+
+                b.HasKey("BrandId", "ProductId", "Id")
+                    .HasName("pk_images");
+
+                b.HasIndex("Id")
+                    .IsUnique()
+                    .HasDatabaseName("ix_images_id");
+
+                b.ToTable("images", "catalogue");
             });
 
         modelBuilder.Entity("Origin.Modules.Catalogue.Domain.ProductVariant", b =>
@@ -428,6 +587,16 @@ partial class CatalogueDbContextModelSnapshot : ModelSnapshot
                     .HasConstraintName("fk_drafts_products_brand_id_product_id");
             });
 
+        modelBuilder.Entity("Origin.Modules.Catalogue.Domain.ProductImage", b =>
+            {
+                b.HasOne("Origin.Modules.Catalogue.Domain.ProductDraft", null)
+                    .WithMany("Images")
+                    .HasForeignKey("BrandId", "ProductId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_images_drafts_brand_id_product_id");
+            });
+
         modelBuilder.Entity("Origin.Modules.Catalogue.Domain.ProductVariant", b =>
             {
                 b.HasOne("Origin.Modules.Catalogue.Domain.TaxonomyTerm", null)
@@ -463,6 +632,8 @@ partial class CatalogueDbContextModelSnapshot : ModelSnapshot
 
         modelBuilder.Entity("Origin.Modules.Catalogue.Domain.ProductDraft", b =>
             {
+                b.Navigation("Images");
+
                 b.Navigation("Tags");
 
                 b.Navigation("Tastes");

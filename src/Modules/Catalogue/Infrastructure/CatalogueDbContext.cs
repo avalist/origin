@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Origin.BuildingBlocks.Auditing;
+using Origin.BuildingBlocks.Outbox;
 using Origin.BuildingBlocks.Security;
 using Origin.Modules.Catalogue.Domain;
 
@@ -11,6 +12,7 @@ internal sealed class CatalogueDbContext(DbContextOptions<CatalogueDbContext> op
     internal const string Schema = "catalogue";
     internal const string UniqueTermCode = "ix_terms_category_field_code";
 
+    public DbSet<ProductImage> Images => Set<ProductImage>();
     public DbSet<Product> Products => Set<Product>();
     public DbSet<ProductDraft> Drafts => Set<ProductDraft>();
 
@@ -29,7 +31,17 @@ internal sealed class CatalogueDbContext(DbContextOptions<CatalogueDbContext> op
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
-        modelBuilder.HasDefaultSchema(Schema).MapAuditAppend();
+        modelBuilder.HasDefaultSchema(Schema).MapOutbox().MapHandlerReceipts();
+
+        modelBuilder.Entity<ProductImage>(image =>
+        {
+            image.ToTable("images");
+            image.HasKey(row => new { row.BrandId, row.ProductId, row.Id });
+            image.HasIndex(row => row.Id).IsUnique();
+            image.HasOne<ProductDraft>().WithMany(draft => draft.Images)
+                .HasForeignKey(row => new { row.BrandId, row.ProductId });
+            image.Property(row => row.State).HasConversion<string>().IsConcurrencyToken();
+        });
 
         modelBuilder.Entity<Product>(product =>
         {

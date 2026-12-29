@@ -27,7 +27,7 @@ public sealed class TasteTests
 
     private static bool Valid(Guid[] tastes, Guid? primary, params Guid[] tags)
     {
-        var draft = new ProductReplacement(1, "สินค้า", null, null, new(), [], tastes, primary, tags, null);
+        var draft = new ProductReplacement(1, "สินค้า", null, null, new(), [], tastes, primary, tags, null, [], null);
         return new EditProductValidator().Validate(new EditProductCommand(Guid.NewGuid(), draft)).IsValid;
     }
 }

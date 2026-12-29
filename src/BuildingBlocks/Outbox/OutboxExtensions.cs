@@ -53,13 +53,13 @@ public static class OutboxExtensions
 
     /// <summary>Adds an event to the context. It is saved, or not, together with the caller's other changes.</summary>
     public static void AppendEvent<TEvent>(
-        this DbContext context, TEvent integrationEvent, RecoverySettings recovery, TimeProvider time)
+        this DbContext context, TEvent integrationEvent, RecoverySettings recovery, TimeProvider time, DateTimeOffset? notBefore = null)
         where TEvent : IIntegrationEvent
     {
         ArgumentNullException.ThrowIfNull(context);
         ArgumentNullException.ThrowIfNull(recovery);
         ArgumentNullException.ThrowIfNull(time);
-        context.Add(OutboxMessage.From(integrationEvent, recovery.Period, time.GetUtcNow()));
+        context.Add(OutboxMessage.From(integrationEvent, recovery.Period, time.GetUtcNow(), notBefore));
     }
 
     /// <summary>Tells the worker to deliver the events in this module's outbox.</summary>
