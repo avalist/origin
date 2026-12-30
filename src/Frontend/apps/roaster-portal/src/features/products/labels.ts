@@ -129,8 +129,11 @@ export function reviewSummary({
   note?: string
 } {
   if (reviewStatus === null) return { name: 'ยังไม่ได้ส่ง', tone: 'idle' }
+  // The approval that counts can be that of an earlier version, so this does not say that the latest one is approved.
   if (reviewStatus === 'approved')
-    return hasValidApproval ? reviewState(reviewStatus) : { name: 'ผลอนุมัติสิ้นสุดแล้ว', tone: 'stop' }
+    return hasValidApproval
+      ? { name: 'มีฉบับที่ผลอนุมัติยังใช้ได้', tone: 'ok' }
+      : { name: 'ผลอนุมัติสิ้นสุดแล้ว', tone: 'stop' }
   return {
     ...reviewState(reviewStatus),
     note: hasValidApproval ? 'มีฉบับก่อนหน้าที่ผลอนุมัติยังใช้ได้' : undefined,

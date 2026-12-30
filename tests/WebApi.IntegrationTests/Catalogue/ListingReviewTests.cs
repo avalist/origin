@@ -212,8 +212,14 @@ public sealed class ListingReviewTests(DatabaseFixture server) : IAsyncLifetime
             Assert.Equal(HttpStatusCode.Unauthorized,
                 await _api.StatusWithTokenAsync(_owner.Token!, path, Area.Admin, Area.Admin));
         }
+        var withBrandToken = _api.Browser();
+        withBrandToken.Receive($"{AdminApi.SessionCookieOf(Area.Admin)}={_owner.Token}; Path=/; Secure; HttpOnly");
         foreach (var action in (string[])["decide", "withdraw"])
+        {
             await _api.Browser().RefusedAsync(HttpStatusCode.Unauthorized, "authentication_required", $"{revision}/{action}", new { });
+            await withBrandToken.RefusedAsync(HttpStatusCode.Unauthorized, "authentication_required", $"{revision}/{action}", new { });
+        }
+        Assert.Equal(_owner.Token, withBrandToken.Token);
 
         var other = $"{ReviewPath(Guid.CreateVersion7(), _product)}/revisions/{id}";
         await _operator.RawGetAsync(other).ExpectAsync(HttpStatusCode.NotFound, "listing_unknown");
@@ -222,6 +228,22 @@ public sealed class ListingReviewTests(DatabaseFixture server) : IAsyncLifetime
         await _operator.PostAsync($"{revision}/decide", new { version = 1, decision = "approved", status = "approved" })
             .ExpectAsync(HttpStatusCode.BadRequest);
         Assert.Equal(["1 submitted"], await StatesAsync());
+    }
+
+    /// <summary>US-052-AC06, for a signed-in account that has neither permission.</summary>
+    [Fact]
+    public async Task ASignedInAccountWithoutThePermissionsIsDenied()
+    {
+        var id = await _owner.SubmitListingAsync(_product);
+        var revision = $"{_review}/revisions/{id}";
+        await DatabaseFixture.ExecuteAsync(_database.App, "DELETE FROM identity.user_roles");
+
+        foreach (var path in (string[])["listings", _review, revision, $"{revision}/images/{_product.ImageId}"])
+            await _operator.RawGetAsync(path).ExpectAsync(HttpStatusCode.Forbidden, "permission_denied");
+        await _operator.DecideListingAsync(_review, id, "approved").ExpectAsync(HttpStatusCode.Forbidden, "permission_denied");
+        await WithdrawAsync(id).ExpectAsync(HttpStatusCode.Forbidden, "permission_denied");
+
+        Assert.Equal(["submitted"], await QueryAsync("SELECT status FROM catalogue.listing_revisions"));
     }
 
     [Fact]
