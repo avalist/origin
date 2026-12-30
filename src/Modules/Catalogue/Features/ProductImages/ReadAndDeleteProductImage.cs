@@ -31,14 +31,11 @@ internal sealed class OpenImageHandler(CatalogueDbContext context, ProductAccess
         var found = await access.FindAsync(request.Id, cancellationToken);
         if (found.IsFailure)
             return found.Errors[0];
-        var images = context.Images.AsNoTracking().Where(row => row.BrandId == access.BrandId
-            && row.ProductId == request.Id && row.Id == request.ImageId);
-        // A version keeps its images after they leave the draft.
-        var image = await (request.RevisionId is { } revisionId
-                ? images.Where(row => context.Set<RevisionImage>().Any(used => used.BrandId == row.BrandId
-                    && used.ProductId == row.ProductId && used.RevisionId == revisionId && used.ImageId == row.Id))
-                : images.Where(row => row.State == ImageState.Active))
-            .SingleOrDefaultAsync(cancellationToken);
+        var images = request.RevisionId is { } revisionId
+            ? context.SubmittedImagesOf(access.BrandId, request.Id, revisionId)
+            : context.Images.Where(row => row.BrandId == access.BrandId && row.ProductId == request.Id
+                && row.State == ImageState.Active);
+        var image = await images.AsNoTracking().SingleOrDefaultAsync(row => row.Id == request.ImageId, cancellationToken);
         if (image is null)
             return ImageErrors.Unknown;
         var result = await files.OpenAsync(image.ObjectKey, cancellationToken);

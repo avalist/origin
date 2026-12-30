@@ -22,7 +22,7 @@ internal sealed class ListRevisionsHandler(ProductAccess access, TimeProvider ti
         var rows = await access.Revisions(request.ProductId).AsNoTracking()
             .OrderByDescending(row => row.Number).Select(RevisionRow.Of).ToListAsync(cancellationToken);
         var now = time.GetUtcNow();
-        return rows.Select(row => row.ToResponse(now)).ToArray();
+        return rows.Select(row => row.ToResponse(now, brandIsEligible: true)).ToArray();
     }
 }
 

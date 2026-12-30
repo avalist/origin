@@ -35,9 +35,7 @@ internal sealed class ProductAccess(IBrandContext caller, IVerifiedBrands brands
             return scope.Errors[0];
         // Serialize all writers before reading the version or changing dependent rows.
         var draft = forUpdate
-            ? await context.Drafts.FromSql(
-                $"SELECT * FROM catalogue.drafts WHERE brand_id = {BrandId} AND product_id = {id} FOR UPDATE")
-                .SingleOrDefaultAsync(cancellationToken)
+            ? await context.LockDraftAsync(BrandId, id, cancellationToken)
             : await context.Drafts.SingleOrDefaultAsync(
                 row => row.BrandId == BrandId && row.ProductId == id, cancellationToken);
         if (draft is null)
@@ -61,7 +59,7 @@ internal sealed class ProductAccess(IBrandContext caller, IVerifiedBrands brands
 
     /// <summary>The versions of a product of the caller's brand.</summary>
     public IQueryable<ListingRevision> Revisions(Guid productId) =>
-        context.ListingRevisions.Where(row => row.BrandId == BrandId && row.ProductId == productId);
+        context.RevisionsOf(BrandId, productId);
 
     public Task<ListingReviewResponse?> FindLatestReviewAsync(Guid productId, CancellationToken cancellationToken) =>
         Revisions(productId).OrderByDescending(row => row.Number)

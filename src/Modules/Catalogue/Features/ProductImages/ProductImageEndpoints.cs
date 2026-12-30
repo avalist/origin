@@ -48,7 +48,8 @@ internal static class ProductImageEndpoints
             .WithName("DeleteProductImage").WithTags("Brand");
     }
 
-    private static IHttpResult Send(Result<ImageContent> result, HttpResponse response) => result.ToHttpResult(image =>
+    /// <summary>Images are private, for operators as well.</summary>
+    public static IHttpResult Send(Result<ImageContent> result, HttpResponse response) => result.ToHttpResult(image =>
     {
         response.Headers.CacheControl = "private, no-store";
         response.Headers.XContentTypeOptions = "nosniff";

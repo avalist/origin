@@ -59,7 +59,7 @@ internal sealed class SubmitListingHandler(CatalogueDbContext context, ProductAc
         access.Audit("listing.submitted", new("listing", revision.Id.ToString()));
         await context.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
-        return RevisionRow.From(revision).ToResponse(now);
+        return RevisionRow.From(revision).ToResponse(now, brandIsEligible: true);
     }
 }
 

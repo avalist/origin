@@ -19,4 +19,19 @@ internal static class ListingError
 
     /// <summary>The brand recalled it.</summary>
     public static Error NotWaiting() => Error.Conflict("listing_not_waiting", "The version no longer waits for a decision.");
+
+    /// <summary>The operator did not see the version as it is now.</summary>
+    public static Error Changed() => Error.Conflict("listing_changed", "The version has changed. Load it again.");
+
+    public static Error BrandNotEligible() =>
+        Error.Conflict("listing_brand_not_eligible", "The brand is not approved for this category now.");
+
+    public static Error TermRetired() =>
+        Error.Conflict("listing_term_retired", "A term of this version was retired. Ask the brand to correct it.");
+
+    public static Error EndInvalid() =>
+        Error.Validation("ends_on_invalid", "Choose a day from today to 12 months ahead.", "endsOn");
+
+    /// <summary>There is no approval to withdraw, or it already ended.</summary>
+    public static Error NotApproved() => Error.Conflict("listing_not_approved", "The version has no approval that counts.");
 }

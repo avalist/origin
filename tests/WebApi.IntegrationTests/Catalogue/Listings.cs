@@ -39,4 +39,24 @@ internal static class Listings
     public static async Task<Guid> SubmitListingAsync(this AdminBrowser browser, CompleteProduct product) =>
         (await browser.ExpectAsync(HttpStatusCode.Created, product.Path + "/submit", new { version = product.Version }))
             .GetProperty("id").GetGuid();
+
+    /// <summary>The owner of a brand that is approved for coffee and tea.</summary>
+    public static async Task<(Guid Brand, Operator Account, AdminBrowser Owner)> ApprovedSellerAsync(
+        this AdminApi api, TestDatabase database, AdminBrowser admin, string email = "owner@example.test")
+    {
+        var seller = await api.BrandWithOwnerAsync(database, admin, email);
+        await seller.Owner.CompleteDraftAsync();
+        await seller.Owner.SubmitAsync().ExpectAsync(HttpStatusCode.NoContent);
+        await admin.DecideAsync(seller.Brand, "approved").ExpectAsync(HttpStatusCode.NoContent);
+        return seller;
+    }
+
+    /// <summary>The product as operators reach it.</summary>
+    public static string ReviewPath(Guid brand, CompleteProduct product) =>
+        $"brands/{brand}/listings/{product.Path["products/".Length..]}";
+
+    /// <summary>Decides a waiting version, as the admin portal does it.</summary>
+    public static Task<HttpResponseMessage> DecideListingAsync(this AdminBrowser administrator, string reviewPath,
+        Guid revision, string decision, string? reason = null, DateOnly? endsOn = null) =>
+        administrator.PostAsync($"{reviewPath}/revisions/{revision}/decide", new { version = 1, decision, reason, endsOn });
 }

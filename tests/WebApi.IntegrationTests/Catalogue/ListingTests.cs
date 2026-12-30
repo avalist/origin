@@ -15,10 +15,7 @@ public sealed class ListingTests(DatabaseFixture server)
     private static async Task<(Guid Brand, AdminBrowser Owner)> SellerAsync(
         AdminApi api, TestDatabase database, AdminBrowser admin, string email = "owner@example.test")
     {
-        var (brand, _, owner) = await api.BrandWithOwnerAsync(database, admin, email);
-        await owner.CompleteDraftAsync();
-        await owner.SubmitAsync().ExpectAsync(HttpStatusCode.NoContent);
-        await admin.DecideAsync(brand, "approved").ExpectAsync(HttpStatusCode.NoContent);
+        var (brand, _, owner) = await api.ApprovedSellerAsync(database, admin, email);
         return (brand, owner);
     }
 

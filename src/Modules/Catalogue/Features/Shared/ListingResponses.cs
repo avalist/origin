@@ -6,7 +6,10 @@ namespace Origin.Modules.Catalogue.Features.Shared;
 /// <summary>The latest version of a product. <c>Reason</c> is what the operator wrote for the brand.</summary>
 internal sealed record ListingReviewResponse(Guid Id, int Number, string Status, string? Reason);
 
-/// <summary><c>State</c> is <c>valid</c>, <c>expired</c> or <c>withdrawn</c>. <c>EndReason</c> says why it was withdrawn.</summary>
+/// <summary>
+/// <c>State</c> is <c>valid</c>, <c>expired</c>, <c>withdrawn</c> or <c>brand_not_eligible</c>. A brand never sees the
+/// last one, because its access to the product ends too. <c>EndReason</c> says why it was withdrawn.
+/// </summary>
 internal sealed record ListingApprovalResponse(
     string State, DateTimeOffset StartedAt, DateTimeOffset ValidUntil, DateTimeOffset? EndedAt, string? EndReason);
 
@@ -29,7 +32,11 @@ internal sealed record RevisionRow(
     public static RevisionRow From(ListingRevision row) => new(
         row.Id, row.Number, row.Status, row.SubmittedAt, row.RecalledAt, row.DecidedAt, row.DecisionReason, row.Approval);
 
-    public ListingRevisionResponse ToResponse(DateTimeOffset now) => new(
+    /// <summary>
+    /// <paramref name="brandIsEligible"/> says whether the brand is approved for the category now. It is always true for
+    /// a request of the brand, because <see cref="ProductAccess"/> refuses it otherwise.
+    /// </summary>
+    public ListingRevisionResponse ToResponse(DateTimeOffset now, bool brandIsEligible) => new(
         Id, Number, Status, SubmittedAt, RecalledAt, DecidedAt, Reason, Approval is null ? null
-            : new(Approval.StateAt(now), Approval.StartedAt, Approval.ValidUntil, Approval.EndedAt, Approval.EndReason));
+            : new(Approval.StateAt(now, brandIsEligible), Approval.StartedAt, Approval.ValidUntil, Approval.EndedAt, Approval.EndReason));
 }

@@ -1,3 +1,4 @@
+using Origin.BuildingBlocks.Domain;
 using Origin.BuildingBlocks.Results;
 
 namespace Origin.Modules.Catalogue.Domain;
@@ -26,6 +27,7 @@ internal sealed record RevisionImage(Guid BrandId, Guid ProductId, Guid Revision
 internal sealed class ListingRevision
 {
     public const int ReasonLength = 1000;
+    public const int ShortestReason = 10;
 
     private readonly List<RevisionVariant> _variants = [];
     private readonly List<RevisionTerm> _terms = [];
@@ -62,14 +64,14 @@ internal sealed class ListingRevision
     public string Status { get; private set; } = RevisionStatus.Submitted;
     public Guid? RecalledBy { get; private set; }
     public DateTimeOffset? RecalledAt { get; private set; }
-    public Guid? DecidedBy { get; init; }
-    public DateTimeOffset? DecidedAt { get; init; }
+    public Guid? DecidedBy { get; private set; }
+    public DateTimeOffset? DecidedAt { get; private set; }
 
     /// <summary>Shown to the brand. Empty for an approval.</summary>
-    public string? DecisionReason { get; init; }
+    public string? DecisionReason { get; private set; }
 
     /// <summary>Set once an operator approved this version, also after the approval ended.</summary>
-    public ListingApproval? Approval { get; init; }
+    public ListingApproval? Approval { get; private set; }
 
     public int Version { get; private set; } = 1;
 
@@ -107,10 +109,8 @@ internal sealed class ListingRevision
     /// <summary>Takes it back before an operator decides. It stays in the history.</summary>
     public Result Recall(Guid accountId, DateTimeOffset now)
     {
-        if (Status == RevisionStatus.Recalled)
-            return ListingError.NotWaiting();
-        if (Status != RevisionStatus.Submitted)
-            return ListingError.Decided();
+        if (FindClosed() is { } closed)
+            return closed;
 
         Status = RevisionStatus.Recalled;
         RecalledBy = accountId;
@@ -118,4 +118,77 @@ internal sealed class ListingRevision
         Version++;
         return Result.Success();
     }
+
+    /// <summary>
+    /// Approves the version that the operator saw. An earlier approval of the product goes on. <paramref name="endsOn"/>
+    /// is the last day that the operator chose, or null for 12 months. <paramref name="terms"/> are the terms of this
+    /// version as they are now.
+    /// </summary>
+    public Result Approve(int seenVersion, DateOnly? endsOn, bool brandIsEligible, IEnumerable<TaxonomyTerm> terms,
+        Guid operatorId, DateTimeOffset now)
+    {
+        if (FindStale(seenVersion) is { } stale)
+            return stale;
+        if (!brandIsEligible)
+            return ListingError.BrandNotEligible();
+        if (terms.Any(term => term.Retired))
+            return ListingError.TermRetired();
+        var latest = now.AddMonths(ListingApproval.Months);
+        var end = endsOn is { } day ? ThaiDay.EndOf(day) : latest;
+        if (end <= now || end > latest)
+            return ListingError.EndInvalid();
+
+        Decide(RevisionStatus.Approved, null, operatorId, now);
+        Approval = new ListingApproval
+        {
+            BrandId = BrandId, ProductId = ProductId, RevisionId = Id, ApprovedBy = operatorId, StartedAt = now, ValidUntil = end
+        };
+        return Result.Success();
+    }
+
+    /// <summary>
+    /// Asks for corrections or rejects. <paramref name="status"/> is <see cref="RevisionStatus.CorrectionRequired"/> or
+    /// <see cref="RevisionStatus.Rejected"/>.
+    /// </summary>
+    public Result Decline(int seenVersion, string status, string reason, Guid operatorId, DateTimeOffset now)
+    {
+        if (FindStale(seenVersion) is { } stale)
+            return stale;
+
+        Decide(status, reason.Trim(), operatorId, now);
+        return Result.Success();
+    }
+
+    /// <summary>
+    /// Ends the approval at once. Also possible while the brand itself is not approved, so that the version does not
+    /// count again later.
+    /// </summary>
+    public Result Withdraw(string reason, Guid operatorId, DateTimeOffset now)
+    {
+        if (Approval?.StateAt(now, brandIsEligible: true) != ListingApprovalState.Valid)
+            return ListingError.NotApproved();
+
+        Approval.Withdraw(reason.Trim(), operatorId, now);
+        Version++;
+        return Result.Success();
+    }
+
+    private void Decide(string status, string? reason, Guid operatorId, DateTimeOffset now)
+    {
+        Status = status;
+        DecisionReason = reason;
+        DecidedBy = operatorId;
+        DecidedAt = now;
+        Version++;
+    }
+
+    private Error? FindStale(int seenVersion) =>
+        FindClosed() ?? (Version == seenVersion ? null : ListingError.Changed());
+
+    private Error? FindClosed() => Status switch
+    {
+        RevisionStatus.Submitted => null,
+        RevisionStatus.Recalled => ListingError.NotWaiting(),
+        _ => ListingError.Decided()
+    };
 }
