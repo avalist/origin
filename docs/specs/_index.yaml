@@ -274,11 +274,11 @@ issues:
     story_revision: 1
     status: ready
     spec: slice-r1-fs08.md
-    revision: 2
+    revision: 3
     depends_on:
     - '74'
     - '11'
-    dependency_revisions: {"74": 2, "11": 2}
+    dependency_revisions: {"74": 3, "11": 2}
     planned_slice: R1-FS08
   "22":
     title: US-022 — Brand Manages Storefront Content Blocks
@@ -287,10 +287,10 @@ issues:
     story_revision: 1
     status: ready
     spec: slice-r1-fs08.md
-    revision: 2
+    revision: 3
     depends_on:
     - '21'
-    dependency_revisions: {"21": 2}
+    dependency_revisions: {"21": 3}
     planned_slice: R1-FS08
   "23":
     title: US-023 — Brand Previews & Publishes Storefront
@@ -942,7 +942,7 @@ issues:
     story_revision: 1
     status: ready
     spec: slice-r1-fs08.md
-    revision: 2
+    revision: 3
     depends_on:
     - '71'
     - '73'

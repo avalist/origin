@@ -1,5 +1,5 @@
 ---
-revision: 2
+revision: 3
 core_baseline: "PRODUCT-0.7/ARCHITECTURE-0.6/BRD-1.3/TDD-1.3/R1-PLAN-2.1"
 status: ready
 planned_slice: R1-FS08
@@ -12,22 +12,22 @@ stories:
   "21":
     story_revision: 1
     depends_on: ["74", "11"]
-    dependency_revisions: {"74": 2, "11": 2}
+    dependency_revisions: {"74": 3, "11": 2}
   "22":
     story_revision: 1
     depends_on: ["21"]
-    dependency_revisions: {"21": 2}
+    dependency_revisions: {"21": 3}
 ---
 
 # R1-FS08 — Storefront CMS editing
 
 ## 1. Objective, scope and non-goals
 
-A brand chooses a ready-made template and fills in its pictures and words in a private storefront draft, and sees the page while editing. Someone without IT skills must be able to do this alone. Payload holds the content behind our API. An exact version can be requested for publishing and acknowledged by the worker. Nothing is shown in public.
+A brand chooses a ready-made template and fills in its pictures and words in a private storefront draft, and sees the page while editing. Someone without IT skills must be able to do this alone. The Content module holds the content in PostgreSQL. An exact version can be requested for publishing and acknowledged by the worker. Nothing is shown in public.
 
 | Item | Included outcome |
 | --- | --- |
-| TF-11 (#74) | Payload runs behind a closed gate, every save records an exact version, and the worker acknowledges only the version that was requested |
+| TF-11 (#74) | Every save records an exact, unchangeable version in our own database, and the worker acknowledges only the version that was requested |
 | US-021 (#21) | An owner or authorized staff member chooses a template, palette, logo and banner and sees the result while editing |
 | US-022 (#22) | The same people fill in, hide and show six predefined parts with references to their own images, products and channels |
 
@@ -37,7 +37,7 @@ Not included:
 
 - A publish button, public pages, slugs and metadata (US-023 in R1-FS12).
 - Public eligibility, suspension, moderation and public media delivery (R1-FS09).
-- Payload's admin screens, the operator sign-in bridge and editorial content (R1-FS14).
+- Editorial content and its screens (R1-FS14). They have no tool since Payload was dropped.
 - Prices on product cards (R1-FS10), version history or restore for brands, autosave and scheduled publishing.
 - Free links, rich text, custom colours and custom code.
 - New block types, a visual style per template, cropping, and editing the brand name, address or contact details, which stay in brand verification.
@@ -50,13 +50,13 @@ Everything is L0: Development and test hosts, synthetic data. The routes stay ab
 
 | Item | Source |
 | --- | --- |
-| TF-11 | TDD 1.3 §§4.3, 5.2, 7.1; SR-TD02; TDD-PD02; accepted result of [TSP-02](issue-90.md) §6; comment on #74 for trace correlation |
+| TF-11 | TDD 1.3 §§4.3, 5.2, 7.1; SR-TD02; TDD-PD02; [Architecture §3.1](../ARCHITECTURE.md), which replaces the Payload part of [TSP-02](issue-90.md) |
 | US-021 | BRD 1.3 §6 FEAT-02; BRD-D08; R1 plan 2.1 §4 |
 | US-022 | FEAT-02; BRD-D08; TDD §5.2; R1 plan 2.1 §4 |
 
-GitHub `avalist/origin` #115 is the parent of #21, #22 and #74. It matched the registry on 2026-12-30. All sources are at revision 1. Revision 2 was approved without a change to GitHub: #22 still says "adds/reorders", and it and the R1 plan disagree with this spec until someone with publication authority updates them.
+GitHub `avalist/origin` #115 is the parent of #21, #22 and #74. It matched the registry on 2026-12-30. All sources are at revision 1. Revisions 2 and 3 leave GitHub unchanged: #22 still says "adds/reorders", #74 still names Payload, and #22 and the R1 plan disagree with this spec until someone with publication authority updates them.
 
-External prerequisites are #71 and #11 (R1-FS05 revision 2), #73 (R1-FS03 revision 4) and #90 (revision 1). The first three are closed and on `main`. The project developer accepted the #90 result on 2026-12-30, and `issue-90.md` records it. Its GitHub issue is still open.
+External prerequisites are #71 and #11 (R1-FS05 revision 2), #73 (R1-FS03 revision 4) and #90 (revision 1). The first three are closed and on `main`. The project developer accepted the #90 result on 2026-12-30, and `issue-90.md` records it. Its GitHub issue is still open. Revision 3 no longer uses that result, and the registry link stays as history.
 
 This slice also uses listing approvals from R1-FS07 revision 1, which are on `main`. That is a code dependency and not a registry prerequisite.
 
@@ -251,71 +251,49 @@ Feature: US-022 Storefront blocks
 
 | ID | Observable result |
 | --- | --- |
-| TF-11-TC01 | **Closed surface.** Without a key or with a wrong one, every Payload route refuses. With the key, only the operations in §5.2 work. No admin page, GraphQL or sign-in route exists. The known 308 redirect for a double slash returns no data. |
-| TF-11-TC02 | **Brand guard.** Payload refuses a keyed call without a brand, and one for a document or version of another brand. |
-| TF-11-TC03 | **Limited login.** The running CMS cannot change its schema. Migrations run first, as a separate step with their own login. |
-| TF-11-TC04 | **Exact version.** A recorded version returns the same content and hash after later saves and a CMS restart. |
-| TF-11-TC05 | **One save, one version.** Two saves at once, a repeated save and a lost response never lose or duplicate a recorded version. A save ID reused with other content is refused. |
+| TF-11-TC01 to TC03, TC08, TC10 | Withdrawn in revision 3. They were about the CMS. |
+| TF-11-TC04 | **Exact version.** A recorded version returns the same content and hash after later saves. The application login cannot change or delete it. |
+| TF-11-TC05 | **One save, one version.** Two saves at once, a repeated save and a lost response never lose or duplicate a version. Content, version and audit record are saved together or not at all. A save ID reused with other content is refused. |
 | TF-11-TC06 | **Conditional acknowledgement.** Only the current request is acknowledged, after the worker reads that version and checks its brand and hash. A late, repeated, superseded or mismatched one changes nothing, and an earlier acknowledged version stays. |
 | TF-11-TC07 | **Reconciliation.** A request that is not acknowledged within two hours ends as failed. Content whose brand or hash does not match is never returned. |
-| TF-11-TC08 | **CMS down.** Reading, previewing and saving answer `cms_unavailable`, nothing is half saved, and the rest of the API and the worker keep running. |
-| TF-11-TC09 | **Trace and redaction.** One trace ID links the API request to the CMS log line. Content, keys, submitted values and database messages appear in no log. |
-| TF-11-TC10 | **Key rotation.** The CMS accepts a current and a next key, so a key can be replaced without downtime. |
-| TF-11-TC11 | **Earlier versions.** A version saved before revision 2 returns the same content and hash after the CMS migration. |
+| TF-11-TC09 | **Trace and redaction.** The trace ID of a save is in its audit record. Content, submitted values and database messages appear in no log. |
+| TF-11-TC11 | **Earlier versions.** A version stored without the fields of revision 2 returns the same content and hash. |
 | TF-11-TC12 | **New fields.** A version with a template, hidden parts and unfinished parts returns the same content and hash. |
+| TF-11-TC13 | **No CMS left.** The repository has no Payload app, package, database, login, key, setting or local process, and everything else still starts and passes. |
+| TF-11-TC14 | **Earlier routes.** The three routes of revision 1 keep their answers. They refuse a draft that they cannot describe, and `api:compat` passes. |
 
 ## 5. Solution design
 
-Names of new types and files can change during implementation. Routes, tables, codes, events, the content contract and settings cannot without a spec revision.
+Names of new types and files can change during implementation. Routes, tables, codes, events, the content contract and settings cannot without a spec revision. This section describes revision 3. Git history holds the design with Payload.
 
 ### 5.1 Parts
 
 | Part | Place | Responsibility |
 | --- | --- | --- |
-| Content module | `src/Modules/Content` (new), schema `content` | Access, validation, versions, images, publication requests |
-| CMS | `src/Frontend/apps/cms` (new workspace `@origin/cms`) | Payload 3.97.0 on Next.js 16.5.3, REST only |
+| Content module | `src/Modules/Content` (new), schema `content` | Access, validation, content, versions, images, publication requests |
 | Storefront view | `src/Frontend/packages/storefront-view` (new) | Renders a resolved storefront. Used by the preview now and by R1-FS12 later. |
 | Brand portal | `apps/roaster-portal/src/features/storefront` (new) | Editor, library and preview |
 
 Add the module to both module lists, `Origin.slnx`, `DatabaseFixture.Modules` and the worker.
 
-### 5.2 CMS
+### 5.2 Content storage
 
-Packages: `payload`, `@payloadcms/db-postgres` and `@payloadcms/next` at 3.97.0, all MIT, and `graphql` 16.x, because Payload does not accept 17. C01 pins every version exactly.
+- `storefront_versions` gains `content`, a required `jsonb` column. Each save inserts one row with the whole content. `REVOKE UPDATE, DELETE, TRUNCATE` on the table stays, so a recorded version cannot change.
+- Only the Content module reads and writes it. .NET is the only place with the content rules.
+- Reading turns the JSON into the closed .NET types and compares the hash. A mismatch, an unknown field or an unknown type answers `storefront_content_invalid`, returns no content and logs the storefront ID.
+- PostgreSQL cannot store half of a surrogate pair or U+0000. Both are refused with 400 before the database sees them.
+- Nothing searches inside `content`, so it has no index. A version is at most 256 KB, the limit of the request.
 
-- One collection, `storefront-contents`: `brandId` (unique), `saveId`, `schemaVersion`, `theme` and `blocks`. Set `blocksAsJSON`, UUID IDs, `push: false`, `telemetry: false`, `maxPerDoc: 0` and drafts without autosave or scheduled publishing. Every save is sent as a draft, and nothing is ever published in Payload.
-- Declare the sign-in collection explicitly, with only the service-key strategy, as in `issue-90.md` §4.2. Never use Payload's in-process API for brand content.
-- No admin or GraphQL route files. One route file runs the gate and then calls Payload. The gate checks the key in constant time, requires the brand header, and allows only these operations with the query options they need:
-
-| Operation | Use |
-| --- | --- |
-| Find the document of the named brand | Recover a first save whose answer was lost |
-| Create a document | First save |
-| Update a document as a draft | Later saves |
-| Find versions of a document by save ID | Get the version ID, and detect a repeat |
-| Read one version by ID | Every read |
-
-- Headers are `X-Cms-Key` and `X-Cms-Brand`. References are plain IDs, never Payload relationships.
-- Payload applies the same block rules as .NET. Either one may refuse. .NET alone checks references.
-- `GET /health` needs no key and returns only a status.
-- The CMS refuses to start without `CMS_KEY` and `PAYLOAD_SECRET` of at least 32 characters. `CMS_KEY_NEXT` is optional.
-- For each request the gate writes one JSON line with the trace ID from `traceparent`, a fixed operation name, status and duration. Payload's own logger must not print messages, content, SQL or stack traces.
-- It listens on `127.0.0.1:3003` locally, uses at most 10 database connections, and has Next.js telemetry off.
-
-**Database.** In `01-roles-and-databases.sql`, a new role `cms_migrator` owns `cmsdb`. `cms_app` gets CONNECT, and default privileges for rows and sequences only, with a connection limit of 20. Payload migrations are committed in `apps/cms/src/migrations` and run by a new AppHost resource, `cms-migrations`. The CMS waits for it. The API and worker do not wait for the CMS.
-
-If Payload cannot run with the limited login, stop C01 and return to `cp-to-spec`. The #90 result does not say whether it can.
-
-**Existing local data.** The role script runs only on an empty database, so developers must once delete `origin-dev-postgres` and `origin-dev-files` as the README describes. This removes local accounts, brands and files. The implementer asks before deleting them.
+**Removal.** `apps/cms` and its packages, `cmsdb`, the roles `cms_migrator` and `cms_app`, the `Cms:*` settings, the AppHost resources, port 3003, `CmsClient`, the CMS tests and helper, and the CMS steps of `tools/verify.mjs` go away. An existing local `cmsdb` is left alone. It is unused, and nobody has to delete local data.
 
 ### 5.3 Data
 
-One migration in schema `content`. Every table is keyed by `brand_id`, and references include it.
+A second migration changes the tables of revision 1. Every table is keyed by `brand_id`, and references include it.
 
 | Table | Content |
 | --- | --- |
-| `storefronts` | `document_id`, `version` as concurrency token, `current_version_id`, `acknowledged_publication_id`, `publication_generation`, `updated_at` |
-| `storefront_versions` | `id`, `number`, `cms_version_id`, `save_id` (unique per brand), `content_hash`, `schema_version`, saved by and at |
+| `storefronts` | `version` as concurrency token, `current_version_id`, `acknowledged_publication_id`, `publication_generation`, `updated_at` |
+| `storefront_versions` | `id`, `number`, `content` (`jsonb`), `save_id` (unique per brand), `content_hash`, `schema_version`, saved by and at |
 | `version_images` | Version and image |
 | `images` | `object_key`, `content_type`, rights confirmed by and at, `state` (`Pending`, `Active`, `Detached`, `Removed`) |
 | `publications` | `id`, `version_id`, `generation`, `status` (`pending`, `acknowledged`, `superseded`, `failed`), requested by and at, finished at, `failure_code` |
@@ -323,12 +301,13 @@ One migration in schema `content`. Every table is keyed by `brand_id`, and refer
 - A partial unique index allows one `pending` publication per brand.
 - The migration revokes UPDATE, DELETE and TRUNCATE on `storefront_versions` and `version_images` from `business_app`, and DELETE and TRUNCATE on `publications`.
 - The outbox and receipt tables follow the other modules.
+- The content of existing versions is in `cmsdb`, which the migration cannot reach. It deletes the synthetic storefronts, versions, publications and their unsent events, then drops `document_id` and `cms_version_id` and adds `content`. The image library stays. Brands start again from version 0.
 
 ### 5.4 Content contract, version 1
 
 - Closed .NET types refuse unknown fields. A block has `id` (UUID), `type`, `schemaVersion` and its fields.
-- The hash is SHA-256 over UTF-8 JSON with no spaces, property names in ordinal order, arrays in their own order, and fields without a value left out. It covers `schemaVersion`, theme and blocks, not the save ID. Payload's own extra fields are removed first.
-- Never delete a field or block type from either side. Mark it retired, refuse it on save and keep reading it. Add only optional fields, and deploy readers before writers.
+- The hash is SHA-256 over UTF-8 JSON with no spaces, property names in ordinal order, arrays in their own order, and fields without a value left out. It covers `schemaVersion`, theme and blocks, not the save ID.
+- Never delete a field or block type. Mark it retired, refuse it on save and keep reading it. Add only optional fields, and deploy readers before writers.
 
 **Revision 2.** `schemaVersion` stays 1, because only optional fields are added.
 
@@ -340,11 +319,10 @@ One migration in schema `content`. Every table is keyed by `brand_id`, and refer
 | `images[].alt` | Stays a required field, and may be an empty text while the gallery is unfinished. |
 
 - The server does not check the order against the template. The editor writes it, and the page shows the stored order.
-- In `StorefrontContent.cs` and `StorefrontBlock.cs`, `Check()` keeps the rules for saving, and a new completeness check holds the rest. `content-rules.ts` needs only the rules for saving.
+- In `StorefrontContent.cs` and `StorefrontBlock.cs`, `Check()` keeps the rules for saving, and a new completeness check holds the rest.
 - The way the hash is made does not change.
 
-- One Payload migration adds the template column to the document and version tables. Blocks are stored as JSON (`blocksAsJSON`) and need no column.
-- An empty `alt` must read back as empty, and a missing `hidden` as missing. A Payload checkbox can turn a missing value into `false`, which breaks the hash of every earlier version. TF-11-TC11 checks this.
+- A missing field stays missing and an empty `alt` stays empty, because the JSON is stored as it was checked.
 
 ### 5.5 Saving and reading
 
@@ -354,13 +332,11 @@ A save carries the version it is based on, a save ID made by the browser, and th
 2. Open a transaction, create the `storefronts` row if it is missing, and lock it with `FOR UPDATE`.
 3. If the save ID is already recorded: return that result when the hash matches, otherwise `save_id_reused`.
 4. Compare the version. Check references, allowing products and channels that the current version already holds.
-5. Find the brand's document and any version with this save ID. Create or update only if there is none.
-6. Take the oldest version with this save ID and the matching hash, read it back, and check its brand and hash.
-7. Record the version and its images, move the pointer, add the audit record and commit.
+5. Record the version with its content and hash, and its images. Move the pointer, add the audit record and commit.
 
-- The CMS calls inside the lock share a limit of 10 seconds. The lock covers one brand only. Unsafe calls are never retried automatically.
-- If the process stops between steps 5 and 7, the recorded version stays current. A repeat with the same save ID finds the unrecorded version.
-- Every read names the recorded version ID and checks brand and hash. A mismatch answers `cms_content_invalid`, returns no content and logs the storefront ID.
+- The lock covers one brand only. Nothing outside the database is called while it is held.
+- A repeat with the same save ID returns the recorded result.
+- Every read names the recorded version ID and checks brand and hash. See §5.2 for a mismatch.
 - Image removal takes the same lock, so an image cannot be removed while a save adds it.
 
 ### 5.6 Images
@@ -383,9 +359,9 @@ Under `/api/v1/brand/storefront`. Unknown and foreign IDs give the same answer. 
 
 | Method and path | Result |
 | --- | --- |
-| `GET /` | Version number, content, palettes, latest publication status and acknowledged version number |
-| `PUT /` | Body: `version`, `saveId`, `content`. 200 with the same shape. |
-| `GET /preview` | Resolved view: public name, theme, blocks with product and channel facts, and `omitted` with block, kind and ID |
+| `GET /`, earlier shape | Version number, content, palettes, latest publication status and acknowledged version number |
+| `PUT /`, earlier shape | Body: `version`, `saveId`, `content`. 200 with the same shape. |
+| `GET /preview`, earlier shape | Resolved view: public name, theme, blocks with product and channel facts, and `omitted` with block, kind and ID |
 | `GET /products` | Products that can be added, in pages |
 | `GET /products/{productId}/cover` | Cover image of a product that counts |
 | `GET /channels` | Verified channels |
@@ -396,29 +372,36 @@ Under `/api/v1/brand/storefront`. Unknown and foreign IDs give the same answer. 
 | `POST /publications` | Body: `version`. 202 with ID and status. |
 
 - All answers send `no-store`. Image answers also send `nosniff`. Preview answers also send `X-Robots-Tag: noindex`.
-- Error codes: `storefront_changed`, `save_id_reused`, `image_in_use`, `image_limit`, `storefront_reference_invalid` (409); `palette_unknown`, `block_invalid`, `block_limit`, `text_markup`, `text_too_long`, `text_required`, `image_unknown`, `product_not_available`, `channel_not_available`, `storefront_empty`, `rights_required`, `image_invalid` (400); `image_unknown` (404 on image routes); `storefront_scope_denied` (403); `cms_unavailable`, `cms_content_invalid`, `files_unavailable` (503); plus the existing activity and security codes. Field errors use paths such as `blocks[2].heading`.
+- Error codes: `storefront_changed`, `save_id_reused`, `image_in_use`, `image_limit`, `storefront_reference_invalid` (409); `palette_unknown`, `block_invalid`, `block_limit`, `text_markup`, `text_too_long`, `text_required`, `image_unknown`, `product_not_available`, `channel_not_available`, `storefront_empty`, `rights_required`, `image_invalid` (400); `image_unknown` (404 on image routes); `storefront_scope_denied` (403); `storefront_content_invalid`, `files_unavailable` (503); plus the existing activity and security codes. Field errors use paths such as `blocks[2].heading`.
 - Audit actions: `storefront.saved`, `storefront.image_added`, `storefront.image_removed`, `storefront.publish_requested`, `storefront.acknowledged`, `storefront.publish_failed`. They hold IDs and version numbers, never content. The worker records itself as actor type `system`.
-- Settings for the API and worker: `Cms:Endpoint` and `Cms:Key`, both or neither. The endpoint needs HTTPS outside Development. `StorefrontImages:*` follows `ProductImages:*`.
+- `StorefrontImages:*` follows `ProductImages:*`.
 
-**Revision 2:**
+**New routes in revision 3.** The answers of revision 1 are closed, so `api:compat` counts even an optional new field as a break. The new fields therefore get routes of their own. They stay under `/api/v1`, because CSRF checks, `no-store` and the split between brand and admin are tied to that prefix.
 
-| Route | Change |
+| Route | Result |
 | --- | --- |
-| `GET /`, `PUT /` | Content gains the fields above. The answer gains `publicName`, the approved name, and `templates`, the codes that can be chosen. |
-| `POST /publications` | New code `storefront_incomplete` (409) for an unfinished shown part. `storefront_empty` applies when nothing is shown. References in hidden parts are not checked. |
-| `GET /preview` | Leaves out hidden and unfinished blocks. `omitted` covers shown blocks only. |
+| `GET /draft` | Version number, content with the fields of revision 2, `publicName` (the approved name), palettes, `templates`, latest publication status and acknowledged version number |
+| `PUT /draft` | Body: `version`, `saveId`, `content`. 200 with the same shape. |
+| `GET /draft/preview` | As `GET /preview`, with `template` in the theme. Leaves out hidden and unfinished blocks. `omitted` covers shown blocks only. |
 
-- No route, table, event or audit action is added. There is no EF migration.
-- A gallery image without alternative text uses an empty `alt`. Making the field optional would break `api:compat`, which was tried on the current snapshot on 2026-12-30. `api:compat` must pass in C09.
+| Earlier route | Rule |
+| --- | --- |
+| `GET /`, `PUT /` | Same shapes as before. Both answer 409 `storefront_format_newer` while the current draft has a template or a hidden part, so that an earlier page cannot drop them. |
+| `GET /preview` | Same shape. Leaves out hidden and unfinished blocks, and has no `template`. |
+| `POST /publications` | New code `storefront_incomplete` (409) for an unfinished shown part. `storefront_empty` applies when nothing is shown. References in hidden parts are not checked. |
+
+- The rules for saving are the same on both routes. Nothing uses the earlier three after C11. Removing them breaks the contract, so that needs its own decision.
+- No event or audit action is added.
+- A gallery image without alternative text uses an empty `alt`.
+- `api:compat` must pass in C09. Equivalent routes and the 409 were simulated against it on 2026-12-30 and passed.
 - Images in hidden parts count as used, and stay protected from deletion.
 
 ### 5.9 Publishing
 
 - A request locks the storefront, compares the version, checks every reference again, marks a waiting publication `superseded`, raises the generation and adds two events: `content.storefront_publish_requested.v1` now, and `content.storefront_publish_overdue.v1` two hours later. They hold the publication ID, generation and brand ID.
 - The worker handler ends quietly if the publication is no longer pending. It checks `public_publishing`, the brand's approval and the lease, reads the exact version, and checks brand and hash. It then locks the storefront and checks again that the publication is pending and current, and that the gate and approval still allow it, before it acknowledges.
-- CMS outages are retried by the outbox. A closed gate, a brand without approval, or invalid content ends the publication as `failed` with a code.
+- The version is read from the same database, so a request is normally decided within seconds. The worker step stays because R1-FS09 builds on it. A closed gate, a brand without approval, or invalid content ends the publication as `failed` with a code.
 - The overdue handler ends a publication that is still pending as `failed` with `not_acknowledged`. The outbox gives up after about an hour, so nothing is still trying by then.
-- Versions in Payload that we never recorded are ignored. Nothing deletes them.
 
 ### 5.10 Portal
 
@@ -443,7 +426,7 @@ note or error                                          [undo]  [save]
 - Words such as บล็อก, ธีม, ฉบับร่าง and คลังภาพ do not appear in the editor.
 - Every part can be opened with a real button in the list and on the page. Hiding a part is a labelled switch. Changes keep focus, and a status is never shown by colour alone.
 - Undo covers unsaved changes in the open form, with typing in one field as one step. It does not bring back a deleted picture.
-- Stale versions, lost answers, the leave guard, CMS outages and lost access keep the behavior of `StorefrontPage.tsx`.
+- Stale versions, lost answers, the leave guard, a server that does not answer and lost access keep the behavior of `StorefrontPage.tsx`.
 - `/storefront/preview` redirects to `/storefront`. Remove `PreviewPage`, `BlockList`, `ReferenceList` and `Library` once nothing uses them.
 
 Live page and shared behavior:
@@ -452,21 +435,22 @@ Live page and shared behavior:
 - The live page stays in `storefront-frame.html`, so portal styles do not reach it. The editor sends the unsaved view into the frame, and the frame sends back which part was pressed. Both accept messages only from their own origin and window. The frame no longer reads the preview itself.
 - The editor builds the view from the form and the existing product, channel and image reads.
 - When access is lost, the editor empties the frame. The frame shows nothing when the browser restores it from memory, until the editor sends a view again.
-- Cover loading, empty, error, lost access, stale version, CMS down, and each kind of reference that no longer qualifies. Typed content stays after every failure. A repeat after an unknown result reuses the save ID.
+- Cover loading, empty, error, lost access, stale version, no answer from the server, and each kind of reference that no longer qualifies. Typed content stays after every failure. A repeat after an unknown result reuses the save ID.
 - The frame is a second Vite entry, `storefront-frame.html`, so that portal styles do not reach it. It has its own `noindex`. Phone width is 390 px.
 - `@origin/storefront-view` has no browser-only code, so Next.js can render it on the server. It takes the resolved view and image addresses as input. It renders text only as text, skips an unknown block type, and loads its palettes from its own stylesheet, which matches `DESIGN.md`.
 - The admin portal's audit and failed-work labels gain the new actions and events.
 
 ### 5.11 Rollback
 
-Migrations only add tables, roles and one bucket. To roll back, stop the worker and deploy the earlier version. The CMS database can stay. Local databases from before this slice must be recreated, as §5.2 says.
+Revision 1 only added tables, roles and one bucket.
 
-**Revision 2.** Deploy the CMS migration, then the API and worker, then the portal. After the first save with a new field, earlier code cannot read that draft and answers `cms_content_invalid`. Going back then means recreating the synthetic drafts. This is acceptable at L0 only.
+**Revision 3.** Deploy the migration, then the API and worker, then the portal. The migration deletes the synthetic drafts, and earlier code cannot run on the new tables. Going back means recreating the module's tables and drafts. This is acceptable at L0 only.
 
 ## 6. What later slices rely on
 
 - R1-FS09 reads `acknowledged_publication_id`, adds restrictions and current eligibility, and serves images through TF-21. It must not clear the acknowledged version when a restriction starts.
 - R1-FS12 adds the publish button on the existing route and renders `@origin/storefront-view`. It must leave out hidden and unfinished parts and explain `storefront_incomplete`.
+- R1-FS14 has no editorial tool. It plans its own screens or chooses one, as Architecture §3.1 says.
 - An acknowledged version is never permission to show it. No cross-module contract for reading it exists yet, because nothing uses one.
 
 ## 7. Implementation Chunk Plan
@@ -484,16 +468,17 @@ One chunk per `cp-implement-spec` run.
 | C07 | Editor, library, menu, admin labels | §5.10; `ProductPage.tsx`, `ImageFields.tsx`, `AppLayout.tsx`, `SessionGate.tsx` | C06 | Brand side of US-021 and US-022 | Lint, format, types, existing Vitest, build | A brand can finish every task, including error states |
 | C08 | README, `docs/core-rules.md`, `docs/TDD.md` §§3 and 5.2, `docs/ARCHITECTURE.md` | §§3 to 6, 8; `issue-90.md` §6 "Follow-up" | C05, C07 | Recheck all | Manual check in §8, then `node tools/verify.mjs` | Every criterion passes together |
 
-Revision 2 follows:
+C01 to C08 describe revision 1 with Payload. Revision 3 follows, in the order C09, C13, C10, C11, C12:
 
 | Chunk | Scope | Needs | Criteria | Checks | Done when |
 | --- | --- | --- | --- | --- | --- |
-| C09 | Content contract, completeness, publish and preview rules, CMS rules and migration, API types. Smallest portal edits that keep it compiling. | — | TF-11-TC11, TC12; US-022-AC02, AC04, AC07, AC08 | U, I and P for Content; `Smoke`, because of the migration; `api:update`, `api:check`, `api:compat`; portal types | Unfinished and hidden parts survive a save, and cannot be published by mistake |
-| C10 | `storefront-view` and the live frame | C09 | US-021-AC02, AC06 | Lint, types, unit tests, builds; look at both widths | An unsaved view shows in the frame, and pressing a part is reported |
-| C11 | Template choice, parts, pictures in place, undo, old drafts; removal of the old editor | C10 | US-021-AC01, AC08 to AC10; US-022-AC01, AC05, AC07, AC09 | Portal tests in §8; lint, types, build | Every task works by mouse, keyboard and touch, including the error states |
+| C09 | Content as JSONB with its migration, content rules, completeness, publish and preview rules, the three draft routes and the guard on the earlier ones, API types. Removes `CmsClient` and the CMS settings of the API and worker. Reuses the rules and tests already written on the branch, and drops the CMS changes there. | — | TF-11-TC04 to TC07, TC09, TC11, TC12, TC14; US-022-AC02, AC04, AC07, AC08 | U and I for Content; integration tests with `Crash`, because the transaction changes; `Smoke`, because of the migration; `api:update`, `api:check`, `api:compat`; architecture tests; portal types | Drafts are saved and published without the CMS, and unfinished parts cannot be published by mistake |
+| C13 | Removes the CMS app, packages, roles, database, AppHost resources, test helper, route tests and `verify.mjs` steps. Updates README, `docs/core-rules.md` and `AGENTS.md`. | C09 | TF-11-TC13 | `Persistence`, `Hosting` and `Smoke`; frontend lint, types and build; `node tools/verify.mjs --all` | A new clone starts and passes without Payload |
+| C10 | `storefront-view` and the live frame | C09, C13 | US-021-AC02, AC06 | Lint, types, unit tests, builds; look at both widths | An unsaved view shows in the frame, and pressing a part is reported |
+| C11 | Moves the portal to the draft routes. Template choice, parts, pictures in place, undo, old drafts; removal of the old editor | C10 | US-021-AC01, AC08 to AC10; US-022-AC01, AC05, AC07, AC09 | Portal tests in §8; lint, types, build | Every task works by mouse, keyboard and touch, including the error states |
 | C12 | README, `DESIGN.md` "Back office", `docs/TDD.md` §5.2 | C11 | Recheck all | Manual check of revision 2 in §8, then `node tools/verify.mjs` | Every criterion passes together |
 
-C01 to C08 are delivered, and their rows describe revision 1. Integration checkpoints of revision 2 follow C09 and C11.
+C01 to C08 are delivered. Integration checkpoints of revision 3 follow C13 and C11.
 
 C05 can run before or after C06 and C07. Integration checkpoints follow C02 (API with real Payload), C05 (whole backend) and C08 (everything).
 
@@ -505,44 +490,41 @@ Confirmed test seams for new tests:
 
 | Seam | Catches | Misses |
 | --- | --- | --- |
-| U: domain types and validators, `tests/Modules.UnitTests/Content` | Block, text and palette rules, hash order, and which publication changes are allowed | Anything that needs a database or Payload |
-| I: HTTP API with PostgreSQL and real Payload, `tests/WebApi.IntegrationTests/Content` | Access, brand isolation, exact versions, conflicts, audit | Page behavior |
-| P: Payload's routes directly, same folder | A route or operation that an upgrade opens, a missing brand guard | Our own access rules |
+| U: domain types and validators, `tests/Modules.UnitTests/Content` | Block, text and palette rules, hash order, and which publication changes are allowed | Anything that needs a database |
+| I: HTTP API with PostgreSQL, `tests/WebApi.IntegrationTests/Content` | Access, brand isolation, exact versions, conflicts, audit | Page behavior |
 | Portal: the rendered page with `fake-api.ts`, as in `Products.test.tsx` (confirmed for revision 2) | Starting from a template, hiding a part without losing it, adding a picture only after confirmation | Layout and the frame |
 
 The project developer did not choose the worker seam. Existing tests there must still pass, and change only where a contract or fake answer requires it. To keep the acknowledgement rules testable, put them in a domain type without I/O: given the publication, the current generation, and the brand and hash that were read, it decides to acknowledge, ignore or fail. The worker handlers only load, call it and save.
 
-- Tests use a production build of the CMS. The helper starts it once per run, only when a test asks for it, against the run's own `cmsdb`. Tests share it and use their own brand IDs. If the build is missing or older than its sources, the helper fails and names the command. A test that restarts or stops the CMS starts its own copy.
-- `verify.mjs` treats `apps/cms` as affecting the Content tests, builds the CMS before the .NET tests, and adds port 3003 to its list. The Content tests also run for changes to Catalogue and Seller.
+- The Content tests also run for changes to Catalogue and Seller. They no longer need a CMS build.
 - Keep long runs short by running independent projects and test folders at the same time, within the worker login's connection limit.
 
 | Criteria | Check |
 | --- | --- |
-| TF-11-TC01, TC02, TC10 | P |
-| TF-11-TC03 | `DatabaseRoleTests` and `Smoke` |
-| TF-11-TC04, TC05, TC08 | I |
+| TF-11-TC04, TC05, TC11, TC12, TC14 | I, and `api:compat` for TC14 |
+| TF-11-TC13 | A search for the removed names, `Smoke` and `verify.mjs --all` |
 | TF-11-TC06, TC07 | U: pending, repeated, superseded, late, mismatched and overdue. I: a new request supersedes a waiting one. Manual worker check below. |
-| TF-11-TC09 | P with marker values in content, key and a failing request. I for the shared trace ID. |
+| TF-11-TC09 | I for the trace ID in the audit record, and for a mismatch that returns no content. |
 | US-021-AC01, AC03 to AC05, AC07; US-022-AC02 to AC05 | I, plus U for rules. Manual check for messages and kept input. |
 | US-021-AC02, AC06; US-022-AC01 | I for the answer and access. Manual check for ordering and the look. |
 | US-022-AC06 | I: anonymous requests are refused. Review confirms that no public route was added. |
 
-Manual worker check in C05, with AppHost running and the API called directly:
+Manual worker check in C09, with AppHost running and the API called directly:
 
 1. Request a version. It becomes acknowledged.
-2. Stop the CMS, request, save a new version and request that. Start the CMS. Only the newer request is acknowledged.
+2. Stop the worker, request, save a new version and request that. Start the worker. Only the newer request is acknowledged.
 3. Replay a handled publish event. Nothing changes.
-4. Stop the CMS, request, pause publishing, and start the CMS. The request fails with a code, and the earlier acknowledged version stays.
-5. Change the stored content of a requested version directly in `cmsdb` before the worker reads it. The request fails and nothing is acknowledged.
+4. Stop the worker, request, pause publishing, and start the worker. The request fails with a code, and the earlier acknowledged version stays.
+5. Stop the worker, request, and change the stored hash of that version with the migration login. Start the worker. The request fails and nothing is acknowledged.
 6. Bring the overdue event of a waiting request forward in the local database. The request ends as `not_acknowledged`.
 
 Manual deletion check in C03: remove an image that no requested version uses, and confirm that its object is gone and the others remain. Repeat in C05 with an image of a requested version, and confirm that its object stays.
 
 Manual page check in C08, with AppHost running, by mouse and keyboard, at desktop width and 390 px: upload images, choose each palette, add all six blocks, reorder, save, preview at both widths, edit in two windows, withdraw a product's approval and preview again, remove a used and an unused image, stop the CMS and save, sign out with the preview open and go back in the browser. Report each result in the handoff of its chunk.
 
-Revision 2 checks: TF-11-TC11 and TC12 with I and P. US-022-AC02, AC04, AC07 and AC08 with U and I. US-021-AC08 to AC10 and US-022-AC01 and AC07 with the portal seam. US-021-AC02, AC09 and US-022-AC09 also by hand.
+Revision 3 checks: US-022-AC02, AC04, AC07 and AC08 with U and I. US-021-AC08 to AC10 and US-022-AC01 and AC07 with the portal seam. US-021-AC02, AC09 and US-022-AC09 also by hand.
 
-Manual check in C12, at desktop width and 390 px, by mouse, touch and keyboard: first visit, all three templates, all five palettes, hide and show, unfinished save and reload, a full library, edit in two windows, an ended approval, CMS down, and sign out with the page open.
+Manual check in C12, at desktop width and 390 px, by mouse, touch and keyboard: first visit, all three templates, all five palettes, hide and show, unfinished save and reload, a full library, edit in two windows, an ended approval, a stopped API, and sign out with the page open.
 
 Usability check in C12: two people who run a shop and do not work in IT, without help, change the logo, write the introduction and hide one part. The founder judges the result. It informs the next change and does not block the merge. This replaces the C08 page check for the new editor.
 
@@ -558,10 +540,10 @@ Confirmed on 2026-12-30:
 4. The last acknowledged version returns by itself after a suspension if every check passes.
 5. The preview lives in the brand portal and uses a shared view package.
 6. Publishing exists in the backend, with no button and no public route.
-7. A separate `cms_migrator` login. Local data is recreated once.
-8. Automated tests use real Payload.
+7. (Dropped in revision 3.) A separate `cms_migrator` login. Local data is recreated once.
+8. Automated tests use real Payload. (Dropped in revision 3.)
 9. A third private bucket with its own login, and a library of 30 images.
-10. The CMS reports with one structured log line per request, not with spans.
+10. (Dropped in revision 3.) The CMS reports with one structured log line per request, not with spans.
 11. New tests use the domain, HTTP API and Payload route seams only.
 
 The project developer approved revision 1 on 2026-12-30, and approved the business rules in §3 as business owner or with the founder's agreement. The approval covers the criteria, design, chunks C01 to C08, publication, and the added channel `Id` in the R1-FS05 contract.
@@ -579,15 +561,21 @@ Confirmed on 2026-12-30 for revision 2:
 
 The project developer approved revision 2 on 2026-12-30: the business rules, acceptance and BRD wording as business owner or with the founder's agreement, and the design, rollback limit, chunks C09 to C12 and the portal seam as technical owner. GitHub was left unchanged on request.
 
+Confirmed on 2026-12-30 for revision 3:
+
+1. R1 does not use Payload. Content is JSONB in the Content module. The project developer decided this with the Founder's agreement.
+2. New routes under `/api/v1/brand/storefront/draft` carry the new fields. The earlier three stay. A new `/api/v2` prefix was rejected, because CSRF checks and `no-store` are tied to `/api/v1`, and relaxing `api:compat` was rejected too.
+3. The worker still acknowledges a publication.
+
+The project developer approved revision 3 on 2026-12-30, including the deletion of synthetic drafts by the migration, the changed error codes and the chunk order. GitHub was left unchanged on request.
+
 Risks:
 
-- Whoever obtains the CMS key can read and change every brand's drafts. Separate keys per environment and rotation reduce this. The private network comes with TF-18.
 - Plain text can still name a shop address, a price or a health claim. Nobody reviews it before R1-FS09 adds moderation, so real publishing must stay off.
-- A save holds a database connection while it waits for the CMS, for at most 10 seconds.
 - Every save keeps a version for good, and removed images of requested versions are kept until BRD-VAL-05 sets a retention period.
-- Payload upgrades can change the behavior that #90 found. The P and I tests must pass before any upgrade.
+- R1-FS14 must build or choose its own editorial tool, which adds work that slice plan 2.1 did not count.
 - No automated test runs the publish and image deletion handlers. A later change can break them unnoticed, so repeat the manual worker checks after changing them. R1-FS09 should reconsider this before anything is public.
 - The portal tests cover three behaviors. A later change can break the rest of the editor unnoticed.
-- The CMS build makes affected test runs slower.
+- The earlier three routes stay in the code without a user after C11.
 - Load, AWS and browsers other than Chromium are not proven.
 - BRD 1.3 and TDD 1.3 are not formally signed off. Approval here accepts them as the baseline for this slice only.

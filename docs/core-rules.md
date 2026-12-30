@@ -20,7 +20,7 @@ Coffee Collective is a Thai-first discovery and marketing platform for independe
 
 | Rule ID | Shared constraint | Source |
 | --- | --- | --- |
-| AP-D01 | Keep business authority in a modular monolith. Use separate Business and CMS databases on the initially shared PostgreSQL instance per environment. | [Architecture 0.6 §§1.2, 2](ARCHITECTURE.md) |
+| AP-D01 | Keep business authority in a modular monolith. Use one business database per environment. Storefront content is versioned JSONB in the `content` schema, without a separate CMS (decided 2026-12-30). | [Architecture 0.6 §§1.2, 2, 3.1](ARCHITECTURE.md) |
 | TDD-PD01 | Use shared relational catalogue fields, typed category attributes and allowlisted query projections. | [TDD 1.3 §§2, 4.2](TDD.md) |
 | AP-D08 | Use current authoritative eligibility and exact approved revision across public surfaces, including governed media. Recheck restrictions, freshness and stage approval at the serving boundary. | [TDD 1.3 §§4.3, 5, 13.5](TDD.md) |
 | TDD-PD03 | Separate private evidence from public media. Keep governed media behind current eligibility checks, with no direct origin or cache bypass. | [TDD 1.3 §§4.4, 5, 7](TDD.md) |
@@ -42,7 +42,7 @@ Coffee Collective is a Thai-first discovery and marketing platform for independe
 - Private files are stored only through `IPrivateFileStore`. The API sends their bytes after checking the caller, and no storage address or key reaches a browser. The row is saved before the object, and an outbox handler deletes objects. Uploads are refused outside Development until malware scanning exists.
 - A listing approval is for one exact submitted version, never for the draft. It counts while it is not withdrawn, its last day has not passed and `IVerifiedBrands` covers the category. Ask each time. Several versions of a product can count at once. An approval alone never allows showing a version in public.
 - Every change to a product draft or its images takes the draft lock and is refused while a version waits. An image that any submitted version uses is detached from the draft, and its bytes are never deleted by that.
-- Storefront content lives in Payload, and only the Content module calls it, with one service key and the brand named in every call. .NET decides who may do what and checks every reference. Payload repeats the content rules, has no admin screens and publishes nothing.
+- Until chunks C09 and C13 of [R1-FS08](specs/slice-r1-fs08.md) remove it, the code still uses Payload as described here. Storefront content lives in Payload, and only the Content module calls it, with one service key and the brand named in every call. .NET decides who may do what and checks every reference. Payload repeats the content rules, has no admin screens and publishes nothing.
 - Every storefront save records an exact version with a hash. Read only recorded versions, by ID, and check brand and hash each time. Never delete a content field or block type: refuse it on save and keep reading it.
 - An acknowledged storefront version is a candidate, never permission to show it. A restriction does not clear it. The bytes behind a storefront image ID never change, and those of an image in a requested version are kept.
 - Submitted versions, decisions and agreement acceptances are never changed or deleted. A released agreement text is never edited.
