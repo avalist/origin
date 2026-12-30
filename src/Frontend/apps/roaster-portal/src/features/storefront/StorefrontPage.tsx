@@ -1,46 +1,67 @@
-import { zodResolver } from '@hookform/resolvers/zod'
 import { LoadState } from '@origin/account'
 import { ProblemDetailsError } from '@origin/api-client'
-import { Button, ConfirmDialog, PageHeader, Panel, SectionNav } from '@origin/ui'
+import { Alert, Button, ConfirmDialog, PageHeader } from '@origin/ui'
 import { useOpenForm } from '@origin/ui/use-open-form'
+import { headerPart } from '@origin/storefront-view'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Eye } from 'lucide-react'
-import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react'
-import { useForm, useWatch, type FieldPath } from 'react-hook-form'
-import { useNavigate } from 'react-router'
+import { LayoutTemplate, Monitor, Pencil, Smartphone, Store, Undo2 } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useLostAccess } from '../../shared/access'
 import { api } from '../../shared/api'
 import { SaveBar } from '../../shared/SaveBar'
-import { BlockList } from './BlockList'
 import {
+  countLeftOut,
+  countUnfinished,
+  findProblems,
   fingerprint,
-  maxBlocks,
-  storefrontSchema,
+  isBlank,
+  isKnown,
+  isTemplate,
+  missingIn,
+  sectionOf,
+  sectionOrder,
+  startValues,
   toContent,
+  toField,
   toValues,
-  usesImage,
+  toView,
+  withoutImage,
+  withTemplate,
+  type PartType,
+  type Problems,
+  type SectionId,
   type StorefrontValues,
+  type TemplateCode,
 } from './content-values'
-import { fieldErrors, paletteName, saveErrors, storefrontErrors } from './labels'
-import { Library } from './Library'
+import type { EditablePart, FramePage } from './frame-messages'
+import {
+  fieldErrors,
+  partActions,
+  saveErrors,
+  sectionNames,
+  storefrontErrors,
+  templateTexts,
+} from './labels'
 import {
   channelsQuery,
   draftQuery,
   libraryQuery,
   productsQuery,
   storefrontKey,
+  type Content,
   type StorefrontDraft,
 } from './queries'
-import { ThemeFields } from './ThemeFields'
+import { SectionList } from './SectionList'
+import { StorefrontFrame } from './StorefrontFrame'
+import { TemplateChoice } from './TemplateChoice'
+import { useIsWide } from './use-is-wide'
 
-/** The server can wait 10 seconds for the CMS, and before that for another save of the same brand. */
+/** The server can first wait for another save of the same brand. */
 const saveTimeoutMs = 30_000
 
 export function StorefrontPage() {
   const heading = useRef<HTMLHeadingElement>(null)
   useEffect(() => heading.current?.focus(), [])
-  const [notice, setNotice] = useState('')
-  const editor = useRef<EditorHandle>(null)
   const storefront = useQuery(draftQuery)
   // Any of them can be the first to learn that access has ended.
   const others = [useQuery(libraryQuery), useQuery(productsQuery), useQuery(channelsQuery)]
@@ -53,33 +74,23 @@ export function StorefrontPage() {
   return (
     <div className="space-y-4">
       <title>หน้าร้าน | Coffee Collective</title>
-      <PageHeader
-        title="หน้าร้าน"
-        headingRef={heading}
-        description="ฉบับร่าง ผู้บริโภคยังไม่เห็น"
-        actions={
-          draft && (
-            <Button variant="quiet" onClick={() => editor.current?.preview()}>
-              <Eye />
-              ดูตัวอย่าง
-            </Button>
-          )
-        }
-        notice={notice}
-      />
+      <PageHeader title="หน้าร้าน" headingRef={heading} description="ลูกค้ายังไม่เห็นหน้านี้ แก้ได้เต็มที่" />
       <LoadState
         query={{ ...storefront, data: draft }}
         loading="กำลังโหลดหน้าร้าน"
         texts={storefrontErrors}
       />
-      {draft && (
-        <Editor
-          ref={editor}
-          draft={draft}
-          onNotice={setNotice}
-          focusTop={() => heading.current?.focus()}
-        />
-      )}
+      {draft &&
+        (isKnown(draft.content) ? (
+          <Editor draft={draft} focusTop={() => heading.current?.focus()} />
+        ) : (
+          <div className="space-y-3">
+            <Alert>หน้านี้เป็นรุ่นเก่ากว่าหน้าร้านที่บันทึกไว้ โหลดหน้านี้ใหม่ก่อน จึงจะแก้ไขได้</Alert>
+            <Button variant="quiet" onClick={() => window.location.reload()}>
+              โหลดหน้านี้ใหม่
+            </Button>
+          </div>
+        ))}
     </div>
   )
 }
@@ -87,62 +98,122 @@ export function StorefrontPage() {
 const isRefused = (error: Error | null) =>
   error instanceof ProblemDetailsError && [403, 404].includes(error.status)
 
-interface EditorHandle {
-  /** Opens the preview, which shows the saved draft, after saving what is unsaved. */
-  preview: () => void
+/** What the person is working on, from the draft that they started with. */
+interface Work {
+  base: StorefrontDraft
+  now: StorefrontValues
+  /** The states before each change that is not saved, and the part that the change was in. */
+  past: { values: StorefrontValues; openId?: SectionId }[]
+  /** The text that was changed last. More typing in it is the same step. */
+  lastField?: string
+}
+
+const startWork = (draft: StorefrontDraft): Work | undefined => {
+  const now = toValues(draft.content)
+  return now && { base: draft, now, past: [] }
 }
 
 /**
- * The API replaces the whole draft, so the theme and the blocks are one form with one version. `draft` follows the
- * server. The form keeps the version it started from until the person loads a newer one.
+ * The API replaces the whole draft, so all parts have one version. `draft` follows the server. The work keeps the
+ * version it started from until the person loads a newer one.
  */
-function Editor({
-  ref,
-  draft,
-  onNotice,
-  focusTop,
-}: {
-  ref: Ref<EditorHandle>
-  draft: StorefrontDraft
-  onNotice: (message: string) => void
-  focusTop: () => void
-}) {
+function Editor({ draft, focusTop }: { draft: StorefrontDraft; focusTop: () => void }) {
   const client = useQueryClient()
-  const navigate = useNavigate()
-  const [base, setBase] = useState(draft)
-  /** The last save without a good answer. It may have been stored, so sending the same content again keeps its ID. */
-  const [attempt, setAttempt] = useState<{ saveId: string; fingerprint: string }>()
-  const [openId, setOpenId] = useState<string>()
-  const form = useForm<StorefrontValues>({
-    resolver: zodResolver(storefrontSchema),
-    defaultValues: toValues(draft.content),
-    // The first field that is wrong can be in a closed block. See `showProblems`.
-    shouldFocusError: false,
-  })
-  const { isDirty } = form.formState
-  const values = useWatch({ control: form.control }) as StorefrontValues
-  const guard = useOpenForm(focusTop)
-  const { isUnsaved, setIsUnsaved } = guard
-  useEffect(() => {
-    setIsUnsaved(isDirty)
-    if (isDirty) onNotice('')
-  }, [setIsUnsaved, isDirty, onNotice])
+  const [work, setWork] = useState(() => startWork(draft))
+  // Someone else chose the template while this page still asked for it.
+  if (!work && isTemplate(draft.content.theme.template)) setWork(startWork(draft))
+  const [isChoosing, setIsChoosing] = useState(false)
+  const [openId, setOpenId] = useState<SectionId | undefined>('hero')
+  const [tab, setTab] = useState<'fields' | 'page'>('fields')
+  const [device, setDevice] = useState<'desktop' | 'phone'>('desktop')
+  const isWide = useIsWide()
+  const [announcement, setAnnouncement] = useState('')
+  /** Fields that the server refused, until something changes there. */
+  const [refused, setRefused] = useState<Problems>({})
+  /** The last save without a good answer. It may have been stored, so sending the same page again keeps its ID. */
+  const [attempt, setAttempt] = useState<{ saveId: string; fingerprint?: string }>()
 
-  // The guard lets go only after the form has rendered as saved.
-  const [isPreviewing, setIsPreviewing] = useState(false)
-  useEffect(() => {
-    if (isPreviewing && !isUnsaved) void navigate('/storefront/preview')
-  }, [isPreviewing, isUnsaved, navigate])
+  const products = useQuery(productsQuery)
+  const channels = useQuery(channelsQuery)
+
+  const base = work && toValues(work.base.content)
+  const isDirty = !!work && fingerprint(work.now) !== fingerprint(base)
+  const problems = useMemo(
+    () => (work ? { ...refused, ...findProblems(work.now) } : {}),
+    [work, refused],
+  )
+  const guard = useOpenForm(focusTop)
+  const { setIsUnsaved } = guard
+  useEffect(() => setIsUnsaved(isDirty), [setIsUnsaved, isDirty])
+
+  // The element can still be closed, disabled or on the other tab when a change asks for focus.
+  const root = useRef<HTMLDivElement>(null)
+  const focusNext = useRef<(() => void) | undefined>(undefined)
+  const [, setFocusRequests] = useState(0)
+  const focusLater = (selector: string) => {
+    focusNext.current = () => {
+      const element = root.current?.querySelector<HTMLElement>(selector)
+      element?.focus({ preventScroll: true })
+      element?.scrollIntoView({ block: 'nearest' })
+    }
+    // Nothing else has to change on the page.
+    setFocusRequests((count) => count + 1)
+  }
+
+  const change = (
+    update: (values: StorefrontValues) => StorefrontValues,
+    field?: string,
+    section = openId,
+  ) => {
+    setAnnouncement('')
+    setRefused((before) =>
+      Object.fromEntries(Object.entries(before).filter(([name]) => sectionOf(name) !== section)),
+    )
+    setWork((current) => {
+      if (!current) return current
+      const next = update(current.now)
+      const isSameStep = !!field && field === current.lastField
+      return {
+        ...current,
+        now: next,
+        past: isSameStep
+          ? current.past
+          : [...current.past, { values: current.now, openId: section }],
+        lastField: field,
+      }
+    })
+  }
+  const undo = () => {
+    const last = work?.past.at(-1)
+    if (!work || !last) return
+    setWork({ ...work, now: last.values, past: work.past.slice(0, -1), lastField: undefined })
+    setRefused({})
+    if (last.openId) setOpenId(last.openId)
+    setAnnouncement('เลิกทำแล้ว')
+    // The button cannot be pressed any more.
+    if (work.past.length === 1) focusLater('[type="submit"]')
+  }
+  const forgetPicture = (imageId: string) =>
+    setWork(
+      (current) =>
+        current && {
+          ...current,
+          past: current.past.map((step) => ({
+            ...step,
+            values: withoutImage(step.values, imageId),
+          })),
+        },
+    )
 
   const adopt = (next: StorefrontDraft) => {
-    setBase(next)
+    setWork(startWork(next))
     setAttempt(undefined)
-    form.reset(toValues(next.content))
+    setRefused({})
   }
 
   const save = useMutation({
     mutationFn: ({ content, saveId, version }: SaveRequest) =>
-      api.put('/api/v1/brand/storefront', {
+      api.put('/api/v1/brand/storefront/draft', {
         body: { version, saveId, content },
         timeoutMs: saveTimeoutMs,
       }),
@@ -150,178 +221,327 @@ function Editor({
       await client.cancelQueries({ queryKey: draftQuery.queryKey })
       client.setQueryData(draftQuery.queryKey, next)
       adopt(next)
-      onNotice('บันทึกฉบับร่างแล้ว')
+      setAnnouncement(savedNote(toValues(next.content)))
       // Which images are in use has changed.
       void client.invalidateQueries({ queryKey: libraryQuery.queryKey })
     },
-    onError: (error) => {
-      if (showFieldErrors(error)) showProblems()
+    onError: (error, { content }) => {
+      const fields = refusedFields(error, content)
+      setRefused(fields)
+      showProblem(fields)
       // Not awaited, because these reads try again for a while when the server has a problem.
       void client.invalidateQueries({ queryKey: storefrontKey })
     },
   })
 
   // A save without an answer can still have arrived. Then the newer draft on the server is this person's own.
-  const hasArrived = attempt !== undefined && fingerprint(draft.content) === attempt.fingerprint
-  const isStale = !save.isPending && draft.version !== base.version && !hasArrived
+  const hasArrived = !!attempt && fingerprint(toValues(draft.content)) === attempt.fingerprint
+  const isStale = !!work && !save.isPending && draft.version !== work.base.version && !hasArrived
 
-  /** Fields are disabled while the draft is saved, and what is wrong can be in a block that still has to open. */
-  const focusNext = useRef<() => void>(undefined)
-  const [, setFocusRequests] = useState(0)
-  const focusLater = (focus: () => void) => {
-    focusNext.current = focus
-    // Nothing else has to change on the page.
-    setFocusRequests((count) => count + 1)
-  }
+  // Fields are disabled while the page is saved, and a disabled field loses focus.
   useEffect(() => {
     if (save.isPending) return
     focusNext.current?.()
     focusNext.current = undefined
   })
-  const element = useRef<HTMLFormElement>(null)
-  const showProblems = () => {
-    const blocks = form.getValues('blocks')
-    const isWrong = (path: FieldPath<StorefrontValues>) => form.getFieldState(path).invalid
-    const isThemeWrong = (['palette', 'logoImageId', 'bannerImageId'] as const).some(isWrong)
-    const wrong = blocks.filter((_, index) => isWrong(`blocks.${index}`))
-    if (!isThemeWrong && wrong[0] && !wrong.some(({ id }) => id === openId)) setOpenId(wrong[0].id)
-    focusLater(() =>
-      element.current
-        ?.querySelector<HTMLElement>(
-          '[aria-invalid="true"], [data-invalid] :is(button, select):not(:disabled)',
-        )
-        ?.focus(),
-    )
-  }
-  const showFieldErrors = (error: Error) => {
-    if (!(error instanceof ProblemDetailsError)) return false
-    const names = Object.keys(error.fieldErrors).filter(isField)
-    for (const name of names) {
-      const code = error.fieldErrors[name]?.[0]?.code ?? ''
-      form.setError(toPath(name), { message: fieldErrors[code] ?? 'ตรวจสอบช่องนี้' })
-    }
-    return names.length > 0
+
+  const showProblem = (found: Problems) => {
+    const [first] = Object.keys(found)
+    if (!first) return
+    if (!Object.keys(found).some((field) => sectionOf(field) === openId))
+      setOpenId(sectionOf(first))
+    setTab('fields')
+    focusLater('[aria-invalid="true"], [data-invalid] button:not(:disabled)')
   }
 
-  /** Saves what is unsaved. If that fails, `then` does not run. */
-  const afterSaving = async (then: () => void) => {
-    if (save.isPending || isStale) return
+  const submit = () => {
+    if (!work || save.isPending || isStale) return
     save.reset()
-    if (!isDirty) {
-      then()
+    const found = findProblems(work.now)
+    if (Object.keys(found).length > 0) {
+      showProblem(found)
+      setAnnouncement('ยังบันทึกไม่ได้ มีจุดที่ต้องแก้ก่อน')
       return
     }
-    let isValid = false
-    await form.handleSubmit((valid) => {
-      isValid = true
-      const content = toContent(valid)
-      const next = fingerprint(content)
-      const saveId = attempt?.fingerprint === next ? attempt.saveId : crypto.randomUUID()
-      setAttempt({ saveId, fingerprint: next })
-      // A disabled field loses focus.
-      const before = document.activeElement
-      focusNext.current = () => {
-        if (before instanceof HTMLElement && before.isConnected) before.focus()
-      }
-      save.mutate(
-        { content, saveId, version: hasArrived ? draft.version : base.version },
-        { onSuccess: then },
-      )
-    })()
-    if (!isValid) showProblems()
+    if (!isDirty) {
+      setAnnouncement(savedNote(work.now))
+      return
+    }
+    const next = fingerprint(work.now)
+    const saveId = attempt && attempt.fingerprint === next ? attempt.saveId : crypto.randomUUID()
+    setAttempt({ saveId, fingerprint: next })
+    const before = document.activeElement
+    focusNext.current = () => {
+      if (before instanceof HTMLElement && before.isConnected) before.focus()
+    }
+    save.mutate({
+      content: toContent(work.now),
+      saveId,
+      version: hasArrived ? draft.version : work.base.version,
+    })
   }
-  useImperativeHandle(ref, () => ({
-    preview: () => void afterSaving(() => setIsPreviewing(true)),
-  }))
   const load = () =>
     guard.leave(() => {
       save.reset()
       adopt(draft)
-      onNotice('โหลดข้อมูลล่าสุดแล้ว')
+      setAnnouncement('โหลดหน้าร้านล่าสุดแล้ว')
       focusTop()
     })
 
-  const blocksHeading = useRef<HTMLHeadingElement>(null)
-  const images = useQuery(libraryQuery).data?.images
+  const { publicName } = draft
+  const page = useMemo((): FramePage | undefined => {
+    if (!work || products.isPending || channels.isPending) return undefined
+    const { now } = work
+    const view = toView(now, {
+      publicName,
+      products: products.data ?? [],
+      channels: channels.data ?? [],
+    })
+    const parts: Record<string, EditablePart> = {
+      [headerPart]: { action: partActions.header, isOpen: openId === 'hero' },
+    }
+    for (const block of view.blocks) {
+      const type = block.type as PartType
+      const isEmpty = isBlank(block)
+      const need = missingIn(type, now.parts[type])
+      parts[block.id] = {
+        action: partActions[type],
+        isOpen: openId === type,
+        isBlank: isEmpty,
+        missing: need
+          ? `${sectionNames[type]}: ${need} ส่วนนี้จึงจะแสดงให้ลูกค้าเห็น`
+          : isEmpty
+            ? `${sectionNames[type]}: รายการที่เลือกไว้ยังแสดงไม่ได้ตอนนี้`
+            : undefined,
+      }
+    }
+    return { view, parts }
+  }, [
+    work,
+    publicName,
+    products.isPending,
+    products.data,
+    channels.isPending,
+    channels.data,
+    openId,
+  ])
+
+  const openFromPage = (partId: string) => {
+    if (!work) return
+    const { template, parts } = work.now
+    const id = sectionOrder(template).find(
+      (other) => other !== 'colors' && parts[other].id === partId,
+    )
+    const next = id ?? 'hero'
+    setOpenId(next)
+    setTab('fields')
+    focusLater(`[data-section="${next}"] button`)
+  }
+
+  const start = useMemo(
+    () => startValues(draft, products.data ?? [], channels.data ?? []),
+    [draft, products.data, channels.data],
+  )
+  const choose = (template: TemplateCode) => {
+    if (!work) {
+      const now = withTemplate(start, template)
+      setWork({ base: draft, now, past: [] })
+    } else if (template !== work.now.template) change((values) => withTemplate(values, template))
+    setIsChoosing(false)
+    focusTop()
+  }
+  const choiceHeading = useRef<HTMLHeadingElement>(null)
+  useEffect(() => {
+    if (isChoosing) choiceHeading.current?.focus()
+  }, [isChoosing])
+
+  if (!work && !(products.data && channels.data))
+    return (
+      <>
+        <LoadState query={products} loading="กำลังโหลดสินค้า" texts={storefrontErrors} />
+        {!products.isPending && (
+          <LoadState query={channels} loading="กำลังโหลดช่องทาง" texts={storefrontErrors} />
+        )}
+      </>
+    )
+
+  const discard = (
+    <ConfirmDialog {...guard.discard} onClosed={focusTop}>
+      <p>สิ่งที่แก้ไขในหน้าร้านและยังไม่ได้บันทึกจะหายไป</p>
+    </ConfirmDialog>
+  )
+  if (!work || isChoosing)
+    return (
+      <>
+        <TemplateChoice
+          headingRef={choiceHeading}
+          codes={draft.templates.filter(isTemplate)}
+          values={work?.now ?? start}
+          current={work?.now.template}
+          leftOut={work ? 0 : countLeftOut(draft.content)}
+          publicName={publicName}
+          products={products.data ?? []}
+          channels={channels.data ?? []}
+          onChoose={choose}
+        />
+        {discard}
+      </>
+    )
 
   return (
-    <div className="grid items-start gap-4 xl:grid-cols-[13rem_minmax(0,60rem)]">
-      <SectionNav
-        parts={[
-          { id: 'theme', name: 'ธีม', summary: `ชุดสี${paletteName(values.palette)}` },
-          { id: 'blocks', name: 'บล็อก', summary: `${values.blocks.length} จาก ${maxBlocks} บล็อก` },
-          { id: 'library', name: 'คลังภาพ', summary: images ? `${images.length} ภาพ` : '' },
+    <div ref={root}>
+      <p role="status" className="sr-only">
+        {announcement}
+      </p>
+      <Choices
+        label="มุมมอง"
+        className="mb-3 flex lg:hidden"
+        value={tab}
+        onChange={setTab}
+        options={[
+          { value: 'fields', name: 'แก้ไข', icon: <Pencil /> },
+          { value: 'page', name: 'ดูหน้าร้าน', icon: <Store /> },
         ]}
       />
       <form
-        ref={element}
         noValidate
         aria-label="แก้ไขหน้าร้าน"
-        className="min-w-0 space-y-4"
         onSubmit={(event) => {
           event.preventDefault()
-          if (isDirty) void afterSaving(() => {})
+          submit()
         }}
       >
-        <fieldset disabled={save.isPending} className="min-w-0 space-y-4">
-          <div id="theme" className="scroll-mt-5">
-            <Panel title="ธีม">
-              <ThemeFields form={form} palettes={draft.palettes} />
-            </Panel>
-          </div>
-          <div id="blocks" className="scroll-mt-5">
-            <Panel title="บล็อก" headingRef={blocksHeading}>
-              <BlockList
-                form={form}
-                openId={openId}
-                onOpen={setOpenId}
-                focusSection={() => blocksHeading.current?.focus()}
+        <div className="grid items-start gap-5 lg:grid-cols-[22rem_minmax(0,1fr)] xl:grid-cols-[25rem_minmax(0,1fr)]">
+          <fieldset
+            disabled={save.isPending}
+            className={`min-w-0 overflow-clip rounded-plate border bg-background ${tab === 'fields' ? '' : 'max-lg:hidden'}`}
+          >
+            <div className="flex items-center justify-between gap-3 py-2 pr-3 pl-4">
+              <p>
+                แบบ: <span className="font-semibold">{templateTexts[work.now.template].name}</span>
+              </p>
+              <Button variant="quiet" size="small" onClick={() => setIsChoosing(true)}>
+                <LayoutTemplate />
+                เปลี่ยนแบบ
+              </Button>
+            </div>
+            <SectionList
+              values={work.now}
+              problems={problems}
+              onChange={change}
+              onPictureDeleted={forgetPicture}
+              openId={openId}
+              onOpen={setOpenId}
+              publicName={publicName}
+              palettes={draft.palettes}
+              products={products.data}
+              channels={channels.data}
+            />
+          </fieldset>
+          <div className={`min-w-0 lg:sticky lg:top-5 ${tab === 'page' ? '' : 'max-lg:hidden'}`}>
+            <div className="mb-2.5 flex min-h-10 items-center justify-between gap-3">
+              <p className="text-muted-foreground">กดที่ส่วนไหนของหน้าก็แก้ส่วนนั้นได้</p>
+              <Choices
+                label="ขนาดหน้าจอ"
+                className="flex shrink-0 max-lg:hidden"
+                value={device}
+                onChange={setDevice}
+                options={[
+                  { value: 'desktop', name: 'คอมพิวเตอร์', icon: <Monitor /> },
+                  { value: 'phone', name: 'มือถือ', icon: <Smartphone /> },
+                ]}
               />
-            </Panel>
+            </div>
+            <div className="h-[max(24rem,calc(100dvh-15rem))] overflow-clip rounded-plate border bg-ivory-cream-floor">
+              <StorefrontFrame
+                page={page}
+                device={isWide ? device : 'phone'}
+                onPress={openFromPage}
+              />
+            </div>
           </div>
-        </fieldset>
-        <div id="library" className="scroll-mt-5">
-          <Library
-            isUsed={(imageId) => usesImage(values, imageId)}
-            isLocked={save.isPending}
-            onNotice={onNotice}
-          />
         </div>
-        <SaveBar
-          stale={isStale ? storefrontErrors.storefront_changed : undefined}
-          onLoad={load}
-          error={save.error}
-          texts={saveErrors}
-          note={
-            save.isPending
-              ? 'กำลังบันทึก'
-              : isDirty
-                ? 'มีการแก้ไขที่ยังไม่ได้บันทึก'
-                : 'บันทึกครบแล้ว ยังไม่มีการแก้ไขใหม่'
-          }
-        >
-          <Button type="submit" loading={save.isPending} disabled={isStale}>
-            บันทึกฉบับร่าง
-          </Button>
-        </SaveBar>
+        <div className="sticky bottom-0 z-10 bg-background pt-3 pb-3">
+          <SaveBar
+            stale={isStale ? storefrontErrors.storefront_changed : undefined}
+            onLoad={load}
+            error={save.error}
+            texts={saveErrors}
+            note={
+              save.isPending ? 'กำลังบันทึก' : isDirty ? 'มีการแก้ไขที่ยังไม่ได้บันทึก' : savedNote(work.now)
+            }
+          >
+            {/* Together on the next line when the note leaves no room. */}
+            <div className="ml-auto flex gap-2">
+              <Button
+                variant="quiet"
+                disabled={work.past.length === 0 || save.isPending}
+                onClick={undo}
+              >
+                <Undo2 />
+                เลิกทำ
+              </Button>
+              <Button type="submit" loading={save.isPending} disabled={isStale}>
+                บันทึก
+              </Button>
+            </div>
+          </SaveBar>
+        </div>
       </form>
-      <ConfirmDialog {...guard.discard} onClosed={focusTop}>
-        <p>สิ่งที่แก้ไขในหน้าร้านและยังไม่ได้บันทึกจะหายไป</p>
-      </ConfirmDialog>
+      {discard}
     </div>
   )
 }
 
 interface SaveRequest {
-  content: ReturnType<typeof toContent>
+  content: Content
   saveId: string
   version: number
 }
 
-const isField = (name: string) =>
-  /^(theme\.(palette|logoImageId|bannerImageId)|blocks\[\d+\]\.(heading|text|imageId|imageAlt|images(\[\d+\]\.(imageId|alt))?|(productIds|channelIds)(\[\d+\])?))$/.test(
-    name,
+const savedNote = (values?: StorefrontValues) => {
+  const count = values ? countUnfinished(values) : 0
+  return count > 0 ? `บันทึกแล้ว ยังมี ${count} ส่วนที่รอใส่ข้อมูล` : 'บันทึกแล้ว ลูกค้ายังไม่เห็นหน้านี้'
+}
+
+function refusedFields(error: Error, content: Content): Problems {
+  if (!(error instanceof ProblemDetailsError)) return {}
+  return Object.fromEntries(
+    Object.entries(error.fieldErrors).flatMap(([name, [first]]) => {
+      const field = toField(name, content)
+      return field ? [[field, fieldErrors[first?.code ?? ''] ?? 'ตรวจสอบช่องนี้']] : []
+    }),
   )
-/** The server writes `theme.palette` and `blocks[0].heading`, and the form `palette` and `blocks.0.heading`. */
-const toPath = (name: string) =>
-  name.replace('theme.', '').replace(/\[(\d+)\]/g, '.$1') as FieldPath<StorefrontValues>
+}
+
+/** One of a few, where each has a picture and a name. */
+function Choices<Value extends string>({
+  label,
+  className,
+  value,
+  onChange,
+  options,
+}: {
+  label: string
+  className: string
+  value: Value
+  onChange: (value: Value) => void
+  options: { value: Value; name: string; icon: ReactNode }[]
+}) {
+  return (
+    <div role="group" aria-label={label} className={`rounded-pill bg-ivory-cream p-1 ${className}`}>
+      {options.map((option) => (
+        <button
+          key={option.value}
+          type="button"
+          aria-pressed={option.value === value}
+          className="flex min-h-8 flex-1 items-center justify-center gap-1.5 rounded-pill px-3.5 whitespace-nowrap hover:bg-foreground/5 aria-pressed:bg-primary aria-pressed:font-medium aria-pressed:text-primary-foreground pointer-coarse:min-h-11 [&_svg]:size-4"
+          onClick={() => onChange(option.value)}
+        >
+          {option.icon}
+          {option.name}
+        </button>
+      ))}
+    </div>
+  )
+}

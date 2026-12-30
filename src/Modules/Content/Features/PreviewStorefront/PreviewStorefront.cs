@@ -7,18 +7,16 @@ using Origin.BuildingBlocks.Messaging;
 using Origin.BuildingBlocks.Results;
 using Origin.Modules.Content.Domain;
 using Origin.Modules.Content.Features.Shared;
-using Origin.Modules.Content.Infrastructure;
-using Origin.Modules.Content.Infrastructure.Cms;
 
 namespace Origin.Modules.Content.Features.PreviewStorefront;
 
-/// <summary>The current draft with the facts that its products and channels have now. Nothing here is public.</summary>
+/// <summary>What customers would see of the current draft, with the facts that hold now. Nothing here is public.</summary>
 internal sealed record PreviewStorefrontQuery : IQuery<Result<StorefrontPreviewResponse>>;
 
 /// <param name="Version">The version of the draft. 0 before the first save.</param>
 /// <param name="PublicName">The name that an operator approved.</param>
-/// <param name="Blocks">In the order of the page.</param>
-/// <param name="Omitted">Products and channels that the draft holds and that do not qualify now.</param>
+/// <param name="Blocks">In the order of the page, without hidden and unfinished ones.</param>
+/// <param name="Omitted">Products and channels that a shown block holds and that do not qualify now.</param>
 internal sealed record StorefrontPreviewResponse(int Version, string PublicName, StorefrontTheme Theme,
     IReadOnlyList<StorefrontPreviewBlock> Blocks, IReadOnlyList<OmittedReference> Omitted);
 
@@ -34,7 +32,7 @@ internal sealed record StorefrontPreviewBlock(Guid Id, string Type, string? Head
 internal sealed record OmittedReference(Guid BlockId, string Kind, Guid Id);
 
 internal sealed class PreviewStorefrontHandler(
-    ContentDbContext context, StorefrontAccess access, CmsClient cms, IApprovedProducts products)
+    StorefrontAccess access, StorefrontReader reader, IApprovedProducts products)
     : IQueryHandler<PreviewStorefrontQuery, Result<StorefrontPreviewResponse>>
 {
     public async Task<Result<StorefrontPreviewResponse>> Handle(
@@ -43,17 +41,17 @@ internal sealed class PreviewStorefrontHandler(
         var allowed = await access.CheckAsync(cancellationToken);
         if (!allowed.TryGetValue(out var brand))
             return allowed.Errors[0];
-        var read = await context.ReadDraftAsync(cms, access.BrandId, cancellationToken);
+        var read = await reader.ReadDraftAsync(access.BrandId, cancellationToken);
         if (!read.TryGetValue(out var draft))
             return read.Errors[0];
 
-        var qualified = await QualifiedReferences.LoadAsync(
-            products, access.BrandId, brand, draft.Content, cancellationToken);
-        return new StorefrontPreviewResponse(draft.Version, brand.Facts.PublicName, draft.Content.Theme,
-            [.. draft.Content.Blocks.Select(block => new StorefrontPreviewBlock(block.Id, block.Type, block.Heading,
-                block.Text, block.ImageId, block.ImageAlt, block.Images,
+        var shown = draft.Content.Shown();
+        var qualified = await QualifiedReferences.LoadAsync(products, access.BrandId, brand, shown, cancellationToken);
+        return new StorefrontPreviewResponse(draft.Version, brand.Facts.PublicName, shown.Theme,
+            [.. shown.Blocks.Where(block => block.IsComplete()).Select(block => new StorefrontPreviewBlock(block.Id,
+                block.Type, block.Heading, block.Text, block.ImageId, block.ImageAlt, block.Images,
                 Resolve(block.ProductIds, qualified.Products), Resolve(block.ChannelIds, qualified.Channels)))],
-            [.. draft.Content.References().Where(reference => !qualified.Contains(reference))
+            [.. shown.References().Where(reference => !qualified.Contains(reference))
                 .Select(reference => new OmittedReference(reference.BlockId, reference.Kind, reference.Id))]);
     }
 
@@ -64,13 +62,13 @@ internal sealed class PreviewStorefrontHandler(
 internal static class PreviewStorefrontEndpoint
 {
     public static void MapEndpoint(IEndpointRouteBuilder endpoints) =>
-        endpoints.MapGet("/preview", async (HttpResponse response, ISender sender, CancellationToken cancellationToken) =>
+        endpoints.MapGet("/draft/preview", async (HttpResponse response, ISender sender, CancellationToken cancellationToken) =>
             {
                 response.Headers["X-Robots-Tag"] = "noindex";
                 return (await sender.Send(new PreviewStorefrontQuery(), cancellationToken)).ToHttpResult(TypedResults.Ok);
             })
             .Produces<StorefrontPreviewResponse>()
             .ProducesProblems(StatusCodes.Status503ServiceUnavailable)
-            .WithName("PreviewStorefront")
+            .WithName("PreviewStorefrontDraft")
             .WithTags("Brand");
 }

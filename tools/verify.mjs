@@ -50,8 +50,6 @@ const webNames = allWeb ? '' : ` (${web.map((name) => name.replace('@origin/', '
 const checks = [
   [true, 'Static demo', checkDemo],
   [true, 'Spec registry', () => run(python, ['docs/scripts/spec_index.py', 'validate', '--all'])],
-  // The Content tests run the production build of the CMS.
-  [scope.dotnet === 'all' || scope.integration.has('Content'), 'CMS build', () => npm('build --workspace @origin/cms')],
   [scope.dotnet === 'all', '.NET build and tests', () => run('dotnet', ['test', '--configuration', 'Release'])],
   ...['ArchitectureTests', 'BuildingBlocks.UnitTests', 'Modules.UnitTests'].map((project) => [
     scope.dotnet === 'some', `.NET ${project}`, () => dotnetTest(project)]),
@@ -73,7 +71,7 @@ const checks = [
 console.log(`${scope.reason}\n${checks.map(([name]) => `- ${name}`).join('\n')}`);
 if (list) process.exit();
 
-const ports = [3000, 3001, 3002, 3003, 5018];
+const ports = [3000, 3001, 3002, 5018];
 const failed = [];
 for (const [name, check] of checks) {
   console.log(`\n=== ${name}`);
@@ -127,9 +125,6 @@ function findScope() {
       for (const { name } of changed ? withDependents(changed) : workspaces) scope.web.add(name);
       scope.browser = true;
       if (!changed || changed.name === '@origin/api-client') scope.contract = true;
-      if (!changed || changed.name === '@origin/cms') testFolder('Content');
-      // AppHost's own test applies the CMS migrations with the real database roles.
-      if (changed?.name === '@origin/cms') testFolder('Hosting');
     } else if (top === 'src' && second === 'Modules' && fourth) {
       testFolder(third);
       scope.contract = true;

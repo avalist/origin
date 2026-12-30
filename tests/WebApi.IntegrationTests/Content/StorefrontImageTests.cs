@@ -27,8 +27,7 @@ public sealed class StorefrontImageTests(DatabaseFixture server) : DatabaseTest(
     [Fact]
     public async Task AnImageCanBeUsedAndIsRemovedOnlyWhenTheDraftNoLongerUsesIt()
     {
-        var cms = await _server.GetCmsAsync();
-        await using var api = Database.ApiWithFiles(_server, configure: builder => UseCms(builder, cms));
+        await using var api = Database.ApiWithFiles(_server);
         var (_, _, owner) = await SellerAsync(api);
         var (logo, other) = (await AddAsync(owner), await AddAsync(owner));
 
@@ -58,8 +57,7 @@ public sealed class StorefrontImageTests(DatabaseFixture server) : DatabaseTest(
     [Fact]
     public async Task ForeignUnknownAndRemovedImagesGetTheSameAnswer()
     {
-        var cms = await _server.GetCmsAsync();
-        await using var api = Database.ApiWithFiles(_server, configure: builder => UseCms(builder, cms));
+        await using var api = Database.ApiWithFiles(_server);
         var (_, administrator, owner) = await SellerAsync(api);
         var (otherBrand, _, stranger) = await api.BrandWithOwnerAsync(Database, administrator, "stranger@example.test");
         await stranger.CompleteDraftAsync();
@@ -163,8 +161,7 @@ public sealed class StorefrontImageTests(DatabaseFixture server) : DatabaseTest(
     [Fact]
     public async Task TheFileOfAnImageInARequestedVersionIsKept()
     {
-        var cms = await _server.GetCmsAsync();
-        await using var api = Database.ApiWithFiles(_server, configure: builder => UseCms(builder, cms));
+        await using var api = Database.ApiWithFiles(_server);
         var (brand, administrator, owner) = await SellerAsync(api);
         await administrator.ApproveAsync("public_publishing", brandId: brand);
         var image = await AddAsync(owner);

@@ -1,7 +1,6 @@
 package-lock.json
 packages/api-client/openapi/v1.json
 packages/api-client/src/generated/
-apps/cms/src/migrations/
 dist/
 coverage/
 playwright-report/

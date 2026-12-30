@@ -1,9 +1,7 @@
 import { Alert, Button, Checkbox, Spinner } from '@origin/ui'
 import { Upload } from 'lucide-react'
 import { useRef, useState } from 'react'
-import { imageErrors } from './labels'
-
-const maxSize = 10 * 1024 * 1024
+import { imageFileProblem } from './image-file'
 
 /** Uploads one image after the person confirms the right to use it. */
 export function UploadImage({
@@ -22,13 +20,7 @@ export function UploadImage({
 
   const choose = (file?: File) => {
     if (!file) return
-    // Far over the limit, the connection closes before the server's answer can be read.
-    const problem =
-      file.size === 0 || !['image/jpeg', 'image/png'].includes(file.type)
-        ? imageErrors.image_invalid
-        : file.size > maxSize
-          ? imageErrors.payload_too_large
-          : undefined
+    const problem = imageFileProblem(file)
     setRefused(problem ?? '')
     // Each image needs a confirmation of its own.
     if (!problem) onUpload(file, () => setIsConfirmed(false))

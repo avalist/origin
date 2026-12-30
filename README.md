@@ -33,7 +33,6 @@ This runs the checks that your change can affect and names each one that fails. 
 | Anything | Static demo and spec registry, which take seconds |
 | A web app or a package in `src/Frontend` | Lint, format and browser tests, and the types, unit tests and builds of that workspace and those that use it |
 | `@origin/api-client`, or shared files in `src/Frontend` | The checks above for the workspaces affected, and the API contract |
-| `apps/cms` | The checks above for the CMS, the Content tests and the AppHost test |
 | Catalogue, Content, Notification, Operations or Seller | Unit and architecture tests, the integration tests of that module, of the modules that use it and of rules that span modules, and the API contract |
 | Identity, Audit, `src/BuildingBlocks` or a .NET host | Every .NET test, the API contract and the browser tests |
 | `tools/verify.mjs`, package versions, or a file it does not recognise | Everything |
@@ -56,12 +55,6 @@ To run one part:
 | Spec registry | `python docs/scripts/spec_index.py validate --all` | Repository root |
 
 Release builds treat warnings as errors.
-
-The Content tests run the production build of the CMS, and fail if it is missing or older than its sources. `verify.mjs` builds it. Before you run .NET tests yourself, and after each change to the CMS, run this in `src/Frontend`:
-
-```shell
-npm run build --workspace @origin/cms
-```
 
 For shorter runs during development, use these from the repository root. The integration tests need Docker.
 
@@ -98,7 +91,7 @@ Derive a test class that needs PostgreSQL from `DatabaseTest`. Each test then ha
 dotnet run --project src/Aspire/AppHost
 ```
 
-This starts PostgreSQL, Mailpit and a file server with an S3 API ([SeaweedFS](https://github.com/seaweedfs/seaweedfs)), applies the migrations, then starts the API, the background worker, the CMS and the web apps:
+This starts PostgreSQL, Mailpit and a file server with an S3 API ([SeaweedFS](https://github.com/seaweedfs/seaweedfs)), applies the migrations, then starts the API, the background worker and the web apps:
 
 | Application | Address |
 | --- | --- |
@@ -106,13 +99,12 @@ This starts PostgreSQL, Mailpit and a file server with an S3 API ([SeaweedFS](ht
 | Brand portal | `http://localhost:3001` |
 | System admin | `http://localhost:3002` |
 | API | `http://localhost:5018` |
-| CMS, for the API and the worker only | `http://localhost:3003` |
 
 The Aspire dashboard shows every application's state and logs, and links to Mailpit, which catches every email. Nothing is sent outside your computer. The database is kept in the Docker volume `origin-dev-postgres`, uploaded files in `origin-dev-files`, and the generated passwords in `.aspire/secrets/origin-apphost` in your home folder. See [Local data](#local-data). The API reports its status at `/alive` and `/health`, and its documentation is at `/swagger` in Development only.
 
 The dashboard uses the .NET development certificate. If the browser does not trust it, run `dotnet dev-certs https --trust`, or add `--launch-profile http` to the command above.
 
-The storefront calls the API from its server, and each portal proxies `/api` to it. The CMS has no pages and no sign-in. Without its key it answers only `/health`. Everything except storefront editing works while it is down.
+The storefront calls the API from its server, and each portal proxies `/api` to it.
 
 To run one web app alone, use `npm run dev --workspace @origin/storefront` in `src/Frontend`, with `API_HTTP` set if the API is not on port 5018.
 
@@ -126,7 +118,7 @@ To run one web app alone, use `npm run dev --workspace @origin/storefront` in `s
 
 Tests and `node tools/verify.mjs` always use an empty database and file server of their own. The two volumes and the passwords belong together, because each file belongs to a database row. Delete both volumes or neither, and delete them if the passwords are lost.
 
-Local data from before R1-FS08 has no database logins for the CMS, because they are created only in an empty database. `cms-migrations` then fails and storefront editing answers `cms_unavailable`. Delete the kept data once. This also deletes your local accounts, brands and files.
+Kept data from before storefront content moved into the business database still works, but the migration deletes its storefront drafts and keeps the uploaded images. Such data can also hold an unused `cmsdb` database, which goes away when you delete the kept data.
 
 ## Sign in to the admin portal
 
@@ -166,20 +158,10 @@ The API and the background worker need the `Operations` settings with the same v
 | `Files:Endpoint`, `Files:EvidenceBucket`, `Files:AccessKey` and `Files:SecretKey` | Private file storage with an S3 API, for the API and the worker. Set all four or none. Without them, uploads and downloads answer `files_unavailable` and everything else works. Outside Development the endpoint must use HTTPS. |
 | `ProductImages:Endpoint`, `ProductImages:Bucket`, `ProductImages:AccessKey` and `ProductImages:SecretKey` | Private storage for product images, for the API and the worker. The bucket must differ from `Files:EvidenceBucket`, which must also be set. Otherwise product images answer `files_unavailable`. |
 | `StorefrontImages:Endpoint`, `StorefrontImages:Bucket`, `StorefrontImages:AccessKey` and `StorefrontImages:SecretKey` | Private storage for storefront images, for the API and the worker. The bucket must differ from `Files:EvidenceBucket` and `ProductImages:Bucket`, which must both be set. Otherwise storefront images answer `files_unavailable`. |
-| `Cms:Endpoint` and `Cms:Key` | Address and key of the CMS, for the API and the worker. Set both or neither. Without them, storefront editing answers `cms_unavailable` and everything else works. Outside Development the endpoint must use HTTPS. |
 | `Admin:Origin` | The admin portal's origin. Set for Development. Without it, the API refuses every admin request that changes something. |
 | `Brand:Origin` | The brand portal's origin, for the API and the worker. AppHost sets it for local use. Without it, the API refuses every brand request that changes something, and invitation emails fail with `brand_origin_missing`. |
 | `DataProtection:CertificatePath` and `DataProtection:CertificatePassword` | A PKCS #12 certificate that encrypts the keys behind sessions and stored authenticator secrets. Outside Development, the API does not start without it. |
 | `ForwardedHeaders:KnownProxies` | Addresses of proxies whose forwarded client address is trusted. Leave it unset when there is no proxy. |
-
-The CMS reads environment variables:
-
-| Variable | Purpose |
-| --- | --- |
-| `CMS_KEY` | The key that the API and the worker send, at least 32 characters |
-| `CMS_KEY_NEXT` | Optional second key that is accepted too. To replace a key without downtime, set the new one here, change `Cms:Key` in the API and the worker, then move it to `CMS_KEY` and clear this one. |
-| `PAYLOAD_SECRET` | Payload's own secret, at least 32 characters |
-| `PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER` and `PGPASSWORD` | Its database and login: `cms_app` to run, `cms_migrator` to migrate |
 
 If an `Operations` setting is missing or invalid, everything counts as held: no real activity is allowed and no background work starts.
 
@@ -229,9 +211,13 @@ An image that was removed from a draft is kept while a submitted version uses it
 
 Storefront drafts work only in Development, with synthetic data. The brand must be approved, and onboarding must still be approved for it. No draft or version is public.
 
-1. In the brand portal, the owner, or staff with the storefront right, opens หน้าร้าน and uploads images to the library.
-2. Choose a palette, a logo and a banner, and add up to 12 blocks. Only products with a current listing approval and verified channels can be added. Saving replaces the whole draft. If someone else saved first, the save is refused and what you typed stays on the page.
-3. Open ดูตัวอย่าง to see the saved draft at desktop and phone width. It leaves out products and channels that no longer qualify, and says so.
+1. In the brand portal, the owner, or staff with the storefront right, opens หน้าร้าน and chooses one of three templates. The brand's name, its first 12 approved products and first 8 verified channels are already filled in. Nothing is stored before the first save.
+2. Open a part in the list, or press it on the page beside the form, and change its text, pictures or choices. The page shows every change before it is saved, at desktop or phone width. A part can be hidden and keeps its content. A picture is uploaded only after the right to use it is confirmed.
+3. Save at any time. The list says what an unfinished part still needs, and customers will not see that part until it is finished. If someone else saved first, the save is refused and what you typed stays on the page.
+
+Changing the template keeps all content, but it can show parts again that were hidden. A product or channel that no longer qualifies stays in the draft, and the page leaves it out and says so.
+
+A publishing request needs at least one shown part (`storefront_empty`), and every shown part must be complete (`storefront_incomplete`).
 
 The API can request publishing of the current version with `POST /api/v1/brand/storefront/publications`, when `public_publishing` is approved. The worker then checks that exact version and acknowledges it, or the request fails, after two hours at the latest. An acknowledged version is only a candidate. The portal has no button for this, and no page shows it yet.
 
@@ -271,15 +257,15 @@ Before showing or allowing anything that needs an approved brand, ask `IVerified
 
 ## Change the storefront content
 
-.NET (`src/Modules/Content/Domain/StorefrontContent.cs`) and the CMS (`src/Frontend/apps/cms/src/content-rules.ts`) apply the same rules, so change both. Only .NET checks that images, products and channels belong to the brand. Saved versions stay readable for good:
+The Content module keeps each saved version as JSONB, and `src/Modules/Content/Domain/StorefrontContent.cs` holds its rules. Saved versions stay readable for good:
 
 - Never delete a field or block type. Refuse it on save and keep reading it.
 - Add only optional fields, and deploy what reads them before what writes them.
 - Do not change how the content hash is made, because every read checks it.
 
-`@origin/storefront-view` renders a storefront for the preview. Keep it free of browser-only code, because the public storefront will use it on the server. Its palettes must match [DESIGN.md](DESIGN.md).
+`@origin/storefront-view` renders a storefront for the live page of the editor. Keep it free of browser-only code, because the public storefront will use it on the server. Its palettes must match [DESIGN.md](DESIGN.md).
 
-Payload is pinned, and its behavior behind our gate was checked for that version only. After an upgrade, run the Content tests.
+The templates are in the brand portal, in `features/storefront/content-values.ts`. The API knows only their codes, which are permanent. The editor sends the page to `storefront-frame.html`, which reads nothing itself, so that the styles of the portal do not reach it. The sample photos in `public/samples` are stock photos. Replace them before launch.
 
 ## Store private files
 
@@ -306,14 +292,6 @@ dotnet ef migrations add <Name> --project src/Modules/<Module> -o Infrastructure
 
 Only MigrationService applies these. The database logins of the API and the worker cannot change the schema.
 
-The CMS has its own database and migrations. After changing its collections, run this in `src/Frontend/apps/cms` and commit the files in `src/migrations`:
-
-```shell
-npm run migrate:create -- <name>
-```
-
-`npm run migrate` applies them as `cms_migrator`, as a separate step before the CMS starts. AppHost runs it as `cms-migrations`. The login of the running CMS cannot change the schema.
-
 ## Static demo
 
 ```shell
@@ -333,8 +311,7 @@ This rewrites the pages in `site/`. Set `OUT` to write them to another directory
 | `src/Frontend/packages/api-client` | OpenAPI snapshot, generated types and the typed fetch client |
 | `src/Frontend/packages/ui` | Design tokens and shared components |
 | `src/Frontend/packages/account` | Sign-in and account setup screens of both portals |
-| `src/Frontend/packages/storefront-view` | Shows a brand's storefront, for the preview now and the public storefront later |
-| `src/Frontend/apps/cms` | Payload CMS, which stores storefront content behind the API |
+| `src/Frontend/packages/storefront-view` | Shows a brand's storefront, in the editor now and the public storefront later |
 | `src/Frontend/apps/storefront` | Next.js storefront for customers |
 | `src/Frontend/apps/roaster-portal` | Portal for brand owners and staff (`@origin/roaster-portal`) |
 | `src/Frontend/apps/system-admin` | Portal for platform administrators |

@@ -1,5 +1,6 @@
 import { Button } from '@origin/ui'
 import { useState } from 'react'
+import { imageUrl } from './frame-messages'
 
 /** A picture of the library. It loads once it comes near the screen, because a library can hold many large files. */
 export function StorefrontImage({
@@ -28,7 +29,7 @@ export function StorefrontImage({
         </Button>
       ) : (
         <img
-          src={`/api/v1/brand/storefront/images/${imageId}`}
+          src={imageUrl(imageId)}
           alt={name}
           loading="lazy"
           className="size-full object-contain"

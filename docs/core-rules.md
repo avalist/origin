@@ -2,7 +2,7 @@
 
 ## Project context and terminology
 
-Coffee Collective is a Thai-first discovery and marketing platform for independent coffee, tea, matcha and craft chocolate brands. R1 is Discovery Foundation, R2 is the free Marketing Pilot, and R3 is the Paid Membership Pilot. The repository contains the platform foundation, with operator sign-in and its audit trail, stage controls, background work and operator notices, brand registration, invitations and team access, brand verification with private evidence and external channels, product terms, drafts and listing approval, private storefront editing with a CMS, and a static coffee demo with sample roasters, reviews and browser-local carts. Use [DESIGN.md](../DESIGN.md) for the visual system of both.
+Coffee Collective is a Thai-first discovery and marketing platform for independent coffee, tea, matcha and craft chocolate brands. R1 is Discovery Foundation, R2 is the free Marketing Pilot, and R3 is the Paid Membership Pilot. The repository contains the platform foundation, with operator sign-in and its audit trail, stage controls, background work and operator notices, brand registration, invitations and team access, brand verification with private evidence and external channels, product terms, drafts and listing approval, private storefront editing, and a static coffee demo with sample roasters, reviews and browser-local carts. Use [DESIGN.md](../DESIGN.md) for the visual system of both.
 
 ## Shared business rules
 
@@ -20,7 +20,7 @@ Coffee Collective is a Thai-first discovery and marketing platform for independe
 
 | Rule ID | Shared constraint | Source |
 | --- | --- | --- |
-| AP-D01 | Keep business authority in a modular monolith. Use separate Business and CMS databases on the initially shared PostgreSQL instance per environment. | [Architecture 0.6 §§1.2, 2](ARCHITECTURE.md) |
+| AP-D01 | Keep business authority in a modular monolith. Use one business database per environment. Storefront content is versioned JSONB in the `content` schema, without a separate CMS (decided 2026-12-30). | [Architecture 0.6 §§1.2, 2, 3.1](ARCHITECTURE.md) |
 | TDD-PD01 | Use shared relational catalogue fields, typed category attributes and allowlisted query projections. | [TDD 1.3 §§2, 4.2](TDD.md) |
 | AP-D08 | Use current authoritative eligibility and exact approved revision across public surfaces, including governed media. Recheck restrictions, freshness and stage approval at the serving boundary. | [TDD 1.3 §§4.3, 5, 13.5](TDD.md) |
 | TDD-PD03 | Separate private evidence from public media. Keep governed media behind current eligibility checks, with no direct origin or cache bypass. | [TDD 1.3 §§4.4, 5, 7](TDD.md) |
@@ -29,7 +29,7 @@ Coffee Collective is a Thai-first discovery and marketing platform for independe
 
 ## Engineering conventions and verification
 
-- The backend is a modular monolith on ASP.NET Core and .NET 11. Business code lives in `src/Modules`, one project per module, composed through `IModule`. Modules never reference each other, and each owns its PostgreSQL schema, internal DbContext and migrations. Only MigrationService applies them. The CMS database has its own migrations, which run as a separate step with their own login before the CMS starts. Neither the API, the worker nor the running CMS can change a schema. Architecture tests enforce the module boundaries.
+- The backend is a modular monolith on ASP.NET Core and .NET 11. Business code lives in `src/Modules`, one project per module, composed through `IModule`. Modules never reference each other, and each owns its PostgreSQL schema, internal DbContext and migrations. Only MigrationService applies them. Neither the API nor the worker can change a schema. Architecture tests enforce the module boundaries.
 - Business endpoints live under `/api/v1`. Every failure is an RFC 9457 problem with a stable `code` and a `traceId`, and never contains submitted values or internal details.
 - A use case is a folder under `Features` with its command or query, validator, handler and endpoint, dispatched through `ISender`. Domain errors live in `Domain`.
 - API endpoints deny access unless they are explicitly anonymous. Operator endpoints name a permission. Brand endpoints, under `/api/v1/brand`, require membership, ownership or a right. The server reads the session, account and role or membership on every request. Requests that change something need a CSRF token and an allowed origin.
@@ -42,14 +42,13 @@ Coffee Collective is a Thai-first discovery and marketing platform for independe
 - Private files are stored only through `IPrivateFileStore`. The API sends their bytes after checking the caller, and no storage address or key reaches a browser. The row is saved before the object, and an outbox handler deletes objects. Uploads are refused outside Development until malware scanning exists.
 - A listing approval is for one exact submitted version, never for the draft. It counts while it is not withdrawn, its last day has not passed and `IVerifiedBrands` covers the category. Ask each time. Several versions of a product can count at once. An approval alone never allows showing a version in public.
 - Every change to a product draft or its images takes the draft lock and is refused while a version waits. An image that any submitted version uses is detached from the draft, and its bytes are never deleted by that.
-- Storefront content lives in Payload, and only the Content module calls it, with one service key and the brand named in every call. .NET decides who may do what and checks every reference. Payload repeats the content rules, has no admin screens and publishes nothing.
 - Every storefront save records an exact version with a hash. Read only recorded versions, by ID, and check brand and hash each time. Never delete a content field or block type: refuse it on save and keep reading it.
 - An acknowledged storefront version is a candidate, never permission to show it. A restriction does not clear it. The bytes behind a storefront image ID never change, and those of an image in a requested version are kept.
 - Submitted versions, decisions and agreement acceptances are never changed or deleted. A released agreement text is never edited.
 - Only `Origin.BackgroundJobs` runs background work, with its own database login. Missing or invalid `Operations` settings count as a recovery hold, so no real activity and no background work runs.
 - Logs, traces, metrics and console output never contain submitted values, secrets or database error messages.
 - The API defines the contract. After changing it, run `npm run api:update` and commit the OpenAPI snapshot and TypeScript types. Web apps call the API only through `@origin/api-client`.
-- `src/Frontend` is an npm workspace with the Next.js storefront, two React/Vite portals, the Payload CMS, `@origin/api-client`, `@origin/ui`, `@origin/account` and `@origin/storefront-view`. Lint blocks imports between apps and between features. The storefront must work without JavaScript. Web apps make no role or permission decisions.
+- `src/Frontend` is an npm workspace with the Next.js storefront, two React/Vite portals, `@origin/api-client`, `@origin/ui`, `@origin/account` and `@origin/storefront-view`. Lint blocks imports between apps and between features. The storefront must work without JavaScript. Web apps make no role or permission decisions.
 - Portal tests render the whole `<App />` and replace only the API, with `fake-api.ts`.
 - Local runs keep their database and files. Anything that starts AppHost for a test passes `--Postgres:KeepData=false`, so that it never touches the developer's data.
 - Pin exact versions in `global.json`, `Directory.Packages.props` and `src/Frontend/package-lock.json`. [R1-FS01](specs/slice-r1-fs01.md) records the accepted versions and the .NET upgrade dates.

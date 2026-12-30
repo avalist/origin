@@ -33,12 +33,12 @@ The original table below is evidence of confirmed direction, not proof of librar
 | TDD-D01 | Modular Monolith + Vertical Slice + CQRS command/query separation; selective DDD | One business deployment boundary; complex governance invariants isolated; avoid generic frameworks and service overhead | ADR-09; FEAT-01/03/08/14 |
 | TDD-D02 | ASP.NET Core Identity authority; secure HttpOnly cookies; same-origin API/BFF | Central access control without browser bearer-token storage; session and CSRF discipline | ADR-07/09; BRD-D02/06/07/16 |
 | TDD-D03 | Shared database/shared tenant schema; SellerId, server authorization, DB constraints | Low per-seller overhead, mandatory cross-tenant tests | ADR-10/13; BR-R1-02 |
-| TDD-D04 | .NET owns business data/authorization; Payload owns content/theme/blocks; seller edits through Portal; restricted CMS Admin | Avoid competing business masters; integration and delegated-access complexity | ADR-02/03; BRD-D03/08/15 |
-| TDD-D05 | One managed PostgreSQL instance initially per environment, separate Business DB and CMS DB; module schema/DbContext | Ownership and cost simplicity; shared failure/resource domain | ADR-10; BRD-VAL-08 |
+| TDD-D04 | .NET owns business data/authorization; ~~Payload owns content/theme/blocks~~ Changed 2026-12-30: the Content module owns content/theme/blocks ([Architecture §3.1](ARCHITECTURE.md)); seller edits through Portal; ~~restricted CMS Admin~~ | Avoid competing business masters; integration and delegated-access complexity | ADR-02/03; BRD-D03/08/15 |
+| TDD-D05 | One managed PostgreSQL instance initially per environment, ~~separate Business DB and CMS DB~~ Changed 2026-12-30: one Business DB; module schema/DbContext | Ownership and cost simplicity; shared failure/resource domain | ADR-10; BRD-VAL-08 |
 | TDD-D06 | Next.js hybrid rendering; SSR governed/mutable data; static/ISR safe content only | SEO and timely governance; less CDN caching for catalogue | ADR-08; BR-R1-01/03/06 |
 | TDD-D07 | TypeScript, TanStack Query, React Hook Form, Zod, shadcn/ui; local state default | Shared typed conventions; no global store by default | ADR-07/08; BRD-D08/12/23 |
 | TDD-D08 | REST, OpenAPI, generated TS client, RFC 9457 Problem Details, API versioning | Contract consistency and compatibility; generation/check in CI | ADR-06/09; cross-feature |
-| TDD-D09 | .NET controls business publication; Payload draft/published versions; version reference, Outbox, retry/reconcile | Eventual integration consistency; no distributed transaction | ADR-02/13; BRD-D03/08 |
+| TDD-D09 | .NET controls business publication; ~~Payload draft/published versions~~ Changed 2026-12-30: immutable content versions as JSONB; version reference, Outbox, retry/reconcile | Eventual integration consistency; no distributed transaction | ADR-02/13; BRD-D03/08 |
 | TDD-D10 | Selective cache, authoritative visibility, event invalidation, fail-closed when cannot verify | Prevent stale public exposure; restricted availability when authority fails | ADR-08/13/16; BR-R1-01/03 |
 | TDD-D11 | PostgreSQL indexed filters, pg_trgm, normalized search; Thai spike; search interface | No extra search deployment until measured need | ADR-11; BRD-D04/10/11/12 |
 | TDD-D12 | ~~Hangfire + PostgreSQL storage, separate worker, restricted dashboard~~ Changed 2026-12-28: our own PostgreSQL outbox dispatcher in a separate worker, with no dashboard. Operators list and replay failed work in the admin portal | Durable work/retry without message broker or a third-party job library | ADR-11; BRD-D23; [R1-FS03 §§5.2, 5.3, 8](specs/slice-r1-fs03.md) |
@@ -61,7 +61,7 @@ The original table below is evidence of confirmed direction, not proof of librar
 | TDD-PD04 | Published Activity Records + Query-time Feed | Engagement reads followed brand events and current eligible resources; no fan-out or feed service. BRD-PD04/09; BR-R1-16; TSP-08/18 |
 | TDD-PD05 | Authenticated Pairs + Privacy-approved Guest Measurement | Reporting owns monthly distinct valid consumer–brand pairs, guests only under lawful identity/dedup policy; separate valid raw counts. AP-D07; BRD-PD05/10; BR-R1-17/18; TSP-09 |
 
-All five are confirmed design choices, not approval of particular category schema, duration, consent, provider, workload or media latency. New shared contracts below are proposed details, except where required by upstream confirmed rules. No stack change: .NET 11 STS, ASP.NET Core Identity, EF/Npgsql, modular monolith/vertical slices, selective DDD, Next hybrid, React/Vite/TypeScript/shadcn, Payload, managed PostgreSQL, AWS, GitHub Actions. Hangfire was removed on 2026-12-28 (TDD-D12). Exact versions/licenses/security support pending TSP-01/02/07. No external official docs or provider integration proof claimed in this rebaseline.
+All five are confirmed design choices, not approval of particular category schema, duration, consent, provider, workload or media latency. New shared contracts below are proposed details, except where required by upstream confirmed rules. No stack change: .NET 11 STS, ASP.NET Core Identity, EF/Npgsql, modular monolith/vertical slices, selective DDD, Next hybrid, React/Vite/TypeScript/shadcn, managed PostgreSQL, AWS, GitHub Actions. Hangfire was removed on 2026-12-28 (TDD-D12), and Payload on 2026-12-30 ([Architecture §3.1](ARCHITECTURE.md)). Where the text below still says CMS or Payload, read "the Content module" for R1. Exact versions/licenses/security support pending TSP-01/02/07. No external official docs or provider integration proof claimed in this rebaseline.
 
 ### 2.3 Strategic Pivot System Review decisions
 | ID | Founder-confirmed review direction | Current trace |
@@ -80,7 +80,7 @@ Confirmed directions only. No additional conditions from Founder. No new legal d
 | ID | Original decision | Original status / rationale / trace (historical) | Active disposition |
 | --- | --- | --- | --- |
 | ADR-01 | ASP.NET Core / .NET 11 STS | Confirmed direction; Validate patches, hosting, dependencies and upgrade plan | Retain AP-D01; TDD-D01/05/18 compatibility and upgrade pending |
-| ADR-02 | Payload CMS | Confirmed direction; Code-first content blocks, Next.js integration; tenant isolation and licensing require validation | Retain AP-D01; extend approved immutable version contract per SR-TD02 |
+| ADR-02 | Payload CMS | Confirmed direction; Code-first content blocks, Next.js integration; tenant isolation and licensing require validation | **Replaced 2026-12-30** by versioned JSONB in the Content module ([Architecture §3.1](ARCHITECTURE.md)); SR-TD02 stays |
 | ADR-03 | Block-based storefront + theme customization | Confirmed direction; Flexible branding without arbitrary HTML or full page-builder complexity | Retain block/theme and tenant scope; expiry and content check AP-D08 |
 | ADR-04 | Managed PaaS | Confirmed direction; Lower operational burden; provider, region and cost pending | Refine managed PaaS to AWS TDD-D16/SR-TD04; costs open |
 | ADR-05 | Content & Storefront first | Confirmed direction; Foundation independent of Live Commerce; payment, legal, risk and pilot-budget validation in parallel | Revise to Discovery & Marketing-first R1–R3 (PD-20/AP-D10), commerce deferred |
@@ -88,7 +88,7 @@ Confirmed directions only. No additional conditions from Founder. No new legal d
 | ADR-07 | React + Vite + shadcn/ui for both portals | Confirmed, supersedes Ant Design; Shared design tokens and components; complex tables/forms require explicit component selection | Retain React/Vite/shadcn/ui TDD-D07/08 |
 | ADR-08 | Next.js + TypeScript + Tailwind CSS + shadcn/ui for storefront | Proposed baseline; SEO and hybrid rendering; replaces static-only production stack in PRODUCT.md subject to sign-off | Retain Next.js refined by TDD-D06/10 and AP-D03; safe SSR eligibility |
 | ADR-09 | Modular monolith + vertical slices, selective DDD | Proposed baseline; One business codebase/database, API + worker processes; simplifies transactional order management | Retain AP-D01, TDD-D01/13; Campaign/Membership by stage |
-| ADR-10 | PostgreSQL, separate Commerce/CMS databases on one managed instance initially | Proposed baseline; Low operational cost with ownership boundaries; shared instance failure domain | Revise name Commerce to Business; two DBs on one instance TDD-D05; no new commerce schema |
+| ADR-10 | PostgreSQL, separate Commerce/CMS databases on one managed instance initially | Proposed baseline; Low operational cost with ownership boundaries; shared instance failure domain | Revise name Commerce to Business; one DB per environment since 2026-12-30; no new commerce schema |
 | ADR-11 | PostgreSQL-backed jobs and search first | Proposed baseline; Avoid Redis, broker and dedicated search until measured need | Retain PostgreSQL; own dispatcher TDD-D12, search TDD-D11; typed catalogue and analytics AP-D02/07 |
 | ADR-12 | Direct transfer + one Slip Verification adapter + seller actual-receipt confirmation | Avoid handling funds; manual-only slip review is weaker and PSP payment deferred; API cannot independently prove all required attributes until validated; D01,D08; FEAT-05 | Defer entire merchandise payment/slip/payee implementation (PD-04), L3-C/Payment only |
 | ADR-13 | Verified seller/payee and seller governance | No capacity engine; versioned agreement and contractual enforcement; FEAT-01/03/14; D27/29, SR-D04 | Extend brand/listing/campaign approvals and governance AP-D08; payee deferred |
@@ -110,7 +110,7 @@ Confirmed directions only. No additional conditions from Founder. No new legal d
 | AP-D09 | Retain/Revise 19 Spikes + 3 Candidate Spikes by Dependency | §13; no completion or new committed TSP IDs |
 | AP-D10 | Architecture R1–R3; BRD/TDD 1.2 focus R1; incremental replan | §§12–14; no downstream rewrite now |
 
-No service decomposition or custom CMS rewrite, seller-per-DB, EAV-first schema, separate category app, search cluster, static-only public catalogue, unrestricted CMS access, cross-site identity tracking, event-sourced feed or automated paid runtime. Alternatives reviewed in ARCH 0.6; revisit only with evidence and explicit scope/cost approval.
+No service decomposition or general-purpose CMS of our own, seller-per-DB, EAV-first schema, separate category app, search cluster, static-only public catalogue, unrestricted CMS access, cross-site identity tracking, event-sourced feed or automated paid runtime. Alternatives reviewed in ARCH 0.6; revisit only with evidence and explicit scope/cost approval.
 
 ## 3. System topology and module boundaries
 
@@ -131,13 +131,8 @@ flowchart TD
     AD --> EDGE
     EDGE --> API[ASP.NET Core Business API / ECS Fargate]
     NX --> API
-    API --> CMS[Payload CMS / ECS Fargate]
-    O --> CA[Restricted editorial CMS admin]
-    CA --> CMS
     API --> BDB[(RDS Business DB)]
     WK[.NET Worker / ECS Fargate] --> BDB
-    WK --> CMS
-    CMS --> CDB[(RDS CMS DB)]
     API --> EV[S3 private evidence]
     WK --> EV
     API --> PM[S3 private origin for governed media]
@@ -146,35 +141,33 @@ flowchart TD
     API --> OBS[Managed monitoring]
     WK --> OBS
     NX --> OBS
-    CMS --> OBS
     G -. Verified external purchase channel .-> SHOP[Brand external site / contact]
 ```
 
-RDS Business and CMS DB are separate logical databases on one managed PostgreSQL instance initially (per environment). No payment-service arrows. External links are neither platform transactions nor integrated checkout. Public frontend, two portal SPAs and restricted CMS editorial admin are the only surfaces; Payload admin is not a fourth commercial product. It is switched off, and stays off until the operator sign-in bridge is proven before R1-FS14 (decided 2026-12-30, [TSP-02](specs/issue-90.md)). The API and worker are two runtime roles of the same modular monolith and may scale independently; Next.js/Payload are separate runtime processes, not independently owned business services.
+One Business database runs on one managed PostgreSQL instance initially (per environment). No payment-service arrows. External links are neither platform transactions nor integrated checkout. The public frontend and two portal SPAs are the only surfaces. The API and worker are two runtime roles of the same modular monolith and may scale independently; Next.js is a separate runtime process, not an independently owned business service.
 
 | Runtime | Responsibility | Access |
 |---|---|---|
-| Public storefront | Next.js TypeScript/Tailwind/shadcn; SSR, SEO, content rendering, public/consumer flows | Authoritative public API; private CMS preview only through authorized server path; no DB or service credentials in browser |
+| Public storefront | Next.js TypeScript/Tailwind/shadcn; SSR, SEO, content rendering, public/consumer flows | Authoritative public API; private preview only through authorized server path; no DB or service credentials in browser |
 | Brand Portal (roaster-portal) | React/Vite SPA; onboarding, catalogue, content editor, freshness and brand updates, complaints, appeal, own aggregate analytics | Same-origin API; seller scope checked per operation |
 | System Admin | React/Vite SPA; brand/listing approval, governance, taxonomy, queue, analytics | Same-origin API; operator role + MFA; restricted editorial handoff |
-| Business API | ASP.NET Core Identity and business modules; synchronous requests, query projections | Private RDS Business DB; private storage and scoped CMS integration |
+| Business API | ASP.NET Core Identity and business modules; synchronous requests, query projections | Private RDS Business DB; private storage |
 | Worker | Outbox dispatcher and handlers, reconciliation, aggregation, notifications | Same code/module contracts; dedicated job identity and limited credentials; no public endpoint |
-| Payload | Content, versions, themes and blocks. Media only as image IDs. Editorial tooling later | CMS DB only, with separate logins to run and to migrate; one service key for the API and worker, and the brand named in every call; no business policy authority |
 
-Brand images stay in our own private storage, in a bucket of their own, and only .NET reads and writes them (decided 2026-12-30, [R1-FS08](specs/slice-r1-fs08.md)). .NET separates the brands. Payload also refuses a call without a brand, or for another brand's document. Whoever obtains the service key can read and change every brand's drafts, so each environment needs its own key, and the private network in TF-18 must close off the CMS.
+Brand images stay in our own private storage, in a bucket of their own, and only .NET reads and writes them (decided 2026-12-30, [R1-FS08](specs/slice-r1-fs08.md)). The Content module separates the brands, and every row of storefront content is keyed by its brand.
 
 Governed media is delivered only through an authoritative controlled public route; direct unguarded CloudFront/S3 origin access forbidden. Only independently safe immutable static assets use ordinary CDN caching. The controlled route may stream protected bytes after check; exact routing/cost/latency must pass CSP-SEO/TSP-15. No public signed URL fallback that bypasses eligibility.
 
 ### 3.2 Module ownership and dependency direction
 
-Modules remain code/data boundaries, not separate services. Shared schema per module, not per seller; SellerId immutable tenant key. Identity owns authentication; Seller owns business membership/capabilities. API and worker share module contracts and implementation; CMS owns content only.
+Modules remain code/data boundaries, not separate services. Shared schema per module, not per seller; SellerId immutable tenant key. Identity owns authentication; Seller owns business membership/capabilities. API and worker share module contracts and implementation; The Content module owns content only.
 
 | Module | Owns | Current contract / trace |
 |---|---|---|
 | Identity | Identity account, platform role, security state and host-scoped session/MFA | Authenticated actor context and revocation; Foundation, BR-R1-02/04 |
 | Seller (Brand) | Invitation, membership/staff delegation, verified identity and channel, agreement/evidence validity, pilot eligibility, brand restriction | Current eligible brand/profile/evidence/channel and grants; FEAT-01/14 |
 | Catalogue | Product common fields, typed category/taxonomy, variants, immutable approved listing version/draft, commercial price/availability, freshness, listing evidence and restrictions/recall | Current eligible listing candidate and exact approved version, category projection, validity; FEAT-03/04/14 |
-| Content Integration | CMS binding, .NET publication intent/ack and content suppression, storefront/editorial and brand-update publishing references | Exact approved CMS version/asset binding, publication and safe content facts; FEAT-02/17 |
+| Content Integration | Versioned content as JSONB, .NET publication intent/ack and content suppression, storefront/editorial and brand-update publishing references | Exact approved CMS version/asset binding, publication and safe content facts; FEAT-02/17 |
 | Discovery | Read orchestration and eligible search/filter, related, new release, sitemap/meta/redirect projections | Candidate IDs only until authoritative eligibility, organic rank; FEAT-04/17 |
 | Engagement (historical Personal) | Favorite, Follow, published activity references/read model; query-time following feed | Own relationships and chronologically eligible activity, committed relationship facts; FEAT-11 |
 | Dispute | Complaint, case participant, private evidence/messages/internal notes, decision/remedy and appeal case/decision | Case access, action facts and resource-owner enforcement command; FEAT-08/14 |
@@ -211,7 +204,7 @@ UTC instants and opaque stable IDs, local Bangkok display; versioned business-da
 | Reporting | UsageEvent, BusinessFact, MetricDefinition, QualifiedPair/Aggregate, Watermark/Correction | Valid permitted dimensions, distinct month/consumer/brand, versioned metrics, dedup, no raw seller exports |
 | Notification | Notification, EmailIntent/Attempt, TemplateVersion | Idempotent event/recipient purpose, minimal payload |
 | Infrastructure | Outbox, HandlerReceipt, audit append records, queue read projection | Own transaction, lease/receipt/replay; job not business authority |
-| CMS DB | Payload-owned content/draft/version/theme/block/editorial/media metadata | CMS migration/security principals; stable business refs, no business approval write |
+| `content` schema | Storefront versions as JSONB with a hash, images, publications (replaces the CMS DB, 2026-12-30) | Module migrations; the application login cannot change or delete a recorded version; stable business refs, no business approval write |
 
 ### 4.2 Typed category persistence (TDD-PD01)
 - Common relational representation does not imply public mutability. Separate stable internal ProductId/SellerId and pointers from revision-bound common fields (category, title, public slug/redirect references as applicable, description, claims, approved variant structure and media). Draft common values are mutable but only the immutable approved revision or verified projection keyed to that revision may supply public content. Current price/availability facts are separately version-bound under §4.3; all exposed URL/slug changes must satisfy current approved references and eligibility policy. Common/filterable facets are governed relational fields or indexed typed projections; not arbitrary JSON paths or dynamic SQL from consumers.
@@ -223,7 +216,7 @@ UTC instants and opaque stable IDs, local Bangkok display; versioned business-da
 Immutable ApprovedListingRevision is Catalogue-owned exact approved compliance content/reference, distinct from mutable draft and separately governed commercial facts. Brand approval, listing review, acknowledgement, evidence validity, commercial availability, freshness and restriction are independent axes. Approval never follows a mutable pointer.
 - Draft edits validated and reviewed if new/sensitive; material field classification and required evidence version/validity under legal/operational matrix. Fail closed on unknown edit classification, no auto-publish. Approval command checks actor, current draft version, current brand/evidence and restriction; create immutable approved candidate with evidence refs and audit. Publication intent pins candidate plus exact CMS content/media version; prior public pointer remains until matching ack and current eligibility. Version conflict or stale ack rejected. Technical acknowledgement may establish current revision while freshness is still unconfirmed; it does not authorize serving.
 - Price/availability updates can use separately typed commercial fields only per approved non-sensitive whitelist, current approved variant/version anchor and compare-and-set; do not copy draft, create unreviewed variant/claim, or mix sensitive pending fields into view. Need validated truthful rendered combination; if conflict, hide or require new review. Draft edits never mutate prior approved revision; safe prior version may remain during review **only** while current rights, accuracy, freshness, evidence and governance permit. On unsafe old version revoke eligibility immediately; CMS publication cannot restore.
-- Record approval/version/policy, decision and active pointer history; earlier immutable version not authorization. New intent and outbox atomic; current generation and eligibility rechecked on acknowledgement and public reads. Reconcile outbox, CMS and reference mismatches; no cross-DB atomicity assumption. Payload exact version reference primary, immutable approved content snapshot only if TSP-02 fails under SR-TD02; Catalogue immutable approved compliance revisions remain mandatory regardless of CMS fallback.
+- Record approval/version/policy, decision and active pointer history; earlier immutable version not authorization. New intent and outbox atomic; current generation and eligibility rechecked on acknowledgement and public reads. Reconcile outbox, CMS and reference mismatches; no cross-DB atomicity assumption. The exact version reference of SR-TD02 is the contract; Catalogue immutable approved compliance revisions remain mandatory.
 - Freshness: own confirmation timestamp/version, derive due/stale from authority time + approved policy on read, not only scheduler; reminder jobs for due and operator queue; batch confirmation per item with version/current authorization/evidence/state check and explicit outcomes (no blanket success or override). 30/60 days proposed, not approved; define calendar, effective period, thresholds, resumption and evidence before activation. Stale hiding and purchase link denial independent of availability or membership. Job outage does not keep stale item visible. Restore requires all current checks; safety/recall restriction independent.
 - Test races: draft edit vs review; brand suspended while publishing; old ack after newer version; expiry without reminder job; bulk confirmation concurrent restriction; safe old version with unapproved pending draft; price change while sensitive draft pending; expiry/restriction and recall overriding all. TSP-02/04/08/19 and CSP-SEO.
 
@@ -251,28 +244,26 @@ sequenceDiagram
     participant A as .NET owner
     participant D as Business DB
     participant W as Worker
-    participant C as Payload
     participant S as Public SSR
     P->>A: Publish intent for exact approved revision and content reference
     A->>D: Validate current ownership/approval/eligibility; commit intent + outbox
     A-->>P: Pending (not published success)
     W->>D: Claim durable intent
-    W->>C: Read the exact version
-    C-->>W: Content
+    W->>D: Read the exact version
     W->>W: Check brand and hash
     W->>D: Conditional technical ack if intent/state still current
     S->>A: Check current visibility and approved version
     A-->>S: Eligible version or hidden
-    S->>C: Fetch only approved version through scoped path
+    S->>A: Fetch only the approved version
 ```
 
-- **No publish step in Payload** (decided 2026-12-30, [TSP-02](specs/issue-90.md)). Every save is a Payload draft. .NET records its exact version and hash, and Payload's published state has no effect on what is public.
-- .NET controls business eligibility (including editorial policy); Payload owns the content and its versions. Brand edits/preview through Portal, independently scoped Payload adapter; restricted CMS Admin edits editorial, but cannot make content public without .NET publication authority. Restrict direct published collection APIs and preview; no unrestricted local API bypass. TSP-02 proved exact version retrieval and brand separation locally with Payload 3.97.0, so the snapshot fallback under SR-TD02 is not needed. Delegated operator auth is still unproven.
+- **No CMS in R1** (decided 2026-12-30, [Architecture §3.1](ARCHITECTURE.md)). Every save adds one immutable version with its content as JSONB and a hash, in the same transaction as the audit record.
+- .NET controls business eligibility (including editorial policy); the Content module owns storefront content and its versions. Brands edit and preview through the Portal. Editorial tooling is open and belongs to R1-FS14. Editorial content also needs .NET publication authority before it is public.
 - Atomic intent/outbox with current brand/listing approval and content version. Worker reads the exact version, checks its brand and hash, and conditionally acknowledges only the matching current intent/version/generation. Newer edits, unpublish, suspension or termination supersede old intent. Acknowledged content reference must pin exact version; never blindly fetch "latest". A failed or stale acknowledgement leaves intent pending/failed/superseded; operator can inspect retry/reconciliation. If previous approved version remains valid, it may be served only after current eligibility and version match; never serve unauthorized draft/old version after revocation.
-- Publisher retries bounded with backoff; a request that is not acknowledged within two hours ends as failed, and content whose brand or hash does not match is never returned. Payload versions that .NET never recorded are ignored. If no safe match, keep hidden. No distributed transaction; state transition audit includes actor, reason, correlation, version and outcome. Suspension is committed in .NET synchronously and effective for new requests; invalidation is asynchronous accelerator, not the enforcement mechanism. Race test with simultaneous publish/suspend and delayed old job mandatory.
-- Themes: approved palette/token values, predefined typed block registry, bounded media; no arbitrary HTML/CSS/JS. Brand storefronts have five palettes and the blocks hero, story, gallery, products, announcement and contact, with plain text and no links (confirmed 2026-12-30, [R1-FS08 §3](specs/slice-r1-fs08.md)). Rich text and allowlisted links remain open for editorial content. Renderer handles unknown block schema safely (omit or fail closed with diagnostics); version block contracts and preview against same schema. Propagate authorized product references through visibility checks.
+- Publisher retries bounded with backoff; a request that is not acknowledged within two hours ends as failed, and content whose brand or hash does not match is never returned. If no safe match, keep hidden. No distributed transaction; state transition audit includes actor, reason, correlation, version and outcome. Suspension is committed in .NET synchronously and effective for new requests; invalidation is asynchronous accelerator, not the enforcement mechanism. Race test with simultaneous publish/suspend and delayed old job mandatory.
+- Themes: approved palette/token values, predefined typed block registry, bounded media; no arbitrary HTML/CSS/JS. Brand storefronts have five palettes and the blocks hero, story, gallery, products, announcement and contact, with plain text and no links (confirmed 2026-12-30, [R1-FS08 §3](specs/slice-r1-fs08.md)). A brand chooses one of three templates, which fixes the order, and fills in, hides or shows each part (confirmed 2026-12-30, R1-FS08 revision 2). A draft can hold unfinished parts. Completeness is checked when publishing is requested, and unfinished or hidden parts are never shown to customers. Rich text and allowlisted links remain open for editorial content. Renderer handles unknown block schema safely (omit or fail closed with diagnostics); version block contracts and preview against same schema. Propagate authorized product references through visibility checks.
 
-SR-TD02: Published Version Reference is the primary shared contract (owner/SellerId where applicable, ContentId, approved exact version). TSP-02 proved exact revision retrieval, so this is the contract in use. The fallback would have been an immutable published snapshot of the approved version, not a second authoring CMS. If one is ever needed, bind it to owner/version, verify integrity and access, apply current .NET visibility on every governed request, and reconcile/purge according to policy. Snapshot storage details remain spec-level. No fallback waives isolation or governance tests.
+SR-TD02: Published Version Reference is the primary shared contract (owner/SellerId where applicable, ContentId, approved exact version). Recorded content versions are immutable, so this is the contract in use. If a separate published snapshot is ever needed, bind it to owner/version, verify integrity and access, apply current .NET visibility on every governed request, and reconcile/purge according to policy. Snapshot storage details remain spec-level. No fallback waives isolation or governance tests.
 
 Catalogue independent approval requirement §4.3 constrains every listing publish intent; seller self-publish only eligible approved listing or safe non-sensitive changes per policy. Brand updates and editorial follow current governing state; publication activity emitted only on committed matching acknowledgement, not draft/edit. Failed integration leaves safe previous version only as allowed under §4.3; otherwise hidden.
 
@@ -327,7 +318,6 @@ Unified queue queries authorized read entries (owner module key, type, severity,
 
 | Integration | Direction | Evidence status / failure handling |
 |---|---|---|
-| Payload + PostgreSQL | Scoped content adapter, version binding | Unverified in this project; TSP-02; hide unsafe version, retry/reconcile |
 | AWS target | ECS Fargate, RDS, S3, CloudFront, proposed ALB/ECR/Secrets/monitoring | Chosen direction, no region, account, quote or deployed test; TSP-12/13/15/17/18 |
 | Email | Adapter; provider TBD (SES candidate) | Unverified; TSP-10; retry + operator fallback |
 | Outbox dispatcher | Durable background work in PostgreSQL | Own code, proven locally by TSP-07, TSP-08 and R1-FS03; AWS and production load untested |
@@ -349,7 +339,7 @@ ASP.NET Core Identity is sole business identity authority. One identity can have
 | Brand Owner | Confirmed active membership; own verification/store/catalogue/listing drafts/freshness/approved channels/brand updates, staff invite/basic delegation, own case/appeal and aggregates; owner-level operations restricted; MFA |
 | Brand Staff | Explicit delegated capabilities inside current own SellerId; no owner-level powers by default; membership revoke immediate privileged denial; mandatory MFA for sensitive capabilities |
 | Operator | Authorized verification/taxonomy/editorial/complaint/enforcement/appeal/report actions; MFA, purpose-limited evidence access/audit; no silent bypass |
-| Worker/CMS adapter | Scoped service role for narrow operation, seller/content/version correlation and owning module policy; reject arbitrary caller-selected tenant |
+| Worker | Scoped service role for narrow operation, seller/content/version correlation and owning module policy; reject arbitrary caller-selected tenant |
 
 Exact permission matrix/account recovery/ownership transfer BRD-VAL-01; propose deny-by-default, no bypass on admin route or service credential. Seller selection is context, not authority. Every API, background work, file access, direct URL, report/filter, CMS nested reference and preview obtains server-confirmed actor/tenant scope; enforce record SellerId and consistent keys; test ID tampering, cross-seller relationship and stale membership. Restricted CMS editorial auth must be delegated from central identity or equivalently verified operator-only bridge; cannot become second independent business identity/authorization authority. Validate with TSP-02/03/14; no native unrestricted CMS seller admin.
 
@@ -403,13 +393,13 @@ Canonical metric SR-PD05: BRD 1.2 §6 FEAT-16 definition is carried unchanged in
 
 ### 9.1 AWS design refinement (TDD-D16/17/20)
 
-Proposed initial deployment design: managed containers rather than Kubernetes. Use ECS Fargate independent task/service definitions for Business API, Worker, Next.js and Payload; build immutable Docker images and publish to ECR. S3 private static origins for two portal SPAs with CloudFront; route each host's /api/* to Business API via authenticated/locked-down origin and ALB or equivalent verified routing. Next.js SSR via CloudFront dynamic behavior to Next origin; no cache for governed/authenticated responses. Restricted CMS origin for editorial, private service access for integration. CloudFront behavior/ALB route forwarding, TLS, DNS, allowed host, cookies/headers/query forwarding, cookie isolation, caching and origin security are TSP-03/04/12, not proven configuration.
+Proposed initial deployment design: managed containers rather than Kubernetes. Use ECS Fargate independent task/service definitions for Business API, Worker and Next.js; build immutable Docker images and publish to ECR. S3 private static origins for two portal SPAs with CloudFront; route each host's /api/* to Business API via authenticated/locked-down origin and ALB or equivalent verified routing. Next.js SSR via CloudFront dynamic behavior to Next origin; no cache for governed/authenticated responses. CloudFront behavior/ALB route forwarding, TLS, DNS, allowed host, cookies/headers/query forwarding, cookie isolation, caching and origin security are TSP-03/04/12, not proven configuration.
 
 | Layer | Proposed AWS treatment | Key validation / trade-off |
 |---|---|---|
 | Network and edge | VPC, private workloads/RDS, controlled egress, TLS and DNS; ALB/CloudFront public origins restricted; least-privilege security groups; consider WAF | Region/data location, routing, NAT vs endpoints, private origin connectivity, egress and ALB cost; no blanket direct public task access |
-| Compute | ECS Fargate services for API/Next/Payload and worker; health checks, task IAM, deployment rollback; ECR image digests | Four runtime roles, memory/CPU, min/max tasks, independent scaling, graceful job drain; no unverified autoscaling/HA guarantee |
-| Data | RDS PostgreSQL one instance per environment, Business DB and CMS DB separated with distinct credentials and migration principals, limited connection pools | RDS resource contention, pg_trgm support, backup retention, restore, instance class, Multi-AZ decision and cost pending |
+| Compute | ECS Fargate services for API/Next and worker; health checks, task IAM, deployment rollback; ECR image digests | Three runtime roles, memory/CPU, min/max tasks, independent scaling, graceful job drain; no unverified autoscaling/HA guarantee |
+| Data | RDS PostgreSQL one instance per environment, one Business DB with distinct application, worker and migration principals, limited connection pools | RDS resource contention, pg_trgm support, backup retention, restore, instance class, Multi-AZ decision and cost pending |
 | Storage | S3 separate private evidence and governed media private-origin and safe static asset stores, private static portal origins; per-env IAM and encryption, object version/recovery strategy | File safety, lifecycle, private download/access review; authoritative governed media routing with private origin; only safe assets cached, prior copies limitation; storage/egress costs |
 | Secrets and access | Secrets Manager candidate, environment-specific KMS/encryption policy, task roles, CI deployment OIDC candidate | Role policies, rotation, secret leak scan and key persistence/recovery |
 | Observability | OTel SDK/exporter, AWS-managed logs/metrics/alerts (CloudWatch candidate), budget alarms | Signal fidelity, redaction, sampling, retention, costs and notification delivery |
@@ -417,7 +407,7 @@ Proposed initial deployment design: managed containers rather than Kubernetes. U
 
 Separate Local (Docker Compose or equivalent local API/worker/PG/CMS; fake email), Staging (isolated AWS credentials/data, synthetic test; representative topology), Production (separate data/credentials, least privilege, manual gate). Decide account/VPC isolation and staging availability schedule with founder; no prod records in staging/local. No campaign, entitlement, billing or live commerce routes in any R1 deployment. Staging preview and public production flags server-enforced, allowlisted authentic users/sellers before Public Beta. Production configuration and incident pause must not depend solely on client flags; preserve legitimate complaint/appeal routes during suppression. Do not enable public beta when configuration missing.
 
-**Known sizing drivers:** approximately 12 invited brands across four categories, 3 application surfaces plus restricted editorial CMS, 4 container roles, 2 logical DBs on 1 RDS instance per deployed environment initially, 2 portal static origins, public media/private evidence, egress/edge, jobs and email. Unknown catalogue/media volume, visitors/concurrency, peak search, evidence size/retention, notification and case rates, job cadence, log volume, operator hours, acceptable availability and region. Fixed-cost baseline may exceed the concept's illustrative THB 2,000–5,000/month; it is neither a quote nor approved cap. Measure minimum viable/staging/production configurations, NAT/ALB/RDS/worker/monitoring/backup/CDN/storage/requests/egress/email/security, tax/FX and founder time. Cost alarms/limits alert operator; not automated seller exposure capacity. R1 cost model must exclude slip calls/checkout; include actual costs with operating contingency, review cadence, pause criteria and separate later release estimate. cp-pm not mandatory for draft, but actual quotes and founder budget approval remain mandatory gates. No AWS resources purchased or configured here.
+**Known sizing drivers:** approximately 12 invited brands across four categories, 3 application surfaces, 3 container roles, 1 logical DB on 1 RDS instance per deployed environment initially, 2 portal static origins, public media/private evidence, egress/edge, jobs and email. Unknown catalogue/media volume, visitors/concurrency, peak search, evidence size/retention, notification and case rates, job cadence, log volume, operator hours, acceptable availability and region. Fixed-cost baseline may exceed the concept's illustrative THB 2,000–5,000/month; it is neither a quote nor approved cap. Measure minimum viable/staging/production configurations, NAT/ALB/RDS/worker/monitoring/backup/CDN/storage/requests/egress/email/security, tax/FX and founder time. Cost alarms/limits alert operator; not automated seller exposure capacity. R1 cost model must exclude slip calls/checkout; include actual costs with operating contingency, review cadence, pause criteria and separate later release estimate. cp-pm not mandatory for draft, but actual quotes and founder budget approval remain mandatory gates. No AWS resources purchased or configured here.
 
 SR-TD04 stage profiles: Local Docker Compose; isolated Staging available for integration/acceptance on an approved schedule; Private Preview minimum viable AWS profile with all applicable security/backup/legal controls; Public Beta sized by load and recovery evidence; Growth capacity/HA only on measured need. Approve cost forecast and spending ceiling before provisioning each paid profile (including paid spike resources). No production data in local/staging. AWS remains selected; no region, sizing or HA commitment inferred.
 
@@ -425,7 +415,7 @@ SR-TD04 stage profiles: Local Docker Compose; isolated Staging available for int
 
 Monorepo with lockfiles and pinned toolchain/SDK/image versions, generated API client and block contracts. GitHub Actions path filters accelerate independent changes; shared contract, lockfile, infrastructure, identity/security, module dependencies trigger all affected checks (do not skip dependent builds). PR required checks: formatting/lint/typecheck, unit/integration, architecture rules, generated OpenAPI diff and contract compatibility, dependency/license/secrets and vulnerability scans, build, critical Playwright tests on representative environment. Reproducible artifacts, reviewed change lineage, ECR image digest, environment config and migration artifact retained. Deploy staging first, acceptance/security tests, approved schema transition and manual production approval required; no automatic prod release. Environments use least-privilege principals and audited manual emergency override (policy TBD, no waived launch gates).
 
-Business migrations module-owned EF Core in controlled job with migration lock/ordering; Payload owns CMS migrations using its credential; the outbox tables belong to each module's own migrations. Do not run uncontrolled migrations concurrently on horizontally scaled API/worker startup. Additive expand/backfill/contract across compatible releases; API/events/block revision compatibility during independent deployment; keep old handler versions until backlog drained or explicitly migrated. No destructive changes on rollback path without verified recovery. Evolve data via explicit migration; validate pre/post row counts, integrity, tenant/visibility, publication/outbox reconciliation. R1 is planned greenfield; no live migration confirmed; sample brand catalogue/onboarding imports and data quality TBD, no legacy bulk migration commitment. Use synthetic seed data, nonfinancial mock only. Binary/application rollback preferred when schema compatible, otherwise forward corrective migration or coordinated restore; never promise recovery by code rollback alone. 
+Business migrations module-owned EF Core in controlled job with migration lock/ordering; the outbox tables belong to each module's own migrations. Do not run uncontrolled migrations concurrently on horizontally scaled API/worker startup. Additive expand/backfill/contract across compatible releases; API/events/block revision compatibility during independent deployment; keep old handler versions until backlog drained or explicitly migrated. No destructive changes on rollback path without verified recovery. Evolve data via explicit migration; validate pre/post row counts, integrity, tenant/visibility, publication/outbox reconciliation. R1 is planned greenfield; no live migration confirmed; sample brand catalogue/onboarding imports and data quality TBD, no legacy bulk migration commitment. Use synthetic seed data, nonfinancial mock only. Binary/application rollback preferred when schema compatible, otherwise forward corrective migration or coordinated restore; never promise recovery by code rollback alone.
 
 ### 9.3 Observability, recovery and incident management (D20)
 
@@ -469,7 +459,7 @@ Risk-based verification strategy (TDD-D19):
 | xUnit | Seller/catalogue eligibility, complaint/remedy independence, concurrent transitions, deadlines/calendars, dedup, rule invariants and problem responses |
 | xUnit + real PostgreSQL (Testcontainers or Aspire-hosted) | Real transaction, constraints, module ownership, race cases, outbox failure/retry and PG job/search behavior; do not substitute in-memory DB for integrity tests |
 | Architecture tests | Module dependency direction, no cross-module DbContext/entity references, API versus worker composition, prohibited commerce modules/routes and private data boundaries |
-| Contract tests | Generated OpenAPI client compatibility, versioned events and blocks, Payload scoped content/preview/version, notification/email adapter, schema/migration compatibility |
+| Contract tests | Generated OpenAPI client compatibility, versioned events and blocks, scoped content/preview/version, notification/email adapter, schema/migration compatibility |
 | Vitest | UI validation, errors, stale/session reset, local state, tenant-scoped query keys, accessible component behavior and pure display rules |
 | Playwright | Guest discovery, owner invitation/verification/staff, publish/storefront, variants/taste search, favorite/follow/feed, four category approval and freshness, governed media/SEO, secure guest complaint, operator triage/suspend/appeal, audit/report, external link disclaimer and no checkout |
 | Security/negative tests | Cross-seller/guest case IDOR, CSRF, role/session revocation and MFA, upload/storage access, CMS privileged path bypass, tampered links, cache poisoning, PII redaction |
@@ -513,7 +503,6 @@ coffee-collective/
     storefront/          # Next.js TypeScript SSR
     roaster-portal/      # React + Vite
     system-admin/        # React + Vite
-    cms/                 # Payload, own migrations
   packages/
     api-client/          # OpenAPI generated TS client
     ui/                  # shadcn primitives/tokens, no shared authorization

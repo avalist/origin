@@ -33,16 +33,21 @@ internal static class ContentError
         Error.Conflict("image_limit", $"The library can have up to {StorefrontImage.Limit} images.");
 
     public static Error Empty() =>
-        Error.Validation("storefront_empty", "Add at least one block before publishing.", "version");
+        Error.Validation("storefront_empty", "Show at least one part before publishing.", "version");
+
+    /// <summary>A part that is shown lacks something. A hidden one may be unfinished.</summary>
+    public static Error Incomplete() =>
+        Error.Conflict("storefront_incomplete", "Complete or hide every unfinished part before publishing.");
 
     /// <summary>The draft holds an image, product or channel that does not qualify now. The preview names them.</summary>
     public static Error ReferenceInvalid() =>
         Error.Conflict("storefront_reference_invalid", "The draft uses something that is no longer available. Check the preview.");
 
-    public static Error CmsUnavailable() =>
-        Error.Unavailable("cms_unavailable", "Storefront content is not available right now.");
+    /// <summary>The database does not hold the content that was recorded.</summary>
+    public static Error ContentInvalid() =>
+        Error.Unavailable("storefront_content_invalid", "The saved storefront content could not be verified.");
 
-    /// <summary>The CMS does not hold the content that was recorded.</summary>
-    public static Error CmsContentInvalid() =>
-        Error.Unavailable("cms_content_invalid", "The saved storefront content could not be verified.");
+    /// <summary>An earlier route cannot describe the draft, and saving through it would lose something.</summary>
+    public static Error FormatNewer() =>
+        Error.Conflict("storefront_format_newer", "The draft uses newer features. Load the latest version of the page.");
 }

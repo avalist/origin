@@ -7,7 +7,7 @@ public sealed class PublicationTests
 {
     private static readonly DateTimeOffset Now = new(2030, 1, 1, 0, 0, 0, TimeSpan.Zero);
     private static readonly Guid Brand = Guid.NewGuid();
-    private const string Hash = "hash";
+    private static readonly StorefrontContent Content = new(1, new("cream"), []);
 
     [Fact]
     public void TheRequestedVersionIsAcknowledgedOnce()
@@ -45,7 +45,7 @@ public sealed class PublicationTests
     {
         { "other brand", PublicationFailure.ContentInvalid },
         { "other hash", PublicationFailure.ContentInvalid },
-        { "missing", PublicationFailure.ContentInvalid },
+        { "unknown field", PublicationFailure.ContentInvalid },
         { "refused", PublicationFailure.ActivityUnavailable },
         { "late", PublicationFailure.NotAcknowledged }
     };
@@ -61,12 +61,12 @@ public sealed class PublicationTests
 
         var stored = problem switch
         {
-            "other brand" => new StoredContent(Guid.NewGuid(), Hash),
-            "other hash" => new StoredContent(Brand, "other"),
-            "missing" => null,
-            _ => new StoredContent(Brand, Hash)
+            "other brand" => version with { BrandId = Guid.NewGuid() },
+            "other hash" => version with { ContentHash = "other" },
+            "unknown field" => version with { Content = """{"schemaVersion":1,"theme":{"palette":"cream"},"blocks":[],"x":1}""" },
+            _ => version
         };
-        Assert.True(storefront.Decide(publication, version, problem == "refused" ? code : null, stored,
+        Assert.True(storefront.Decide(publication, stored, problem == "refused" ? code : null,
             problem == "late" ? Now + Publication.Deadline : Now));
 
         Assert.Equal((PublicationStatus.Failed, code), (publication.Status, publication.FailureCode));
@@ -76,9 +76,9 @@ public sealed class PublicationTests
     private static (Storefront Storefront, StorefrontVersion Version) Saved()
     {
         var storefront = new Storefront { BrandId = Brand };
-        return (storefront, storefront.Record(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Hash, 1, Guid.NewGuid(), Now));
+        return (storefront, storefront.Record(Content, Guid.NewGuid(), Guid.NewGuid(), Now));
     }
 
     private static bool Decide(Storefront storefront, Publication publication, StorefrontVersion version, DateTimeOffset now) =>
-        storefront.Decide(publication, version, null, new StoredContent(Brand, Hash), now);
+        storefront.Decide(publication, version, null, now);
 }

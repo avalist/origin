@@ -50,6 +50,7 @@ internal sealed class ContentDbContext(DbContextOptions<ContentDbContext> option
             version.ToTable("storefront_versions");
             version.HasKey(row => new { row.BrandId, row.Id });
             // The storefront refers to its versions. A key back to it would make a loop, which nothing needs.
+            version.Property(row => row.Content).HasColumnType("jsonb");
             version.Property(row => row.ContentHash).HasMaxLength(64);
             version.HasIndex(row => new { row.BrandId, row.Number }).IsUnique();
             version.HasIndex(row => new { row.BrandId, row.SaveId }).IsUnique();

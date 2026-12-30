@@ -64,3 +64,13 @@ The project developer approved these changes and confirmed the founder's agreeme
 Chunk E01 is done. The project developer accepted the TSP-15 result on 2026-12-29, and spec revision 2 includes it.
 
 Next: `cp-implement-spec R1-FS05`, starting with chunk C01 or C02.
+
+## Storefront content without a CMS, 2026-12-30
+
+The project developer decided this with the Founder's agreement ([Architecture §3.1](../ARCHITECTURE.md)). It replaces Payload in slice plan 2.1. GitHub issues were left unchanged on request, so #74 still names Payload.
+
+- TF-11 (#74) keeps the version contract and loses the Payload integration. R1-FS08 revision 3 holds the new criteria.
+- TSP-02 (#90) stays as evidence about Payload. Nothing depends on its result any more. Its links to #74, #92 and #99 stay until those items are next planned.
+- R1-FS14 (#25, #26, #31) loses the planned editorial CMS. Before its spec, plan screens for articles and collections in the admin portal, or decide on a CMS for editorial content only. Its estimate must be reviewed. The operator sign-in bridge to Payload is not needed.
+- TF-12 (#75) reads the acknowledged version from the `content` schema.
+- TSP-04 (#92), TSP-11 (#99), TSP-17 (#105), CSP-SEO and TF-18 (#81) no longer cover a CMS service, database or key. Review their scope before their specs.

@@ -15,7 +15,6 @@ using Origin.BuildingBlocks.Stages;
 using Origin.Modules.Content.Domain;
 using Origin.Modules.Content.Features.Shared;
 using Origin.Modules.Content.Infrastructure;
-using Origin.Modules.Content.Infrastructure.Cms;
 
 namespace Origin.Modules.Content.Features.PublishStorefront;
 
@@ -29,7 +28,7 @@ internal sealed record PublishStorefrontCommand([property: JsonRequired] int Ver
 internal sealed record StorefrontPublicationResponse(Guid Id, string Status);
 
 internal sealed class PublishStorefrontHandler(
-    ContentDbContext context, StorefrontAccess access, CmsClient cms, IApprovedProducts products, IActorContext actor,
+    ContentDbContext context, StorefrontAccess access, StorefrontReader reader, IApprovedProducts products, IActorContext actor,
     RecoverySettings recovery, TimeProvider time)
     : ICommandHandler<PublishStorefrontCommand, Result<StorefrontPublicationResponse>>
 {
@@ -40,17 +39,20 @@ internal sealed class PublishStorefrontHandler(
         if (!allowed.TryGetValue(out var brand))
             return allowed.Errors[0];
 
-        // Read before the lock, because a version never changes and saves should not wait for the CMS.
+        // Read before the lock, because a version never changes and saves should not wait for this.
         var brandId = access.BrandId;
-        var read = await context.ReadDraftAsync(cms, brandId, cancellationToken);
+        var read = await reader.ReadDraftAsync(brandId, cancellationToken);
         if (!read.TryGetValue(out var draft))
             return read.Errors[0];
         if (draft.Version != request.Version)
             return ContentError.Changed();
-        if (draft.Content.Blocks.Length == 0)
+        var shown = draft.Content.Shown();
+        if (shown.Blocks.Length == 0)
             return ContentError.Empty();
-        var qualified = await QualifiedReferences.LoadAsync(products, brandId, brand, draft.Content, cancellationToken);
-        if (!draft.Content.References().All(qualified.Contains))
+        if (!shown.Blocks.All(block => block.IsComplete()))
+            return ContentError.Incomplete();
+        var qualified = await QualifiedReferences.LoadAsync(products, brandId, brand, shown, cancellationToken);
+        if (!shown.References().All(qualified.Contains))
             return ContentError.ReferenceInvalid();
 
         await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
@@ -58,7 +60,7 @@ internal sealed class PublishStorefrontHandler(
         var storefront = await context.LockStorefrontAsync(brandId, now, cancellationToken);
         if (storefront.Version != request.Version)
             return ContentError.Changed();
-        var images = draft.Content.ImageUses().Select(use => use.Id).Distinct().ToArray();
+        var images = shown.ImageUses().Select(use => use.Id).Distinct().ToArray();
         if (await context.Images.CountAsync(row => row.BrandId == brandId && images.Contains(row.Id)
                 && row.State == ImageState.Active, cancellationToken) != images.Length)
             return ContentError.ReferenceInvalid();

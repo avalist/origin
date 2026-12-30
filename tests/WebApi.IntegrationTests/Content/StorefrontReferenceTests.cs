@@ -15,7 +15,7 @@ namespace Origin.WebApi.IntegrationTests.Content;
 public sealed class StorefrontReferenceTests(DatabaseFixture server) : DatabaseTest(server), IAsyncLifetime
 {
     private const string Reason = "Synthetic reason for the brand";
-    private const string Preview = "storefront/preview";
+    private const string Preview = "storefront/draft/preview";
 
     private readonly DatabaseFixture _server = server;
     private AdminApi _api = null!;
@@ -26,8 +26,7 @@ public sealed class StorefrontReferenceTests(DatabaseFixture server) : DatabaseT
     async ValueTask IAsyncLifetime.InitializeAsync()
     {
         await InitializeAsync();
-        var cms = await _server.GetCmsAsync();
-        _api = Database.ApiWithFiles(_server, configure: builder => UseCms(builder, cms));
+        _api = Database.ApiWithFiles(_server);
         _operator = await _api.SignedInAsync(await _api.EnrolledAsync());
         (_brand, _, _owner) = await _api.ApprovedSellerAsync(Database, _operator);
     }
@@ -103,12 +102,25 @@ public sealed class StorefrontReferenceTests(DatabaseFixture server) : DatabaseT
         await _owner.PostAsync(StorefrontPublicationTests.Publications, new { version = 1 })
             .ExpectAsync(HttpStatusCode.Conflict, "storefront_reference_invalid");
 
+        // A hidden part shows nothing, so what it holds does not matter to customers.
+        var (hiddenProducts, hiddenContact) = (products.DeepClone(), contact.DeepClone());
+        hiddenProducts["hidden"] = true;
+        hiddenContact["hidden"] = true;
+        await SaveAsync(_owner, 1, StorefrontTests.Content("cream",
+            StorefrontPublicationTests.Announcement(), hiddenProducts, hiddenContact, Part("story")));
+        var hidden = await _owner.GetAsync(Preview);
+        Assert.Equal("announcement", Assert.Single(hidden.GetProperty("blocks").EnumerateArray()).Text("type"));
+        Assert.Empty(hidden.GetProperty("omitted").EnumerateArray());
+        await SaveAsync(_owner, 2, StorefrontTests.Content("cream",
+            StorefrontPublicationTests.Announcement(), hiddenProducts, hiddenContact));
+        await StorefrontPublicationTests.RequestAsync(_owner, 3);
+
         // Both may move within the draft. Once a save leaves them out, they cannot come back.
-        var saved = await SaveAsync(_owner, 1, StorefrontTests.Content("stone", contact, products));
+        var saved = await SaveAsync(_owner, 3, StorefrontTests.Content("stone", contact, products));
         Assert.Equal(2, saved.GetProperty("content").GetProperty("blocks").GetArrayLength());
-        await SaveAsync(_owner, 2, StorefrontTests.Content("stone"));
-        await RefusedAsync(products, "blocks[0].productIds[0]", "product_not_available", version: 3);
-        await RefusedAsync(contact, "blocks[0].channelIds[0]", "channel_not_available", version: 3);
+        await SaveAsync(_owner, 4, StorefrontTests.Content("stone"));
+        await RefusedAsync(products, "blocks[0].productIds[0]", "product_not_available", version: 5);
+        await RefusedAsync(contact, "blocks[0].channelIds[0]", "channel_not_available", version: 5);
     }
 
     /// <summary>US-022-AC03, for products and channels.</summary>

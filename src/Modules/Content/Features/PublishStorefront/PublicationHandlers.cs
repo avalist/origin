@@ -7,7 +7,6 @@ using Origin.BuildingBlocks.Outbox;
 using Origin.BuildingBlocks.Stages;
 using Origin.Modules.Content.Domain;
 using Origin.Modules.Content.Infrastructure;
-using Origin.Modules.Content.Infrastructure.Cms;
 
 namespace Origin.Modules.Content.Features.PublishStorefront;
 
@@ -33,7 +32,7 @@ internal sealed record StorefrontPublishOverdue(Guid AggregateId, int AggregateV
 /// lock, and not with the receipt. That is safe because a request that has ended never changes again.
 /// </summary>
 internal sealed partial class StorefrontPublishRequestedHandler(ContentDbContext context, IActivityGate gate,
-    IVerifiedBrands brands, CmsClient cms, TimeProvider time, ILogger<StorefrontPublishRequestedHandler> logger)
+    IVerifiedBrands brands, TimeProvider time, ILogger<StorefrontPublishRequestedHandler> logger)
     : IEventHandler<StorefrontPublishRequested>
 {
     public async Task HandleAsync(
@@ -49,23 +48,15 @@ internal sealed partial class StorefrontPublishRequestedHandler(ContentDbContext
         if (found.Status != PublicationStatus.Pending)
             return;
 
-        StoredContent? stored = null;
-        var refusal = await RefusalAsync(brandId, cancellationToken);
-        if (refusal is null)
-        {
-            await delivery.EnsureLeaseAsync(cancellationToken);
-            var read = await cms.InspectAsync(brandId, found.Version.CmsVersionId, cancellationToken);
-            if (!read.TryGetValue(out stored) && read.Errors[0].Code != PublicationFailure.ContentInvalid)
-                throw new EventFailedException("cms_unavailable");
-        }
+        await delivery.EnsureLeaseAsync(cancellationToken);
 
         await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
         var storefront = await context.LockStorefrontAsync(brandId, time.GetUtcNow(), cancellationToken);
         var publication = await context.Publications.SingleAsync(
             row => row.BrandId == brandId && row.Id == id, cancellationToken);
-        // Asked again, because it can have changed while the CMS answered.
-        refusal ??= await RefusalAsync(brandId, cancellationToken);
-        if (!storefront.Decide(publication, found.Version, refusal, stored, time.GetUtcNow()))
+        // Asked under the lock, so that the answer is not older than the decision.
+        var refusal = await RefusalAsync(brandId, cancellationToken);
+        if (!storefront.Decide(publication, found.Version, refusal, time.GetUtcNow()))
             return;
 
         if (publication.FailureCode is { } code)
