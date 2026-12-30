@@ -11,7 +11,7 @@ import { z } from 'zod'
 import { api } from '../../shared/api'
 import { categoryName, formatTime } from '../../shared/labels'
 import { titleField } from './draft-values'
-import { availabilityState, fieldErrors, missingItem, productErrors } from './labels'
+import { availabilityState, fieldErrors, missingItem, productErrors, reviewSummary } from './labels'
 import {
   draftQuery,
   optionsQuery,
@@ -100,10 +100,15 @@ function ProductsTable({ items }: { items: ProductSummary[] }) {
       {items.length === 0 ? (
         <p className="p-4">ยังไม่มีสินค้า สร้างแบบร่างแรกด้วยชื่อและหมวด แล้วค่อยเพิ่มข้อมูลที่เหลือ</p>
       ) : (
-        <Table label="สินค้า" columns={['ชื่อสินค้า', 'หมวด', 'สถานะขาย', 'ข้อมูล', 'แก้ไขล่าสุด']}>
+        <Table
+          label="สินค้า"
+          columns={['ชื่อสินค้า', 'หมวด', 'การตรวจสอบ', 'สถานะขาย', 'ข้อมูล', 'แก้ไขล่าสุด']}
+        >
           <Table.Body>
-            {items.map(({ id, title, category, availability, missing, updatedAt }) => {
+            {items.map((product) => {
+              const { id, title, category, availability, missing, updatedAt } = product
               const state = availabilityState(availability)
+              const review = reviewSummary(product)
               return (
                 <Table.Row key={id}>
                   <Table.Head>
@@ -115,6 +120,12 @@ function ProductsTable({ items }: { items: ProductSummary[] }) {
                     </Link>
                   </Table.Head>
                   <Table.Cell>{categoryName(category)}</Table.Cell>
+                  <Table.Cell>
+                    <Status tone={review.tone}>{review.name}</Status>
+                    {review.note && (
+                      <span className="block text-sm text-muted-foreground">{review.note}</span>
+                    )}
+                  </Table.Cell>
                   <Table.Cell>
                     <Status tone={state.tone}>{state.name}</Status>
                   </Table.Cell>

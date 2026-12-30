@@ -1,4 +1,6 @@
 import type { StatusTone } from '@origin/ui'
+import { formatDay } from '../../shared/labels'
+import type { ProductSummary, Revision } from './queries'
 
 /** The server names a field in the terms and in what is missing, and `key` in the attributes of a draft. */
 const attributeFields = {
@@ -69,11 +71,86 @@ export const availabilityState = (code: string | null): { name: string; tone: St
     ? { name: 'ยังไม่มีสถานะ', tone: 'idle' }
     : (availabilityStates[code] ?? { name: code, tone: 'idle' })
 
+interface ReviewState {
+  name: string
+  tone: StatusTone
+  /** What the brand can do next. */
+  next: string
+}
+
+const reviewStates: Record<string, ReviewState> = {
+  submitted: {
+    name: 'รอการตรวจสอบ',
+    tone: 'wait',
+    next: 'แก้ไขแบบร่างและรูปภาพไม่ได้จนกว่าจะมีผลการตรวจสอบ หากต้องการแก้ไข ให้ดึงกลับก่อน',
+  },
+  recalled: { name: 'ดึงกลับแล้ว', tone: 'idle', next: 'แก้ไขแบบร่างแล้วส่งฉบับใหม่ได้' },
+  correction_required: {
+    name: 'ต้องแก้ไข',
+    tone: 'stop',
+    next: 'อ่านเหตุผล แก้ไขแบบร่าง แล้วส่งฉบับใหม่',
+  },
+  rejected: {
+    name: 'ไม่ผ่านการตรวจสอบ',
+    tone: 'stop',
+    next: 'อ่านเหตุผล หากแก้ไขได้ ให้แก้แบบร่างแล้วส่งฉบับใหม่',
+  },
+  approved: {
+    name: 'อนุมัติแล้ว',
+    tone: 'ok',
+    next: 'ผู้บริโภคยังไม่เห็นสินค้านี้ หากข้อมูลเปลี่ยน ให้แก้แบบร่างแล้วส่งฉบับใหม่',
+  },
+}
+
+/** An approval that no longer counts says more than the decision before it. */
+const endedStates: Record<string, ReviewState> = {
+  expired: { name: 'ผลอนุมัติหมดอายุ', tone: 'stop', next: 'ส่งฉบับใหม่ให้ตรวจสอบอีกครั้ง' },
+  withdrawn: {
+    name: 'ผลอนุมัติถูกยกเลิก',
+    tone: 'stop',
+    next: 'อ่านเหตุผล แก้ไขแบบร่าง แล้วส่งฉบับใหม่',
+  },
+}
+
+export const reviewState = (
+  status: string,
+  approval?: Pick<NonNullable<Revision['approval']>, 'state'> | null,
+): ReviewState =>
+  (approval && endedStates[approval.state]) ??
+  reviewStates[status] ?? { name: status, tone: 'idle', next: '' }
+
+/** For the list, which knows the latest version and whether any approval counts. */
+export function reviewSummary({
+  reviewStatus,
+  hasValidApproval,
+}: Pick<ProductSummary, 'reviewStatus' | 'hasValidApproval'>): {
+  name: string
+  tone: StatusTone
+  note?: string
+} {
+  if (reviewStatus === null) return { name: 'ยังไม่ได้ส่ง', tone: 'idle' }
+  if (reviewStatus === 'approved')
+    return hasValidApproval ? reviewState(reviewStatus) : { name: 'ผลอนุมัติสิ้นสุดแล้ว', tone: 'stop' }
+  return {
+    ...reviewState(reviewStatus),
+    note: hasValidApproval ? 'มีฉบับก่อนหน้าที่ผลอนุมัติยังใช้ได้' : undefined,
+  }
+}
+
+/** The end is the first moment after the last day, so the day is that of the moment before it. */
+export const lastDay = (validUntil: string) =>
+  formatDay(new Date(Date.parse(validUntil) - 1).toISOString())
+
 export const productErrors: Record<string, string> = {
   product_scope_denied: 'จัดการสินค้าได้เมื่อแบรนด์ผ่านการยืนยันแล้ว และเฉพาะหมวดที่ได้รับอนุมัติ',
   activity_unavailable: 'ตอนนี้ยังจัดการสินค้าไม่ได้ ข้อมูลที่บันทึกแล้วยังอยู่ กรุณาติดต่อผู้ดูแลระบบ',
   product_unknown: 'ไม่พบแบบร่างนี้',
   product_changed: 'แบบร่างในระบบใหม่กว่าที่เปิดอยู่ จึงยังไม่ได้บันทึก สิ่งที่กรอกไว้ยังอยู่',
+  listing_waiting: 'มีฉบับที่รอการตรวจสอบอยู่ จึงแก้ไขหรือส่งแบบร่างไม่ได้ หากต้องการแก้ไข ให้ดึงฉบับนั้นกลับก่อน',
+  listing_incomplete: 'ยังส่งไม่ได้ เพราะข้อมูลยังไม่ครบ ดูรายการที่ยังขาดด้านล่าง',
+  listing_decided: 'ฉบับนี้มีผลการตรวจสอบแล้ว จึงดึงกลับไม่ได้',
+  listing_not_waiting: 'ฉบับนี้ถูกดึงกลับไปแล้ว',
+  listing_unknown: 'ไม่พบฉบับนี้',
   variant_duplicate: 'มีขนาดที่น้ำหนัก รูปแบบ และระดับการบดซ้ำกัน',
   image_unknown: 'ไม่พบภาพนี้แล้ว',
   image_invalid: 'ไฟล์นี้ใช้ไม่ได้ เลือกภาพ JPEG หรือ PNG ที่เปิดได้ปกติ',

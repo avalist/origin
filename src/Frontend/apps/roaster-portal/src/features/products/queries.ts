@@ -10,6 +10,8 @@ export type Replacement = Schemas['ProductReplacement']
 export type ProductSummary = Schemas['ProductSummary']
 export type ProductOptions = Schemas['ProductOptions']
 export type Term = Schemas['TaxonomyTermResponse']
+export type Revision = Schemas['ListingRevisionResponse']
+export type RevisionContent = Schemas['ListingContentResponse']
 
 /** The first part of every key here, so that all of it can be dropped together. */
 const productsKey = ['products'] as const
@@ -34,15 +36,41 @@ export const draftQuery = (id: string) =>
     queryFn: ({ signal }) => api.get('/api/v1/brand/products/{id}', { path: { id }, signal }),
   })
 
-/** An image never changes. It is private, so it is forgotten once it is no longer on the screen. */
-export const imageQuery = (id: string, imageId: string) =>
+/** Every submitted version of a product, newest first. */
+export const revisionsQuery = (id: string) =>
   queryOptions({
-    queryKey: [...productsKey, 'image', id, imageId],
-    queryFn: async ({ signal }) => {
-      const { content } = await api.download('/api/v1/brand/products/{id}/images/{imageId}', {
-        path: { id, imageId },
+    queryKey: [...productsKey, 'revisions', id],
+    queryFn: ({ signal }) =>
+      api.get('/api/v1/brand/products/{id}/revisions', { path: { id }, signal }),
+  })
+
+export const revisionQuery = (id: string, revisionId: string) =>
+  queryOptions({
+    queryKey: [...productsKey, 'revision', id, revisionId],
+    queryFn: ({ signal }) =>
+      api.get('/api/v1/brand/products/{id}/revisions/{revisionId}', {
+        path: { id, revisionId },
         signal,
-      })
+      }),
+  })
+
+/**
+ * An image never changes. It is private, so it is forgotten once it is no longer on the screen. A submitted version
+ * keeps its images after they leave the draft, and only gives them out with its own ID.
+ */
+export const imageQuery = (id: string, imageId: string, revisionId?: string) =>
+  queryOptions({
+    queryKey: [...productsKey, 'image', id, imageId, revisionId ?? 'draft'],
+    queryFn: async ({ signal }) => {
+      const { content } = revisionId
+        ? await api.download(
+            '/api/v1/brand/products/{id}/revisions/{revisionId}/images/{imageId}',
+            { path: { id, revisionId, imageId }, signal },
+          )
+        : await api.download('/api/v1/brand/products/{id}/images/{imageId}', {
+            path: { id, imageId },
+            signal,
+          })
       return content
     },
     staleTime: Infinity,

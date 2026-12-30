@@ -6,6 +6,7 @@ import { InvitationEntry } from '../features/invitation/InvitationEntry'
 import { useInvitationLink } from '../features/invitation/useInvitationLink'
 import { ProductPage } from '../features/products/ProductPage'
 import { ProductsPage } from '../features/products/ProductsPage'
+import { RevisionPage } from '../features/products/RevisionPage'
 import { TeamPage } from '../features/team/TeamPage'
 import { VerificationPage } from '../features/verification/VerificationPage'
 import { AccountName, AppLayout } from './AppLayout'
@@ -45,6 +46,7 @@ export function SessionGate() {
             <Route path="channels" element={<ChannelsPage />} />
             <Route path="products" element={<ProductsPage />} />
             <Route path="products/:id" element={<ProductPage />} />
+            <Route path="products/:id/revisions/:revisionId" element={<RevisionPage />} />
             <Route path="team" element={<TeamPage />} />
             <Route path="setup" element={<Navigate to="/" replace />} />
             <Route path="*" element={<NotFoundPage />} />

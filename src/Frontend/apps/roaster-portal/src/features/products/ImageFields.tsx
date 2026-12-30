@@ -1,12 +1,11 @@
 import { ErrorAlert } from '@origin/account'
 import { Alert, Button, Checkbox, ConfirmDialog, Spinner } from '@origin/ui'
-import { useQuery } from '@tanstack/react-query'
 import { ArrowDown, ArrowUp, Trash2, Upload } from 'lucide-react'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useWatch, type UseFormReturn } from 'react-hook-form'
 import type { DraftValues } from './draft-values'
 import { productErrors } from './labels'
-import { imageQuery } from './queries'
+import { Picture } from './Picture'
 
 const maxSize = 10 * 1024 * 1024
 const maxImages = 10
@@ -144,49 +143,11 @@ export function ImageFields({
         }}
         onClosed={focusSection}
       >
-        <p>ภาพจะหายไปทันทีและเรียกคืนไม่ได้ สิ่งที่แก้ไขไว้ในแบบร่างจะถูกบันทึกก่อน</p>
+        <p>
+          ภาพจะหายจากแบบร่างทันทีและเรียกคืนไม่ได้ ฉบับที่ส่งให้ตรวจสอบแล้วยังมีภาพเดิม สิ่งที่แก้ไขไว้ในแบบร่างจะถูกบันทึกก่อน
+        </p>
       </ConfirmDialog>
     </>
-  )
-}
-
-function Picture({
-  productId,
-  imageId,
-  name,
-}: {
-  productId: string
-  imageId: string
-  name: string
-}) {
-  const { data, isPending, isFetching, refetch } = useQuery(imageQuery(productId, imageId))
-  const show = useCallback(
-    (element: HTMLImageElement | null) => {
-      if (!element || !data) return
-      const url = URL.createObjectURL(data)
-      element.src = url
-      return () => URL.revokeObjectURL(url)
-    },
-    [data],
-  )
-  return (
-    <div className="grid size-24 shrink-0 place-items-center overflow-clip rounded-thumb border bg-ivory-cream text-center text-sm">
-      {data ? (
-        <img ref={show} alt={name} className="size-full object-contain" />
-      ) : isPending ? (
-        <Spinner>กำลังโหลด</Spinner>
-      ) : (
-        <Button
-          variant="quiet"
-          size="small"
-          aria-label={`เปิดภาพไม่ได้ ลองอีกครั้ง – ${name}`}
-          loading={isFetching}
-          onClick={() => void refetch()}
-        >
-          ลองอีกครั้ง
-        </Button>
-      )}
-    </div>
   )
 }
 
