@@ -20,6 +20,9 @@ internal sealed record Notice
     /// <summary>The brand to review. The text does not name it. Null if there is nothing to review.</summary>
     public Guid? BrandId { get; init; }
 
+    /// <summary>The product of that brand to review. Null if the review is not about a product.</summary>
+    public Guid? ProductId { get; init; }
+
     /// <summary>When the change happened, not when this row was added.</summary>
     public required DateTimeOffset OccurredAt { get; init; }
 

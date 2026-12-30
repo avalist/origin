@@ -16,6 +16,7 @@ internal sealed class NoticeTemplates(IReadOnlyList<NoticeTemplate> templates)
     public const string ActivityReopened = "activity_reopened";
     public const string VerificationSubmitted = "verification_submitted";
     public const string ChannelSubmitted = "channel_submitted";
+    public const string ListingSubmitted = "listing_submitted";
 
     private static readonly string[] Months =
     [
@@ -47,6 +48,12 @@ internal sealed class NoticeTemplates(IReadOnlyList<NoticeTemplate> templates)
             "มีช่องทางของแบรนด์รอการตรวจสอบ",
             [
                 $"มีแบรนด์ขอให้ตรวจสอบช่องทางเมื่อ {TimeV1(notice.OccurredAt)}",
+                "ดูรายละเอียดและตัดสินได้ในพอร์ทัลผู้ดูแลระบบ"
+            ])),
+        new(ListingSubmitted, 1, notice => new NoticeText(
+            "มีสินค้ารอการตรวจสอบ",
+            [
+                $"มีแบรนด์ส่งสินค้าให้ตรวจสอบเมื่อ {TimeV1(notice.OccurredAt)}",
                 "ดูรายละเอียดและตัดสินได้ในพอร์ทัลผู้ดูแลระบบ"
             ]))
     ];

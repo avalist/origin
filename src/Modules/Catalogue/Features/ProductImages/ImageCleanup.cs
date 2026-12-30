@@ -26,7 +26,7 @@ internal sealed class ReservationExpiredHandler(CatalogueDbContext context, Reco
     public async Task HandleAsync(ReservationExpired integrationEvent, EventDelivery delivery, CancellationToken cancellationToken)
     {
         var image = await context.Images.SingleAsync(row => row.Id == integrationEvent.AggregateId, cancellationToken);
-        if (image.State == ImageState.Active)
+        if (image.State is ImageState.Active or ImageState.Detached)
             return;
 
         // Also sweep a failed upload whose object may have arrived after its first deletion.

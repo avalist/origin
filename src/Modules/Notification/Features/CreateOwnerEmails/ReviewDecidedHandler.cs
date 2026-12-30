@@ -14,13 +14,16 @@ namespace Origin.Modules.Notification.Features.CreateOwnerEmails;
 /// </summary>
 internal sealed class ReviewDecidedHandler(
     NotificationDbContext context, EmailProvider email, RecoverySettings recovery, TimeProvider time)
-    : IEventHandler<VerificationDecided>, IEventHandler<ChannelDecided>
+    : IEventHandler<VerificationDecided>, IEventHandler<ChannelDecided>, IEventHandler<ListingDecided>
 {
     public Task HandleAsync(VerificationDecided integrationEvent, EventDelivery delivery, CancellationToken cancellationToken) =>
         AddAsync(OwnerTemplates.VerificationResult, integrationEvent.BrandId, delivery.EventId);
 
     public Task HandleAsync(ChannelDecided integrationEvent, EventDelivery delivery, CancellationToken cancellationToken) =>
         AddAsync(OwnerTemplates.ChannelResult, integrationEvent.BrandId, delivery.EventId);
+
+    public Task HandleAsync(ListingDecided integrationEvent, EventDelivery delivery, CancellationToken cancellationToken) =>
+        AddAsync(OwnerTemplates.ListingResult, integrationEvent.BrandId, delivery.EventId);
 
     private Task AddAsync(string template, Guid brandId, Guid eventId)
     {

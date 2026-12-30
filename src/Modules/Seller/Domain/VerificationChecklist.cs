@@ -1,3 +1,4 @@
+using Origin.BuildingBlocks.Domain;
 using Origin.BuildingBlocks.Results;
 
 namespace Origin.Modules.Seller.Domain;

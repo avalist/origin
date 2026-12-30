@@ -20,7 +20,7 @@ namespace Origin.WebApi.IntegrationTests.Catalogue;
 public sealed class ImageTests(DatabaseFixture server) : OutboxTest(server)
 {
     private readonly DatabaseFixture _server = server;
-    private static readonly byte[] Png = Convert.FromBase64String(
+    internal static readonly byte[] Png = Convert.FromBase64String(
         "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGNgAAAAAgABSK+kcQAAAABJRU5ErkJggg==");
 
     private async Task<AdminBrowser> OwnerAsync(AdminApi api, AdminBrowser admin, string email)
@@ -38,7 +38,7 @@ public sealed class ImageTests(DatabaseFixture server) : OutboxTest(server)
         return $"products/{draft.GetProperty("id").GetGuid()}";
     }
 
-    private static MultipartFormDataContent Upload(int version, bool rights = true, byte[]? bytes = null,
+    internal static MultipartFormDataContent Upload(int version, bool rights = true, byte[]? bytes = null,
         string type = "image/png")
     {
         var file = new ByteArrayContent(bytes ?? Png);
@@ -201,6 +201,51 @@ public sealed class ImageTests(DatabaseFixture server) : OutboxTest(server)
         await DrainAsync();
         Assert.True((await store.OpenAsync(key, CancellationToken)).IsFailure);
         Assert.Equal(1, (await owner.GetAsync(path)).GetProperty("version").GetInt32());
+    }
+
+    /// <summary>R1-FS07 section 4.3.</summary>
+    [Fact]
+    public async Task ASubmittedImageOutlivesItsRemovalFromTheDraftAndTheEndOfItsReservation()
+    {
+        await using var api = Database.ApiWithFiles(_server);
+        var admin = await api.SignedInAsync(await api.EnrolledAsync());
+        var owner = await OwnerAsync(api, admin, "owner@example.test");
+        var product = await owner.CompleteProductAsync();
+        var revision = await owner.SubmitListingAsync(product);
+        await owner.PostAsync($"{product.Path}/revisions/{revision}/recall").ExpectAsync(HttpStatusCode.NoContent);
+        await owner.DeleteAsync($"{product.Path}/images/{product.ImageId}?version={product.Version}")
+            .ExpectAsync(HttpStatusCode.OK);
+
+        await ExecuteAsync("UPDATE catalogue.outbox_messages SET next_attempt_at = now()");
+        await DrainAsync();
+
+        await owner.RawGetAsync($"{product.Path}/images/{product.ImageId}")
+            .ExpectAsync(HttpStatusCode.NotFound, "image_unknown");
+        using var kept = await owner.RawGetAsync($"{product.Path}/revisions/{revision}/images/{product.ImageId}");
+        Assert.Equal(Png, await kept.Content.ReadAsByteArrayAsync(CancellationToken));
+        Assert.True(kept.Headers.CacheControl?.NoStore);
+    }
+
+    [Fact]
+    public async Task AnUploadThatFinishesAfterSubmissionIsRefusedAndItsFileRemoved()
+    {
+        await using var storage = Database.ApiWithFiles(_server);
+        var store = new DelayedStore(storage.Services.GetRequiredKeyedService<IPrivateFileStore>(PrivateFileExtensions.ProductImages));
+        await using var api = WithStore(store);
+        var admin = await api.SignedInAsync(await api.EnrolledAsync());
+        var owner = await OwnerAsync(api, admin, "owner@example.test");
+        var product = await owner.CompleteProductAsync();
+        store.Delay = true;
+        var pending = owner.PostAsync(product.Path + "/images", Upload(product.Version));
+        var key = await store.WaitAsync();
+
+        await owner.SubmitListingAsync(product);
+        store.Release();
+
+        await pending.ExpectAsync(HttpStatusCode.Conflict, "listing_waiting");
+        Assert.Equal(product.ImageId, Assert.Single((await owner.GetAsync(product.Path)).GetProperty("imageIds").EnumerateArray()).GetGuid());
+        await DrainAsync();
+        Assert.True((await store.OpenAsync(key, CancellationToken)).IsFailure);
     }
 
     private AdminApi WithStore(DelayedStore store) =>

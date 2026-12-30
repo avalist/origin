@@ -16,12 +16,16 @@ public static class Permissions
 
     public const string TaxonomyManage = "taxonomy.manage";
 
+    /// <summary>Reads what brands submitted about their products. Never a draft.</summary>
+    public const string ListingRead = "listing.read";
+    public const string ListingDecide = "listing.decide";
+
     /// <summary>Opens the documents of a brand, which can hold personal data.</summary>
     public const string EvidenceRead = "evidence.read";
 
     public static IReadOnlyList<string> All { get; } = 
         [AuditRead, StageRead, StageManage, WorkRead, WorkReplay, NoticeRead, BrandRead, BrandManage, VerificationRead,
-            VerificationDecide, EvidenceRead, TaxonomyManage];
+            VerificationDecide, EvidenceRead, TaxonomyManage, ListingRead, ListingDecide];
 
     /// <summary>The claim type that carries a held permission.</summary>
     public const string ClaimType = "origin:permission";

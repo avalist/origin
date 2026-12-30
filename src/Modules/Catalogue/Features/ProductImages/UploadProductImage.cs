@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Origin.BuildingBlocks.Files;
@@ -51,18 +52,21 @@ internal sealed class UploadProductImageHandler(CatalogueDbContext context, Prod
         return await FinishAsync(image, upload.Version, stored, CancellationToken.None);
     }
 
+    private static readonly Expression<Func<ProductImage, bool>> InUse =
+        row => row.State == ImageState.Pending || row.State == ImageState.Active;
+
     private IQueryable<ProductImage> Images(Guid id) =>
         context.Images.Where(row => row.BrandId == access.BrandId && row.ProductId == id);
 
     private async Task<Result<ProductImage>> ReserveAsync(Guid id, ImageUpload upload, CancellationToken cancellationToken)
     {
         await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
-        var found = await access.FindAsync(id, cancellationToken, forUpdate: true);
+        var found = await access.FindEditableAsync(id, cancellationToken);
         if (!found.TryGetValue(out var draft))
             return found.Errors[0];
         if (draft.Version != upload.Version)
             return ImageErrors.Changed;
-        if (await Images(id).CountAsync(row => row.State != ImageState.Removed, cancellationToken) >= ProductImage.Limit)
+        if (await Images(id).CountAsync(InUse, cancellationToken) >= ProductImage.Limit)
             return ImageErrors.Limit;
 
         var image = new ProductImage
@@ -82,7 +86,7 @@ internal sealed class UploadProductImageHandler(CatalogueDbContext context, Prod
         CancellationToken cancellationToken)
     {
         await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
-        var found = await access.FindAsync(reservation.ProductId, cancellationToken, forUpdate: true);
+        var found = await access.FindEditableAsync(reservation.ProductId, cancellationToken);
         var image = await context.Images.FromSql($"""
             SELECT * FROM catalogue.images WHERE brand_id = {access.BrandId}
             AND product_id = {reservation.ProductId} AND id = {reservation.Id} FOR UPDATE
@@ -98,7 +102,7 @@ internal sealed class UploadProductImageHandler(CatalogueDbContext context, Prod
         else if (image.State != ImageState.Pending || draft.Version != version
             || time.GetUtcNow() >= image.RightsConfirmedAt + ProductImage.ReservationLifetime)
             failure = ImageErrors.Changed;
-        else if (await Images(image.ProductId).CountAsync(row => row.State != ImageState.Removed, cancellationToken)
+        else if (await Images(image.ProductId).CountAsync(InUse, cancellationToken)
                  > ProductImage.Limit)
             failure = ImageErrors.Limit;
 

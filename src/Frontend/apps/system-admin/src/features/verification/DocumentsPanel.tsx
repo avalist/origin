@@ -4,10 +4,10 @@ import { useMutation } from '@tanstack/react-query'
 import { Download } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { api } from '../../shared/api'
+import { Changed } from '../../shared/Changed'
 import { formatDay, formatTime, today } from '../../shared/time'
 import { documentName, fileTypeName, reviewErrors } from './labels'
 import type { EvidenceDocument, Submission } from './queries'
-import { Changed } from './SubmissionDetails'
 
 const permitText = ({ noFoodPermitReason }: Submission) => noFoodPermitReason ?? 'ไม่ได้ระบุ'
 

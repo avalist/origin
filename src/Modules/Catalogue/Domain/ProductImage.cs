@@ -2,7 +2,17 @@ using System.Security.Cryptography;
 
 namespace Origin.Modules.Catalogue.Domain;
 
-internal enum ImageState { Pending, Active, Removed }
+internal enum ImageState
+{
+    Pending,
+    Active,
+
+    /// <summary>No longer on the draft, but part of a submitted version. The stored file must stay.</summary>
+    Detached,
+
+    /// <summary>Gone from the draft. The stored file is deleted.</summary>
+    Removed
+}
 
 internal sealed class ProductImage
 {

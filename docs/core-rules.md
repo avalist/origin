@@ -2,7 +2,7 @@
 
 ## Project context and terminology
 
-Coffee Collective is a Thai-first discovery and marketing platform for independent coffee, tea, matcha and craft chocolate brands. R1 is Discovery Foundation, R2 is the free Marketing Pilot, and R3 is the Paid Membership Pilot. The repository contains the platform foundation, with operator sign-in and its audit trail, stage controls, background work and operator notices, brand registration, invitations and team access, brand verification with private evidence and external channels, and a static coffee demo with sample roasters, reviews and browser-local carts. Use [DESIGN.md](../DESIGN.md) for the visual system of both.
+Coffee Collective is a Thai-first discovery and marketing platform for independent coffee, tea, matcha and craft chocolate brands. R1 is Discovery Foundation, R2 is the free Marketing Pilot, and R3 is the Paid Membership Pilot. The repository contains the platform foundation, with operator sign-in and its audit trail, stage controls, background work and operator notices, brand registration, invitations and team access, brand verification with private evidence and external channels, product terms, drafts and listing approval, and a static coffee demo with sample roasters, reviews and browser-local carts. Use [DESIGN.md](../DESIGN.md) for the visual system of both.
 
 ## Shared business rules
 
@@ -40,6 +40,8 @@ Coffee Collective is a Thai-first discovery and marketing platform for independe
 - Work that must survive a crash is an event in the module's outbox, saved in the same transaction as the change that causes it. Delivery is at least once and in no fixed order, so a handler leaves its changes unsaved, to be saved together with a receipt, and tolerates a repeat. Before an external call it checks that it still holds the lease. An event carries IDs, never personal data.
 - A brand counts as approved only while `IVerifiedBrands` says so. Every feature that depends on it asks each time, never caches the answer, and stays within the approved categories and roles. It approves no product or campaign. Public facts about a brand come only from there, never from what an operator entered at registration.
 - Private files are stored only through `IPrivateFileStore`. The API sends their bytes after checking the caller, and no storage address or key reaches a browser. The row is saved before the object, and an outbox handler deletes objects. Uploads are refused outside Development until malware scanning exists.
+- A listing approval is for one exact submitted version, never for the draft. It counts while it is not withdrawn, its last day has not passed and `IVerifiedBrands` covers the category. Ask each time. Several versions of a product can count at once. An approval alone never allows showing a version in public.
+- Every change to a product draft or its images takes the draft lock and is refused while a version waits. An image that any submitted version uses is detached from the draft, and its bytes are never deleted by that.
 - Submitted versions, decisions and agreement acceptances are never changed or deleted. A released agreement text is never edited.
 - Only `Origin.BackgroundJobs` runs background work, with its own database login. Missing or invalid `Operations` settings count as a recovery hold, so no real activity and no background work runs.
 - Logs, traces, metrics and console output never contain submitted values, secrets or database error messages.

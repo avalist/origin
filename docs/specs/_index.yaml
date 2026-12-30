@@ -637,35 +637,38 @@ issues:
     kind: story
     story_ref: github:#51
     story_revision: 1
-    status: unrefined
-    spec: null
-    revision: null
+    status: ready
+    spec: slice-r1-fs07.md
+    revision: 1
     depends_on:
     - '17'
     - '18'
     - '19'
+    dependency_revisions: {"17": 2, "18": 2, "19": 2}
     planned_slice: R1-FS07
   "52":
     title: US-052 — Operator Reviews & Approves Listing Revision
     kind: story
     story_ref: github:#52
     story_revision: 1
-    status: unrefined
-    spec: null
-    revision: null
+    status: ready
+    spec: slice-r1-fs07.md
+    revision: 1
     depends_on:
     - '51'
+    dependency_revisions: {"51": 1}
     planned_slice: R1-FS07
   "53":
     title: US-053 — Brand Corrects Listing & Tracks Review
     kind: story
     story_ref: github:#53
     story_revision: 1
-    status: unrefined
-    spec: null
-    revision: null
+    status: ready
+    spec: slice-r1-fs07.md
+    revision: 1
     depends_on:
     - '52'
+    dependency_revisions: {"52": 1}
     planned_slice: R1-FS07
   "54":
     title: US-054 — Brand Confirms Current Listing Freshness & Bulk Confirms

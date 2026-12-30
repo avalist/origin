@@ -1,14 +1,19 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { ProblemDetailsError } from '@origin/api-client'
-import { Field, FieldError, Input } from '@origin/ui'
-import { useId } from 'react'
+import { Field, Input } from '@origin/ui'
 import { useForm, useWatch } from 'react-hook-form'
 import { z } from 'zod'
 import { api } from '../../shared/api'
+import {
+  DecisionChoices,
+  ReasonField,
+  reasonSchema,
+  ReviewForm,
+  type FormProps,
+} from '../../shared/ReviewForm'
 import { today } from '../../shared/time'
-import { detailText } from './labels'
+import { detailText, reviewErrors } from './labels'
 import { useDecision, type Submission, type Verification } from './queries'
-import { ReasonField, reasonSchema, ReviewForm, type FormProps } from './ReviewForm'
 
 const options = [
   { value: 'approved', name: 'อนุมัติ', description: 'ข้อมูลและขอบเขตของฉบับนี้มีผลทันที' },
@@ -95,7 +100,6 @@ export function DecisionForm({
   )
   // The last possible day can have changed since the page was loaded.
   const isDayRefused = save.error instanceof ProblemDetailsError && !!save.error.fieldErrors.endsOn
-  const choicesId = useId()
 
   return (
     <ReviewForm
@@ -104,6 +108,7 @@ export function DecisionForm({
       action="บันทึกผล"
       form={form}
       decision={save}
+      texts={reviewErrors}
       isOver={isOver}
       confirm={(values) =>
         values.decision === 'rejected'
@@ -115,38 +120,15 @@ export function DecisionForm({
           : undefined
       }
     >
-      <fieldset
-        className="space-y-1"
-        aria-describedby={errors.decision ? `${choicesId}-error` : undefined}
-      >
-        <legend className="font-medium">ผลการตรวจสอบ</legend>
-        {options.map(({ value, name, description }) => {
-          const isBlocked = value === 'approved' && obstacles.length > 0
-          return (
-            <label
-              key={value}
-              className="flex min-h-9 items-start gap-2.5 py-1.5 pointer-coarse:min-h-11"
-            >
-              <input
-                type="radio"
-                value={value}
-                disabled={isBlocked}
-                className="mt-1 size-4 shrink-0"
-                {...form.register('decision')}
-              />
-              <span className="min-w-0">
-                {name}{' '}
-                <span className="block text-sm text-muted-foreground">
-                  {isBlocked ? `ยังอนุมัติไม่ได้: ${obstacles.join(' และ')}` : description}
-                </span>
-              </span>
-            </label>
-          )
-        })}
-        {errors.decision && (
-          <FieldError id={`${choicesId}-error`}>{errors.decision.message ?? ''}</FieldError>
+      <DecisionChoices
+        choices={options.map((option) =>
+          option.value === 'approved' && obstacles.length > 0
+            ? { ...option, obstacle: `ยังอนุมัติไม่ได้: ${obstacles.join(' และ')}` }
+            : option,
         )}
-      </fieldset>
+        error={errors.decision?.message}
+        field={form.register('decision')}
+      />
       {decision === 'approved' && (
         <>
           <p>

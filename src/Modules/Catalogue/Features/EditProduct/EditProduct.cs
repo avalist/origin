@@ -83,7 +83,7 @@ internal sealed class EditProductHandler(CatalogueDbContext context, ProductAcce
     public async Task<Result<DraftResponse>> Handle(EditProductCommand request, CancellationToken cancellationToken)
     {
         await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
-        var found = await access.FindAsync(request.Id, cancellationToken, forUpdate: true);
+        var found = await access.FindEditableAsync(request.Id, cancellationToken);
         if (!found.TryGetValue(out var draft))
             return found.Errors[0];
         var input = request.Draft;
@@ -164,6 +164,7 @@ internal sealed class EditProductHandler(CatalogueDbContext context, ProductAcce
         draft.Claims = input.Claims;
         draft.Attributes = previous with { Values = input.Attributes };
         access.Record(draft, "product.edited");
+        var review = await access.FindLatestReviewAsync(draft.ProductId, cancellationToken);
         try
         {
             // Clear changed combinations first so two stable IDs can exchange packs atomically.
@@ -180,7 +181,7 @@ internal sealed class EditProductHandler(CatalogueDbContext context, ProductAcce
             return Changed();
         }
 
-        return DraftResponse.From(draft, terms.Values);
+        return DraftResponse.From(draft, terms.Values, review);
     }
 
     private static Error Changed() => Error.Conflict("product_changed", "Reload the draft before editing again.");

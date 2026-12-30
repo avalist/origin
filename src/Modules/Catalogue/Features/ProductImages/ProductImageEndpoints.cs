@@ -6,6 +6,7 @@ using Origin.BuildingBlocks.Files;
 using Origin.BuildingBlocks.Http;
 using Origin.BuildingBlocks.Messaging;
 using Origin.BuildingBlocks.Results;
+using IHttpResult = Microsoft.AspNetCore.Http.IResult;
 
 namespace Origin.Modules.Catalogue.Features.ProductImages;
 
@@ -28,15 +29,17 @@ internal static class ProductImageEndpoints
             .WithName("UploadProductImage").WithTags("Brand");
 
         endpoints.MapGet(Item, async (Guid id, Guid imageId, HttpResponse response, ISender sender, CancellationToken cancellationToken) =>
-                (await sender.Send(new OpenImage(id, imageId), cancellationToken)).ToHttpResult(image =>
-                {
-                    response.Headers.CacheControl = "private, no-store";
-                    response.Headers.XContentTypeOptions = "nosniff";
-                    return TypedResults.Stream(image.Content, image.ContentType);
-                }))
+                Send(await sender.Send(new OpenImage(id, imageId), cancellationToken), response))
             .Produces<Stream>(200, "image/jpeg", "image/png")
             .ProducesProblems(404, 503)
             .WithName("OpenProductImage").WithTags("Brand");
+
+        endpoints.MapGet("/{id:guid}/revisions/{revisionId:guid}/images/{imageId:guid}", async (Guid id, Guid revisionId,
+                Guid imageId, HttpResponse response, ISender sender, CancellationToken cancellationToken) =>
+                Send(await sender.Send(new OpenImage(id, imageId, revisionId), cancellationToken), response))
+            .Produces<Stream>(200, "image/jpeg", "image/png")
+            .ProducesProblems(404, 503)
+            .WithName("OpenListingImage").WithTags("Brand");
 
         endpoints.MapDelete(Item, async (Guid id, Guid imageId, int version, ISender sender, CancellationToken cancellationToken) =>
                 (await sender.Send(new DeleteImage(id, imageId, version), cancellationToken)).ToHttpResult(TypedResults.Ok))
@@ -44,6 +47,14 @@ internal static class ProductImageEndpoints
             .ProducesProblems(400, 404, 409)
             .WithName("DeleteProductImage").WithTags("Brand");
     }
+
+    /// <summary>Images are private, for operators as well.</summary>
+    public static IHttpResult Send(Result<ImageContent> result, HttpResponse response) => result.ToHttpResult(image =>
+    {
+        response.Headers.CacheControl = "private, no-store";
+        response.Headers.XContentTypeOptions = "nosniff";
+        return TypedResults.Stream(image.Content, image.ContentType);
+    });
 
     private static async Task<Result<ImageUpload>> ReadAsync(HttpRequest request, CancellationToken cancellationToken)
     {

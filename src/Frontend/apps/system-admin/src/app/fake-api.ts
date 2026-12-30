@@ -34,6 +34,7 @@ export function fakeApi(initial?: Stage) {
     'GET /api/v1/admin/failed-work': nothing,
     'GET /api/v1/admin/brands': nothing,
     'GET /api/v1/admin/reviews': nothing,
+    'GET /api/v1/admin/listings': nothing,
     // The brand page has a section about it.
     [`GET /api/v1/admin/brands/${brandId}/verification`]: () =>
       signedIn(() => Response.json(verification())),

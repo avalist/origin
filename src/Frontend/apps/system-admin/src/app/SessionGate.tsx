@@ -4,6 +4,8 @@ import { AuditRecordsPage } from '../features/audit-records/AuditRecordsPage'
 import { BrandPage } from '../features/brands/BrandPage'
 import { BrandsPage } from '../features/brands/BrandsPage'
 import { FailedWorkPage } from '../features/failed-work/FailedWorkPage'
+import { ListingPage } from '../features/listings/ListingPage'
+import { ListingsPage } from '../features/listings/ListingsPage'
 import { NoticesPage } from '../features/notices/NoticesPage'
 import { ActivityPage } from '../features/stage-controls/ActivityPage'
 import { BrandActivities } from '../features/stage-controls/BrandActivities'
@@ -53,6 +55,8 @@ export function SessionGate() {
             />
             <Route path="brands/:id/verification" element={<BrandVerificationPage />} />
             <Route path="reviews" element={<ReviewsPage />} />
+            <Route path="listings" element={<ListingsPage />} />
+            <Route path="listings/:brandId/:productId" element={<ListingPage />} />
             <Route path="taxonomy/:category?/:field?" element={<TaxonomyPage />} />
             <Route path="setup" element={<Navigate to="/" replace />} />
             <Route path="*" element={<NotFoundPage />} />

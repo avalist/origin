@@ -12,7 +12,7 @@ import {
 } from '@origin/ui'
 import { useOpenForm } from '@origin/ui/use-open-form'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode, type Ref } from 'react'
 import { useForm, type FieldPath } from 'react-hook-form'
 import { Link, useParams } from 'react-router'
 import { api } from '../../shared/api'
@@ -29,7 +29,16 @@ import {
   sectionNames,
   type Section,
 } from './labels'
-import { draftQuery, optionsQuery, useLostAccess, type Draft, type Term } from './queries'
+import {
+  draftQuery,
+  optionsQuery,
+  revisionsQuery,
+  useLostAccess,
+  type Draft,
+  type Term,
+} from './queries'
+import { ReviewPanel, useReviewActions } from './ReviewPanel'
+import { RevisionHistory } from './RevisionHistory'
 import { TasteFields } from './TasteFields'
 import { Terms } from './terms'
 import { VariantFields } from './VariantFields'
@@ -132,6 +141,7 @@ function Editor({
   }, [setIsUnsaved, isDirty, onNotice])
   const headings = useRef<Partial<Record<Section, HTMLHeadingElement | null>>>({})
   const focusSection = (section: Section) => headings.current[section]?.focus()
+  const missing = useRef<HTMLHeadingElement>(null)
 
   const adopt = (next: Draft) => {
     setBase(next)
@@ -142,6 +152,7 @@ function Editor({
     Promise.all([
       client.invalidateQueries({ queryKey }),
       client.invalidateQueries({ queryKey: optionsQuery.queryKey }),
+      client.invalidateQueries({ queryKey: revisionsQuery(id).queryKey }),
     ])
   /** An image changes the version and not what else was saved, so the form starts again from the new version. */
   const changedImages = async (message: string) => {
@@ -150,6 +161,12 @@ function Editor({
     if (latest) adopt(latest)
     onNotice(message)
   }
+
+  // A product that was never submitted has no history to ask for.
+  const history = useQuery({ ...revisionsQuery(id), enabled: draft.review !== null })
+  const isHistoryLost = useLostAccess(history.error)
+  const revisions = isHistoryLost ? undefined : history.data
+  const review = useReviewActions(id, { refresh, onNotice })
 
   const save = useMutation({
     mutationFn: (values: DraftValues) =>
@@ -192,14 +209,16 @@ function Editor({
 
   const isBusy = save.isPending || attach.isPending || detach.isPending
   const isStale = !isBusy && draft.version !== base.version
-  const isLocked = isBusy || !saved.canEdit
+  // Someone else may have submitted a newer draft than the one in the form.
+  const isWaiting = !draft.canEdit
+  const isLocked = isBusy || isWaiting
   /** Fields are disabled while something is saved, and a disabled field cannot take focus. */
   const focusNext = useRef<() => void>(undefined)
   useEffect(() => {
-    if (isLocked) return
+    if (isBusy) return
     focusNext.current?.()
     focusNext.current = undefined
-  }, [isLocked])
+  }, [isBusy])
 
   const showFieldErrors = (error: Error) => {
     if (!(error instanceof ProblemDetailsError)) return false
@@ -214,16 +233,14 @@ function Editor({
     save.reset()
     attach.reset()
     detach.reset()
+    review.reset()
   }
-  /** Gives the version to work on, after saving what is unsaved. If that fails, `then` does not run. */
-  const afterSaving = (then: (version: number) => void) => {
+  /** Gives the draft to work on, after saving what is unsaved. If that fails, `then` does not run. */
+  const afterSaving = (then: (latest: Draft) => void) => {
     resetErrors()
     if (isStale) return
-    if (!isDirty) then(base.version)
-    else
-      void form.handleSubmit((values) =>
-        save.mutate(values, { onSuccess: ({ version }) => then(version) }),
-      )()
+    if (!isDirty) then(draft)
+    else void form.handleSubmit((values) => save.mutate(values, { onSuccess: then }))()
   }
   const load = () =>
     guard.leave(() => {
@@ -233,7 +250,22 @@ function Editor({
       focusTop()
     })
 
+  /** Only a complete draft can be submitted, and what was just saved may still lack something. */
+  const beforeSubmit = (then: (version: number) => void) =>
+    afterSaving(({ version, canSubmit }) => {
+      if (canSubmit) then(version)
+      else {
+        onNotice('บันทึกแบบร่างแล้ว แต่ยังส่งไม่ได้เพราะข้อมูลยังไม่ครบ')
+        missing.current?.focus()
+      }
+    })
+
   const show = (code: string) => {
+    // A disabled field cannot take focus.
+    if (isLocked) {
+      focusSection(missingItem(code).section)
+      return
+    }
     const attribute = attributesOf(category).find(({ field }) => field === code)
     const retiredVariant = form
       .getValues('variants')
@@ -271,9 +303,9 @@ function Editor({
         uploading={attach.isPending ? attach.variables.file : undefined}
         error={attach.error ?? detach.error}
         onUpload={(file, onDone) =>
-          afterSaving((version) => attach.mutate({ file, version }, { onSuccess: onDone }))
+          afterSaving(({ version }) => attach.mutate({ file, version }, { onSuccess: onDone }))
         }
-        onRemove={(imageId) => afterSaving((version) => detach.mutate({ imageId, version }))}
+        onRemove={(imageId) => afterSaving(({ version }) => detach.mutate({ imageId, version }))}
         focusSection={() => focusSection('images')}
       />
     ),
@@ -282,78 +314,112 @@ function Editor({
   return (
     <div className="grid items-start gap-4 xl:grid-cols-[13rem_minmax(0,60rem)]">
       <SectionNav
-        parts={sections.map((section) => ({
-          id: section,
-          name: sectionNames[section],
-          summary: summary(section),
-        }))}
+        parts={[
+          { id: 'review', name: 'การตรวจสอบ', summary: isWaiting ? 'รอผล' : 'สถานะและการส่ง' },
+          ...sections.map((section) => ({
+            id: section,
+            name: sectionNames[section],
+            summary: summary(section),
+          })),
+          ...(draft.review
+            ? [{ id: 'history', name: 'ประวัติการส่ง', summary: `${draft.review.number} ฉบับ` }]
+            : []),
+        ]}
       />
-      <form
-        ref={element}
-        noValidate
-        aria-label="แก้ไขแบบร่างสินค้า"
-        className="min-w-0 space-y-4"
-        onSubmit={(event) => {
-          event.preventDefault()
-          if (!isBusy && isDirty) afterSaving(() => {})
-        }}
-      >
-        <MissingPanel draft={saved} onShow={show} />
-        <fieldset disabled={isLocked} className="min-w-0 space-y-4">
-          {sections.map((section) => (
-            <div key={section} id={section} className="scroll-mt-5">
-              <Panel
-                title={sectionNames[section]}
-                headingRef={(element) => {
-                  headings.current[section] = element
-                }}
-              >
-                {body[section]}
-              </Panel>
-            </div>
-          ))}
-        </fieldset>
-        {/* In view wherever the person is in the form, so that the result of saving is seen. */}
-        <div className="sticky bottom-0 overflow-clip rounded-plate border bg-background">
-          {isStale ? (
-            <div
-              role="alert"
-              className="m-3 flex flex-wrap items-center justify-between gap-2 rounded-thumb bg-status-wait-bg px-3 py-2 text-status-wait"
-            >
-              <p className="min-w-0">{productErrors.product_changed} โหลดข้อมูลล่าสุดก่อน จึงจะบันทึกได้</p>
-              <Button variant="quiet" size="small" onClick={load}>
-                โหลดข้อมูลล่าสุด
-              </Button>
-            </div>
-          ) : (
-            save.error && (
-              <div className="p-3">
-                <ErrorAlert error={save.error} texts={productErrors} />
-              </div>
-            )
-          )}
-          {/* The bar has a line above it, which takes the place of the box's own. */}
-          <div className="-mt-px">
-            <FormActions
-              note={
-                save.isPending
-                  ? 'กำลังบันทึก'
-                  : isDirty
-                    ? 'มีการแก้ไขที่ยังไม่ได้บันทึก'
-                    : 'บันทึกครบแล้ว ยังไม่มีการแก้ไขใหม่'
-              }
-            >
-              <Button
-                type="submit"
-                loading={save.isPending}
-                disabled={isStale || !saved.canEdit || attach.isPending || detach.isPending}
-              >
-                บันทึกแบบร่าง
-              </Button>
-            </FormActions>
-          </div>
+      <div className="min-w-0 space-y-4">
+        <div id="review" className="scroll-mt-5">
+          <ReviewPanel
+            draft={draft}
+            revisions={revisions}
+            actions={review}
+            canSubmit={!isStale && (isDirty || draft.canSubmit)}
+            isDirty={isDirty}
+            isBusy={isBusy}
+            beforeSubmit={beforeSubmit}
+            beforeRecall={resetErrors}
+            focusTop={focusTop}
+          />
         </div>
-      </form>
+        <form
+          ref={element}
+          noValidate
+          aria-label="แก้ไขแบบร่างสินค้า"
+          className="min-w-0 space-y-4"
+          onSubmit={(event) => {
+            event.preventDefault()
+            if (!isLocked && isDirty) afterSaving(() => {})
+          }}
+        >
+          <MissingPanel draft={saved} headingRef={missing} onShow={show} />
+          <fieldset disabled={isLocked} className="min-w-0 space-y-4">
+            {sections.map((section) => (
+              <div key={section} id={section} className="scroll-mt-5">
+                <Panel
+                  title={sectionNames[section]}
+                  headingRef={(element) => {
+                    headings.current[section] = element
+                  }}
+                >
+                  {body[section]}
+                </Panel>
+              </div>
+            ))}
+          </fieldset>
+          {/* In view wherever the person is in the form, so that the result of saving is seen. */}
+          <div className="sticky bottom-0 overflow-clip rounded-plate border bg-background">
+            {isStale ? (
+              <div
+                role="alert"
+                className="m-3 flex flex-wrap items-center justify-between gap-2 rounded-thumb bg-status-wait-bg px-3 py-2 text-status-wait"
+              >
+                <p className="min-w-0">
+                  {productErrors.product_changed} โหลดข้อมูลล่าสุดก่อน จึงจะบันทึกได้
+                </p>
+                <Button variant="quiet" size="small" onClick={load}>
+                  โหลดข้อมูลล่าสุด
+                </Button>
+              </div>
+            ) : (
+              save.error && (
+                <div className="p-3">
+                  <ErrorAlert error={save.error} texts={productErrors} />
+                </div>
+              )
+            )}
+            {/* The bar has a line above it, which takes the place of the box's own. */}
+            <div className="-mt-px">
+              <FormActions
+                note={
+                  isWaiting
+                    ? isDirty
+                      ? 'มีการแก้ไขที่ยังไม่ได้บันทึก และบันทึกไม่ได้ระหว่างรอผลการตรวจสอบ'
+                      : 'แก้ไขไม่ได้ระหว่างรอผลการตรวจสอบ'
+                    : save.isPending
+                      ? 'กำลังบันทึก'
+                      : isDirty
+                        ? 'มีการแก้ไขที่ยังไม่ได้บันทึก'
+                        : 'บันทึกครบแล้ว ยังไม่มีการแก้ไขใหม่'
+                }
+              >
+                {!isWaiting && (
+                  <Button
+                    type="submit"
+                    loading={save.isPending}
+                    disabled={isStale || attach.isPending || detach.isPending}
+                  >
+                    บันทึกแบบร่าง
+                  </Button>
+                )}
+              </FormActions>
+            </div>
+          </div>
+        </form>
+        {draft.review && (
+          <div id="history" className="scroll-mt-5">
+            <RevisionHistory productId={id} query={{ ...history, data: revisions }} />
+          </div>
+        )}
+      </div>
       <ConfirmDialog {...guard.discard} onClosed={focusTop}>
         <p>สิ่งที่แก้ไขในแบบร่างนี้และยังไม่ได้บันทึกจะหายไป</p>
       </ConfirmDialog>
@@ -369,11 +435,23 @@ const isField = (name: string) =>
 const toPath = (name: string) => name.replace(/\[(\d+)\]/, '.$1') as FieldPath<DraftValues>
 
 /** What the server says about the saved draft. It is never an approval. */
-function MissingPanel({ draft, onShow }: { draft: Draft; onShow: (code: string) => void }) {
+function MissingPanel({
+  draft,
+  headingRef,
+  onShow,
+}: {
+  draft: Draft
+  headingRef: Ref<HTMLHeadingElement>
+  onShow: (code: string) => void
+}) {
   const state = availabilityState(draft.availability)
   const retired = new Map(draft.retiredTerms.map((term) => [term.field, term.label]))
   return (
-    <Panel title="ความครบถ้วนของแบบร่าง" aside={<Status tone={state.tone}>{state.name}</Status>}>
+    <Panel
+      title="ความครบถ้วนของแบบร่าง"
+      headingRef={headingRef}
+      aside={<Status tone={state.tone}>{state.name}</Status>}
+    >
       {draft.missing.length === 0 ? (
         <p>ข้อมูลครบตามรายการแล้ว ยังไม่ใช่การอนุมัติ และผู้บริโภคยังไม่เห็นสินค้านี้</p>
       ) : (

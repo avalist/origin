@@ -23,9 +23,10 @@ internal sealed class OperatorNotices(
     /// <param name="eventId">The event that tells about it.</param>
     /// <param name="cancellationToken">Ends the work.</param>
     /// <param name="brandId">The brand to review, if there is something to review.</param>
+    /// <param name="productId">The product of that brand to review, if the review is about one.</param>
     public async Task AddAsync(
         string template, string activity, bool isForOneBrand, DateTimeOffset occurredAt, Guid eventId,
-        CancellationToken cancellationToken, Guid? brandId = null)
+        CancellationToken cancellationToken, Guid? brandId = null, Guid? productId = null)
     {
         var version = templates.Latest(template);
         foreach (var accountId in await operators.ListActiveAsync(cancellationToken))
@@ -40,6 +41,7 @@ internal sealed class OperatorNotices(
                 Activity = activity,
                 IsForOneBrand = isForOneBrand,
                 BrandId = brandId,
+                ProductId = productId,
                 OccurredAt = occurredAt
             };
             context.Add(notice);

@@ -59,7 +59,9 @@ const draft = (values: Partial<Draft> = {}): Draft => ({
   coverImageId: null,
   missing: ['description', 'origin', 'process', 'roast', 'images', 'tastes', 'variants'],
   retiredTerms: [],
+  review: null,
   canEdit: true,
+  canSubmit: false,
   ...values,
 })
 const pack: Draft['variants'][number] = {
@@ -119,6 +121,8 @@ test('lists the drafts with what is missing, and creates one to continue with', 
       updatedAt: '2026-12-29T03:00:00Z',
       availability: 'sold_out',
       missing: ['images', 'tastes'],
+      reviewStatus: null,
+      hasValidApproval: false,
     },
   ])
   await user.click(await screen.findByRole('link', { name: 'สินค้า' }))

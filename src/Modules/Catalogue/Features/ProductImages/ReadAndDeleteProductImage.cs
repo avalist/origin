@@ -18,7 +18,8 @@ internal static class ImageErrors
     public static readonly Error Limit = Error.Validation("image_limit", "A draft can have up to ten images.", "file");
 }
 
-internal sealed record OpenImage(Guid Id, Guid ImageId) : IQuery<Result<ImageContent>>;
+/// <summary>Opens an image of the draft, or of one submitted version.</summary>
+internal sealed record OpenImage(Guid Id, Guid ImageId, Guid? RevisionId = null) : IQuery<Result<ImageContent>>;
 internal sealed record ImageContent(Stream Content, string ContentType);
 
 internal sealed class OpenImageHandler(CatalogueDbContext context, ProductAccess access,
@@ -30,8 +31,11 @@ internal sealed class OpenImageHandler(CatalogueDbContext context, ProductAccess
         var found = await access.FindAsync(request.Id, cancellationToken);
         if (found.IsFailure)
             return found.Errors[0];
-        var image = await context.Images.AsNoTracking().SingleOrDefaultAsync(row => row.BrandId == access.BrandId
-            && row.ProductId == request.Id && row.Id == request.ImageId && row.State == ImageState.Active, cancellationToken);
+        var images = request.RevisionId is { } revisionId
+            ? context.SubmittedImagesOf(access.BrandId, request.Id, revisionId)
+            : context.Images.Where(row => row.BrandId == access.BrandId && row.ProductId == request.Id
+                && row.State == ImageState.Active);
+        var image = await images.AsNoTracking().SingleOrDefaultAsync(row => row.Id == request.ImageId, cancellationToken);
         if (image is null)
             return ImageErrors.Unknown;
         var result = await files.OpenAsync(image.ObjectKey, cancellationToken);
@@ -47,7 +51,7 @@ internal sealed class DeleteImageHandler(CatalogueDbContext context, ProductAcce
     public async Task<Result<ImageChange>> Handle(DeleteImage request, CancellationToken cancellationToken)
     {
         await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
-        var found = await access.FindAsync(request.Id, cancellationToken, forUpdate: true);
+        var found = await access.FindEditableAsync(request.Id, cancellationToken);
         if (!found.TryGetValue(out var draft))
             return found.Errors[0];
         var images = await context.Images.Where(row => row.BrandId == access.BrandId && row.ProductId == request.Id
@@ -57,14 +61,18 @@ internal sealed class DeleteImageHandler(CatalogueDbContext context, ProductAcce
             return ImageErrors.Unknown;
         if (draft.Version != request.Version)
             return ImageErrors.Changed;
-        image.State = ImageState.Removed;
+        // The file of an image that a version uses must stay, so its removal publishes nothing.
+        var isSubmitted = await context.Set<RevisionImage>().AnyAsync(row => row.BrandId == image.BrandId
+            && row.ProductId == image.ProductId && row.ImageId == image.Id, cancellationToken);
+        image.State = isSubmitted ? ImageState.Detached : ImageState.Removed;
         images.Remove(image);
         for (var i = 0; i < images.Count; i++)
             images[i].Position = i;
         if (draft.CoverImageId == image.Id)
             draft.CoverImageId = images.FirstOrDefault()?.Id;
         access.Record(draft, "product.image_removed");
-        context.AppendEvent(new ImageRemoved(image.Id), recovery, time);
+        if (!isSubmitted)
+            context.AppendEvent(new ImageRemoved(image.Id), recovery, time);
         await context.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return new ImageChange(image.Id, draft.Version, draft.CoverImageId);

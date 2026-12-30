@@ -16,7 +16,7 @@ partial class CatalogueDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261230033210_DraftTextLimits";
+    public override string LastMigrationId => "20261230055242_ListingRevisions";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -265,6 +265,181 @@ partial class CatalogueDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("draft_tastes", "catalogue");
             });
 
+        modelBuilder.Entity("Origin.Modules.Catalogue.Domain.ListingApproval", b =>
+            {
+                b.Property<Guid>("BrandId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("brand_id");
+
+                b.Property<Guid>("ProductId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("product_id");
+
+                b.Property<Guid>("RevisionId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("revision_id");
+
+                b.Property<Guid>("ApprovedBy")
+                    .HasColumnType("uuid")
+                    .HasColumnName("approved_by");
+
+                b.Property<string>("EndReason")
+                    .HasMaxLength(1000)
+                    .HasColumnType("character varying(1000)")
+                    .HasColumnName("end_reason");
+
+                b.Property<DateTimeOffset?>("EndedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("ended_at");
+
+                b.Property<Guid?>("EndedBy")
+                    .HasColumnType("uuid")
+                    .HasColumnName("ended_by");
+
+                b.Property<DateTimeOffset>("StartedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("started_at");
+
+                b.Property<DateTimeOffset>("ValidUntil")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("valid_until");
+
+                b.HasKey("BrandId", "ProductId", "RevisionId")
+                    .HasName("pk_listing_approvals");
+
+                b.ToTable("listing_approvals", "catalogue");
+            });
+
+        modelBuilder.Entity("Origin.Modules.Catalogue.Domain.ListingRevision", b =>
+            {
+                b.Property<Guid>("BrandId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("brand_id");
+
+                b.Property<Guid>("ProductId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("product_id");
+
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<string>("Attributes")
+                    .IsRequired()
+                    .HasColumnType("jsonb")
+                    .HasColumnName("attributes");
+
+                b.Property<string>("BrandName")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("brand_name");
+
+                b.Property<string>("Category")
+                    .IsRequired()
+                    .HasMaxLength(40)
+                    .HasColumnType("character varying(40)")
+                    .HasColumnName("category");
+
+                b.Property<string>("Claims")
+                    .HasMaxLength(2000)
+                    .HasColumnType("character varying(2000)")
+                    .HasColumnName("claims");
+
+                b.Property<Guid>("CoverImageId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("cover_image_id");
+
+                b.Property<DateTimeOffset?>("DecidedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("decided_at");
+
+                b.Property<Guid?>("DecidedBy")
+                    .HasColumnType("uuid")
+                    .HasColumnName("decided_by");
+
+                b.Property<string>("DecisionReason")
+                    .HasMaxLength(1000)
+                    .HasColumnType("character varying(1000)")
+                    .HasColumnName("decision_reason");
+
+                b.Property<string>("Description")
+                    .IsRequired()
+                    .HasMaxLength(5000)
+                    .HasColumnType("character varying(5000)")
+                    .HasColumnName("description");
+
+                b.Property<int>("DraftVersion")
+                    .HasColumnType("integer")
+                    .HasColumnName("draft_version");
+
+                b.Property<string>("Notes")
+                    .HasMaxLength(1000)
+                    .HasColumnType("character varying(1000)")
+                    .HasColumnName("notes");
+
+                b.Property<int>("Number")
+                    .HasColumnType("integer")
+                    .HasColumnName("number");
+
+                b.Property<Guid>("PrimaryTaste")
+                    .HasColumnType("uuid")
+                    .HasColumnName("primary_taste");
+
+                b.Property<DateTimeOffset?>("RecalledAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("recalled_at");
+
+                b.Property<Guid?>("RecalledBy")
+                    .HasColumnType("uuid")
+                    .HasColumnName("recalled_by");
+
+                b.Property<string>("Status")
+                    .IsRequired()
+                    .HasMaxLength(40)
+                    .HasColumnType("character varying(40)")
+                    .HasColumnName("status");
+
+                b.Property<DateTimeOffset>("SubmittedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("submitted_at");
+
+                b.Property<Guid>("SubmittedBy")
+                    .HasColumnType("uuid")
+                    .HasColumnName("submitted_by");
+
+                b.Property<string>("Title")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("title");
+
+                b.Property<int>("Version")
+                    .IsConcurrencyToken()
+                    .HasColumnType("integer")
+                    .HasColumnName("version");
+
+                b.HasKey("BrandId", "ProductId", "Id")
+                    .HasName("pk_listing_revisions");
+
+                b.HasIndex("BrandId", "ProductId", "Number")
+                    .IsUnique()
+                    .HasDatabaseName("ix_listing_revisions_brand_id_product_id_number");
+
+                b.HasIndex(new[] { "SubmittedAt", "Id" }, "ix_listing_revisions_queue")
+                    .HasDatabaseName("ix_listing_revisions_submitted_at_id")
+                    .HasFilter("status = 'submitted'");
+
+                b.HasIndex(new[] { "BrandId", "ProductId" }, "ix_listing_revisions_waiting")
+                    .IsUnique()
+                    .HasDatabaseName("ix_listing_revisions_brand_id_product_id")
+                    .HasFilter("status = 'submitted'");
+
+                b.ToTable("listing_revisions", "catalogue", t =>
+                    {
+                        t.HasCheckConstraint("ck_listing_revisions_status", "status IN ('submitted', 'recalled', 'correction_required', 'rejected', 'approved')");
+                    });
+            });
+
         modelBuilder.Entity("Origin.Modules.Catalogue.Domain.Product", b =>
             {
                 b.Property<Guid>("BrandId")
@@ -460,6 +635,119 @@ partial class CatalogueDbContextModelSnapshot : ModelSnapshot
                     });
             });
 
+        modelBuilder.Entity("Origin.Modules.Catalogue.Domain.RevisionImage", b =>
+            {
+                b.Property<Guid>("BrandId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("brand_id");
+
+                b.Property<Guid>("ProductId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("product_id");
+
+                b.Property<Guid>("RevisionId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("revision_id");
+
+                b.Property<Guid>("ImageId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("image_id");
+
+                b.Property<int>("Position")
+                    .HasColumnType("integer")
+                    .HasColumnName("position");
+
+                b.HasKey("BrandId", "ProductId", "RevisionId", "ImageId")
+                    .HasName("pk_revision_images");
+
+                b.HasIndex("BrandId", "ProductId", "ImageId")
+                    .HasDatabaseName("ix_revision_images_brand_id_product_id_image_id");
+
+                b.ToTable("revision_images", "catalogue");
+            });
+
+        modelBuilder.Entity("Origin.Modules.Catalogue.Domain.RevisionTerm", b =>
+            {
+                b.Property<Guid>("BrandId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("brand_id");
+
+                b.Property<Guid>("ProductId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("product_id");
+
+                b.Property<Guid>("RevisionId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("revision_id");
+
+                b.Property<Guid>("TermId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("term_id");
+
+                b.Property<int>("TermVersion")
+                    .HasColumnType("integer")
+                    .HasColumnName("term_version");
+
+                b.HasKey("BrandId", "ProductId", "RevisionId", "TermId")
+                    .HasName("pk_revision_terms");
+
+                b.HasIndex("TermId", "TermVersion")
+                    .HasDatabaseName("ix_revision_terms_term_id_term_version");
+
+                b.ToTable("revision_terms", "catalogue");
+            });
+
+        modelBuilder.Entity("Origin.Modules.Catalogue.Domain.RevisionVariant", b =>
+            {
+                b.Property<Guid>("BrandId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("brand_id");
+
+                b.Property<Guid>("ProductId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("product_id");
+
+                b.Property<Guid>("RevisionId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("revision_id");
+
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<string>("Availability")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("availability");
+
+                b.Property<Guid>("Format")
+                    .HasColumnType("uuid")
+                    .HasColumnName("format");
+
+                b.Property<int>("Grams")
+                    .HasColumnType("integer")
+                    .HasColumnName("grams");
+
+                b.Property<Guid?>("Grind")
+                    .HasColumnType("uuid")
+                    .HasColumnName("grind");
+
+                b.Property<long>("Satang")
+                    .HasColumnType("bigint")
+                    .HasColumnName("satang");
+
+                b.HasKey("BrandId", "ProductId", "RevisionId", "Id")
+                    .HasName("pk_revision_variants");
+
+                b.HasIndex("Format")
+                    .HasDatabaseName("ix_revision_variants_format");
+
+                b.HasIndex("Grind")
+                    .HasDatabaseName("ix_revision_variants_grind");
+
+                b.ToTable("revision_variants", "catalogue");
+            });
+
         modelBuilder.Entity("Origin.Modules.Catalogue.Domain.TaxonomyTerm", b =>
             {
                 b.Property<Guid>("Id")
@@ -576,6 +864,26 @@ partial class CatalogueDbContextModelSnapshot : ModelSnapshot
                     .HasConstraintName("fk_draft_tastes_drafts_brand_id_product_id");
             });
 
+        modelBuilder.Entity("Origin.Modules.Catalogue.Domain.ListingApproval", b =>
+            {
+                b.HasOne("Origin.Modules.Catalogue.Domain.ListingRevision", null)
+                    .WithOne("Approval")
+                    .HasForeignKey("Origin.Modules.Catalogue.Domain.ListingApproval", "BrandId", "ProductId", "RevisionId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_listing_approvals_listing_revisions_brand_id_product_id_rev");
+            });
+
+        modelBuilder.Entity("Origin.Modules.Catalogue.Domain.ListingRevision", b =>
+            {
+                b.HasOne("Origin.Modules.Catalogue.Domain.Product", null)
+                    .WithMany()
+                    .HasForeignKey("BrandId", "ProductId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_listing_revisions_products_brand_id_product_id");
+            });
+
         modelBuilder.Entity("Origin.Modules.Catalogue.Domain.ProductDraft", b =>
             {
                 b.HasOne("Origin.Modules.Catalogue.Domain.Product", null)
@@ -619,6 +927,63 @@ partial class CatalogueDbContextModelSnapshot : ModelSnapshot
                     .HasConstraintName("fk_variants_drafts_brand_id_product_id");
             });
 
+        modelBuilder.Entity("Origin.Modules.Catalogue.Domain.RevisionImage", b =>
+            {
+                b.HasOne("Origin.Modules.Catalogue.Domain.ProductImage", null)
+                    .WithMany()
+                    .HasForeignKey("BrandId", "ProductId", "ImageId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_revision_images_images_brand_id_product_id_image_id");
+
+                b.HasOne("Origin.Modules.Catalogue.Domain.ListingRevision", null)
+                    .WithMany("Images")
+                    .HasForeignKey("BrandId", "ProductId", "RevisionId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_revision_images_listing_revisions_brand_id_product_id_revis");
+            });
+
+        modelBuilder.Entity("Origin.Modules.Catalogue.Domain.RevisionTerm", b =>
+            {
+                b.HasOne("Origin.Modules.Catalogue.Domain.TaxonomyTermRevision", null)
+                    .WithMany()
+                    .HasForeignKey("TermId", "TermVersion")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_revision_terms_term_history_term_id_term_version");
+
+                b.HasOne("Origin.Modules.Catalogue.Domain.ListingRevision", null)
+                    .WithMany("Terms")
+                    .HasForeignKey("BrandId", "ProductId", "RevisionId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_revision_terms_listing_revisions_brand_id_product_id_revisi");
+            });
+
+        modelBuilder.Entity("Origin.Modules.Catalogue.Domain.RevisionVariant", b =>
+            {
+                b.HasOne("Origin.Modules.Catalogue.Domain.TaxonomyTerm", null)
+                    .WithMany()
+                    .HasForeignKey("Format")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_revision_variants_terms_format");
+
+                b.HasOne("Origin.Modules.Catalogue.Domain.TaxonomyTerm", null)
+                    .WithMany()
+                    .HasForeignKey("Grind")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .HasConstraintName("fk_revision_variants_terms_grind");
+
+                b.HasOne("Origin.Modules.Catalogue.Domain.ListingRevision", null)
+                    .WithMany("Variants")
+                    .HasForeignKey("BrandId", "ProductId", "RevisionId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_revision_variants_listing_revisions_brand_id_product_id_rev");
+            });
+
         modelBuilder.Entity("Origin.Modules.Catalogue.Domain.TaxonomyTermRevision", b =>
             {
                 b.HasOne("Origin.Modules.Catalogue.Domain.TaxonomyTerm", null)
@@ -627,6 +992,17 @@ partial class CatalogueDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.Restrict)
                     .IsRequired()
                     .HasConstraintName("fk_term_history_terms_term_id");
+            });
+
+        modelBuilder.Entity("Origin.Modules.Catalogue.Domain.ListingRevision", b =>
+            {
+                b.Navigation("Approval");
+
+                b.Navigation("Images");
+
+                b.Navigation("Terms");
+
+                b.Navigation("Variants");
             });
 
         modelBuilder.Entity("Origin.Modules.Catalogue.Domain.ProductDraft", b =>

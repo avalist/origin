@@ -1,7 +1,7 @@
-namespace Origin.Modules.Seller.Domain;
+namespace Origin.BuildingBlocks.Domain;
 
 /// <summary>Dates of documents and approvals are whole days in Thailand.</summary>
-internal static class ThaiDay
+public static class ThaiDay
 {
     /// <summary>Thailand has had no other offset since 1920, so this needs no time zone data.</summary>
     private static readonly TimeSpan Offset = TimeSpan.FromHours(7);

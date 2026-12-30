@@ -3,8 +3,9 @@ import { Field, Input } from '@origin/ui'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
 import { api } from '../../shared/api'
+import { ReviewForm, type FormProps } from '../../shared/ReviewForm'
+import { reviewErrors } from './labels'
 import { useDecision } from './queries'
-import { ReviewForm, type FormProps } from './ReviewForm'
 
 const schema = z.object({
   code: z.string().trim().min(1, 'กรอกรหัสที่พบ'),
@@ -42,6 +43,7 @@ export function VerifyChannelForm({
       action="ตรวจรหัส"
       form={form}
       decision={decision}
+      texts={reviewErrors}
     >
       <Field label="รหัสที่พบ" error={errors.code?.message}>
         {(control) => (

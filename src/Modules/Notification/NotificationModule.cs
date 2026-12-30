@@ -41,8 +41,10 @@ public sealed class NotificationModule : IModule
             .AddEventHandler<ActivityReopened, StageNoticeHandler, NotificationDbContext>("stage-notices")
             .AddEventHandler<VerificationSubmitted, ReviewNoticeHandler, NotificationDbContext>("review-notices")
             .AddEventHandler<ChannelSubmitted, ReviewNoticeHandler, NotificationDbContext>("review-notices")
+            .AddEventHandler<ListingSubmitted, ReviewNoticeHandler, NotificationDbContext>("review-notices")
             .AddEventHandler<VerificationDecided, ReviewDecidedHandler, NotificationDbContext>("owner-emails")
             .AddEventHandler<ChannelDecided, ReviewDecidedHandler, NotificationDbContext>("owner-emails")
+            .AddEventHandler<ListingDecided, ReviewDecidedHandler, NotificationDbContext>("owner-emails")
             .AddEventHandler<InvitationIssued, InvitationIssuedHandler, NotificationDbContext>("invitation-emails")
             .AddEventHandler<EmailRequested, EmailRequestedHandler, NotificationDbContext>("send-email");
         services.AddScoped<IInvitationEmailStatus, InvitationEmailStatus>();

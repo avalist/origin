@@ -114,11 +114,19 @@ function NoticeText({ notice, onRead }: { notice: Notice; onRead: () => void }) 
       ))}
       <ErrorAlert error={read.error} />
       <div className="flex flex-wrap gap-2">
-        {notice.brandId && (
-          <Link to={`/brands/${notice.brandId}/verification`} className={buttonVariants()}>
-            เปิดหน้าตรวจสอบแบรนด์
-          </Link>
-        )}
+        {notice.brandId &&
+          (notice.productId ? (
+            <Link
+              to={`/listings/${notice.brandId}/${notice.productId}`}
+              className={buttonVariants()}
+            >
+              เปิดหน้าตรวจสอบสินค้า
+            </Link>
+          ) : (
+            <Link to={`/brands/${notice.brandId}/verification`} className={buttonVariants()}>
+              เปิดหน้าตรวจสอบแบรนด์
+            </Link>
+          ))}
         {!notice.readAt && (
           <Button variant="quiet" loading={read.isPending} onClick={() => read.mutate()}>
             ทำเครื่องหมายว่าอ่านแล้ว

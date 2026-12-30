@@ -31,6 +31,8 @@ const types: Record<string, string> = {
   'seller.channel_submitted.v1': 'แจ้งผู้ดูแลเรื่องช่องทางรอการตรวจสอบ',
   'seller.channel_decided.v1': 'เตรียมอีเมลแจ้งผลการตรวจช่องทาง',
   'seller.evidence_removed.v1': 'ลบไฟล์เอกสารที่นำออกแล้ว',
+  'catalogue.listing_submitted.v1': 'แจ้งผู้ดูแลเรื่องสินค้ารอการตรวจสอบ',
+  'catalogue.listing_decided.v1': 'เตรียมอีเมลแจ้งผลการตรวจสอบสินค้า',
   'notification.email_requested.v1': 'ส่งอีเมล',
 }
 const typeName = (type: string) => types[type] ?? type
