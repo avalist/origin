@@ -1,10 +1,9 @@
 import { ErrorAlert } from '@origin/account'
-import { Button, ConfirmDialog, Field, FormActions, Textarea } from '@origin/ui'
+import { Button, ConfirmDialog, Field, FieldError, FormActions, Textarea } from '@origin/ui'
 import type { UseMutationResult } from '@tanstack/react-query'
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import type { FieldValues, UseFormRegisterReturn, UseFormReturn } from 'react-hook-form'
 import { z } from 'zod'
-import { reviewErrors } from './labels'
 
 /** What every form of this page is given by the page. */
 export interface FormProps {
@@ -28,6 +27,7 @@ export function ReviewForm<Values extends FieldValues>({
   action,
   form,
   decision,
+  texts,
   isOver,
   confirm,
   onUnsaved,
@@ -40,6 +40,8 @@ export function ReviewForm<Values extends FieldValues>({
   action: string
   form: UseFormReturn<Values, unknown, Values>
   decision: UseMutationResult<unknown, Error, Values>
+  /** Messages by code, as in ErrorAlert. */
+  texts: Record<string, string>
   /** What the form is about no longer waits for it. What was typed stays, so that it can be copied. */
   isOver: boolean
   /** Nothing if these values need no question. */
@@ -75,7 +77,7 @@ export function ReviewForm<Values extends FieldValues>({
             {title}
           </h3>
           {description}
-          <ErrorAlert error={decision.error} texts={reviewErrors} />
+          <ErrorAlert error={decision.error} texts={texts} />
           {children}
           {isOver && <p className="font-medium">รายการนี้ไม่รอผลแล้ว ปิดแบบฟอร์มเพื่อดูข้อมูลล่าสุด</p>}
         </div>
@@ -116,8 +118,62 @@ export const reasonSchema = z
   .min(10, 'ใช้อย่างน้อย 10 ตัวอักษร')
   .max(1000, 'ใช้ไม่เกิน 1,000 ตัวอักษร')
 
-export const ReasonField = ({ error, field }: { error?: string; field: UseFormRegisterReturn }) => (
-  <Field label="เหตุผลที่เจ้าของแบรนด์จะเห็น (10 ถึง 1,000 ตัวอักษร)" error={error}>
+export interface Choice {
+  value: string
+  name: string
+  description: string
+  /** Why it cannot be chosen now. */
+  obstacle?: string
+}
+
+/** The possible results of a review, each with what it does. */
+export function DecisionChoices({
+  choices,
+  error,
+  field,
+}: {
+  choices: Choice[]
+  error?: string
+  field: UseFormRegisterReturn
+}) {
+  const errorId = useId()
+  return (
+    <fieldset className="space-y-1" aria-describedby={error ? errorId : undefined}>
+      <legend className="font-medium">ผลการตรวจสอบ</legend>
+      {choices.map(({ value, name, description, obstacle }) => (
+        <label
+          key={value}
+          className="flex min-h-9 items-start gap-2.5 py-1.5 pointer-coarse:min-h-11"
+        >
+          <input
+            type="radio"
+            value={value}
+            disabled={!!obstacle}
+            className="mt-1 size-4 shrink-0"
+            {...field}
+          />
+          <span className="min-w-0">
+            {name}{' '}
+            <span className="block text-sm text-muted-foreground">{obstacle ?? description}</span>
+          </span>
+        </label>
+      ))}
+      {error && <FieldError id={errorId}>{error}</FieldError>}
+    </fieldset>
+  )
+}
+
+export const ReasonField = ({
+  reader = 'เจ้าของแบรนด์',
+  error,
+  field,
+}: {
+  /** Who sees the reason. */
+  reader?: string
+  error?: string
+  field: UseFormRegisterReturn
+}) => (
+  <Field label={`เหตุผลที่${reader}จะเห็น (10 ถึง 1,000 ตัวอักษร)`} error={error}>
     {(control) => <Textarea {...control} {...field} rows={4} />}
   </Field>
 )

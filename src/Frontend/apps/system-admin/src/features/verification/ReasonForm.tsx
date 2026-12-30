@@ -1,8 +1,9 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
+import { ReasonField, reasonSchema, ReviewForm, type FormProps } from '../../shared/ReviewForm'
+import { reviewErrors } from './labels'
 import { useDecision } from './queries'
-import { ReasonField, reasonSchema, ReviewForm, type FormProps } from './ReviewForm'
 
 const schema = z.object({ reason: reasonSchema })
 
@@ -35,6 +36,7 @@ export function ReasonForm({
       action={action}
       form={form}
       decision={decision}
+      texts={reviewErrors}
       confirm={() => ({ title: `${title}ใช่ไหม`, text: consequence, action: `ยืนยัน${action}` })}
     >
       <ReasonField error={form.formState.errors.reason?.message} field={form.register('reason')} />

@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router'
 import { useBrands } from '../features/brands/queries'
 import { useFailedWork } from '../features/failed-work/queries'
+import { useListings } from '../features/listings/queries'
 import { useNotices } from '../features/notices/queries'
 import { PlatformStatus } from '../features/platform-status/PlatformStatus'
 import { activityName } from '../features/stage-controls/labels'
@@ -33,6 +34,7 @@ function useWork() {
   const brands = useBrands()
   const notices = useNotices()
   const reviews = useReviews('waiting')
+  const listings = useListings('waiting')
 
   const paused = controls.data?.activities.flatMap((control) => [
     ...(control.pause ? [activityName(control.activity)] : []),
@@ -44,6 +46,7 @@ function useWork() {
     .flatMap((page) => page.items)
     .filter(({ ownerState }) => ownerState === 'expired')
   const waiting = reviews.data?.pages.flatMap((page) => page.items)
+  const products = listings.data?.pages.flatMap((page) => page.items)
   const work: Work[] = [
     {
       to: '/reviews',
@@ -53,6 +56,14 @@ function useWork() {
       names: [...new Set(waiting?.map((review) => review.brandName))],
       count: waiting?.length ?? 0,
       hasMore: reviews.hasNextPage,
+    },
+    {
+      to: '/listings',
+      name: 'สินค้าที่รอตรวจสอบ',
+      query: listings,
+      names: products?.map(({ title }) => title) ?? [],
+      count: products?.length ?? 0,
+      hasMore: listings.hasNextPage,
     },
     {
       to: '/stage-controls',
