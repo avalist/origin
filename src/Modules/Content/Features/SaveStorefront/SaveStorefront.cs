@@ -16,7 +16,6 @@ using Origin.BuildingBlocks.Security;
 using Origin.Modules.Content.Domain;
 using Origin.Modules.Content.Features.Shared;
 using Origin.Modules.Content.Infrastructure;
-using Origin.Modules.Content.Infrastructure.Cms;
 
 namespace Origin.Modules.Content.Features.SaveStorefront;
 
@@ -25,10 +24,14 @@ namespace Origin.Modules.Content.Features.SaveStorefront;
 /// <param name="Content">Replaces the whole draft.</param>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 [JsonNumberHandling(JsonNumberHandling.Strict)]
-internal sealed record SaveStorefrontCommand(
+internal sealed record SaveStorefrontRequest(
     [property: JsonRequired] int Version,
     [property: JsonRequired] Guid SaveId,
-    [property: JsonRequired] StorefrontContent Content) : ICommand<Result<StorefrontResponse>>;
+    [property: JsonRequired] StorefrontContent Content);
+
+/// <param name="KeepsNewerFormat">Refuses to replace a draft with something that an earlier route cannot describe.</param>
+internal sealed record SaveStorefrontCommand(int Version, Guid SaveId, StorefrontContent Content, bool KeepsNewerFormat = false)
+    : ICommand<Result<StorefrontResponse>>;
 
 internal sealed class SaveStorefrontValidator : AbstractValidator<SaveStorefrontCommand>
 {
@@ -41,8 +44,8 @@ internal sealed class SaveStorefrontValidator : AbstractValidator<SaveStorefront
 }
 
 internal sealed class SaveStorefrontHandler(
-    ContentDbContext context, StorefrontAccess access, CmsClient cms, IApprovedProducts products, IActorContext actor,
-    TimeProvider time)
+    ContentDbContext context, StorefrontAccess access, StorefrontReader reader, IApprovedProducts products,
+    IActorContext actor, TimeProvider time)
     : ICommandHandler<SaveStorefrontCommand, Result<StorefrontResponse>>
 {
     public async Task<Result<StorefrontResponse>> Handle(SaveStorefrontCommand request, CancellationToken cancellationToken)
@@ -51,7 +54,7 @@ internal sealed class SaveStorefrontHandler(
         if (!allowed.TryGetValue(out var brand))
             return allowed.Errors[0];
 
-        var (brandId, content, hash) = (access.BrandId, request.Content, request.Content.Fingerprint());
+        var (brandId, content) = (access.BrandId, request.Content);
         // Asked before the lock, so that a save does not wait for a second database connection while it holds one.
         var qualified = await QualifiedReferences.LoadAsync(products, brandId, brand, content, cancellationToken);
         var doubtful = content.References().Where(reference => !qualified.Contains(reference)).ToList();
@@ -61,8 +64,8 @@ internal sealed class SaveStorefrontHandler(
             .SingleOrDefaultAsync(row => row.BrandId == brandId && row.SaveId == request.SaveId, cancellationToken);
         if (repeated is not null)
         {
-            return repeated.ContentHash == hash
-                ? await StorefrontResponse.CreateAsync(context, brandId, repeated.Number, content, cancellationToken)
+            return repeated.ContentHash == content.Fingerprint()
+                ? await StorefrontResponse.CreateAsync(context, brandId, brand, repeated.Number, content, cancellationToken)
                 : ContentError.SaveIdReused();
         }
 
@@ -71,30 +74,24 @@ internal sealed class SaveStorefrontHandler(
         var images = content.ImageUses().Select(use => use.Id).Distinct().ToArray();
         var problems = await CheckImagesAsync(content, images, cancellationToken);
 
-        // The lock stays while the CMS works, so that no other save of this brand can come between.
-        var stored = await cms.WithinLimitAsync<StoredVersion>(async token =>
+        if (doubtful.Count > 0 || request.KeepsNewerFormat)
         {
-            if (doubtful.Count > 0)
-            {
-                // What the draft already holds may stay in it after it stops qualifying.
-                var read = await context.ReadDraftAsync(cms, brandId, token);
-                if (!read.TryGetValue(out var draft))
-                    return read.Errors[0];
-                var held = draft.Content.References().Select(reference => (reference.Kind, reference.Id)).ToHashSet();
-                problems.AddRange(doubtful.Where(reference => !held.Contains((reference.Kind, reference.Id)))
-                    .Select(ContentError.NotAvailable));
-            }
+            var read = await reader.ReadDraftAsync(brandId, cancellationToken);
+            if (!read.TryGetValue(out var draft))
+                return read.Errors[0];
+            if (request.KeepsNewerFormat && draft.Content.NeedsCurrentFormat)
+                return ContentError.FormatNewer();
+            // What the draft already holds may stay in it after it stops qualifying.
+            var held = draft.Content.References().Select(reference => (reference.Kind, reference.Id)).ToHashSet();
+            problems.AddRange(doubtful.Where(reference => !held.Contains((reference.Kind, reference.Id)))
+                .Select(ContentError.NotAvailable));
+        }
 
-            return problems.Count > 0
-                ? Result<StoredVersion>.Failure(problems)
-                : await cms.StoreAsync(brandId, storefront.DocumentId, request.SaveId, content, hash, token);
-        }, cancellationToken);
-        if (!stored.TryGetValue(out var place))
-            return Result<StorefrontResponse>.Failure(stored.Errors);
+        if (problems.Count > 0)
+            return Result<StorefrontResponse>.Failure(problems);
 
         var account = actor.AccountId!.Value;
-        var version = storefront.Record(place.DocumentId, place.VersionId, request.SaveId, hash, content.SchemaVersion,
-            account, time.GetUtcNow());
+        var version = storefront.Record(content, request.SaveId, account, time.GetUtcNow());
         context.Add(version);
         context.AddRange(images.Select(id => new VersionImage(brandId, version.Id, id)));
         context.AppendAudit(new AuditEntry("storefront.saved", new AuditActor("brand_user", account.ToString()),
@@ -105,7 +102,7 @@ internal sealed class SaveStorefrontHandler(
                 version.Number.ToString(CultureInfo.InvariantCulture))
         }, time);
         await context.SaveChangesAsync(cancellationToken);
-        var response = await StorefrontResponse.CreateAsync(context, brandId, version.Number, content, cancellationToken);
+        var response = await StorefrontResponse.CreateAsync(context, brandId, brand, version.Number, content, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return response;
     }
@@ -124,15 +121,16 @@ internal sealed class SaveStorefrontHandler(
 
 internal static class SaveStorefrontEndpoint
 {
-    private const int MaxBodyBytes = 256 * 1024;
+    public const int MaxBodyBytes = 256 * 1024;
 
     public static void MapEndpoint(IEndpointRouteBuilder endpoints) =>
-        endpoints.MapPut("", async (SaveStorefrontCommand command, ISender sender, CancellationToken cancellationToken) =>
-                (await sender.Send(command, cancellationToken)).ToHttpResult(TypedResults.Ok))
+        endpoints.MapPut("/draft", async (SaveStorefrontRequest request, ISender sender, CancellationToken cancellationToken) =>
+                (await sender.Send(new SaveStorefrontCommand(request.Version, request.SaveId, request.Content),
+                    cancellationToken)).ToHttpResult(TypedResults.Ok))
             .WithMetadata(new RequestSizeLimitAttribute(MaxBodyBytes))
             .Produces<StorefrontResponse>()
             .ProducesProblems(StatusCodes.Status400BadRequest, StatusCodes.Status409Conflict,
                 StatusCodes.Status413PayloadTooLarge, StatusCodes.Status503ServiceUnavailable)
-            .WithName("SaveStorefront")
+            .WithName("SaveStorefrontDraft")
             .WithTags("Brand");
 }

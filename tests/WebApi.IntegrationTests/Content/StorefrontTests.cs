@@ -1,8 +1,8 @@
 using System.Net;
-using System.Net.Http.Json;
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using Microsoft.AspNetCore.Hosting;
+using Npgsql;
 using Origin.BuildingBlocks.Security;
 using Origin.WebApi.IntegrationTests.Catalogue;
 using Origin.WebApi.IntegrationTests.Common;
@@ -12,10 +12,11 @@ using Origin.WebApi.IntegrationTests.Seller;
 
 namespace Origin.WebApi.IntegrationTests.Content;
 
-/// <summary>Saves and reads a storefront through the API, with the real CMS behind it.</summary>
+/// <summary>Saves and reads a storefront through the API.</summary>
 public sealed class StorefrontTests(DatabaseFixture server) : DatabaseTest(server)
 {
-    private const string Path = "storefront";
+    private const string Path = "storefront/draft";
+    private const string Earlier = "storefront";
 
     private readonly DatabaseFixture _server = server;
 
@@ -23,8 +24,7 @@ public sealed class StorefrontTests(DatabaseFixture server) : DatabaseTest(serve
     [Fact]
     public async Task AThemeAndTextBlocksAreReadBackExactly()
     {
-        var cms = await _server.GetCmsAsync();
-        await using var api = Api(cms);
+        await using var api = Api();
         var (brand, _, owner) = await SellerAsync(api);
         var first = await owner.GetAsync(Path);
         Assert.Equal((0, "cream", 0), (Version(first), first.GetProperty("content").GetProperty("theme").Text("palette"),
@@ -43,15 +43,63 @@ public sealed class StorefrontTests(DatabaseFixture server) : DatabaseTest(serve
             SELECT trace_id FROM audit.records WHERE action = 'storefront.saved' AND target_id = '{brand}' ORDER BY occurred_at
             """);
         Assert.Equal(2, traces.Count);
-        await AssertLoggedAsync(cms, traces[0], "content.create");
-        await AssertLoggedAsync(cms, traces[1], "content.update");
+        Assert.All(traces, trace => Assert.NotEmpty(trace));
+    }
+
+    /// <summary>TF-11-TC12 and US-022-AC07.</summary>
+    [Fact]
+    public async Task HiddenAndUnfinishedPartsAreReadBackExactly()
+    {
+        await using var api = Api();
+        var (_, _, owner) = await SellerAsync(api);
+        var first = await owner.GetAsync(Path);
+        Assert.Equal("Synthetic Coffee", first.Text("publicName"));
+        Assert.Equal(["products", "story", "gallery"], first.GetProperty("templates").EnumerateArray().Select(code => code.GetString()));
+
+        var image = await StorefrontImageTests.AddAsync(owner);
+        var hidden = Announcement("เปิดวันจันทร์");
+        hidden["hidden"] = true;
+        var gallery = Part("gallery");
+        gallery["images"] = new JsonArray(new JsonObject { ["imageId"] = image, ["alt"] = "" });
+        var story = Part("story");
+        story["imageId"] = image;
+        var content = Templated("gallery", hidden, Part("hero"), gallery, Part("products"), story, Part("contact"));
+
+        AssertContent(content, await SaveAsync(owner, 0, content));
+        AssertContent(content, await owner.GetAsync(Path));
+
+        // Showing a part again, and going without a template, leave nothing behind.
+        var changed = Content("cream", Without(hidden, "hidden"), Part("gallery"));
+        await SaveAsync(owner, 1, changed);
+        AssertContent(changed, await owner.GetAsync(Path));
+
+        await PutAsync(owner, 2, Templated("story", hidden, Announcement("x"))).ExpectAsync(HttpStatusCode.BadRequest);
+    }
+
+    /// <summary>TF-11-TC11. The hash was calculated outside .NET, for content from before templates and hidden parts.</summary>
+    [Fact]
+    public async Task AVersionFromBeforeTemplatesIsReadBackExactly()
+    {
+        await using var api = Api();
+        var (_, _, owner) = await SellerAsync(api);
+        await SaveAsync(owner, 0, Content("cream"));
+        const string earlier = """
+            {"theme":{"palette":"forest"},"schemaVersion":1,"blocks":[{"type":"hero","text":"หนึ่ง\nสอง <3",
+            "schemaVersion":1,"heading":"กาแฟ \"ดอย\" \\ 😀","id":"0198a000-0000-7000-8000-000000000001"}]}
+            """;
+        await DatabaseFixture.ExecuteAsync(Database.Migrator, $"""
+            UPDATE content.storefront_versions SET content = '{earlier}',
+                content_hash = '9825d0955d4c416087afc0f5848e8b04acef5aca55a7303cf788a9a7af86148f'
+            """);
+
+        AssertContent(JsonNode.Parse(earlier)!.AsObject(), await owner.GetAsync(Path));
     }
 
     /// <summary>US-021-AC03 and US-022-AC02. The unit tests cover the other rules.</summary>
     [Fact]
     public async Task ARefusedSaveNamesTheFieldAndChangesNothing()
     {
-        await using var api = Api(await _server.GetCmsAsync());
+        await using var api = Api();
         var (_, _, owner) = await SellerAsync(api);
         var content = Content("indigo", Hero("หัวข้อ"));
         await SaveAsync(owner, 0, content);
@@ -84,7 +132,7 @@ public sealed class StorefrontTests(DatabaseFixture server) : DatabaseTest(serve
     [Fact]
     public async Task OfTwoSavesAtOnceOneIsRecordedAndARepeatReturnsItsResult()
     {
-        await using var api = Api(await _server.GetCmsAsync());
+        await using var api = Api();
         var (_, _, owner) = await SellerAsync(api);
         var saves = ((string[])["stone", "straw"]).Select(palette => (Id: Guid.CreateVersion7(), Content: Content(palette))).ToArray();
 
@@ -103,70 +151,78 @@ public sealed class StorefrontTests(DatabaseFixture server) : DatabaseTest(serve
         Assert.Equal(["1", "2"], await QueryAsync("SELECT number::text FROM content.storefront_versions ORDER BY number"));
     }
 
-    /// <summary>TF-11-TC05. The CMS stored the content, but the API stopped before it recorded the version.</summary>
+    /// <summary>TF-11-TC04. Neither a later save nor the login of the API changes a version.</summary>
     [Fact]
-    public async Task ASaveWhoseAnswerWasLostIsFoundAgain()
+    public async Task ARecordedVersionStaysExact()
     {
-        var cms = await _server.GetCmsAsync();
-        await using var api = Api(cms);
-        var (brand, _, owner) = await SellerAsync(api);
-        var (saveId, content) = (Guid.CreateVersion7(), Content("straw", Hero("หัวข้อ")));
-        var stored = content.DeepClone().AsObject();
-        stored["brandId"] = brand;
-        stored["saveId"] = saveId;
-        var block = stored["blocks"]![0]!.AsObject();
-        block.Remove("type");
-        block["blockType"] = "hero";
-        var document = (await CmsAsync(cms, brand, HttpMethod.Post, "", stored)).GetProperty("doc").GetProperty("id").GetGuid();
+        await using var api = Api();
+        var (_, _, owner) = await SellerAsync(api);
+        await SaveAsync(owner, 0, Content("forest", Hero("ก่อน")));
+        var before = await QueryAsync(First);
+        await SaveAsync(owner, 1, Content("stone"));
 
-        await PutAsync(owner, 0, Content("cream"), saveId).ExpectAsync(HttpStatusCode.Conflict, "save_id_reused");
-        await SaveAsync(owner, 0, content, saveId);
-
-        AssertContent(content, await owner.GetAsync(Path));
-        var versions = await CmsAsync(cms, brand, HttpMethod.Get, $"/versions?documentId={document}&saveId={saveId}");
-        Assert.Equal([versions.GetProperty("docs").EnumerateArray().Single().Text("id")!],
-            await QueryAsync("SELECT cms_version_id::text FROM content.storefront_versions"));
+        Assert.Equal(before, await QueryAsync(First));
+        foreach (var sql in (string[])["UPDATE content.storefront_versions SET content = '{}'", "DELETE FROM content.storefront_versions"])
+        {
+            var refused = await Assert.ThrowsAsync<PostgresException>(() => DatabaseFixture.ExecuteAsync(Database.App, sql));
+            Assert.Equal(PostgresErrorCodes.InsufficientPrivilege, refused.SqlState);
+        }
     }
 
-    /// <summary>TF-11-TC04 and TC08.</summary>
+    /// <summary>TF-11-TC14.</summary>
     [Fact]
-    public async Task ContentIsUnavailableWhileTheCmsIsDownAndTheSameAfterwards()
+    public async Task TheEarlierRoutesKeepTheirShapeAndNeverDropWhatTheyCannotDescribe()
     {
-        var clock = new TestClock();
-        var content = Content("forest", Hero("ก่อนปิด"));
-        var (lost, next) = (Guid.CreateVersion7(), Content("stone"));
-        Operator account;
-        Guid brand;
-        await using (var cms = await _server.StartCmsAsync())
-        await using (var api = Api(cms, clock))
-        {
-            (brand, account, var owner) = await SellerAsync(api);
-            await SaveAsync(owner, 0, content);
-            await cms.DisposeAsync();
+        await using var api = Api();
+        var (_, _, owner) = await SellerAsync(api);
+        var content = Content("forest", Hero("หัวข้อ"));
+        using (var saved = await owner.PutAsync(Earlier, new { version = 0, saveId = Guid.CreateVersion7(), content }))
+            AssertContent(content, await saved.ExpectAsync(HttpStatusCode.OK));
+        var read = await owner.GetAsync(Earlier);
+        AssertContent(content, read);
+        Assert.Equal(["acknowledgedVersion", "content", "palettes", "publicationStatus", "version"],
+            read.EnumerateObject().Select(field => field.Name).Order(StringComparer.Ordinal));
+        using (var unknown = await owner.PutAsync(Earlier, new { version = 1, saveId = Guid.CreateVersion7(), content = Templated("story") }))
+            await unknown.ExpectAsync(HttpStatusCode.BadRequest);
 
-            using var read = await owner.RawGetAsync(Path);
-            Assert.Equal("cms_unavailable", (await read.ExpectAsync(HttpStatusCode.ServiceUnavailable)).Text("code"));
-            await PutAsync(owner, 1, next, lost).ExpectAsync(HttpStatusCode.ServiceUnavailable, "cms_unavailable");
-            Assert.Equal(HttpStatusCode.OK, await owner.StatusAsync("access"));
+        var hidden = Announcement("ซ่อน");
+        hidden["hidden"] = true;
+        foreach (var (version, newer) in new[] { (1, Templated("story", Hero("x"))), (2, Content("cream", Hero("x"), hidden)) })
+        {
+            await SaveAsync(owner, version, newer);
+            await owner.RawGetAsync(Earlier).ExpectAsync(HttpStatusCode.Conflict, "storefront_format_newer");
+            await owner.PutAsync(Earlier, new { version = version + 1, saveId = Guid.CreateVersion7(), content })
+                .ExpectAsync(HttpStatusCode.Conflict, "storefront_format_newer");
+            AssertContent(newer, await owner.GetAsync(Path));
         }
 
-        var restarted = await _server.GetCmsAsync();
-        await using var later = Api(restarted, clock);
-        var again = await later.SignedInAsync(account);
-        AssertContent(content, await again.GetAsync(Path));
-        Assert.Equal(2, Version(await SaveAsync(again, 1, next, lost)));
+        var preview = await owner.GetAsync($"{Earlier}/preview");
+        Assert.Equal("hero", Assert.Single(preview.GetProperty("blocks").EnumerateArray()).Text("type"));
+        Assert.False(preview.GetProperty("theme").TryGetProperty("template", out _));
+    }
 
-        // The first version stays exact after a later save.
-        var version = Assert.Single(await QueryAsync("SELECT cms_version_id::text FROM content.storefront_versions WHERE number = 1"));
-        var first = await CmsAsync(restarted, brand, HttpMethod.Get, $"/versions/{version}");
-        Assert.Equal("ก่อนปิด", first.GetProperty("version").GetProperty("blocks")[0].Text("heading"));
+    /// <summary>The database could not store it.</summary>
+    [Theory]
+    [InlineData("\\ud800")]
+    [InlineData("\\u0000")]
+    public async Task TextThatIsNotValidUnicodeIsRefused(string text)
+    {
+        await using var api = Api();
+        var (_, _, owner) = await SellerAsync(api);
+        var body = new JsonObject { ["version"] = 0, ["saveId"] = Guid.CreateVersion7(), ["content"] = Content("cream", Hero("marker")) };
+        // Sent as it is, because no serializer writes half of a surrogate pair.
+        using var json = new StringContent(body.ToJsonString().Replace("marker", text, StringComparison.Ordinal),
+            Encoding.UTF8, "application/json");
+
+        await owner.PutAsync(Path, json).ExpectAsync(HttpStatusCode.BadRequest);
+        Assert.Equal(0, Version(await owner.GetAsync(Path)));
     }
 
     /// <summary>US-021-AC05.</summary>
     [Fact]
     public async Task OnlyAnApprovedBrandAndPeopleWithTheRightReachTheirOwnStorefront()
     {
-        await using var api = Api(await _server.GetCmsAsync());
+        await using var api = Api();
         var (brand, _, owner) = await SellerAsync(api);
         await SaveAsync(owner, 0, Content("forest"));
 
@@ -195,7 +251,7 @@ public sealed class StorefrontTests(DatabaseFixture server) : DatabaseTest(serve
     [Fact]
     public async Task ContentThatDoesNotMatchItsRecordIsNeverReturned()
     {
-        await using var api = Api(await _server.GetCmsAsync());
+        await using var api = Api();
         var (_, _, owner) = await SellerAsync(api);
         await SaveAsync(owner, 0, Content("forest", Hero("marker-heading")));
         // The API's own login may not change a recorded version.
@@ -204,15 +260,13 @@ public sealed class StorefrontTests(DatabaseFixture server) : DatabaseTest(serve
         using var response = await owner.RawGetAsync(Path);
 
         var problem = await response.ExpectAsync(HttpStatusCode.ServiceUnavailable);
-        Assert.Equal("cms_content_invalid", problem.Text("code"));
+        Assert.Equal("storefront_content_invalid", problem.Text("code"));
         Assert.DoesNotContain("marker", problem.GetRawText(), StringComparison.Ordinal);
     }
 
-    private AdminApi Api(CmsProcess cms, TestClock? clock = null) =>
-        Database.ApiWithFiles(_server, clock, builder => UseCms(builder, cms));
+    private const string First = "SELECT content::text || content_hash FROM content.storefront_versions WHERE number = 1";
 
-    internal static void UseCms(IWebHostBuilder builder, CmsProcess cms) => builder
-        .UseSetting("Cms:Endpoint", cms.Client.BaseAddress!.ToString()).UseSetting("Cms:Key", CmsProcess.Key);
+    private AdminApi Api() => Database.ApiWithFiles(_server);
 
     private async Task<(Guid Brand, Operator Account, AdminBrowser Owner)> SellerAsync(AdminApi api) =>
         await api.ApprovedSellerAsync(Database, await api.SignedInAsync(await api.EnrolledAsync()));
@@ -233,29 +287,6 @@ public sealed class StorefrontTests(DatabaseFixture server) : DatabaseTest(serve
         return await response.ExpectAsync(HttpStatusCode.OK);
     }
 
-    /// <summary>Calls the CMS as the API does.</summary>
-    private static async Task<JsonElement> CmsAsync(CmsProcess cms, Guid brand, HttpMethod method, string path, JsonObject? body = null)
-    {
-        using var request = new HttpRequestMessage(method, new Uri($"/api/storefront-contents{path}", UriKind.Relative));
-        request.Headers.Add("X-Cms-Key", CmsProcess.Key);
-        request.Headers.Add("X-Cms-Brand", brand.ToString());
-        if (body is not null)
-            request.Content = JsonContent.Create(body);
-        using var response = await cms.Client.SendAsync(request, CancellationToken);
-        return await response.ExpectAsync(method == HttpMethod.Post ? HttpStatusCode.Created : HttpStatusCode.OK);
-    }
-
-    /// <summary>The line can arrive just after the answer.</summary>
-    private static async Task AssertLoggedAsync(CmsProcess cms, string trace, string operation)
-    {
-        bool IsLogged() => cms.Output.Split('\n').Any(line =>
-            line.Contains(trace, StringComparison.Ordinal) && line.Contains(operation, StringComparison.Ordinal));
-
-        for (var attempt = 0; attempt < 50 && !IsLogged(); attempt++)
-            await Task.Delay(100, CancellationToken);
-        Assert.True(IsLogged(), $"The CMS logged no {operation} for the trace of the request.");
-    }
-
     private static int Version(JsonElement storefront) => storefront.GetProperty("version").GetInt32();
 
     private static void AssertContent(JsonObject expected, JsonElement storefront)
@@ -270,6 +301,17 @@ public sealed class StorefrontTests(DatabaseFixture server) : DatabaseTest(serve
         ["theme"] = new JsonObject { ["palette"] = palette },
         ["blocks"] = new JsonArray([.. blocks.Select(block => block.DeepClone())])
     };
+
+    internal static JsonObject Templated(string template, params JsonNode[] blocks)
+    {
+        var content = Content("cream", blocks);
+        content["theme"]!["template"] = template;
+        return content;
+    }
+
+    /// <summary>A part that nobody has filled in yet.</summary>
+    internal static JsonObject Part(string type) =>
+        new() { ["id"] = Guid.CreateVersion7(), ["type"] = type, ["schemaVersion"] = 1 };
 
     private static JsonObject Hero(string heading, string? text = null)
     {

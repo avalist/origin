@@ -1361,6 +1361,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/brand/storefront/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["PreviewStorefront"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/brand/storefront/draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetStorefrontDraft"];
+        put: operations["SaveStorefrontDraft"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/brand/storefront/images": {
         parameters: {
             query?: never;
@@ -1393,14 +1425,14 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/brand/storefront/preview": {
+    "/api/v1/brand/storefront/draft/preview": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get: operations["PreviewStorefront"];
+        get: operations["PreviewStorefrontDraft"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1824,6 +1856,58 @@ export interface components {
             review: null | components["schemas"]["ListingReviewResponse"];
             canEdit: boolean;
             canSubmit: boolean;
+        };
+        EarlierBlock: {
+            /** Format: uuid */
+            id: string;
+            type: string;
+            /** Format: int32 */
+            schemaVersion: number;
+            heading?: null | string;
+            text?: null | string;
+            /** Format: uuid */
+            imageId?: null | string;
+            imageAlt?: null | string;
+            images?: null | components["schemas"]["GalleryImage"][];
+            productIds?: null | string[];
+            channelIds?: null | string[];
+        };
+        EarlierContent: {
+            /** Format: int32 */
+            schemaVersion: number;
+            theme: components["schemas"]["EarlierTheme"];
+            blocks: components["schemas"]["EarlierBlock"][];
+        };
+        EarlierPreviewResponse: {
+            /** Format: int32 */
+            version: number;
+            publicName: string;
+            theme: components["schemas"]["EarlierTheme"];
+            blocks: components["schemas"]["StorefrontPreviewBlock"][];
+            omitted: components["schemas"]["OmittedReference"][];
+        };
+        EarlierSaveRequest: {
+            /** Format: int32 */
+            version: number;
+            /** Format: uuid */
+            saveId: string;
+            content: components["schemas"]["EarlierContent"];
+        };
+        EarlierStorefrontResponse: {
+            /** Format: int32 */
+            version: number;
+            content: components["schemas"]["EarlierContent"];
+            palettes: string[];
+            publicationStatus: null | string;
+            /** Format: int32 */
+            acknowledgedVersion: null | number;
+        };
+        EarlierTheme: {
+            palette: string;
+            /** Format: uuid */
+            logoImageId?: null | string;
+            /** Format: uuid */
+            bannerImageId?: null | string;
         };
         EnrollmentCompletedResponse: {
             stage: string;
@@ -2267,7 +2351,7 @@ export interface components {
             version: number;
             reason: string;
         };
-        SaveStorefrontCommand: {
+        SaveStorefrontRequest: {
             /** Format: int32 */
             version: number;
             /** Format: uuid */
@@ -2355,6 +2439,7 @@ export interface components {
             images?: null | components["schemas"]["GalleryImage"][];
             productIds?: null | string[];
             channelIds?: null | string[];
+            hidden?: null | boolean;
         };
         StorefrontContent: {
             /** Format: int32 */
@@ -2406,7 +2491,9 @@ export interface components {
             /** Format: int32 */
             version: number;
             content: components["schemas"]["StorefrontContent"];
+            publicName: string;
             palettes: string[];
+            templates: string[];
             publicationStatus: null | string;
             /** Format: int32 */
             acknowledgedVersion: null | number;
@@ -2417,6 +2504,7 @@ export interface components {
             logoImageId?: null | string;
             /** Format: uuid */
             bannerImageId?: null | string;
+            template?: null | string;
         };
         /** Format: binary */
         Stream: string;
@@ -8640,6 +8728,214 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    "application/json": components["schemas"]["EarlierStorefrontResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
+    SaveStorefront: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EarlierSaveRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EarlierStorefrontResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Payload Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
+    PreviewStorefront: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EarlierPreviewResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
+    GetStorefrontDraft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
                     "application/json": components["schemas"]["StorefrontResponse"];
                 };
             };
@@ -8681,7 +8977,7 @@ export interface operations {
             };
         };
     };
-    SaveStorefront: {
+    SaveStorefrontDraft: {
         parameters: {
             query?: never;
             header?: never;
@@ -8690,7 +8986,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["SaveStorefrontCommand"];
+                "application/json": components["schemas"]["SaveStorefrontRequest"];
             };
         };
         responses: {
@@ -9035,7 +9331,7 @@ export interface operations {
             };
         };
     };
-    PreviewStorefront: {
+    PreviewStorefrontDraft: {
         parameters: {
             query?: never;
             header?: never;

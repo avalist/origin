@@ -1,14 +1,12 @@
 using System.Security.Cryptography;
+using System.Text.Json;
 
 namespace Origin.Modules.Content.Domain;
 
-/// <summary>The one storefront of a brand. Its content is in the CMS.</summary>
+/// <summary>The one storefront of a brand. Each of its versions holds the whole content.</summary>
 internal sealed class Storefront
 {
     public required Guid BrandId { get; init; }
-
-    /// <summary>The CMS document that holds every version of the content.</summary>
-    public Guid? DocumentId { get; private set; }
 
     /// <summary>The number of the current version. 0 before the first save.</summary>
     public int Version { get; private set; }
@@ -21,13 +19,12 @@ internal sealed class Storefront
     public int PublicationGeneration { get; private set; }
     public DateTimeOffset UpdatedAt { get; private set; }
 
-    /// <summary>Makes content that the CMS has stored the current version.</summary>
-    public StorefrontVersion Record(
-        Guid documentId, Guid cmsVersionId, Guid saveId, string contentHash, int schemaVersion, Guid savedBy, DateTimeOffset now)
+    /// <summary>Makes content that has been checked the current version.</summary>
+    public StorefrontVersion Record(StorefrontContent content, Guid saveId, Guid savedBy, DateTimeOffset now)
     {
-        var version = new StorefrontVersion(BrandId, Guid.CreateVersion7(now), Version + 1, cmsVersionId, saveId, contentHash,
-            schemaVersion, savedBy, now);
-        DocumentId = documentId;
+        var version = new StorefrontVersion(BrandId, Guid.CreateVersion7(now), Version + 1,
+            JsonSerializer.Serialize(content, StorefrontContent.Json), saveId, content.Fingerprint(), content.SchemaVersion,
+            savedBy, now);
         Version = version.Number;
         CurrentVersionId = version.Id;
         UpdatedAt = now;
@@ -51,17 +48,14 @@ internal sealed class Storefront
     /// <param name="publication">The request, read under the lock of this storefront.</param>
     /// <param name="version">The version that it names.</param>
     /// <param name="refusal">Why the brand may not publish now, or null.</param>
-    /// <param name="stored">What the CMS holds for the version, or null if it has no such content of the brand.</param>
     /// <param name="now">The time of the decision.</param>
     /// <returns>False if nothing changed.</returns>
-    public bool Decide(
-        Publication publication, StorefrontVersion version, string? refusal, StoredContent? stored, DateTimeOffset now)
+    public bool Decide(Publication publication, StorefrontVersion version, string? refusal, DateTimeOffset now)
     {
         if (!publication.IsWaiting || publication.Generation != PublicationGeneration)
             return false;
 
-        var matches = stored is not null && stored.BrandId == BrandId && version.BrandId == BrandId
-            && version.Id == publication.VersionId && stored.ContentHash == version.ContentHash;
+        var matches = version.BrandId == BrandId && version.Id == publication.VersionId && version.Read() is not null;
         var failure = refusal ?? (matches ? null : PublicationFailure.ContentInvalid);
         // The event that ends an overdue request can be late as well.
         if (now >= publication.RequestedAt + Publication.Deadline)
@@ -75,12 +69,25 @@ internal sealed class Storefront
     }
 }
 
-/// <summary>Names one exact version in the CMS. It never changes.</summary>
-internal sealed record StorefrontVersion(Guid BrandId, Guid Id, int Number, Guid CmsVersionId, Guid SaveId,
-    string ContentHash, int SchemaVersion, Guid SavedBy, DateTimeOffset SavedAt);
-
-/// <summary>Whose content the CMS holds under a version ID, and its fingerprint. Null if it cannot be read as content.</summary>
-internal sealed record StoredContent(Guid? BrandId, string? ContentHash);
+/// <summary>One exact version. It never changes, and the database refuses it.</summary>
+/// <param name="Content">JSON. Use <see cref="Read"/>, which compares it with the fingerprint.</param>
+internal sealed record StorefrontVersion(Guid BrandId, Guid Id, int Number, string Content, Guid SaveId,
+    string ContentHash, int SchemaVersion, Guid SavedBy, DateTimeOffset SavedAt)
+{
+    /// <summary>Null if it is not the content that was saved, or has a field that is not known here.</summary>
+    public StorefrontContent? Read()
+    {
+        try
+        {
+            var content = JsonSerializer.Deserialize<StorefrontContent>(Content, StorefrontContent.Json);
+            return content?.Fingerprint() == ContentHash ? content : null;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+}
 
 internal sealed record VersionImage(Guid BrandId, Guid VersionId, Guid ImageId);
 
@@ -126,7 +133,7 @@ internal static class PublicationFailure
 {
     public const string ActivityUnavailable = "activity_unavailable";
     public const string ScopeDenied = "storefront_scope_denied";
-    public const string ContentInvalid = "cms_content_invalid";
+    public const string ContentInvalid = "storefront_content_invalid";
     public const string NotAcknowledged = "not_acknowledged";
 }
 

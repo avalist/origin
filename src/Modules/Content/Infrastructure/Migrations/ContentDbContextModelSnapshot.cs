@@ -16,7 +16,7 @@ partial class ContentDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261230100325_Initial";
+    public override string LastMigrationId => "20261230150442_ContentAsJson";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -296,10 +296,6 @@ partial class ContentDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("uuid")
                     .HasColumnName("current_version_id");
 
-                b.Property<Guid?>("DocumentId")
-                    .HasColumnType("uuid")
-                    .HasColumnName("document_id");
-
                 b.Property<int>("PublicationGeneration")
                     .HasColumnType("integer")
                     .HasColumnName("publication_generation");
@@ -378,9 +374,10 @@ partial class ContentDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("uuid")
                     .HasColumnName("id");
 
-                b.Property<Guid>("CmsVersionId")
-                    .HasColumnType("uuid")
-                    .HasColumnName("cms_version_id");
+                b.Property<string>("Content")
+                    .IsRequired()
+                    .HasColumnType("jsonb")
+                    .HasColumnName("content");
 
                 b.Property<string>("ContentHash")
                     .IsRequired()

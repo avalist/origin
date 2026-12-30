@@ -1,18 +1,21 @@
 using Microsoft.EntityFrameworkCore;
+using Origin.BuildingBlocks.Brands;
 using Origin.Modules.Content.Domain;
 using Origin.Modules.Content.Infrastructure;
 
 namespace Origin.Modules.Content.Features.Shared;
 
 /// <param name="Version">Send it with the next save. 0 before the first one.</param>
+/// <param name="PublicName">The name that an operator approved.</param>
 /// <param name="Palettes">The codes that can be chosen.</param>
+/// <param name="Templates">The codes that can be chosen.</param>
 /// <param name="PublicationStatus">Of the newest request to publish, or null if there was none.</param>
 /// <param name="AcknowledgedVersion">The last version that the worker acknowledged. Not permission to show it.</param>
-internal sealed record StorefrontResponse(int Version, StorefrontContent Content, IReadOnlyList<string> Palettes,
-    string? PublicationStatus, int? AcknowledgedVersion)
+internal sealed record StorefrontResponse(int Version, StorefrontContent Content, string PublicName,
+    IReadOnlyList<string> Palettes, IReadOnlyList<string> Templates, string? PublicationStatus, int? AcknowledgedVersion)
 {
-    public static async Task<StorefrontResponse> CreateAsync(ContentDbContext context, Guid brandId, int version,
-        StorefrontContent content, CancellationToken cancellationToken)
+    public static async Task<StorefrontResponse> CreateAsync(ContentDbContext context, Guid brandId,
+        VerifiedBrand brand, int version, StorefrontContent content, CancellationToken cancellationToken)
     {
         var status = await context.Publications.Where(row => row.BrandId == brandId)
             .OrderByDescending(row => row.Generation).Select(row => row.Status).FirstOrDefaultAsync(cancellationToken);
@@ -25,6 +28,7 @@ internal sealed record StorefrontResponse(int Version, StorefrontContent Content
                 on new { publication.BrandId, Id = publication.VersionId } equals new { row.BrandId, row.Id }
             where storefront.BrandId == brandId
             select (int?)row.Number).SingleOrDefaultAsync(cancellationToken);
-        return new(version, content, StorefrontContent.Palettes, status, acknowledged);
+        return new(version, content, brand.Facts.PublicName, StorefrontContent.Palettes, StorefrontContent.Templates,
+            status, acknowledged);
     }
 }

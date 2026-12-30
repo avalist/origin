@@ -24,8 +24,7 @@ public sealed class StorefrontPublicationTests(DatabaseFixture server) : Databas
     async ValueTask IAsyncLifetime.InitializeAsync()
     {
         await InitializeAsync();
-        var cms = await _server.GetCmsAsync();
-        _api = Database.ApiWithFiles(_server, configure: builder => UseCms(builder, cms));
+        _api = Database.ApiWithFiles(_server);
         _operator = await _api.SignedInAsync(await _api.EnrolledAsync());
         (_brand, _, _owner) = await _api.ApprovedSellerAsync(Database, _operator);
     }
@@ -91,6 +90,24 @@ public sealed class StorefrontPublicationTests(DatabaseFixture server) : Databas
         var problem = await empty.ExpectAsync(HttpStatusCode.BadRequest);
         Assert.Equal("storefront_empty", problem.GetProperty("errors").GetProperty("version")[0].Text("code"));
         Assert.Empty(await QueryAsync("SELECT id::text FROM content.publications"));
+    }
+
+    /// <summary>US-022-AC08.</summary>
+    [Fact]
+    public async Task AnUnfinishedPartMustBeHiddenBeforeARequest()
+    {
+        await _operator.ApproveAsync("public_publishing", brandId: _brand);
+        var story = Part("story");
+        await SaveAsync(_owner, 0, Templated("story", Announcement(), story));
+        await RefusedAsync(1, HttpStatusCode.Conflict, "storefront_incomplete");
+
+        story["hidden"] = true;
+        await SaveAsync(_owner, 1, Templated("story", story));
+        using (var empty = await _owner.PostAsync(Publications, new { version = 2 }))
+            Assert.Contains("storefront_empty", (await empty.ExpectAsync(HttpStatusCode.BadRequest)).GetRawText(), StringComparison.Ordinal);
+
+        await SaveAsync(_owner, 2, Templated("story", Announcement(), story));
+        await RequestAsync(_owner, 3);
     }
 
     private Task RefusedAsync(int version, HttpStatusCode status, string code) =>

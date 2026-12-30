@@ -3,9 +3,9 @@ import { queryOptions } from '@tanstack/react-query'
 import { api } from '../../shared/api'
 
 type Schemas = components['schemas']
-export type Preview = Schemas['StorefrontPreviewResponse']
-export type StorefrontDraft = Schemas['StorefrontResponse']
-export type Content = Schemas['StorefrontContent']
+export type Preview = Schemas['EarlierPreviewResponse']
+export type StorefrontDraft = Schemas['EarlierStorefrontResponse']
+export type Content = Schemas['EarlierContent']
 export type LibraryImage = Schemas['StorefrontImageResponse']
 export type Product = Schemas['ApprovedProduct']
 

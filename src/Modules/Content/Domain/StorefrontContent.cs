@@ -7,8 +7,7 @@ using Origin.BuildingBlocks.Results;
 namespace Origin.Modules.Content.Domain;
 
 /// <summary>
-/// What a brand puts on its storefront. The CMS checks the same rules in <c>content-rules.ts</c>. Never delete a block
-/// type or a field from either side, because saved versions still hold it.
+/// What a brand puts on its storefront. Never delete a block type or a field, because saved versions still hold it.
 /// </summary>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 [JsonNumberHandling(JsonNumberHandling.Strict)]
@@ -25,18 +24,36 @@ internal sealed record StorefrontContent(
     /// <summary>The codes are permanent.</summary>
     public static IReadOnlyList<string> Palettes { get; } = ["cream", "stone", "indigo", "straw", "forest"];
 
+    /// <summary>
+    /// The codes are permanent. The editor puts the blocks in the order of the template, and the page shows the order
+    /// that is stored.
+    /// </summary>
+    public static IReadOnlyList<string> Templates { get; } = ["products", "story", "gallery"];
+
     public static JsonSerializerOptions Json { get; } = new(JsonSerializerDefaults.Web);
 
     /// <summary>What a brand has before its first save.</summary>
     public static StorefrontContent Empty { get; } = new(CurrentSchema, new(Palettes[0]), []);
 
-    /// <summary>Everything that is wrong, apart from references that do not exist or belong to another brand.</summary>
+    /// <summary>Whether it holds something that the earlier routes cannot describe.</summary>
+    [JsonIgnore]
+    public bool NeedsCurrentFormat => Theme.Template is not null || Blocks.Any(block => block.Hidden is not null);
+
+    /// <summary>The content without the blocks that the brand hides.</summary>
+    public StorefrontContent Shown() => this with { Blocks = [.. Blocks.Where(block => block.Hidden is not true)] };
+
+    /// <summary>
+    /// Everything that keeps the content from being saved, apart from references that do not exist or belong to another
+    /// brand. Unfinished blocks are allowed.
+    /// </summary>
     public IEnumerable<Error> Check()
     {
         if (SchemaVersion != CurrentSchema)
             yield return ContentError.BlockInvalid("schemaVersion");
         if (Theme is null || !Palettes.Contains(Theme.Palette))
             yield return Error.Validation("palette_unknown", "Choose one of the palettes.", "theme.palette");
+        if (Theme?.Template is { } template && !Templates.Contains(template))
+            yield return ContentError.BlockInvalid("theme.template");
         if (Blocks is null)
         {
             yield return ContentError.BlockInvalid("blocks");
@@ -45,7 +62,9 @@ internal sealed record StorefrontContent(
 
         if (Blocks.Length > MaxBlocks)
             yield return ContentError.BlockLimit("blocks", $"Use at most {MaxBlocks} blocks.");
-        foreach (var type in SingleTypes.Where(type => Blocks.Count(block => block?.Type == type) > 1))
+        // A type that is not known is refused below and is never repeated in a message.
+        foreach (var type in (Theme?.Template is null ? SingleTypes : StorefrontBlock.Types)
+                 .Where(type => Blocks.Count(block => block?.Type == type) > 1))
             yield return ContentError.BlockLimit("blocks", $"Use at most one {type} block.");
 
         if (Blocks.DistinctBy(block => block?.Id).Count() != Blocks.Length)
@@ -139,7 +158,8 @@ internal sealed record StorefrontContent(
 internal sealed record StorefrontTheme(
     [property: JsonRequired] string Palette,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? LogoImageId = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? BannerImageId = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? BannerImageId = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Template = null);
 
 /// <summary>A product or channel in a block. Its own module says whether it qualifies now.</summary>
 internal sealed record StorefrontReference(Guid BlockId, string Kind, Guid Id, string Field)
