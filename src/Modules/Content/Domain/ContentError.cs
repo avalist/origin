@@ -32,6 +32,13 @@ internal static class ContentError
     public static Error ImageLimit() =>
         Error.Conflict("image_limit", $"The library can have up to {StorefrontImage.Limit} images.");
 
+    public static Error Empty() =>
+        Error.Validation("storefront_empty", "Add at least one block before publishing.", "version");
+
+    /// <summary>The draft holds an image, product or channel that does not qualify now. The preview names them.</summary>
+    public static Error ReferenceInvalid() =>
+        Error.Conflict("storefront_reference_invalid", "The draft uses something that is no longer available. Check the preview.");
+
     public static Error CmsUnavailable() =>
         Error.Unavailable("cms_unavailable", "Storefront content is not available right now.");
 

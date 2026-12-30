@@ -11,9 +11,16 @@ internal sealed class StorefrontAccess(IBrandContext caller, IVerifiedBrands bra
 {
     public Guid BrandId => caller.BrandId;
 
-    public async Task<Result<VerifiedBrand>> CheckAsync(CancellationToken cancellationToken)
+    public Task<Result<VerifiedBrand>> CheckAsync(CancellationToken cancellationToken) =>
+        CheckAsync(Activity.BrandOnboarding, cancellationToken);
+
+    /// <summary>For a request to publish, which needs another activity than the rest.</summary>
+    public Task<Result<VerifiedBrand>> CheckPublishingAsync(CancellationToken cancellationToken) =>
+        CheckAsync(Activity.PublicPublishing, cancellationToken);
+
+    private async Task<Result<VerifiedBrand>> CheckAsync(Activity activity, CancellationToken cancellationToken)
     {
-        var allowed = await gate.CheckAsync(Activity.BrandOnboarding, BrandId, cancellationToken);
+        var allowed = await gate.CheckAsync(activity, BrandId, cancellationToken);
         if (allowed.IsFailure)
             return allowed.Errors[0];
         return await brands.FindAsync(BrandId, cancellationToken) is { } brand ? brand : ContentError.ScopeDenied();

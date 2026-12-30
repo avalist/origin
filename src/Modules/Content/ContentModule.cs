@@ -15,6 +15,7 @@ using Origin.BuildingBlocks.Security;
 using Origin.BuildingBlocks.Stages;
 using Origin.Modules.Content.Features.GetStorefront;
 using Origin.Modules.Content.Features.PreviewStorefront;
+using Origin.Modules.Content.Features.PublishStorefront;
 using Origin.Modules.Content.Features.SaveStorefront;
 using Origin.Modules.Content.Features.Shared;
 using Origin.Modules.Content.Features.StorefrontChoices;
@@ -41,7 +42,9 @@ public sealed class ContentModule : IModule
         builder.Services.AddSingleton<CmsClient>();
         builder.Services.AddOutbox<ContentDbContext>()
             .AddEventHandler<ReservationExpired, ReservationExpiredHandler, ContentDbContext>("expire-storefront-image")
-            .AddEventHandler<ImageRemoved, ImageRemovedHandler, ContentDbContext>("delete-storefront-image");
+            .AddEventHandler<ImageRemoved, ImageRemovedHandler, ContentDbContext>("delete-storefront-image")
+            .AddEventHandler<StorefrontPublishRequested, StorefrontPublishRequestedHandler, ContentDbContext>("acknowledge-storefront")
+            .AddEventHandler<StorefrontPublishOverdue, StorefrontPublishOverdueHandler, ContentDbContext>("expire-storefront-publication");
     }
 
     public void MapEndpoints(IEndpointRouteBuilder endpoints)
@@ -58,6 +61,7 @@ public sealed class ContentModule : IModule
         StorefrontImageEndpoints.MapEndpoint(storefront);
         PreviewStorefrontEndpoint.MapEndpoint(storefront);
         StorefrontChoiceEndpoints.MapEndpoint(storefront);
+        PublishStorefrontEndpoint.MapEndpoint(storefront);
     }
 
     public Task MigrateAsync(string connectionString, CancellationToken cancellationToken) =>

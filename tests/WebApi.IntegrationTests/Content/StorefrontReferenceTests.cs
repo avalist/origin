@@ -74,7 +74,7 @@ public sealed class StorefrontReferenceTests(DatabaseFixture server) : DatabaseT
         Assert.Empty(preview.GetProperty("omitted").EnumerateArray());
     }
 
-    /// <summary>US-022-AC04. Requesting to publish follows with its route.</summary>
+    /// <summary>US-022-AC04.</summary>
     [Fact]
     public async Task WhatStopsQualifyingStaysInTheDraftUntilItIsRemoved()
     {
@@ -98,6 +98,10 @@ public sealed class StorefrontReferenceTests(DatabaseFixture server) : DatabaseT
                 (item.GetProperty("blockId").GetGuid(), item.Text("kind")!, item.GetProperty("id").GetGuid())));
         Assert.Empty((await _owner.GetAsync("storefront/products")).EnumerateArray());
         await _owner.RawGetAsync($"storefront/products/{IdOf(product)}/cover").ExpectAsync(HttpStatusCode.NotFound, "image_unknown");
+
+        await _operator.ApproveAsync("public_publishing", brandId: _brand);
+        await _owner.PostAsync(StorefrontPublicationTests.Publications, new { version = 1 })
+            .ExpectAsync(HttpStatusCode.Conflict, "storefront_reference_invalid");
 
         // Both may move within the draft. Once a save leaves them out, they cannot come back.
         var saved = await SaveAsync(_owner, 1, StorefrontTests.Content("stone", contact, products));

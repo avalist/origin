@@ -75,6 +75,17 @@ internal sealed partial class CmsClient(IOptions<CmsOptions> options, ILogger<Cm
         Guid brandId, Guid versionId, string hash, CancellationToken cancellationToken) =>
         WithinLimitAsync(token => ReadExactAsync(brandId, versionId, hash, token), cancellationToken);
 
+    /// <summary>
+    /// Says what the CMS holds under this version ID, without judging it. It fails with <c>cms_content_invalid</c> if
+    /// the version is gone or belongs to another brand.
+    /// </summary>
+    public Task<Result<StoredContent>> InspectAsync(Guid brandId, Guid versionId, CancellationToken cancellationToken) =>
+        WithinLimitAsync(async token =>
+            (await SendAsync<VersionItem>(HttpMethod.Get, $"{Contents}/versions/{versionId}", brandId, null, token))
+                .Map(item => new StoredContent(
+                    Guid.TryParse(item.Version["brandId"]?.ToString(), out var owner) ? owner : null,
+                    FromCms(item.Version, owner)?.Fingerprint())), cancellationToken);
+
     /// <summary>Runs several calls that share one limit. A store or read inside it cannot take longer.</summary>
     public async Task<Result<T>> WithinLimitAsync<T>(
         Func<CancellationToken, Task<Result<T>>> call, CancellationToken cancellationToken)

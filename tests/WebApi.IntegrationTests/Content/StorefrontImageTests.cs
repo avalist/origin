@@ -160,19 +160,18 @@ public sealed class StorefrontImageTests(DatabaseFixture server) : DatabaseTest(
         Assert.Empty(await LibraryAsync(owner));
     }
 
-    /// <summary>No route can request a version yet, so the test records one.</summary>
     [Fact]
     public async Task TheFileOfAnImageInARequestedVersionIsKept()
     {
         var cms = await _server.GetCmsAsync();
         await using var api = Database.ApiWithFiles(_server, configure: builder => UseCms(builder, cms));
-        var (_, _, owner) = await SellerAsync(api);
+        var (brand, administrator, owner) = await SellerAsync(api);
+        await administrator.ApproveAsync("public_publishing", brandId: brand);
         var image = await AddAsync(owner);
-        await SaveAsync(owner, 0, WithLogo(image));
-        await DatabaseFixture.ExecuteAsync(Database.App, """
-            INSERT INTO content.publications (brand_id, id, version_id, generation, status, requested_by, requested_at)
-            SELECT brand_id, gen_random_uuid(), id, 1, 'pending', saved_by, now() FROM content.storefront_versions
-            """);
+        var content = WithLogo(image);
+        content["blocks"] = new JsonArray(StorefrontPublicationTests.Announcement());
+        await SaveAsync(owner, 0, content);
+        await StorefrontPublicationTests.RequestAsync(owner, 1);
         await SaveAsync(owner, 1, StorefrontTests.Content("stone"));
 
         await owner.DeleteAsync($"{Images}/{image}").ExpectAsync(HttpStatusCode.NoContent);
