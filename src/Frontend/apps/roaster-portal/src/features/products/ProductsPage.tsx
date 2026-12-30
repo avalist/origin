@@ -10,6 +10,7 @@ import { Link, useNavigate } from 'react-router'
 import { z } from 'zod'
 import { api } from '../../shared/api'
 import { categoryName, formatTime } from '../../shared/labels'
+import { titleField } from './draft-values'
 import { availabilityState, fieldErrors, missingItem, productErrors } from './labels'
 import {
   draftQuery,
@@ -141,7 +142,7 @@ function ProductsTable({ items }: { items: ProductSummary[] }) {
 }
 
 const schema = z.object({
-  title: z.string().trim().min(1, 'กรอกชื่อสินค้า'),
+  title: titleField,
   category: z.string().min(1, 'เลือกหมวด'),
 })
 

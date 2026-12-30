@@ -86,6 +86,7 @@ export const productErrors: Record<string, string> = {
 /** What to say beside a field that the server refused. */
 export const fieldErrors: Record<string, string> = {
   product_title_required: 'กรอกชื่อสินค้า',
+  text_too_long: 'ข้อความยาวเกินไป',
   product_category_invalid: 'เลือกหมวดที่ได้รับอนุมัติ',
   product_term_invalid: 'คำนี้เลือกไม่ได้แล้ว เลือกคำอื่น',
   taste_invalid: 'มีรสที่เลือกไม่ได้แล้ว เลือกใหม่',

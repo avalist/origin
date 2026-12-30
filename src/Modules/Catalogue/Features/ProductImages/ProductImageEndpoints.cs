@@ -47,6 +47,8 @@ internal static class ProductImageEndpoints
 
     private static async Task<Result<ImageUpload>> ReadAsync(HttpRequest request, CancellationToken cancellationToken)
     {
+        if (!request.HasFormContentType)
+            return InvalidFile();
         IFormCollection form;
         try
         {

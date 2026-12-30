@@ -9,6 +9,11 @@ internal sealed record DraftTag(Guid BrandId, Guid ProductId, Guid TermId);
 
 internal sealed class ProductDraft
 {
+    public const int TitleLength = 200;
+    public const int DescriptionLength = 5000;
+    public const int ClaimsLength = 2000;
+    public const int NotesLength = 1000;
+
     public required Guid BrandId { get; init; }
     public required Guid ProductId { get; init; }
     public required string Title { get; set; }
@@ -28,6 +33,8 @@ internal sealed class ProductDraft
     public static bool ValidTitle(string? title) => !string.IsNullOrWhiteSpace(title) && IsText(title);
 
     public static bool IsText(string? value) => value?.Contains('\0') != true;
+
+    public static bool Fits(string? value, int length) => value is null || value.Length <= length;
 
     public void Advance(DateTimeOffset now)
     {

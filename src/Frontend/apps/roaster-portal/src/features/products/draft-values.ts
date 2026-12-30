@@ -5,11 +5,15 @@ import type { Draft, Replacement } from './queries'
 const maxGrams = 2_147_483_647
 const attribute = z.string()
 
+const text = (max: number) => z.string().max(max, `ใช้ไม่เกิน ${max.toLocaleString('en-US')} ตัวอักษร`)
+/** The server counts a title without the spaces around it. */
+export const titleField = z.string().trim().min(1, 'กรอกชื่อสินค้า').max(200, 'ใช้ไม่เกิน 200 ตัวอักษร')
+
 /** What the form holds. A choice that is not made and a number that is not typed are empty texts. */
 const fields = z.object({
-  title: z.string().refine((title) => title.trim() !== '', 'กรอกชื่อสินค้า'),
-  description: z.string(),
-  claims: z.string(),
+  title: titleField,
+  description: text(5000),
+  claims: text(2000),
   attributes: z.object({
     origin: attribute,
     process: attribute,
@@ -44,7 +48,7 @@ const fields = z.object({
   tastes: z.array(z.string()),
   primaryTaste: z.string(),
   tags: z.array(z.string()),
-  notes: z.string(),
+  notes: text(1000),
   imageIds: z.array(z.string()),
   coverImageId: z.string(),
 })

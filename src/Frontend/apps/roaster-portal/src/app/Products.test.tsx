@@ -221,6 +221,19 @@ test('refuses an incomplete or repeated pack and tastes without a primary', asyn
   expect(api.calls(save)).toHaveLength(0)
 })
 
+test('refuses text that is too long, and says so beside the field', async () => {
+  const { api, user } = open()
+  const description = await screen.findByLabelText('รายละเอียด')
+  await user.click(description)
+  await user.paste('ก'.repeat(5001))
+  await user.click(await button('บันทึกแบบร่าง'))
+
+  expect(await screen.findByText('ใช้ไม่เกิน 5,000 ตัวอักษร')).toBeVisible()
+  expect(description).toHaveFocus()
+  expect(description).toHaveValue('ก'.repeat(5001))
+  expect(api.calls(save)).toHaveLength(0)
+})
+
 test('removes a saved pack only after a question and a save', async () => {
   const { api, acceptSaves, user } = open({ variants: [pack] })
   acceptSaves()

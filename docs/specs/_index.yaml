@@ -199,7 +199,7 @@ issues:
     story_revision: 1
     status: ready
     spec: slice-r1-fs06.md
-    revision: 1
+    revision: 2
     depends_on:
     - '4'
     dependency_revisions: {"4": 4}
@@ -211,12 +211,12 @@ issues:
     story_revision: 1
     status: ready
     spec: slice-r1-fs06.md
-    revision: 1
+    revision: 2
     depends_on:
     - '94'
     - '11'
     - '15'
-    dependency_revisions: {"94": 1, "11": 2, "15": 1}
+    dependency_revisions: {"94": 1, "11": 2, "15": 2}
     planned_slice: R1-FS06
   "17":
     title: US-017 — Brand Manages Product Variants & Prices
@@ -225,10 +225,10 @@ issues:
     story_revision: 1
     status: ready
     spec: slice-r1-fs06.md
-    revision: 1
+    revision: 2
     depends_on:
     - '16'
-    dependency_revisions: {"16": 1}
+    dependency_revisions: {"16": 2}
     planned_slice: R1-FS06
   "18":
     title: US-018 — Brand Classifies Product Taste Profile
@@ -237,10 +237,10 @@ issues:
     story_revision: 1
     status: ready
     spec: slice-r1-fs06.md
-    revision: 1
+    revision: 2
     depends_on:
     - '16'
-    dependency_revisions: {"16": 1}
+    dependency_revisions: {"16": 2}
     planned_slice: R1-FS06
   "19":
     title: US-019 — Brand Manages Product Availability
@@ -249,10 +249,10 @@ issues:
     story_revision: 1
     status: ready
     spec: slice-r1-fs06.md
-    revision: 1
+    revision: 2
     depends_on:
     - '16'
-    dependency_revisions: {"16": 1}
+    dependency_revisions: {"16": 2}
     planned_slice: R1-FS06
   "20":
     title: US-020 — Brand Publishes & Unpublishes Product

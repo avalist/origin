@@ -1,5 +1,5 @@
 ---
-revision: 1
+revision: 2
 core_baseline: "PRODUCT-0.7/ARCHITECTURE-0.6/BRD-1.3/TDD-1.3/R1-PLAN-2.1"
 status: ready
 planned_slice: R1-FS06
@@ -11,26 +11,26 @@ stories:
   "16":
     story_revision: 1
     depends_on: ["94", "11", "15"]
-    dependency_revisions: {"94": 1, "11": 2, "15": 1}
+    dependency_revisions: {"94": 1, "11": 2, "15": 2}
   "17":
     story_revision: 1
     depends_on: ["16"]
-    dependency_revisions: {"16": 1}
+    dependency_revisions: {"16": 2}
   "18":
     story_revision: 1
     depends_on: ["16"]
-    dependency_revisions: {"16": 1}
+    dependency_revisions: {"16": 2}
   "19":
     story_revision: 1
     depends_on: ["16"]
-    dependency_revisions: {"16": 1}
+    dependency_revisions: {"16": 2}
 ---
 
 # R1-FS06 — Multi-category product catalogue
 
 ## 1. Outcome and authority
 
-An operator maintains the terms a verified brand can use to describe products. An owner or authorized staff member prepares a private draft and sees what remains incomplete. Rounds 1–3 on 2026-12-29 confirmed the dictionary, governance, architecture and L0 synthetic scope. On 2026-12-29 the Founder confirmed the remaining draft rules and the project developer approved all four test seams, C01–C07 and publication of revision 1 in Round 4.
+An operator maintains the terms a verified brand can use to describe products. An owner or authorized staff member prepares a private draft and sees what remains incomplete. Rounds 1–3 on 2026-12-29 confirmed the dictionary, governance, architecture and L0 synthetic scope. On 2026-12-29 the Founder confirmed the remaining draft rules and the project developer approved all four test seams, C01–C07 and publication of revision 1 in Round 4. Revision 2 adds the draft text limits and settles the attribute index in §4.2, as the project developer confirmed on 2026-12-30.
 
 Use the R1 plan 2.1 §§3–4 and detailed BRD 1.3 FEAT-03/04, BR-R1-11/12 and TDD 1.3 §§4.2–4.4 over older references in Architecture 0.6 for this slice. Follow docs/core-rules.md, especially PD-22, TDD-PD01/03, AP-D08 and SR-PD03/04. This settles local design only. Formal sign-off and real activation remain separate.
 
@@ -129,7 +129,7 @@ Under /api/v1 add these routes. Dispatch validated commands and queries via ISen
 - /brand/products GET scoped summaries ordered by update time then ID with bounded paging, POST title and category returning 201 and draft ID. GET /options for allowed categories and active terms. GET /{id} returns the draft. PUT /{id} replaces editable fields with expected version, title, description, claims, typed attributes, taste IDs, primary, tags, notes, variants and ordered attached image IDs with cover. Require all existing sections on replacement. Preserve unedited data in the editor. Existing variant IDs must belong to this draft, new rows omit ID, explicit removal through omission after editor confirmation. Never accept owner, approval, computed status or storage keys.
 - POST /brand/products/{id}/images multipart file, rights confirmation and expected version. GET and DELETE /{id}/images/{imageId} relative to /brand/products, DELETE with expected version. All mutations return updated version. First image becomes cover, removing cover selects first remaining. Require exact permutation on reorder.
 
-Use catalogue schema with term uniqueness by category/field/code and brand-leading composite keys on products, drafts, variants, taste/tag joins and images. Index scoped list order and term usage. Start with one mutable draft per product. Keep title, description, claims and notes relational. Use closed, versioned v1 .NET JSONB contracts for category attributes with server-selected discriminator, known term IDs and strict types. Preserve readers for older versions. Changed meanings require explicit mapping or exclusion. No arbitrary JSON queries. Store positive integer satang and grams with checked conversion and no rounding. Enforce unique weight, format and nullable grind per draft including null equality. Validate references against current terms under transaction locks. Advance a single draft version on every mutation, including media. Commit related rows, audit and outbox atomically. Log IDs and outcomes only. Additive migration seeds terms once. No backfill. Roll back by disabling routes and reverting hosts while retaining data and pending cleanup.
+Use catalogue schema with term uniqueness by category/field/code and brand-leading composite keys on products, drafts, variants, taste/tag joins and images. Index scoped list order and term usage in the taste, tag and variant tables. Do not index the attributes JSONB until a query needs it. Start with one mutable draft per product. Keep title, description, claims and notes relational, with at most 200, 5,000, 2,000 and 1,000 characters. The validators, columns and portal enforce the same limits. Use closed, versioned v1 .NET JSONB contracts for category attributes with server-selected discriminator, known term IDs and strict types. Preserve readers for older versions. Changed meanings require explicit mapping or exclusion. No arbitrary JSON queries. Store positive integer satang and grams with checked conversion and no rounding. Enforce unique weight, format and nullable grind per draft including null equality. Validate references against current terms under transaction locks. Advance a single draft version on every mutation, including media. Commit related rows, audit and outbox atomically. Log IDs and outcomes only. Additive migration seeds terms once. No backfill. Roll back by disabling routes and reverting hosts while retaining data and pending cleanup.
 
 ### 4.3 Private media
 

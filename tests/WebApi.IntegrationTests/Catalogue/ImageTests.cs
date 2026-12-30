@@ -242,6 +242,12 @@ public sealed class ImageTests(DatabaseFixture server) : OutboxTest(server)
         var owner = await OwnerAsync(api, admin, "owner@example.test");
         var path = await DraftAsync(owner);
         var images = path + "/images";
+        await owner.PostAsync(images, null).ExpectAsync(HttpStatusCode.BadRequest);
+        var untyped = new ByteArrayContent(Png);
+        Assert.Null(untyped.Headers.ContentType);
+        using var refused = await owner.PostAsync(images, untyped);
+        var problem = await refused.ExpectAsync(HttpStatusCode.BadRequest);
+        Assert.Equal("image_invalid", problem.GetProperty("errors").GetProperty("file")[0].Text("code"));
         await owner.PostAsync(images, Upload(1, false)).ExpectAsync(HttpStatusCode.BadRequest);
         await owner.PostAsync(images, Upload(1, bytes: Png[..8])).ExpectAsync(HttpStatusCode.BadRequest);
         await owner.PostAsync(images, Upload(1, type: "image/jpeg")).ExpectAsync(HttpStatusCode.BadRequest);

@@ -64,6 +64,26 @@ test('a search is kept in the address, covers whole days in Thailand, and Back u
   expect(screen.getByLabelText('เหตุการณ์')).toHaveValue('')
 })
 
+test('product changes are named, and products can be chosen in the filters', async () => {
+  const api = fakeApi('active')
+  const actions = [
+    ['product.created', 'สร้างแบบร่างสินค้า'],
+    ['product.edited', 'แก้ไขแบบร่างสินค้า'],
+    ['product.image_attached', 'เพิ่มภาพสินค้า'],
+    ['product.image_removed', 'นำภาพสินค้าออก'],
+  ] as const
+  api.answer(all, () =>
+    page(actions.map(([action]) => ({ ...record, id: action, action, targetType: 'product' }))),
+  )
+  render(<App />)
+
+  for (const [, name] of actions) {
+    expect(await screen.findByRole('button', { name })).toBeVisible()
+    expect(screen.getByRole('option', { name })).toBeInTheDocument()
+  }
+  expect(screen.getByRole('option', { name: 'สินค้า' })).toHaveValue('product')
+})
+
 test('days in the wrong order are pointed out and nothing is read', async () => {
   const api = fakeApi('active')
   api.answer(all, () => page([]))
