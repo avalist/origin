@@ -18,6 +18,11 @@ internal static class ContentError
     public static Error SaveIdReused() =>
         Error.Conflict("save_id_reused", "This save ID belongs to other content. Use a new one.");
 
+    /// <summary>Also for one that does not exist or belongs to another brand.</summary>
+    public static Error NotAvailable(StorefrontReference reference) => reference.Kind == StorefrontReference.Product
+        ? Error.Validation("product_not_available", "Choose an approved product.", reference.Field)
+        : Error.Validation("channel_not_available", "Choose a verified channel.", reference.Field);
+
     /// <summary>Also for an image of another brand or one that was removed.</summary>
     public static Error ImageUnknown() => Error.NotFound("image_unknown", "This image was not found.");
 

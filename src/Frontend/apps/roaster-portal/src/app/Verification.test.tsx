@@ -434,6 +434,7 @@ test('previews only public facts, and says what the badge does not promise', asy
     checkedAt: '2026-12-29T03:00:00Z',
     channels: [
       {
+        id: '01a2c688-7d9d-7c4f-9f54-d10e88bea421',
         type: 'website',
         address: 'https://doi.example.com/',
         checkedAt: '2026-12-29T03:00:00Z',

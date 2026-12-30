@@ -74,6 +74,14 @@ internal sealed record StorefrontContent(
         }
     }
 
+    /// <summary>Every product and channel that a block names, in the order of the page.</summary>
+    public IEnumerable<StorefrontReference> References() =>
+        Blocks.SelectMany((block, index) =>
+            (block.ProductIds ?? []).Select((id, position) => new StorefrontReference(
+                block.Id, StorefrontReference.Product, id, $"blocks[{index}].productIds[{position}]"))
+            .Concat((block.ChannelIds ?? []).Select((id, position) => new StorefrontReference(
+                block.Id, StorefrontReference.Channel, id, $"blocks[{index}].channelIds[{position}]"))));
+
     /// <summary>
     /// SHA-256 over JSON without spaces, with names in ordinal order and without fields that have no value. Saved
     /// versions hold the result, so it must never change. For the same reason the text is written here, because the
@@ -132,3 +140,10 @@ internal sealed record StorefrontTheme(
     [property: JsonRequired] string Palette,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? LogoImageId = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? BannerImageId = null);
+
+/// <summary>A product or channel in a block. Its own module says whether it qualifies now.</summary>
+internal sealed record StorefrontReference(Guid BlockId, string Kind, Guid Id, string Field)
+{
+    public const string Product = "product";
+    public const string Channel = "channel";
+}

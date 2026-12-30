@@ -8,6 +8,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
 using Origin.BuildingBlocks.Auditing;
+using Origin.BuildingBlocks.Brands;
 using Origin.BuildingBlocks.Http;
 using Origin.BuildingBlocks.Messaging;
 using Origin.BuildingBlocks.Results;
@@ -40,16 +41,20 @@ internal sealed class SaveStorefrontValidator : AbstractValidator<SaveStorefront
 }
 
 internal sealed class SaveStorefrontHandler(
-    ContentDbContext context, StorefrontAccess access, CmsClient cms, IActorContext actor, TimeProvider time)
+    ContentDbContext context, StorefrontAccess access, CmsClient cms, IApprovedProducts products, IActorContext actor,
+    TimeProvider time)
     : ICommandHandler<SaveStorefrontCommand, Result<StorefrontResponse>>
 {
     public async Task<Result<StorefrontResponse>> Handle(SaveStorefrontCommand request, CancellationToken cancellationToken)
     {
         var allowed = await access.CheckAsync(cancellationToken);
-        if (allowed.IsFailure)
+        if (!allowed.TryGetValue(out var brand))
             return allowed.Errors[0];
 
         var (brandId, content, hash) = (access.BrandId, request.Content, request.Content.Fingerprint());
+        // Asked before the lock, so that a save does not wait for a second database connection while it holds one.
+        var qualified = await QualifiedReferences.LoadAsync(products, brandId, brand, content, cancellationToken);
+        var doubtful = content.References().Where(reference => !qualified.Contains(reference)).ToList();
         await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
         var storefront = await context.LockStorefrontAsync(brandId, time.GetUtcNow(), cancellationToken);
         var repeated = await context.Versions.AsNoTracking()
@@ -64,14 +69,28 @@ internal sealed class SaveStorefrontHandler(
         if (storefront.Version != request.Version)
             return ContentError.Changed();
         var images = content.ImageUses().Select(use => use.Id).Distinct().ToArray();
-        var problems = await CheckReferencesAsync(content, images, cancellationToken);
-        if (problems.Count > 0)
-            return Result<StorefrontResponse>.Failure(problems);
+        var problems = await CheckImagesAsync(content, images, cancellationToken);
 
         // The lock stays while the CMS works, so that no other save of this brand can come between.
-        var stored = await cms.StoreAsync(brandId, storefront.DocumentId, request.SaveId, content, hash, cancellationToken);
+        var stored = await cms.WithinLimitAsync<StoredVersion>(async token =>
+        {
+            if (doubtful.Count > 0)
+            {
+                // What the draft already holds may stay in it after it stops qualifying.
+                var read = await context.ReadDraftAsync(cms, brandId, token);
+                if (!read.TryGetValue(out var draft))
+                    return read.Errors[0];
+                var held = draft.Content.References().Select(reference => (reference.Kind, reference.Id)).ToHashSet();
+                problems.AddRange(doubtful.Where(reference => !held.Contains((reference.Kind, reference.Id)))
+                    .Select(ContentError.NotAvailable));
+            }
+
+            return problems.Count > 0
+                ? Result<StoredVersion>.Failure(problems)
+                : await cms.StoreAsync(brandId, storefront.DocumentId, request.SaveId, content, hash, token);
+        }, cancellationToken);
         if (!stored.TryGetValue(out var place))
-            return stored.Errors[0];
+            return Result<StorefrontResponse>.Failure(stored.Errors);
 
         var account = actor.AccountId!.Value;
         var version = storefront.Record(place.DocumentId, place.VersionId, request.SaveId, hash, content.SchemaVersion,
@@ -91,26 +110,15 @@ internal sealed class SaveStorefrontHandler(
         return response;
     }
 
-    /// <summary>An unknown reference and one of another brand get the same answer.</summary>
-    private async Task<List<Error>> CheckReferencesAsync(
+    /// <summary>An unknown image and one of another brand get the same answer.</summary>
+    private async Task<List<Error>> CheckImagesAsync(
         StorefrontContent content, Guid[] images, CancellationToken cancellationToken)
     {
         var known = images.Length == 0 ? [] : await context.Images
             .Where(row => row.BrandId == access.BrandId && images.Contains(row.Id) && row.State == ImageState.Active)
             .Select(row => row.Id).ToListAsync(cancellationToken);
-        var problems = content.ImageUses().Where(use => !known.Contains(use.Id))
-            .Select(use => Error.Validation("image_unknown", "Choose an image from the library.", use.Field)).ToList();
-
-        // R1-FS08 C04 connects products and verified channels. Until then none can be confirmed, so none is accepted.
-        foreach (var (index, block) in content.Blocks.Index())
-        {
-            if (block.Type == StorefrontBlock.Products)
-                problems.Add(Error.Validation("product_not_available", "Choose an approved product.", $"blocks[{index}].productIds"));
-            if (block.Type == StorefrontBlock.Contact)
-                problems.Add(Error.Validation("channel_not_available", "Choose a verified channel.", $"blocks[{index}].channelIds"));
-        }
-
-        return problems;
+        return [.. content.ImageUses().Where(use => !known.Contains(use.Id))
+            .Select(use => Error.Validation("image_unknown", "Choose an image from the library.", use.Field))];
     }
 }
 

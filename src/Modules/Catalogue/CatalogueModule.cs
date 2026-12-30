@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
+using Origin.BuildingBlocks.Brands;
 using Origin.BuildingBlocks.Files;
 using Origin.BuildingBlocks.Outbox;
 using Origin.Modules.Catalogue.Features.ProductImages;
@@ -47,6 +48,7 @@ public sealed class CatalogueModule : IModule
         builder.Services.TryAddSingleton(TimeProvider.System);
         builder.Services.AddRecoverySettings();
         builder.Services.AddScoped<ProductAccess>();
+        builder.Services.AddScoped<IApprovedProducts, ApprovedProducts>();
         builder.Services.AddProductImages(builder.Configuration);
         builder.Services.AddOutbox<CatalogueDbContext>()
             .AddEventHandler<ReservationExpired, ReservationExpiredHandler, CatalogueDbContext>("expire-product-image")

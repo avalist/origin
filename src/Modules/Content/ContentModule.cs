@@ -14,8 +14,10 @@ using Origin.BuildingBlocks.Persistence;
 using Origin.BuildingBlocks.Security;
 using Origin.BuildingBlocks.Stages;
 using Origin.Modules.Content.Features.GetStorefront;
+using Origin.Modules.Content.Features.PreviewStorefront;
 using Origin.Modules.Content.Features.SaveStorefront;
 using Origin.Modules.Content.Features.Shared;
+using Origin.Modules.Content.Features.StorefrontChoices;
 using Origin.Modules.Content.Features.StorefrontImages;
 using Origin.Modules.Content.Infrastructure;
 using Origin.Modules.Content.Infrastructure.Cms;
@@ -54,6 +56,8 @@ public sealed class ContentModule : IModule
         GetStorefrontEndpoint.MapEndpoint(storefront);
         SaveStorefrontEndpoint.MapEndpoint(storefront);
         StorefrontImageEndpoints.MapEndpoint(storefront);
+        PreviewStorefrontEndpoint.MapEndpoint(storefront);
+        StorefrontChoiceEndpoints.MapEndpoint(storefront);
     }
 
     public Task MigrateAsync(string connectionString, CancellationToken cancellationToken) =>

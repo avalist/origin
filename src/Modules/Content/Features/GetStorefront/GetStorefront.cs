@@ -1,11 +1,9 @@
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
-using Microsoft.EntityFrameworkCore;
 using Origin.BuildingBlocks.Http;
 using Origin.BuildingBlocks.Messaging;
 using Origin.BuildingBlocks.Results;
-using Origin.Modules.Content.Domain;
 using Origin.Modules.Content.Features.Shared;
 using Origin.Modules.Content.Infrastructure;
 using Origin.Modules.Content.Infrastructure.Cms;
@@ -23,22 +21,10 @@ internal sealed class GetStorefrontHandler(ContentDbContext context, StorefrontA
         if (allowed.IsFailure)
             return allowed.Errors[0];
 
-        var current = await (
-            from storefront in context.Storefronts
-            join version in context.Versions
-                on new { storefront.BrandId, Id = storefront.CurrentVersionId }
-                equals new { version.BrandId, Id = (Guid?)version.Id }
-            where storefront.BrandId == access.BrandId
-            select version).AsNoTracking().SingleOrDefaultAsync(cancellationToken);
-        var content = StorefrontContent.Empty;
-        if (current is not null)
-        {
-            var read = await cms.ReadAsync(access.BrandId, current.CmsVersionId, current.ContentHash, cancellationToken);
-            if (!read.TryGetValue(out content))
-                return read.Errors[0];
-        }
-
-        return await StorefrontResponse.CreateAsync(context, access.BrandId, current?.Number ?? 0, content, cancellationToken);
+        var read = await context.ReadDraftAsync(cms, access.BrandId, cancellationToken);
+        if (!read.TryGetValue(out var draft))
+            return read.Errors[0];
+        return await StorefrontResponse.CreateAsync(context, access.BrandId, draft.Version, draft.Content, cancellationToken);
     }
 }
 

@@ -75,6 +75,25 @@ internal sealed partial class CmsClient(IOptions<CmsOptions> options, ILogger<Cm
         Guid brandId, Guid versionId, string hash, CancellationToken cancellationToken) =>
         WithinLimitAsync(token => ReadExactAsync(brandId, versionId, hash, token), cancellationToken);
 
+    /// <summary>Runs several calls that share one limit. A store or read inside it cannot take longer.</summary>
+    public async Task<Result<T>> WithinLimitAsync<T>(
+        Func<CancellationToken, Task<Result<T>>> call, CancellationToken cancellationToken)
+    {
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        limit.CancelAfter(Limit);
+        try
+        {
+            return await call(limit.Token);
+        }
+        catch (Exception exception) when (exception is HttpRequestException or IOException or JsonException
+                                          || (exception is OperationCanceledException && !cancellationToken.IsCancellationRequested))
+        {
+            // A message can hold an address or part of an answer.
+            LogFailure(logger, exception.GetType().Name);
+            return ContentError.CmsUnavailable();
+        }
+    }
+
     public void Dispose() => _client?.Dispose();
 
     private static HttpClient? CreateClient(CmsOptions options) => string.IsNullOrWhiteSpace(options.Endpoint)
@@ -116,24 +135,6 @@ internal sealed partial class CmsClient(IOptions<CmsOptions> options, ILogger<Cm
             return content;
         LogMismatch(logger, brandId);
         return ContentError.CmsContentInvalid();
-    }
-
-    private async Task<Result<T>> WithinLimitAsync<T>(
-        Func<CancellationToken, Task<Result<T>>> call, CancellationToken cancellationToken)
-    {
-        using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        limit.CancelAfter(Limit);
-        try
-        {
-            return await call(limit.Token);
-        }
-        catch (Exception exception) when (exception is HttpRequestException or IOException or JsonException
-                                          || (exception is OperationCanceledException && !cancellationToken.IsCancellationRequested))
-        {
-            // A message can hold an address or part of an answer.
-            LogFailure(logger, exception.GetType().Name);
-            return ContentError.CmsUnavailable();
-        }
     }
 
     private async Task<Result<T>> SendAsync<T>(

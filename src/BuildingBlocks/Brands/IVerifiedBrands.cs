@@ -16,13 +16,14 @@ public sealed record PublicBrandFacts(
 
 public sealed record PublicBrandAddress(string AddressLine, string Subdistrict, string PostalCode);
 
+/// <param name="Id">Names the channel. Its address can change once a new one is verified.</param>
 /// <param name="Type">
 /// <c>website</c>, <c>facebook</c>, <c>instagram</c>, <c>line</c>, <c>tiktok</c>, <c>shopee</c>, <c>lazada</c> or
 /// <c>other</c>.
 /// </param>
 /// <param name="Address">An https address on a public host.</param>
 /// <param name="CheckedAt">When an operator last found the brand's code there.</param>
-public sealed record PublicBrandChannel(string Type, string Address, DateTimeOffset CheckedAt);
+public sealed record PublicBrandChannel(Guid Id, string Type, string Address, DateTimeOffset CheckedAt);
 
 /// <summary>A brand with a valid approval. Its scope is the categories and roles of <paramref name="Facts"/>.</summary>
 public sealed record VerifiedBrand(PublicBrandFacts Facts, DateTimeOffset ValidUntil);
