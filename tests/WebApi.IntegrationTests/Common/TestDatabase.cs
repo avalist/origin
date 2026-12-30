@@ -17,8 +17,6 @@ public sealed class TestDatabase(DatabaseFixture server, string name) : IAsyncDi
     /// <summary>The superuser, for tests that take the database away from a role. It affects the whole server.</summary>
     public string Superuser => server.Superuser;
 
-    public string Cms => server.Cms;
-
     /// <summary>The mail server, for sending. Every test shares it.</summary>
     public Uri Smtp => server.Smtp;
 

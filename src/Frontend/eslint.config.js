@@ -13,7 +13,6 @@ export default defineConfig([
     '**/playwright-report',
     '**/test-results',
     '**/generated',
-    'apps/cms/src/migrations',
     '**/.next',
     '**/next-env.d.ts',
   ]),

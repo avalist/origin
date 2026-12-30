@@ -55,26 +55,6 @@ public sealed class AppHostTests
         Assert.Equal(1, await MigrationExitCodeAsync(app, timeout.Token));
     }
 
-    /// <summary>TF-11-TC03. The CMS starts with its limited login on an empty database, after its own migration step.</summary>
-    [Fact]
-    public async Task CmsStartsAfterItsMigrations()
-    {
-        using var timeout = Timeout();
-        var builder = await DistributedApplicationTestingBuilder.CreateAsync<Projects.AppHost>(DatabaseFixture.AppHostArguments, timeout.Token);
-        foreach (var other in builder.Resources.Where(resource =>
-                     resource is not (PostgresServerResource or ParameterResource or ConnectionStringResource)
-                     && resource.Name is not ("cms" or "cms-migrations")).ToList())
-        {
-            builder.Resources.Remove(other);
-        }
-
-        await using var app = await builder.BuildAsync(timeout.Token);
-        await app.StartAsync(timeout.Token);
-
-        await app.ResourceNotifications.WaitForResourceHealthyAsync("cms", timeout.Token);
-        Assert.Equal(0, await MigrationExitCodeAsync(app, timeout.Token, "cms-migrations"));
-    }
-
     /// <summary>TF-08-TC08. Looks only at the plan of what to start, so it never opens a developer's volume.</summary>
     [Theory]
     [InlineData(true, "origin-dev-postgres", "origin-dev-files")]
@@ -143,10 +123,9 @@ public sealed class AppHostTests
         return app;
     }
 
-    private static async Task<int?> MigrationExitCodeAsync(
-        DistributedApplication app, CancellationToken cancellationToken, string name = "migrations")
+    private static async Task<int?> MigrationExitCodeAsync(DistributedApplication app, CancellationToken cancellationToken)
     {
-        var migrations = await app.ResourceNotifications.WaitForResourceAsync(name,
+        var migrations = await app.ResourceNotifications.WaitForResourceAsync("migrations",
             state => state.Snapshot.ExitCode is not null, cancellationToken);
         return migrations.Snapshot.ExitCode;
     }

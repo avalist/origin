@@ -33,7 +33,7 @@ import {
 } from './queries'
 import { ThemeFields } from './ThemeFields'
 
-/** The server can wait 10 seconds for the CMS, and before that for another save of the same brand. */
+/** The server can first wait for another save of the same brand. */
 const saveTimeoutMs = 30_000
 
 export function StorefrontPage() {
