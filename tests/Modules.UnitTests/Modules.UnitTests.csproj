@@ -16,5 +16,6 @@
     <ProjectReference Include="../../src/Modules/Operations/Operations.csproj" />
     <ProjectReference Include="../../src/Modules/Seller/Seller.csproj" />
     <ProjectReference Include="../../src/Modules/Catalogue/Catalogue.csproj" />
+    <ProjectReference Include="../../src/Modules/Content/Content.csproj" />
   </ItemGroup>
 </Project>

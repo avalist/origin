@@ -1,0 +1,30 @@
+using Microsoft.EntityFrameworkCore;
+using Origin.Modules.Content.Domain;
+using Origin.Modules.Content.Infrastructure;
+
+namespace Origin.Modules.Content.Features.Shared;
+
+/// <param name="Version">Send it with the next save. 0 before the first one.</param>
+/// <param name="Palettes">The codes that can be chosen.</param>
+/// <param name="PublicationStatus">Of the newest request to publish, or null if there was none.</param>
+/// <param name="AcknowledgedVersion">The last version that the worker acknowledged. Not permission to show it.</param>
+internal sealed record StorefrontResponse(int Version, StorefrontContent Content, IReadOnlyList<string> Palettes,
+    string? PublicationStatus, int? AcknowledgedVersion)
+{
+    public static async Task<StorefrontResponse> CreateAsync(ContentDbContext context, Guid brandId, int version,
+        StorefrontContent content, CancellationToken cancellationToken)
+    {
+        var status = await context.Publications.Where(row => row.BrandId == brandId)
+            .OrderByDescending(row => row.Generation).Select(row => row.Status).FirstOrDefaultAsync(cancellationToken);
+        var acknowledged = await (
+            from storefront in context.Storefronts
+            join publication in context.Publications
+                on new { storefront.BrandId, Id = storefront.AcknowledgedPublicationId }
+                equals new { publication.BrandId, Id = (Guid?)publication.Id }
+            join row in context.Versions
+                on new { publication.BrandId, Id = publication.VersionId } equals new { row.BrandId, row.Id }
+            where storefront.BrandId == brandId
+            select (int?)row.Number).SingleOrDefaultAsync(cancellationToken);
+        return new(version, content, StorefrontContent.Palettes, status, acknowledged);
+    }
+}

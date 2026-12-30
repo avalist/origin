@@ -8,6 +8,7 @@ using Origin.BuildingBlocks.Modules;
 using Origin.BuildingBlocks.Persistence;
 using Origin.Modules.Audit;
 using Origin.Modules.Catalogue;
+using Origin.Modules.Content;
 using Origin.Modules.Identity;
 using Origin.Modules.Notification;
 using Origin.Modules.Operations;
@@ -37,6 +38,14 @@ public sealed class DatabaseFixture : IAsyncLifetime
     private DistributedApplication _app = null!;
     private Respawner _respawner = null!;
     private int _databases;
+    private readonly Lazy<Task> _cmsMigrations;
+    private readonly Lazy<Task<CmsProcess>> _cms;
+
+    public DatabaseFixture()
+    {
+        _cmsMigrations = new(() => CmsProcess.MigrateAsync(CmsMigrator));
+        _cms = new(() => StartCmsAsync());
+    }
 
     public string App { get; private set; } = null!;
 
@@ -50,6 +59,9 @@ public sealed class DatabaseFixture : IAsyncLifetime
 
     public string Cms { get; private set; } = null!;
 
+    /// <summary>The login that changes the schema of the CMS database.</summary>
+    public string CmsMigrator { get; private set; } = null!;
+
     /// <summary>The mail server, for sending.</summary>
     public Uri Smtp { get; private set; } = null!;
 
@@ -62,7 +74,7 @@ public sealed class DatabaseFixture : IAsyncLifetime
     internal IReadOnlyDictionary<string, string?> FileSettings { get; private set; } = null!;
 
     internal static IReadOnlyList<IModule> Modules { get; } = [new IdentityModule(), new AuditModule(), new OperationsModule(), new NotificationModule(),
-        new SellerModule(), new CatalogueModule(), new ReferenceTestModule(), new JobsModule()];
+        new SellerModule(), new CatalogueModule(), new ContentModule(), new ReferenceTestModule(), new JobsModule()];
 
     /// <summary>For every test that starts AppHost. The launch profile would otherwise open the developer's own data.</summary>
     internal static string[] AppHostArguments { get; } = ["--Postgres:KeepData=false"];
@@ -105,6 +117,7 @@ public sealed class DatabaseFixture : IAsyncLifetime
         Worker = await ConnectionStringAsync("businessdb-worker", timeout.Token);
         Superuser = await ConnectionStringAsync("postgres", timeout.Token);
         Cms = await ConnectionStringAsync("cmsdb", timeout.Token);
+        CmsMigrator = await ConnectionStringAsync("cmsdb-migrations", timeout.Token);
 
         await CopyAsync(Empty, Migrated);
         // PostgreSQL copies only a database that nobody is connected to, so no connection may stay in a pool.
@@ -123,7 +136,22 @@ public sealed class DatabaseFixture : IAsyncLifetime
         });
     }
 
-    public ValueTask DisposeAsync() => _app.DisposeAsync();
+    public async ValueTask DisposeAsync()
+    {
+        if (_cms.IsValueCreated && _cms.Value.IsCompletedSuccessfully)
+            await (await _cms.Value).DisposeAsync();
+        await _app.DisposeAsync();
+    }
+
+    /// <summary>The CMS that tests share. It starts when the first test asks for it, so a test uses brand IDs of its own.</summary>
+    internal Task<CmsProcess> GetCmsAsync() => _cms.Value;
+
+    /// <summary>A CMS for one test that stops it or changes its settings. It uses the same database.</summary>
+    internal async Task<CmsProcess> StartCmsAsync(params (string Name, string? Value)[] settings)
+    {
+        await _cmsMigrations.Value;
+        return await CmsProcess.StartAsync(Cms, settings);
+    }
 
     /// <summary>A migrated database without test data. Give it back with <see cref="ReturnAsync"/>.</summary>
     internal async Task<TestDatabase> RentAsync() => _ready.TryTake(out var database) ? database : await CreateAsync(Migrated);

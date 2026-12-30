@@ -14,7 +14,7 @@
     "format:check": "prettier --check .",
     "lint": "eslint . && node --test scripts/import-boundaries.test.mjs",
     "typecheck": "npm run typecheck --workspaces && tsc --project e2e",
-    "test": "npm run test --workspaces",
+    "test": "npm run test --workspaces --if-present",
     "test:e2e": "playwright test",
     "build": "npm run build --workspaces --if-present",
     "api:update": "node packages/api-client/scripts/api-contract.mjs update",
