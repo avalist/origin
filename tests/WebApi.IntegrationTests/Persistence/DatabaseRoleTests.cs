@@ -33,6 +33,13 @@ public sealed class DatabaseRoleTests(DatabaseFixture database) : DatabaseTest(d
     [InlineData("SET ROLE business_migrator")]
     public Task WorkerRoleCannotAlterHistoryOrGainRights(string sql) => AssertDeniedAsync(Database.Worker, sql);
 
+    /// <summary>TF-11-TC03. The CMS login gets its rights only from what the CMS migrations create.</summary>
+    [Theory]
+    [InlineData("CREATE TABLE public.extra (id int)")]
+    [InlineData("CREATE SCHEMA extra")]
+    [InlineData("SET ROLE cms_migrator")]
+    public Task CmsRoleCannotChangeTheSchema(string sql) => AssertDeniedAsync(Database.Cms, sql);
+
     private static async Task AssertDeniedAsync(string connectionString, string sql)
     {
         var exception = await Assert.ThrowsAsync<PostgresException>(() => DatabaseFixture.ExecuteAsync(connectionString, sql));

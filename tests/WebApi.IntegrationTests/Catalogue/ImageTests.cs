@@ -252,7 +252,7 @@ public sealed class ImageTests(DatabaseFixture server) : OutboxTest(server)
         Database.ApiWithFiles(_server, configure: builder => builder.ConfigureTestServices(services =>
             services.AddKeyedSingleton<IPrivateFileStore>(PrivateFileExtensions.ProductImages, store)));
 
-    private sealed class DelayedStore(IPrivateFileStore files) : IPrivateFileStore
+    internal sealed class DelayedStore(IPrivateFileStore files) : IPrivateFileStore
     {
         private readonly TaskCompletionSource<string> _waiting = new(TaskCreationOptions.RunContinuationsAsynchronously);
         private readonly TaskCompletionSource _released = new(TaskCreationOptions.RunContinuationsAsynchronously);

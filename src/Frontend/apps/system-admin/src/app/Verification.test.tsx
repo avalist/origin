@@ -476,7 +476,12 @@ test('the preview shows public facts, and a badge that promises no more than was
     publicPhone: null,
     checkedAt: '2026-12-21T03:00:00Z',
     channels: [
-      { type: 'website', address: 'https://doi.example.com/', checkedAt: '2026-12-22T03:00:00Z' },
+      {
+        id: '01a2c688-7d9d-7c4f-9f54-d10e88bea421',
+        type: 'website',
+        address: 'https://doi.example.com/',
+        checkedAt: '2026-12-22T03:00:00Z',
+      },
     ],
   }
   const preview = within(await part('ตัวอย่างข้อมูลสาธารณะ'))

@@ -140,8 +140,8 @@ flowchart TD
     CMS --> CDB[(RDS CMS DB)]
     API --> EV[S3 private evidence]
     WK --> EV
-    CMS --> PM[S3 private origin for governed media]
-    API --> PM
+    API --> PM[S3 private origin for governed media]
+    WK --> PM
     WK --> EM[Email provider adapter]
     API --> OBS[Managed monitoring]
     WK --> OBS
@@ -150,7 +150,7 @@ flowchart TD
     G -. Verified external purchase channel .-> SHOP[Brand external site / contact]
 ```
 
-RDS Business and CMS DB are separate logical databases on one managed PostgreSQL instance initially (per environment). No payment-service arrows. External links are neither platform transactions nor integrated checkout. Public frontend, two portal SPAs and restricted CMS editorial admin are the only surfaces; Payload admin is not a fourth commercial product. The API and worker are two runtime roles of the same modular monolith and may scale independently; Next.js/Payload are separate runtime processes, not independently owned business services.
+RDS Business and CMS DB are separate logical databases on one managed PostgreSQL instance initially (per environment). No payment-service arrows. External links are neither platform transactions nor integrated checkout. Public frontend, two portal SPAs and restricted CMS editorial admin are the only surfaces; Payload admin is not a fourth commercial product. It is switched off, and stays off until the operator sign-in bridge is proven before R1-FS14 (decided 2026-12-30, [TSP-02](specs/issue-90.md)). The API and worker are two runtime roles of the same modular monolith and may scale independently; Next.js/Payload are separate runtime processes, not independently owned business services.
 
 | Runtime | Responsibility | Access |
 |---|---|---|
@@ -159,7 +159,9 @@ RDS Business and CMS DB are separate logical databases on one managed PostgreSQL
 | System Admin | React/Vite SPA; brand/listing approval, governance, taxonomy, queue, analytics | Same-origin API; operator role + MFA; restricted editorial handoff |
 | Business API | ASP.NET Core Identity and business modules; synchronous requests, query projections | Private RDS Business DB; private storage and scoped CMS integration |
 | Worker | Outbox dispatcher and handlers, reconciliation, aggregation, notifications | Same code/module contracts; dedicated job identity and limited credentials; no public endpoint |
-| Payload | Content, versions, themes, blocks, media metadata, editorial tooling | CMS DB only; scoped service calls and restricted operator auth; no business policy authority |
+| Payload | Content, versions, themes and blocks. Media only as image IDs. Editorial tooling later | CMS DB only, with separate logins to run and to migrate; one service key for the API and worker, and the brand named in every call; no business policy authority |
+
+Brand images stay in our own private storage, in a bucket of their own, and only .NET reads and writes them (decided 2026-12-30, [R1-FS08](specs/slice-r1-fs08.md)). .NET separates the brands. Payload also refuses a call without a brand, or for another brand's document. Whoever obtains the service key can read and change every brand's drafts, so each environment needs its own key, and the private network in TF-18 must close off the CMS.
 
 Governed media is delivered only through an authoritative controlled public route; direct unguarded CloudFront/S3 origin access forbidden. Only independently safe immutable static assets use ordinary CDN caching. The controlled route may stream protected bytes after check; exact routing/cost/latency must pass CSP-SEO/TSP-15. No public signed URL fallback that bypasses eligibility.
 
@@ -255,20 +257,22 @@ sequenceDiagram
     A->>D: Validate current ownership/approval/eligibility; commit intent + outbox
     A-->>P: Pending (not published success)
     W->>D: Claim durable intent
-    W->>C: Scoped publish exact version (idempotency/correlation)
-    C-->>W: Version/result
+    W->>C: Read the exact version
+    C-->>W: Content
+    W->>W: Check brand and hash
     W->>D: Conditional technical ack if intent/state still current
     S->>A: Check current visibility and approved version
     A-->>S: Eligible version or hidden
     S->>C: Fetch only approved version through scoped path
 ```
 
-- .NET controls business eligibility (including editorial policy); Payload owns draft/published document and content version. Brand edits/preview through Portal, independently scoped Payload adapter; restricted CMS Admin edits editorial, but cannot make content public without .NET publication authority. Restrict direct published collection APIs and preview; no unrestricted local API bypass. Exact delegated auth and revision mapping must pass TSP-02 (if exact version retrieval fails, use immutable published snapshot fallback under SR-TD02; retest isolation, version integrity and suppression before approval).
-- Atomic intent/outbox with current brand/listing approval and content version. Worker calls idempotent publish operation, correlates result and conditionally acknowledges only matching current intent/version/generation. Newer edits, unpublish, suspension or termination supersede old intent. Acknowledged content reference must pin exact version; never blindly fetch "latest". A failed or stale acknowledgement leaves intent pending/failed/superseded; operator can inspect retry/reconciliation. If previous approved version remains valid, it may be served only after current eligibility and version match; never serve unauthorized draft/old version after revocation.
-- Publisher retries bounded with backoff; reconciliation compares .NET intent/current version to CMS state, detects missing/orphaned/mismatched published objects, retries or flags human action. If no safe match, keep hidden. No distributed transaction; state transition audit includes actor, reason, correlation, version and outcome. Suspension is committed in .NET synchronously and effective for new requests; invalidation is asynchronous accelerator, not the enforcement mechanism. Race test with simultaneous publish/suspend and delayed old job mandatory.
-- Themes: approved palette/token values, predefined typed block registry, allowlisted links and rich text, bounded media; no arbitrary HTML/CSS/JS. Proposed hero/story/gallery/product grid/announcement/contact blocks; final inventory pending. Renderer handles unknown block schema safely (omit or fail closed with diagnostics); version block contracts and preview against same schema. Propagate authorized product references through visibility checks.
+- **No publish step in Payload** (decided 2026-12-30, [TSP-02](specs/issue-90.md)). Every save is a Payload draft. .NET records its exact version and hash, and Payload's published state has no effect on what is public.
+- .NET controls business eligibility (including editorial policy); Payload owns the content and its versions. Brand edits/preview through Portal, independently scoped Payload adapter; restricted CMS Admin edits editorial, but cannot make content public without .NET publication authority. Restrict direct published collection APIs and preview; no unrestricted local API bypass. TSP-02 proved exact version retrieval and brand separation locally with Payload 3.97.0, so the snapshot fallback under SR-TD02 is not needed. Delegated operator auth is still unproven.
+- Atomic intent/outbox with current brand/listing approval and content version. Worker reads the exact version, checks its brand and hash, and conditionally acknowledges only the matching current intent/version/generation. Newer edits, unpublish, suspension or termination supersede old intent. Acknowledged content reference must pin exact version; never blindly fetch "latest". A failed or stale acknowledgement leaves intent pending/failed/superseded; operator can inspect retry/reconciliation. If previous approved version remains valid, it may be served only after current eligibility and version match; never serve unauthorized draft/old version after revocation.
+- Publisher retries bounded with backoff; a request that is not acknowledged within two hours ends as failed, and content whose brand or hash does not match is never returned. Payload versions that .NET never recorded are ignored. If no safe match, keep hidden. No distributed transaction; state transition audit includes actor, reason, correlation, version and outcome. Suspension is committed in .NET synchronously and effective for new requests; invalidation is asynchronous accelerator, not the enforcement mechanism. Race test with simultaneous publish/suspend and delayed old job mandatory.
+- Themes: approved palette/token values, predefined typed block registry, bounded media; no arbitrary HTML/CSS/JS. Brand storefronts have five palettes and the blocks hero, story, gallery, products, announcement and contact, with plain text and no links (confirmed 2026-12-30, [R1-FS08 §3](specs/slice-r1-fs08.md)). Rich text and allowlisted links remain open for editorial content. Renderer handles unknown block schema safely (omit or fail closed with diagnostics); version block contracts and preview against same schema. Propagate authorized product references through visibility checks.
 
-SR-TD02: Published Version Reference is the primary shared contract (owner/SellerId where applicable, ContentId, approved exact version). If TSP-02 proves exact revision retrieval infeasible, use an immutable published snapshot of the approved version as fallback, not a second authoring CMS. Bind snapshot to owner/version, verify integrity and access, apply current .NET visibility on every governed request, and reconcile/purge according to policy. Snapshot storage details remain spec-level. No fallback waives isolation or governance tests.
+SR-TD02: Published Version Reference is the primary shared contract (owner/SellerId where applicable, ContentId, approved exact version). TSP-02 proved exact revision retrieval, so this is the contract in use. The fallback would have been an immutable published snapshot of the approved version, not a second authoring CMS. If one is ever needed, bind it to owner/version, verify integrity and access, apply current .NET visibility on every governed request, and reconcile/purge according to policy. Snapshot storage details remain spec-level. No fallback waives isolation or governance tests.
 
 Catalogue independent approval requirement §4.3 constrains every listing publish intent; seller self-publish only eligible approved listing or safe non-sensitive changes per policy. Brand updates and editorial follow current governing state; publication activity emitted only on committed matching acknowledgement, not draft/edit. Failed integration leaves safe previous version only as allowed under §4.3; otherwise hidden.
 

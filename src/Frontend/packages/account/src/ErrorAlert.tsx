@@ -13,6 +13,13 @@ const messages: Record<string, string> = {
   password_invalid: 'รหัสผ่านต้องมี 12 ถึง 128 ตัวอักษร',
 }
 
+/** The server names what is wrong with a field only there. A screen that has words for it can say more. */
+const fieldMessage = (error: ProblemDetailsError, texts: Record<string, string> = {}) =>
+  Object.values(error.fieldErrors)
+    .flat()
+    .map(({ code }) => texts[code])
+    .find((text) => text)
+
 export function ErrorAlert({
   error,
   hint,
@@ -27,7 +34,10 @@ export function ErrorAlert({
   if (!error) return null
   const known =
     error instanceof ProblemDetailsError
-      ? (own?.[error.code] ?? texts.errors?.[error.code] ?? messages[error.code])
+      ? (own?.[error.code] ??
+        fieldMessage(error, own) ??
+        texts.errors?.[error.code] ??
+        messages[error.code])
       : undefined
   const message =
     error instanceof ApiConnectionError

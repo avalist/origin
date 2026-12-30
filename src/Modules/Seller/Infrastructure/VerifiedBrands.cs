@@ -32,7 +32,7 @@ internal sealed class VerifiedBrands(SellerDbContext context, TimeProvider time)
                 row.PublicEmail, row.PublicPhone, valid.StartedAt,
                 // A channel that was checked again before its verification ended is listed once.
                 [.. channels.GroupBy(channel => channel.Id).Select(checks => checks.MaxBy(check => check.CheckedAt)!)
-                    .Select(channel => new PublicBrandChannel(channel.Type, channel.Address, channel.CheckedAt))]),
+                    .Select(channel => new PublicBrandChannel(channel.Id, channel.Type, channel.Address, channel.CheckedAt))]),
             valid.ValidUntil);
     }
 }

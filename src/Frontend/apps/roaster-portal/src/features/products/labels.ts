@@ -1,5 +1,5 @@
 import type { StatusTone } from '@origin/ui'
-import { formatDay } from '../../shared/labels'
+import { formatDay, imageErrors } from '../../shared/labels'
 import type { ProductSummary, Revision } from './queries'
 
 /** The server names a field in the terms and in what is missing, and `key` in the attributes of a draft. */
@@ -145,6 +145,7 @@ export const lastDay = (validUntil: string) =>
   formatDay(new Date(Date.parse(validUntil) - 1).toISOString())
 
 export const productErrors: Record<string, string> = {
+  ...imageErrors,
   product_scope_denied: 'จัดการสินค้าได้เมื่อแบรนด์ผ่านการยืนยันแล้ว และเฉพาะหมวดที่ได้รับอนุมัติ',
   activity_unavailable: 'ตอนนี้ยังจัดการสินค้าไม่ได้ ข้อมูลที่บันทึกแล้วยังอยู่ กรุณาติดต่อผู้ดูแลระบบ',
   product_unknown: 'ไม่พบแบบร่างนี้',
@@ -155,12 +156,7 @@ export const productErrors: Record<string, string> = {
   listing_not_waiting: 'ฉบับนี้ถูกดึงกลับไปแล้ว',
   listing_unknown: 'ไม่พบฉบับนี้',
   variant_duplicate: 'มีขนาดที่น้ำหนัก รูปแบบ และระดับการบดซ้ำกัน',
-  image_unknown: 'ไม่พบภาพนี้แล้ว',
-  image_invalid: 'ไฟล์นี้ใช้ไม่ได้ เลือกภาพ JPEG หรือ PNG ที่เปิดได้ปกติ',
   image_limit: 'แบบร่างหนึ่งมีได้ไม่เกิน 10 ภาพ รวมภาพที่กำลังอัปโหลด',
-  rights_required: 'ยืนยันสิทธิ์ใช้ภาพก่อนอัปโหลด',
-  payload_too_large: 'ไฟล์นี้ใหญ่เกิน 10 MB',
-  files_unavailable: 'ตอนนี้ใช้งานไฟล์ไม่ได้ ลองอีกครั้งภายหลัง',
 }
 
 /** What to say beside a field that the server refused. */

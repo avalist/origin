@@ -1,13 +1,14 @@
 import { ErrorAlert } from '@origin/account'
-import { Alert, Button, Checkbox, ConfirmDialog, Spinner } from '@origin/ui'
-import { ArrowDown, ArrowUp, Trash2, Upload } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { Button, ConfirmDialog } from '@origin/ui'
+import { Trash2 } from 'lucide-react'
+import { useState } from 'react'
 import { useWatch, type UseFormReturn } from 'react-hook-form'
+import { MoveButtons, moveItem, useMoves } from '../../shared/moves'
+import { UploadImage } from '../../shared/UploadImage'
 import type { DraftValues } from './draft-values'
 import { productErrors } from './labels'
 import { Picture } from './Picture'
 
-const maxSize = 10 * 1024 * 1024
 const maxImages = 10
 
 /** The order and the cover are saved with the draft. Adding and removing an image takes effect at once. */
@@ -29,49 +30,23 @@ export function ImageFields({
   focusSection: () => void
 }) {
   const [ids, cover] = useWatch({ control: form.control, name: ['imageIds', 'coverImageId'] })
-  const list = useRef<HTMLUListElement>(null)
-  const moved = useRef<{ id: string; step: 1 | -1 }>(undefined)
-  const [announcement, setAnnouncement] = useState('')
+  const { list, announcement, move } = useMoves(ids, 'ภาพ', (from, to) =>
+    form.setValue('imageIds', moveItem(ids, from, to), { shouldDirty: true }),
+  )
   const [removing, setRemoving] = useState<{ id: string; name: string }>()
 
-  // A row that moves loses focus. At the end of the list only the other direction is left.
-  useEffect(() => {
-    if (!moved.current) return
-    const { id, step } = moved.current
-    moved.current = undefined
-    const button = (direction: number) =>
-      list.current?.querySelector<HTMLButtonElement>(
-        `[data-image="${id}"] [data-step="${direction}"]:not(:disabled)`,
-      )
-    ;(button(step) ?? button(-step))?.focus()
-  }, [ids])
-
-  const move = (index: number, step: 1 | -1) => {
-    const id = ids[index]
-    if (id === undefined) return
-    const next = ids.filter((other) => other !== id)
-    next.splice(index + step, 0, id)
-    moved.current = { id, step }
-    form.setValue('imageIds', next, { shouldDirty: true })
-    setAnnouncement(`ย้ายไปเป็นภาพที่ ${index + step + 1} จาก ${ids.length}`)
-  }
-
   return (
-    <>
+    <div ref={list} className="space-y-4">
       <ErrorAlert error={error} texts={productErrors} />
       <p role="status" className="sr-only">
         {announcement}
       </p>
       {ids.length > 0 && (
-        <ul ref={list} aria-label="รูปภาพของสินค้า" className="divide-y">
+        <ul aria-label="รูปภาพของสินค้า" className="divide-y">
           {ids.map((id, index) => {
             const name = `ภาพที่ ${index + 1}`
             return (
-              <li
-                key={id}
-                data-image={id}
-                className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3 first:pt-0"
-              >
+              <li key={id} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3 first:pt-0">
                 <Picture productId={productId} imageId={id} name={name} />
                 <div className="min-w-0 space-y-1">
                   <p className="font-medium">{name}</p>
@@ -88,28 +63,7 @@ export function ImageFields({
                   </label>
                 </div>
                 <div className="ml-auto flex flex-wrap gap-2">
-                  <Button
-                    variant="quiet"
-                    size="small"
-                    data-step={-1}
-                    aria-label={`เลื่อนขึ้น – ${name}`}
-                    disabled={index === 0}
-                    onClick={() => move(index, -1)}
-                  >
-                    <ArrowUp />
-                    เลื่อนขึ้น
-                  </Button>
-                  <Button
-                    variant="quiet"
-                    size="small"
-                    data-step={1}
-                    aria-label={`เลื่อนลง – ${name}`}
-                    disabled={index === ids.length - 1}
-                    onClick={() => move(index, 1)}
-                  >
-                    <ArrowDown />
-                    เลื่อนลง
-                  </Button>
+                  <MoveButtons id={id} name={name} index={index} count={ids.length} move={move} />
                   <Button
                     variant="quiet"
                     size="small"
@@ -126,7 +80,11 @@ export function ImageFields({
         </ul>
       )}
       {ids.length < maxImages ? (
-        <UploadImage uploading={uploading} onUpload={onUpload} />
+        <UploadImage
+          uploading={uploading}
+          note={`ไม่เกิน ${maxImages} ภาพ สิ่งที่แก้ไขไว้จะถูกบันทึกก่อน`}
+          onUpload={onUpload}
+        />
       ) : (
         <p className="text-muted-foreground">ครบ {maxImages} ภาพแล้ว นำภาพออกก่อนจึงจะเพิ่มได้</p>
       )}
@@ -147,71 +105,6 @@ export function ImageFields({
           ภาพจะหายจากแบบร่างทันทีและเรียกคืนไม่ได้ ฉบับที่ส่งให้ตรวจสอบแล้วยังมีภาพเดิม สิ่งที่แก้ไขไว้ในแบบร่างจะถูกบันทึกก่อน
         </p>
       </ConfirmDialog>
-    </>
-  )
-}
-
-function UploadImage({
-  uploading,
-  onUpload,
-}: {
-  uploading?: File
-  onUpload: (file: File, onDone: () => void) => void
-}) {
-  const input = useRef<HTMLInputElement>(null)
-  const [isConfirmed, setIsConfirmed] = useState(false)
-  const [refused, setRefused] = useState('')
-
-  const choose = (file?: File) => {
-    if (!file) return
-    // Far over the limit, the connection closes before the server's answer can be read.
-    const problem =
-      file.size === 0 || !['image/jpeg', 'image/png'].includes(file.type)
-        ? productErrors.image_invalid
-        : file.size > maxSize
-          ? productErrors.payload_too_large
-          : undefined
-    setRefused(problem ?? '')
-    // Each image needs a confirmation of its own.
-    if (!problem) onUpload(file, () => setIsConfirmed(false))
-  }
-
-  return (
-    <div className="space-y-2.5">
-      {refused && <Alert>{refused}</Alert>}
-      <label className="flex items-start gap-2.5">
-        <Checkbox
-          className="mt-0.5"
-          checked={isConfirmed}
-          onCheckedChange={(checked) => setIsConfirmed(checked === true)}
-        />
-        <span>ยืนยันว่าแบรนด์มีสิทธิ์ใช้ภาพที่จะอัปโหลด</span>
-      </label>
-      <input
-        ref={input}
-        type="file"
-        hidden
-        aria-label="เลือกภาพ"
-        accept="image/jpeg,image/png"
-        onChange={(event) => {
-          choose(event.target.files?.[0])
-          // The same file can be chosen again after a failure.
-          event.target.value = ''
-        }}
-      />
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <Button variant="quiet" disabled={!isConfirmed} onClick={() => input.current?.click()}>
-          <Upload />
-          อัปโหลดภาพ
-        </Button>
-        {uploading ? (
-          <Spinner>กำลังอัปโหลด {uploading.name} อย่าปิดหน้านี้</Spinner>
-        ) : (
-          <span className="text-sm text-muted-foreground">
-            JPEG หรือ PNG ไม่เกิน 10 MB ไม่เกิน {maxImages} ภาพ สิ่งที่แก้ไขไว้จะถูกบันทึกก่อน
-          </span>
-        )}
-      </div>
     </div>
   )
 }

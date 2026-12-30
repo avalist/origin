@@ -1,7 +1,6 @@
-import { ProblemDetailsError, type components } from '@origin/api-client'
-import { infiniteQueryOptions, queryOptions, useQueryClient } from '@tanstack/react-query'
-import { useEffect } from 'react'
-import { accessKey } from '../../shared/access'
+import type { components } from '@origin/api-client'
+import { infiniteQueryOptions, queryOptions } from '@tanstack/react-query'
+import { useLostAccess } from '../../shared/access'
 import { api } from '../../shared/api'
 
 type Schemas = components['schemas']
@@ -77,18 +76,5 @@ export const imageQuery = (id: string, imageId: string, revisionId?: string) =>
     gcTime: 0,
   })
 
-/**
- * True when the server no longer lets this person see what was asked for. What was read before must then leave the
- * screen, and the copies kept from other pages are dropped.
- */
-export function useLostAccess(error: Error | null) {
-  const client = useQueryClient()
-  const status = error instanceof ProblemDetailsError ? error.status : undefined
-  const isLost = status === 403 || status === 404
-  useEffect(() => {
-    if (!isLost) return
-    client.removeQueries({ queryKey: productsKey, type: 'inactive' })
-    void client.invalidateQueries({ queryKey: accessKey })
-  }, [client, isLost])
-  return isLost
-}
+/** See `useLostAccess` in `shared`. */
+export const useLostProducts = (error: Error | null) => useLostAccess(error, productsKey)

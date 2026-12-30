@@ -271,7 +271,8 @@ public sealed class ChannelTests(DatabaseFixture server) : DatabaseTest(server),
             Assert.Equal("Synthetic Coffee", facts.Text("publicName"));
             Assert.Equal(JsonValueKind.Null, facts.GetProperty("address").ValueKind);
             var shown = Assert.Single(facts.GetProperty("channels").EnumerateArray());
-            Assert.Equal(["type", "address", "checkedAt"], shown.EnumerateObject().Select(field => field.Name));
+            Assert.Equal(["id", "type", "address", "checkedAt"], shown.EnumerateObject().Select(field => field.Name));
+            Assert.Equal(channel, shown.GetProperty("id").GetGuid());
             Assert.Equal(("website", Address), (shown.Text("type"), shown.Text("address")));
         }
 

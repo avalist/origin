@@ -14,6 +14,7 @@ internal static class Verifications
 {
     public const string Draft = "verification/draft";
     public const string Pdf = "application/pdf";
+    public const string ChannelAddress = "https://shop.example.com/";
 
     /// <summary>An API that can use the file storage.</summary>
     public static AdminApi ApiWithFiles(
@@ -128,6 +129,20 @@ internal static class Verifications
 
     public static async Task<HttpResponseMessage> SubmitAsync(this AdminBrowser browser) =>
         await browser.PostAsync($"{Draft}/submit", new { version = await browser.DraftVersionAsync() });
+
+    /// <summary>Adds a channel, and lets the operator find its code.</summary>
+    public static async Task<Guid> VerifiedChannelAsync(this AdminBrowser owner, AdminBrowser administrator, Guid brand)
+    {
+        var channel = (await owner.ExpectAsync(HttpStatusCode.OK, "channels", new { type = "website", address = ChannelAddress }))
+            .GetProperty("id").GetGuid();
+        var code = (await owner.ExpectAsync(HttpStatusCode.OK, $"channels/{channel}/checks")).Text("code");
+        await owner.ExpectAsync(HttpStatusCode.NoContent, $"channels/{channel}/checks/submit");
+        var check = (await administrator.GetAsync($"brands/{brand}/verification")).GetProperty("channels").EnumerateArray()
+            .Single(item => item.GetProperty("id").GetGuid() == channel).GetProperty("check").Text("id");
+        await administrator.ExpectAsync(HttpStatusCode.NoContent,
+            $"brands/{brand}/channels/{channel}/checks/{check}/verify", new { code, foundAt = "Footer" });
+        return channel;
+    }
 
     /// <summary>What an operator sees of the brand's newest submitted version.</summary>
     public static async Task<JsonElement> LatestSubmissionAsync(this AdminBrowser administrator, Guid brand) =>

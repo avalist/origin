@@ -14,6 +14,7 @@
     "@hookform/resolvers": "7.0.34",
     "@origin/account": "0.0.0",
     "@origin/api-client": "0.0.0",
+    "@origin/storefront-view": "0.0.0",
     "@origin/ui": "0.0.0",
     "@tanstack/react-query": "5.108.11",
     "lucide-react": "1.96.0",

@@ -1,0 +1,30 @@
+/* Import after the stylesheet of @origin/ui, which holds the other colours, the font and the corners. */
+@import './palettes.css';
+
+/* Tailwind skips node_modules, where npm links this package. */
+@source '.';
+
+@layer components {
+  /* The scene behind a product. Its colours always come from the taste, never from the palette. */
+  .taste-plate {
+    --wall: var(--color-ivory-cream);
+    --ground: var(--color-ivory-cream-floor);
+    background: linear-gradient(to top, var(--ground) 19%, var(--wall) calc(19% + 0.5px));
+  }
+  .taste-plate[data-taste='fresh'] {
+    --wall: var(--color-taste-bright-bg);
+    --ground: color-mix(in srgb, var(--color-taste-bright) 38%, var(--wall));
+  }
+  .taste-plate[data-taste='sweet'] {
+    --wall: var(--color-taste-sweet-bg);
+    --ground: color-mix(in srgb, var(--color-taste-sweet) 28%, var(--wall));
+  }
+  .taste-plate[data-taste='smooth'] {
+    --wall: var(--color-taste-smooth-bg);
+    --ground: color-mix(in srgb, var(--color-taste-smooth) 28%, var(--wall));
+  }
+  .taste-plate[data-taste='intense'] {
+    --wall: var(--color-taste-bold-bg);
+    --ground: #654840;
+  }
+}

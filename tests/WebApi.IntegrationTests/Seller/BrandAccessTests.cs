@@ -226,7 +226,9 @@ public sealed class BrandAccessTests(DatabaseFixture database) : DatabaseTest(da
                 "/api/v1/brand/products/{id:guid}/revisions/{revisionId:guid}/images/{imageId:guid}",
                 "/api/v1/brand/products/{id:guid}/revisions/{revisionId:guid}/recall",
                 "/api/v1/brand/products/{id:guid}/submit",
-                "/api/v1/brand/reference/notes/{id:guid}", "/api/v1/brand/team/invitations/{id:guid}/resend",
+                "/api/v1/brand/reference/notes/{id:guid}", "/api/v1/brand/storefront/images/{imageId:guid}",
+                "/api/v1/brand/storefront/images/{imageId:guid}",
+                "/api/v1/brand/storefront/products/{productId:guid}/cover", "/api/v1/brand/team/invitations/{id:guid}/resend",
                 "/api/v1/brand/team/invitations/{id:guid}/revoke", "/api/v1/brand/team/members/{id:guid}/revoke",
                 "/api/v1/brand/team/members/{id:guid}/rights", "/api/v1/brand/verification/draft/files/{id:guid}",
                 "/api/v1/brand/verification/files/{id:guid}"

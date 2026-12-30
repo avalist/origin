@@ -1,3 +1,4 @@
+using Aspire.Hosting.JavaScript;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -12,6 +13,7 @@ var keepData = builder.Configuration.GetValue("Postgres:KeepData", false);
 var migratorPassword = AddPassword("business-migrator-password");
 var appPassword = AddPassword("business-app-password");
 var workerPassword = AddPassword("business-worker-password");
+var cmsMigratorPassword = AddPassword("cms-migrator-password");
 var cmsPassword = AddPassword("cms-app-password");
 
 var postgres = builder.AddPostgres("postgres", password: AddPassword("postgres-password"))
@@ -20,6 +22,7 @@ var postgres = builder.AddPostgres("postgres", password: AddPassword("postgres-p
     .WithEnvironment("BUSINESS_MIGRATOR_PASSWORD", migratorPassword)
     .WithEnvironment("BUSINESS_APP_PASSWORD", appPassword)
     .WithEnvironment("BUSINESS_WORKER_PASSWORD", workerPassword)
+    .WithEnvironment("CMS_MIGRATOR_PASSWORD", cmsMigratorPassword)
     .WithEnvironment("CMS_APP_PASSWORD", cmsPassword);
 if (keepData)
     postgres.WithDataVolume("origin-dev-postgres");
@@ -27,7 +30,8 @@ if (keepData)
 var migrationsDatabase = AddRoleConnection("businessdb-migrations", "businessdb", "business_migrator", migratorPassword);
 var businessDatabase = AddRoleConnection("businessdb", "businessdb", "business_app", appPassword);
 var workerDatabase = AddRoleConnection("businessdb-worker", "businessdb", "business_worker", workerPassword);
-// The CMS application does not exist yet. Only its database and role do.
+// The CMS reads its login from separate variables. Tests use these.
+AddRoleConnection("cmsdb-migrations", "cmsdb", "cms_migrator", cmsMigratorPassword);
 AddRoleConnection("cmsdb", "cmsdb", "cms_app", cmsPassword);
 
 var migrations = builder.AddDotnetProject("migrations", "../MigrationService/MigrationService.csproj")
@@ -45,18 +49,21 @@ var smtp = mailpit.GetEndpoint("smtp");
 // Holds private files, such as the documents of a brand. Files belong to database rows, so both are kept or neither is.
 var filesSecret = AddPassword("files-evidence-secret");
 var imageSecret = AddPassword("files-images-secret");
-var files = builder.AddFileStorage("files", AddPassword("files-setup-secret"), filesSecret, imageSecret);
+var storefrontImageSecret = AddPassword("files-storefront-images-secret");
+var files = builder.AddFileStorage("files", AddPassword("files-setup-secret"), filesSecret, imageSecret, storefrontImageSecret);
 if (keepData)
     files.WithVolume("origin-dev-files", "/data");
 
-var api = WithFileSettings(WithRecoverySettings(
-        builder.AddDotnetProject("api", "../../Web/WebApi/WebApi.csproj", options => options.LaunchProfileName = "http")))
+var cmsKey = AddPassword("cms-key");
+
+var api = WithCmsSettings(WithFileSettings(WithRecoverySettings(
+        builder.AddDotnetProject("api", "../../Web/WebApi/WebApi.csproj", options => options.LaunchProfileName = "http"))))
     .WithReference(businessDatabase)
     .WithHttpHealthCheck("/health")
     .WaitForCompletion(migrations);
 
-WithFileSettings(WithRecoverySettings(builder.AddDotnetProject(
-        "background-jobs", "../BackgroundJobs/BackgroundJobs.csproj", options => options.LaunchProfileName = "http")))
+WithCmsSettings(WithFileSettings(WithRecoverySettings(builder.AddDotnetProject(
+        "background-jobs", "../BackgroundJobs/BackgroundJobs.csproj", options => options.LaunchProfileName = "http"))))
     // The same connection name as the API, with the worker's own login.
     .WithReference(workerDatabase, connectionName: "businessdb")
     // Where invitation links lead. The API has it in its Development settings.
@@ -70,6 +77,17 @@ WithFileSettings(WithRecoverySettings(builder.AddDotnetProject(
     .WithEnvironment("Email__Smtp__SendingHost", "origin.test")
     .WithHttpHealthCheck("/health")
     .WaitForCompletion(migrations);
+
+// Holds storefront content. Nothing waits for it, because everything else must work while it is down.
+var cmsSecret = AddPassword("cms-payload-secret");
+var cmsMigrations = AddCmsProcess("cms-migrations", "migrate", "cms_migrator", cmsMigratorPassword)
+    .WaitFor(postgres);
+AddCmsProcess("cms", "dev", "cms_app", cmsPassword)
+    .WithEnvironment("CMS_KEY", cmsKey)
+    // Its own configuration sets this port, and it listens only on this computer.
+    .WithHttpEndpoint(port: 3003, isProxied: false)
+    .WithHttpHealthCheck("/health")
+    .WaitForCompletion(cmsMigrations);
 
 AddWebApp("storefront", 3000);
 AddWebApp("roaster-portal", 3001);
@@ -95,6 +113,11 @@ static IResourceBuilder<T> WithRecoverySettings<T>(IResourceBuilder<T> project) 
         .WithEnvironment("Operations__RecoveryHold", "off")
         .WithEnvironment("Operations__RecoveryPeriod", "local-1");
 
+// A fixed address, because a reference to the endpoint would keep the project from starting without the CMS.
+IResourceBuilder<T> WithCmsSettings<T>(IResourceBuilder<T> project) where T : IResourceWithEnvironment =>
+    project.WithEnvironment("Cms__Endpoint", "http://127.0.0.1:3003")
+        .WithEnvironment("Cms__Key", cmsKey);
+
 // Nothing waits for the storage, because everything except uploads and downloads must work while it is down.
 IResourceBuilder<T> WithFileSettings<T>(IResourceBuilder<T> project) where T : IResourceWithEnvironment =>
     project.WithEnvironment("Files__Endpoint", files.GetEndpoint("http"))
@@ -104,7 +127,11 @@ IResourceBuilder<T> WithFileSettings<T>(IResourceBuilder<T> project) where T : I
         .WithEnvironment("ProductImages__Endpoint", files.GetEndpoint("http"))
         .WithEnvironment("ProductImages__Bucket", FileStorage.ImageBucket)
         .WithEnvironment("ProductImages__AccessKey", FileStorage.ImageAccessKey)
-        .WithEnvironment("ProductImages__SecretKey", imageSecret);
+        .WithEnvironment("ProductImages__SecretKey", imageSecret)
+        .WithEnvironment("StorefrontImages__Endpoint", files.GetEndpoint("http"))
+        .WithEnvironment("StorefrontImages__Bucket", FileStorage.StorefrontImageBucket)
+        .WithEnvironment("StorefrontImages__AccessKey", FileStorage.StorefrontImageAccessKey)
+        .WithEnvironment("StorefrontImages__SecretKey", storefrontImageSecret);
 
 // Packages come from `npm ci`. The apps share one lockfile, so installing once per app would conflict.
 void AddWebApp(string name, int port) =>
@@ -115,6 +142,22 @@ void AddWebApp(string name, int port) =>
         .WithEnvironment("API_HTTP", api.GetEndpoint("http"))
         .WithHttpHealthCheck("/")
         .WaitFor(api);
+
+// Runs one npm script of the CMS with the database login that it needs.
+IResourceBuilder<JavaScriptAppResource> AddCmsProcess(
+    string name, string script, string role, IResourceBuilder<ParameterResource> password)
+{
+    var endpoint = postgres.Resource.PrimaryEndpoint;
+    return builder.AddJavaScriptApp(name, "../../Frontend/apps/cms", script)
+        .WithNpm(install: false)
+        .WithEnvironment("PGHOST", endpoint.Property(EndpointProperty.Host))
+        .WithEnvironment("PGPORT", endpoint.Property(EndpointProperty.Port))
+        .WithEnvironment("PGDATABASE", "cmsdb")
+        .WithEnvironment("PGUSER", role)
+        .WithEnvironment("PGPASSWORD", password)
+        .WithEnvironment("PAYLOAD_SECRET", cmsSecret)
+        .WithEnvironment("NEXT_TELEMETRY_DISABLED", "1");
+}
 
 IResourceBuilder<ParameterResource> AddPassword(string name) =>
     // No special characters, so the value needs no escaping in a connection string.
