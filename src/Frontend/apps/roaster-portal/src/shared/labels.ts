@@ -85,3 +85,12 @@ const isoDay = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Bangkok' })
 
 /** The date in Thailand, as the API writes dates. */
 export const today = () => isoDay.format(new Date())
+
+/** What can go wrong with any image that a brand uploads. */
+export const imageErrors = {
+  image_unknown: 'ไม่พบภาพนี้แล้ว',
+  image_invalid: 'ไฟล์นี้ใช้ไม่ได้ เลือกภาพ JPEG หรือ PNG ที่เปิดได้ปกติ',
+  rights_required: 'ยืนยันสิทธิ์ใช้ภาพก่อนอัปโหลด',
+  payload_too_large: 'ไฟล์นี้ใหญ่เกิน 10 MB',
+  files_unavailable: 'ตอนนี้ใช้งานไฟล์ไม่ได้ ลองอีกครั้งภายหลัง',
+}

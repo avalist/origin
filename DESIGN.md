@@ -135,7 +135,7 @@ Modern Specialty Coffee × Editorial Commerce × Quiet Luxury หน้าเว
 - **Sage Mist** (#d3dac9): ข้อความรองบน Origin Green ในแผ่นเวิร์กช็อปและท้ายหน้า
 
 ### Storefront palettes
-แบรนด์เลือกสีพื้นของหน้าร้านได้จากห้าชุด ค่าอยู่ใน `src/Frontend/packages/storefront-view/src/styles.css`
+แบรนด์เลือกสีพื้นของหน้าร้านได้จากห้าชุด ค่าอยู่ใน `src/Frontend/packages/storefront-view/src/palettes.css`
 
 | รหัส | ชื่อ | พื้น | พื้นรอง | ตัวหนังสือ | ข้อความรอง |
 | --- | --- | --- | --- | --- | --- |

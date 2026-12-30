@@ -1,5 +1,5 @@
 import { ConsoleShell, navLinkClass } from '@origin/ui'
-import { BadgeCheck, House, Link2, Package, UsersRound } from 'lucide-react'
+import { BadgeCheck, House, Link2, Package, Store, UsersRound } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Link, NavLink, Outlet } from 'react-router'
 import { useAccess } from '../shared/access'
@@ -48,6 +48,12 @@ function Menu() {
         <NavLink to="/products" className={navLinkClass}>
           <Package />
           สินค้า
+        </NavLink>
+      )}
+      {access.data?.rights.includes('storefront.manage') && (
+        <NavLink to="/storefront" className={navLinkClass}>
+          <Store />
+          หน้าร้าน
         </NavLink>
       )}
       {access.data?.role === 'owner' && (

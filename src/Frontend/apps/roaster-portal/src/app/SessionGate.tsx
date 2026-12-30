@@ -8,6 +8,7 @@ import { ProductPage } from '../features/products/ProductPage'
 import { ProductsPage } from '../features/products/ProductsPage'
 import { RevisionPage } from '../features/products/RevisionPage'
 import { PreviewPage } from '../features/storefront/PreviewPage'
+import { StorefrontPage } from '../features/storefront/StorefrontPage'
 import { TeamPage } from '../features/team/TeamPage'
 import { VerificationPage } from '../features/verification/VerificationPage'
 import { AccountName, AppLayout } from './AppLayout'
@@ -48,6 +49,7 @@ export function SessionGate() {
             <Route path="products" element={<ProductsPage />} />
             <Route path="products/:id" element={<ProductPage />} />
             <Route path="products/:id/revisions/:revisionId" element={<RevisionPage />} />
+            <Route path="storefront" element={<StorefrontPage />} />
             <Route path="storefront/preview" element={<PreviewPage />} />
             <Route path="team" element={<TeamPage />} />
             <Route path="setup" element={<Navigate to="/" replace />} />

@@ -1,15 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { ErrorAlert, LoadState } from '@origin/account'
+import { LoadState } from '@origin/account'
 import { ProblemDetailsError } from '@origin/api-client'
-import {
-  Button,
-  ConfirmDialog,
-  FormActions,
-  PageHeader,
-  Panel,
-  SectionNav,
-  Status,
-} from '@origin/ui'
+import { Button, ConfirmDialog, PageHeader, Panel, SectionNav, Status } from '@origin/ui'
 import { useOpenForm } from '@origin/ui/use-open-form'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState, type ReactNode, type Ref } from 'react'
@@ -17,6 +9,7 @@ import { useForm, type FieldPath } from 'react-hook-form'
 import { Link, useParams } from 'react-router'
 import { api } from '../../shared/api'
 import { categoryName } from '../../shared/labels'
+import { SaveBar } from '../../shared/SaveBar'
 import { DetailsFields } from './DetailsFields'
 import { draftSchema, toReplacement, toValues, type DraftValues } from './draft-values'
 import { ImageFields } from './ImageFields'
@@ -365,54 +358,33 @@ function Editor({
               </div>
             ))}
           </fieldset>
-          {/* In view wherever the person is in the form, so that the result of saving is seen. */}
-          <div className="sticky bottom-0 overflow-clip rounded-plate border bg-background">
-            {isStale ? (
-              <div
-                role="alert"
-                className="m-3 flex flex-wrap items-center justify-between gap-2 rounded-thumb bg-status-wait-bg px-3 py-2 text-status-wait"
+          <SaveBar
+            stale={isStale ? productErrors.product_changed : undefined}
+            onLoad={load}
+            error={save.error}
+            texts={productErrors}
+            note={
+              isWaiting
+                ? isDirty
+                  ? 'มีการแก้ไขที่ยังไม่ได้บันทึก และบันทึกไม่ได้ระหว่างรอผลการตรวจสอบ'
+                  : 'แก้ไขไม่ได้ระหว่างรอผลการตรวจสอบ'
+                : save.isPending
+                  ? 'กำลังบันทึก'
+                  : isDirty
+                    ? 'มีการแก้ไขที่ยังไม่ได้บันทึก'
+                    : 'บันทึกครบแล้ว ยังไม่มีการแก้ไขใหม่'
+            }
+          >
+            {!isWaiting && (
+              <Button
+                type="submit"
+                loading={save.isPending}
+                disabled={isStale || attach.isPending || detach.isPending}
               >
-                <p className="min-w-0">
-                  {productErrors.product_changed} โหลดข้อมูลล่าสุดก่อน จึงจะบันทึกได้
-                </p>
-                <Button variant="quiet" size="small" onClick={load}>
-                  โหลดข้อมูลล่าสุด
-                </Button>
-              </div>
-            ) : (
-              save.error && (
-                <div className="p-3">
-                  <ErrorAlert error={save.error} texts={productErrors} />
-                </div>
-              )
+                บันทึกแบบร่าง
+              </Button>
             )}
-            {/* The bar has a line above it, which takes the place of the box's own. */}
-            <div className="-mt-px">
-              <FormActions
-                note={
-                  isWaiting
-                    ? isDirty
-                      ? 'มีการแก้ไขที่ยังไม่ได้บันทึก และบันทึกไม่ได้ระหว่างรอผลการตรวจสอบ'
-                      : 'แก้ไขไม่ได้ระหว่างรอผลการตรวจสอบ'
-                    : save.isPending
-                      ? 'กำลังบันทึก'
-                      : isDirty
-                        ? 'มีการแก้ไขที่ยังไม่ได้บันทึก'
-                        : 'บันทึกครบแล้ว ยังไม่มีการแก้ไขใหม่'
-                }
-              >
-                {!isWaiting && (
-                  <Button
-                    type="submit"
-                    loading={save.isPending}
-                    disabled={isStale || attach.isPending || detach.isPending}
-                  >
-                    บันทึกแบบร่าง
-                  </Button>
-                )}
-              </FormActions>
-            </div>
-          </div>
+          </SaveBar>
         </form>
         {draft.review && (
           <div id="history" className="scroll-mt-5">

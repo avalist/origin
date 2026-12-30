@@ -1,0 +1,36 @@
+/*
+ * The palettes a brand can choose. Values come from `palettes` in DESIGN.md at the repository root. The codes are
+ * permanent. An unknown code gets the default. The brand portal also loads this file, to show samples.
+ */
+@layer components {
+  [data-palette] {
+    --surface: #f5ede1;
+    --floor: #e8dbc8;
+    --on: #2c1c14;
+    --on-soft: #69543f;
+  }
+  [data-palette='stone'] {
+    --surface: #e9e8e4;
+    --floor: #d9d8d2;
+    --on: #2a2a27;
+    --on-soft: #55544e;
+  }
+  [data-palette='indigo'] {
+    --surface: #e0e6ef;
+    --floor: #cdd6e4;
+    --on: #22304a;
+    --on-soft: #47566f;
+  }
+  [data-palette='straw'] {
+    --surface: #f3e8c2;
+    --floor: #e6d79f;
+    --on: #3b2f0c;
+    --on-soft: #665520;
+  }
+  [data-palette='forest'] {
+    --surface: #21402f;
+    --floor: #2c5240;
+    --on: #fffdf9;
+    --on-soft: #d3dac9;
+  }
+}

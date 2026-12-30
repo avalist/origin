@@ -2,6 +2,7 @@ import { LoadState } from '@origin/account'
 import { Button, PageHeader, Panel } from '@origin/ui'
 import { useQuery } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
+import { Link } from 'react-router'
 import { useLostAccess } from '../../shared/access'
 import { blockNames, storefrontErrors } from './labels'
 import { previewQuery, storefrontKey, type Preview } from './queries'
@@ -26,6 +27,11 @@ export function PreviewPage() {
       <PageHeader
         title="ตัวอย่างหน้าร้าน"
         headingRef={heading}
+        back={
+          <Link to="/storefront" className="underline underline-offset-4">
+            หน้าร้าน
+          </Link>
+        }
         description="ฉบับร่าง ผู้บริโภคยังไม่เห็น"
         actions={
           view && (
