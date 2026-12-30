@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { Fragment, type ReactNode } from 'react'
 import { categoryName, channelTypeName, formatDay, tasteName } from './labels'
 import type { StorefrontBlock, StorefrontChannel, StorefrontProduct, StorefrontView } from './view'
 
@@ -8,11 +8,27 @@ interface ImageAddresses {
   coverUrl: (productId: string) => string
 }
 
+/** The part with the logo, the banner and the brand's name. Every other part is a block and has the block's ID. */
+export const headerPart = 'header'
+
+interface StorefrontProps extends ImageAddresses {
+  view: StorefrontView
+  /**
+   * Puts something of the caller around a part, such as a mark or a button. It is also called for a block that shows
+   * nothing. Without it, the page has no extra elements.
+   */
+  wrapPart?: (partId: string, content: ReactNode) => ReactNode
+}
+
 /**
  * The page of one brand. It uses nothing that only a browser has, so a server can render it too. Text from the brand
  * is only ever rendered as text.
  */
-export function Storefront({ view, ...addresses }: { view: StorefrontView } & ImageAddresses) {
+export function Storefront({
+  view,
+  wrapPart = (_, content) => content,
+  ...addresses
+}: StorefrontProps) {
   const { publicName, theme, blocks } = view
   const { imageUrl } = addresses
   return (
@@ -20,29 +36,34 @@ export function Storefront({ view, ...addresses }: { view: StorefrontView } & Im
       data-palette={theme.palette}
       className="mx-auto max-w-[90rem] space-y-[clamp(0.75rem,2vw,1.5rem)] p-[clamp(0.5rem,1.2vw,1rem)]"
     >
-      <header className="grid overflow-clip rounded-panel bg-(--surface) text-(--on) md:has-[[data-banner]]:grid-cols-[1fr_52%]">
-        {theme.bannerImageId && (
-          <img
-            data-banner
-            src={imageUrl(theme.bannerImageId)}
-            alt=""
-            className="aspect-[3/2] size-full object-cover md:order-last"
-          />
-        )}
-        <div className="flex flex-col justify-end gap-6 border-b-[1.5rem] border-(--floor) px-[clamp(1.25rem,5vw,5rem)] py-[clamp(2rem,6vw,5rem)]">
-          {theme.logoImageId && (
+      {wrapPart(
+        headerPart,
+        <header className="grid overflow-clip rounded-panel bg-(--surface) text-(--on) md:has-[[data-banner]]:grid-cols-[1fr_52%]">
+          {theme.bannerImageId && (
             <img
-              src={imageUrl(theme.logoImageId)}
+              data-banner
+              src={imageUrl(theme.bannerImageId)}
               alt=""
-              className="size-24 rounded-plate bg-page-ivory object-contain p-2 md:size-32"
+              className="aspect-[3/2] size-full object-cover md:order-last"
             />
           )}
-          <h1 className="text-[clamp(2.25rem,5.6vw,5.25rem)] leading-[1.3]">{publicName}</h1>
-        </div>
-      </header>
+          <div className="flex flex-col justify-end gap-6 border-b-[1.5rem] border-(--floor) px-[clamp(1.25rem,5vw,5rem)] py-[clamp(2rem,6vw,5rem)]">
+            {theme.logoImageId && (
+              <img
+                src={imageUrl(theme.logoImageId)}
+                alt=""
+                className="size-24 rounded-plate bg-page-ivory object-contain p-2 md:size-32"
+              />
+            )}
+            <h1 className="text-[clamp(2.25rem,5.6vw,5.25rem)] leading-[1.3]">{publicName}</h1>
+          </div>
+        </header>,
+      )}
       <main className="space-y-[clamp(0.75rem,2vw,1.5rem)]">
         {blocks.map((block) => (
-          <Block key={block.id} block={block} {...addresses} />
+          <Fragment key={block.id}>
+            {wrapPart(block.id, <Block block={block} {...addresses} />)}
+          </Fragment>
         ))}
       </main>
     </div>
@@ -58,7 +79,7 @@ function Block({
     case 'hero':
       return (
         <section className="rounded-panel bg-(--floor) px-[clamp(1.25rem,5vw,5rem)] py-[clamp(2.5rem,8vw,7rem)] text-(--on)">
-          <Heading>{heading}</Heading>
+          {heading && <Heading>{heading}</Heading>}
           {text && <Text className="mt-5 text-(--on-soft)">{text}</Text>}
         </section>
       )
@@ -74,14 +95,14 @@ function Block({
             />
           )}
           <div className="px-[clamp(1.25rem,5vw,5rem)] py-[clamp(2.5rem,6vw,5rem)]">
-            <Heading>{heading}</Heading>
-            <Text className="mt-5">{text}</Text>
+            {heading && <Heading>{heading}</Heading>}
+            {text && <Text className="mt-5">{text}</Text>}
           </div>
         </section>
       )
     case 'gallery':
       return (
-        <PlainSection heading={heading}>
+        <PlainSection heading={heading ?? 'บรรยากาศของร้าน'}>
           <ul className="grid grid-cols-2 gap-[clamp(0.5rem,1.2vw,1rem)] md:grid-cols-3">
             {images?.map((image) => (
               <li key={image.imageId}>
@@ -99,7 +120,7 @@ function Block({
     case 'products':
       // Without any product that qualifies, a heading alone would promise something that is not there.
       return products?.length ? (
-        <PlainSection heading={heading}>
+        <PlainSection heading={heading ?? 'สินค้าของเรา'}>
           <ul className="grid grid-cols-2 gap-x-[clamp(0.75rem,1.6vw,1.5rem)] gap-y-8 md:grid-cols-3 lg:grid-cols-4">
             {products.map((product) => (
               <Product key={product.id} product={product} coverUrl={coverUrl} />
@@ -129,10 +150,10 @@ function Block({
   }
 }
 
-function PlainSection({ heading, children }: { heading: string | null; children: ReactNode }) {
+function PlainSection({ heading, children }: { heading: string; children: ReactNode }) {
   return (
     <section className="space-y-8 px-[clamp(1.25rem,5vw,5rem)] py-[clamp(2rem,5vw,4.5rem)]">
-      {heading && <Heading>{heading}</Heading>}
+      <Heading>{heading}</Heading>
       {children}
     </section>
   )

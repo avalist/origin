@@ -1,16 +1,16 @@
 import { LoadState } from '@origin/account'
 import { Button, PageHeader, Panel } from '@origin/ui'
 import { useQuery } from '@tanstack/react-query'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { useLostAccess } from '../../shared/access'
 import { blockNames, storefrontErrors } from './labels'
 import { previewQuery, storefrontKey, type Preview } from './queries'
+import { StorefrontFrame } from './StorefrontFrame'
 
 const widths = [
-  // Never narrower than the point where the storefront changes to its wide layout.
-  { name: 'จอคอมพิวเตอร์', className: 'w-full min-w-[64rem]' },
-  { name: 'โทรศัพท์', className: 'mx-auto w-[390px]' },
+  { name: 'จอคอมพิวเตอร์', device: 'desktop' },
+  { name: 'โทรศัพท์', device: 'phone' },
 ] as const
 
 /** The saved draft as consumers would see it. Only the brand can open it. */
@@ -20,6 +20,7 @@ export function PreviewPage() {
   const [width, setWidth] = useState<(typeof widths)[number]>(widths[0])
   const query = useQuery(previewQuery)
   const view = useLostAccess(query.error, storefrontKey) ? undefined : query.data
+  const page = useMemo(() => view && { view }, [view])
 
   return (
     <div className="space-y-4">
@@ -59,20 +60,8 @@ export function PreviewPage() {
         <>
           <Omitted view={view} />
           {view.blocks.length === 0 && <p>ฉบับร่างยังไม่มีบล็อก ตัวอย่างจึงมีเฉพาะส่วนหัวของหน้าร้าน</p>}
-          <div
-            // It scrolls sideways on a narrow screen, and the storefront may hold nothing that takes focus.
-            role="region"
-            aria-label="ตัวอย่างหน้าร้าน"
-            tabIndex={0}
-            className="overflow-x-auto rounded-plate border bg-ivory-cream-floor"
-          >
-            <iframe
-              // The frame reads the draft itself. It starts again when this page learns that something changed.
-              key={JSON.stringify([view.version, view.omitted])}
-              src="/storefront-frame.html"
-              title="หน้าร้านฉบับร่าง"
-              className={`block h-[max(32rem,calc(100dvh-10rem))] bg-background ${width.className}`}
-            />
+          <div className="h-[max(32rem,calc(100dvh-10rem))] overflow-clip rounded-plate border bg-ivory-cream-floor">
+            <StorefrontFrame page={page} device={width.device} />
           </div>
         </>
       )}
