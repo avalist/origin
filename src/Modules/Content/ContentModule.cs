@@ -6,14 +6,17 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
+using Origin.BuildingBlocks.Files;
 using Origin.BuildingBlocks.Http;
 using Origin.BuildingBlocks.Modules;
 using Origin.BuildingBlocks.Outbox;
 using Origin.BuildingBlocks.Persistence;
 using Origin.BuildingBlocks.Security;
+using Origin.BuildingBlocks.Stages;
 using Origin.Modules.Content.Features.GetStorefront;
 using Origin.Modules.Content.Features.SaveStorefront;
 using Origin.Modules.Content.Features.Shared;
+using Origin.Modules.Content.Features.StorefrontImages;
 using Origin.Modules.Content.Infrastructure;
 using Origin.Modules.Content.Infrastructure.Cms;
 
@@ -28,11 +31,15 @@ public sealed class ContentModule : IModule
         ArgumentNullException.ThrowIfNull(builder);
         builder.Services.AddModuleDbContext<ContentDbContext>(builder.Configuration, ContentDbContext.Schema);
         builder.Services.TryAddSingleton(TimeProvider.System);
+        builder.Services.AddRecoverySettings();
         builder.Services.AddScoped<StorefrontAccess>();
+        builder.Services.AddStorefrontImages(builder.Configuration);
         builder.Services.AddOptions<CmsOptions>().Bind(builder.Configuration.GetSection(CmsOptions.Section)).ValidateOnStart();
         builder.Services.AddSingleton<IValidateOptions<CmsOptions>, CmsOptionsValidator>();
         builder.Services.AddSingleton<CmsClient>();
-        builder.Services.AddOutbox<ContentDbContext>();
+        builder.Services.AddOutbox<ContentDbContext>()
+            .AddEventHandler<ReservationExpired, ReservationExpiredHandler, ContentDbContext>("expire-storefront-image")
+            .AddEventHandler<ImageRemoved, ImageRemovedHandler, ContentDbContext>("delete-storefront-image");
     }
 
     public void MapEndpoints(IEndpointRouteBuilder endpoints)
@@ -46,6 +53,7 @@ public sealed class ContentModule : IModule
             .ProducesProblems(StatusCodes.Status401Unauthorized, StatusCodes.Status403Forbidden);
         GetStorefrontEndpoint.MapEndpoint(storefront);
         SaveStorefrontEndpoint.MapEndpoint(storefront);
+        StorefrontImageEndpoints.MapEndpoint(storefront);
     }
 
     public Task MigrateAsync(string connectionString, CancellationToken cancellationToken) =>

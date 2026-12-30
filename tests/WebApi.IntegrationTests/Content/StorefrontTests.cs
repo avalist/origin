@@ -208,8 +208,11 @@ public sealed class StorefrontTests(DatabaseFixture server) : DatabaseTest(serve
         Assert.DoesNotContain("marker", problem.GetRawText(), StringComparison.Ordinal);
     }
 
-    private AdminApi Api(CmsProcess cms, TestClock? clock = null) => Database.ApiWithFiles(_server, clock, builder => builder
-        .UseSetting("Cms:Endpoint", cms.Client.BaseAddress!.ToString()).UseSetting("Cms:Key", CmsProcess.Key));
+    private AdminApi Api(CmsProcess cms, TestClock? clock = null) =>
+        Database.ApiWithFiles(_server, clock, builder => UseCms(builder, cms));
+
+    internal static void UseCms(IWebHostBuilder builder, CmsProcess cms) => builder
+        .UseSetting("Cms:Endpoint", cms.Client.BaseAddress!.ToString()).UseSetting("Cms:Key", CmsProcess.Key);
 
     private async Task<(Guid Brand, Operator Account, AdminBrowser Owner)> SellerAsync(AdminApi api) =>
         await api.ApprovedSellerAsync(Database, await api.SignedInAsync(await api.EnrolledAsync()));
@@ -221,10 +224,10 @@ public sealed class StorefrontTests(DatabaseFixture server) : DatabaseTest(serve
         return await api.SignedInAsync(account);
     }
 
-    private static Task<HttpResponseMessage> PutAsync(AdminBrowser browser, int version, JsonObject content, Guid? saveId = null) =>
+    internal static Task<HttpResponseMessage> PutAsync(AdminBrowser browser, int version, JsonObject content, Guid? saveId = null) =>
         browser.PutAsync(Path, new { version, saveId = saveId ?? Guid.CreateVersion7(), content });
 
-    private static async Task<JsonElement> SaveAsync(AdminBrowser browser, int version, JsonObject content, Guid? saveId = null)
+    internal static async Task<JsonElement> SaveAsync(AdminBrowser browser, int version, JsonObject content, Guid? saveId = null)
     {
         using var response = await PutAsync(browser, version, content, saveId);
         return await response.ExpectAsync(HttpStatusCode.OK);
@@ -261,7 +264,7 @@ public sealed class StorefrontTests(DatabaseFixture server) : DatabaseTest(serve
         Assert.True(JsonNode.DeepEquals(expected, JsonNode.Parse(actual)), actual);
     }
 
-    private static JsonObject Content(string palette, params JsonNode[] blocks) => new()
+    internal static JsonObject Content(string palette, params JsonNode[] blocks) => new()
     {
         ["schemaVersion"] = 1,
         ["theme"] = new JsonObject { ["palette"] = palette },

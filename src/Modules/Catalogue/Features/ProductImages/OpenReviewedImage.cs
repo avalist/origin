@@ -36,10 +36,10 @@ internal static class OpenReviewedImageEndpoint
 {
     public static void MapEndpoint(IEndpointRouteBuilder endpoints) =>
         endpoints.MapGet(ListingReviews.RevisionPath + "/images/{imageId:guid}",
-                async (Guid brandId, Guid productId, Guid revisionId, Guid imageId, HttpResponse response, ISender sender,
+                async (Guid brandId, Guid productId, Guid revisionId, Guid imageId, ISender sender,
                         CancellationToken cancellationToken) =>
                     ProductImageEndpoints.Send(await sender.Send(
-                        new OpenReviewedImage(brandId, productId, revisionId, imageId), cancellationToken), response))
+                        new OpenReviewedImage(brandId, productId, revisionId, imageId), cancellationToken)))
             .RequirePermission(Permissions.ListingRead)
             .Produces<Stream>(200, "image/jpeg", "image/png")
             .ProducesProblems(404, 503)

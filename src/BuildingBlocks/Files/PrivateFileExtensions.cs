@@ -8,14 +8,28 @@ namespace Origin.BuildingBlocks.Files;
 
 public static class PrivateFileExtensions
 {
-    public const string ProductImages = "ProductImages";
+    private const string EvidenceBucket = "Files:EvidenceBucket";
 
-    public static IServiceCollection AddProductImages(this IServiceCollection services, IConfiguration configuration)
+    public const string ProductImages = "ProductImages";
+    public const string StorefrontImages = "StorefrontImages";
+
+    public static IServiceCollection AddProductImages(this IServiceCollection services, IConfiguration configuration) =>
+        services.AddImages(configuration, ProductImages, EvidenceBucket);
+
+    public static IServiceCollection AddStorefrontImages(this IServiceCollection services, IConfiguration configuration) =>
+        services.AddImages(configuration, StorefrontImages, EvidenceBucket, $"{ProductImages}:Bucket");
+
+    /// <summary>
+    /// Adds a store with its own login. It stays unavailable unless the settings of the other buckets are known and
+    /// name different ones.
+    /// </summary>
+    private static IServiceCollection AddImages(
+        this IServiceCollection services, IConfiguration configuration, string name, params string[] otherBuckets)
     {
         ArgumentNullException.ThrowIfNull(configuration);
-        return services.AddKeyedSingleton<IPrivateFileStore>(ProductImages, (provider, _) =>
+        return services.AddKeyedSingleton<IPrivateFileStore>(name, (provider, _) =>
         {
-            var section = configuration.GetSection(ProductImages);
+            var section = configuration.GetSection(name);
             var options = new S3Options
             {
                 Endpoint = section["Endpoint"] ?? "",
@@ -23,12 +37,12 @@ public static class PrivateFileExtensions
                 AccessKey = section["AccessKey"] ?? "",
                 SecretKey = section["SecretKey"] ?? ""
             };
-            var evidence = configuration["Files:EvidenceBucket"];
-            if (!options.IsComplete || string.IsNullOrWhiteSpace(evidence)
-                || string.Equals(options.EvidenceBucket.Trim(), evidence.Trim(), StringComparison.OrdinalIgnoreCase)
+            if (!options.IsComplete
+                || otherBuckets.Select(key => configuration[key]).Any(other => string.IsNullOrWhiteSpace(other)
+                    || string.Equals(options.EvidenceBucket.Trim(), other.Trim(), StringComparison.OrdinalIgnoreCase))
                 || Uri.CheckHostName(options.EvidenceBucket) != UriHostNameType.Dns
                 || new S3OptionsValidator(provider.GetRequiredService<Microsoft.Extensions.Hosting.IHostEnvironment>())
-                    .Validate(ProductImages, options).Failed)
+                    .Validate(name, options).Failed)
                 options = new S3Options();
             return new S3FileStore(Options.Create(options), provider.GetRequiredService<ILogger<S3FileStore>>());
         });

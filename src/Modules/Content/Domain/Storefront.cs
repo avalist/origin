@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+
 namespace Origin.Modules.Content.Domain;
 
 /// <summary>The one storefront of a brand. Its content is in the CMS.</summary>
@@ -51,12 +53,17 @@ internal enum ImageState
     Removed
 }
 
-/// <summary>An image in the library of a brand.</summary>
+/// <summary>An image in the library of a brand. The bytes behind its ID never change.</summary>
 internal sealed class StorefrontImage
 {
+    /// <summary>Uploads that have not finished count as well.</summary>
+    public const int Limit = 30;
+    public static readonly TimeSpan UploadTimeout = TimeSpan.FromMinutes(1);
+    public static readonly TimeSpan ReservationLifetime = TimeSpan.FromMinutes(5);
+
     public required Guid BrandId { get; init; }
     public Guid Id { get; init; } = Guid.CreateVersion7();
-    public required string ObjectKey { get; init; }
+    public string ObjectKey { get; init; } = RandomNumberGenerator.GetHexString(64, lowercase: true);
     public required string ContentType { get; init; }
     public Guid RightsConfirmedBy { get; init; }
     public DateTimeOffset RightsConfirmedAt { get; init; }

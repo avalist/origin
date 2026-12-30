@@ -90,6 +90,7 @@ public sealed class DatabaseFixture : IAsyncLifetime
         }
 
         var imageSecret = builder.Resources.OfType<ParameterResource>().Single(resource => resource.Name == "files-images-secret");
+        var storefrontImageSecret = builder.Resources.OfType<ParameterResource>().Single(resource => resource.Name == "files-storefront-images-secret");
         var filesSecret = builder.Resources.OfType<ParameterResource>().Single(resource => resource.Name == "files-evidence-secret");
         _app = await builder.BuildAsync();
         using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(2));
@@ -106,6 +107,10 @@ public sealed class DatabaseFixture : IAsyncLifetime
             ["ProductImages:Bucket"] = "product-images",
             ["ProductImages:AccessKey"] = "origin-images",
             ["ProductImages:SecretKey"] = await imageSecret.GetValueAsync(timeout.Token),
+            ["StorefrontImages:Endpoint"] = _app.GetEndpoint("files", "http").ToString(),
+            ["StorefrontImages:Bucket"] = "storefront-images",
+            ["StorefrontImages:AccessKey"] = "origin-storefront-images",
+            ["StorefrontImages:SecretKey"] = await storefrontImageSecret.GetValueAsync(timeout.Token),
             ["Files:Endpoint"] = _app.GetEndpoint("files", "http").ToString(),
             ["Files:EvidenceBucket"] = "evidence",
             ["Files:AccessKey"] = "origin-evidence",

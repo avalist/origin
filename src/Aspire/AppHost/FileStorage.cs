@@ -14,6 +14,9 @@ internal static class FileStorage
     public const string ImageBucket = "product-images";
     public const string ImageAccessKey = "origin-images";
 
+    public const string StorefrontImageBucket = "storefront-images";
+    public const string StorefrontImageAccessKey = "origin-storefront-images";
+
     /// <summary>Only setup has administrative access. Each application login is bucket-specific.</summary>
     private const string SetupAccessKey = "origin-setup";
 
@@ -24,7 +27,8 @@ internal static class FileStorage
         string name,
         IResourceBuilder<ParameterResource> setupSecret,
         IResourceBuilder<ParameterResource> evidenceSecret,
-        IResourceBuilder<ParameterResource> imageSecret) =>
+        IResourceBuilder<ParameterResource> imageSecret,
+        IResourceBuilder<ParameterResource> storefrontImageSecret) =>
         builder.AddContainer(name, "chrislusf/seaweedfs")
             // Version 4.59, the one that was tried and accepted for this use.
             .WithImageSHA256("99e4fa17c0e5e449e75faa67957a6216b4c342f9c5ab868474c25d5f028c3aef")
@@ -45,7 +49,8 @@ internal static class FileStorage
                     Contents = Logins(
                         await setupSecret.Resource.GetValueAsync(cancellationToken),
                         await evidenceSecret.Resource.GetValueAsync(cancellationToken),
-                        await imageSecret.Resource.GetValueAsync(cancellationToken))
+                        await imageSecret.Resource.GetValueAsync(cancellationToken),
+                        await storefrontImageSecret.Resource.GetValueAsync(cancellationToken))
                 }
             ])
             .WithHttpHealthCheck("/healthz")
@@ -55,17 +60,20 @@ internal static class FileStorage
                 await CreateBucketAsync(
                     files.GetEndpoint("http").Url, await setupSecret.Resource.GetValueAsync(cancellationToken), cancellationToken));
 
-    private static string Logins(string? setupSecret, string? evidenceSecret, string? imageSecret) => JsonSerializer.Serialize(new
+    private static string Logins(
+        string? setupSecret, string? evidenceSecret, string? imageSecret, string? storefrontImageSecret) => JsonSerializer.Serialize(new
     {
         identities = new[]
         {
             Login("setup", SetupAccessKey, setupSecret, "Admin"),
-            Login("evidence", EvidenceAccessKey, evidenceSecret,
-                $"Read:{EvidenceBucket}", $"Write:{EvidenceBucket}", $"List:{EvidenceBucket}"),
-            Login("images", ImageAccessKey, imageSecret,
-                $"Read:{ImageBucket}", $"Write:{ImageBucket}", $"List:{ImageBucket}")
+            BucketLogin("evidence", EvidenceAccessKey, evidenceSecret, EvidenceBucket),
+            BucketLogin("images", ImageAccessKey, imageSecret, ImageBucket),
+            BucketLogin("storefront-images", StorefrontImageAccessKey, storefrontImageSecret, StorefrontImageBucket)
         }
     });
+
+    private static object BucketLogin(string name, string accessKey, string? secretKey, string bucket) =>
+        Login(name, accessKey, secretKey, $"Read:{bucket}", $"Write:{bucket}", $"List:{bucket}");
 
     private static object Login(string name, string accessKey, string? secretKey, params string[] actions) =>
         new { name, credentials = new[] { new { accessKey, secretKey } }, actions };
@@ -88,6 +96,7 @@ internal static class FileStorage
             {
                 await EnsureBucketAsync(client, EvidenceBucket, cancellationToken);
                 await EnsureBucketAsync(client, ImageBucket, cancellationToken);
+                await EnsureBucketAsync(client, StorefrontImageBucket, cancellationToken);
                 // The first write waits until the server has made room for the bucket.
                 await client.PutObjectAsync(
                     new PutObjectRequest { BucketName = EvidenceBucket, Key = "setup-check", ContentBody = "ok" }, cancellationToken);

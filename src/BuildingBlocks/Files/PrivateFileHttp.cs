@@ -41,6 +41,45 @@ public static class PrivateFileHttp
     }
 
     /// <summary>
+    /// Reads a form with one JPEG or PNG named <c>file</c>, a confirmation named <c>rightsConfirmed</c>, and exactly
+    /// the other fields that the caller names, once each. The caller checks their values.
+    /// </summary>
+    public static async Task<Result<(PrivateFile Image, IFormCollection Form)>> ReadImageFormAsync(
+        this HttpRequest request, CancellationToken cancellationToken, params string[] otherFields)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        ArgumentNullException.ThrowIfNull(otherFields);
+        if (!request.HasFormContentType)
+            return FileErrors.ImageInvalid;
+        IFormCollection form;
+        try
+        {
+            form = await request.ReadFormAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (InvalidDataException)
+        {
+            return FileErrors.ImageInvalid;
+        }
+
+        if (form["rightsConfirmed"].Count != 1 || !bool.TryParse(form["rightsConfirmed"], out var rights) || !rights)
+            return FileErrors.RightsRequired;
+        if (form.Count != otherFields.Length + 1 || otherFields.Any(field => form[field].Count != 1)
+            || form.Files.Count != 1 || form.Files["file"] is not { } file)
+            return FileErrors.ImageInvalid;
+        if (file.Length > PrivateFile.MaxSize)
+            throw TooLarge();
+        using var buffer = new MemoryStream((int)file.Length);
+        await file.CopyToAsync(buffer, cancellationToken).ConfigureAwait(false);
+        var result = PrivateFile.Check(buffer.GetBuffer().AsMemory(0, (int)buffer.Length), file.ContentType);
+        return result.TryGetValue(out var image) && image.ContentType is FileTypes.Png or FileTypes.Jpeg
+            ? (image, form)
+            : FileErrors.ImageInvalid;
+    }
+
+    /// <summary>Sends a stored image that a page can show and no cache keeps, and disposes the stream.</summary>
+    public static IHttpResult Image(Stream content, string contentType) => new ImageResult(content, contentType);
+
+    /// <summary>
     /// Sends a stored file as a download that a browser neither shows, runs nor caches, and disposes the stream.
     /// The name must be generated, never one that a user entered.
     /// </summary>
@@ -49,6 +88,16 @@ public static class PrivateFileHttp
 
     // The same exception that the server throws, so both limits give the same answer.
     private static BadHttpRequestException TooLarge() => new("The file is too large.", StatusCodes.Status413PayloadTooLarge);
+
+    private sealed class ImageResult(Stream content, string contentType) : IHttpResult
+    {
+        public Task ExecuteAsync(HttpContext httpContext)
+        {
+            httpContext.Response.Headers.CacheControl = "private, no-store";
+            httpContext.Response.Headers.XContentTypeOptions = "nosniff";
+            return TypedResults.Stream(content, contentType).ExecuteAsync(httpContext);
+        }
+    }
 
     private sealed class DownloadResult(Stream content, string contentType, string fileName) : IHttpResult
     {

@@ -18,6 +18,15 @@ internal static class ContentError
     public static Error SaveIdReused() =>
         Error.Conflict("save_id_reused", "This save ID belongs to other content. Use a new one.");
 
+    /// <summary>Also for an image of another brand or one that was removed.</summary>
+    public static Error ImageUnknown() => Error.NotFound("image_unknown", "This image was not found.");
+
+    public static Error ImageInUse() =>
+        Error.Conflict("image_in_use", "The draft uses this image. Save the draft without it first.");
+
+    public static Error ImageLimit() =>
+        Error.Conflict("image_limit", $"The library can have up to {StorefrontImage.Limit} images.");
+
     public static Error CmsUnavailable() =>
         Error.Unavailable("cms_unavailable", "Storefront content is not available right now.");
 

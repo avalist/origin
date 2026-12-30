@@ -49,7 +49,8 @@ var smtp = mailpit.GetEndpoint("smtp");
 // Holds private files, such as the documents of a brand. Files belong to database rows, so both are kept or neither is.
 var filesSecret = AddPassword("files-evidence-secret");
 var imageSecret = AddPassword("files-images-secret");
-var files = builder.AddFileStorage("files", AddPassword("files-setup-secret"), filesSecret, imageSecret);
+var storefrontImageSecret = AddPassword("files-storefront-images-secret");
+var files = builder.AddFileStorage("files", AddPassword("files-setup-secret"), filesSecret, imageSecret, storefrontImageSecret);
 if (keepData)
     files.WithVolume("origin-dev-files", "/data");
 
@@ -126,7 +127,11 @@ IResourceBuilder<T> WithFileSettings<T>(IResourceBuilder<T> project) where T : I
         .WithEnvironment("ProductImages__Endpoint", files.GetEndpoint("http"))
         .WithEnvironment("ProductImages__Bucket", FileStorage.ImageBucket)
         .WithEnvironment("ProductImages__AccessKey", FileStorage.ImageAccessKey)
-        .WithEnvironment("ProductImages__SecretKey", imageSecret);
+        .WithEnvironment("ProductImages__SecretKey", imageSecret)
+        .WithEnvironment("StorefrontImages__Endpoint", files.GetEndpoint("http"))
+        .WithEnvironment("StorefrontImages__Bucket", FileStorage.StorefrontImageBucket)
+        .WithEnvironment("StorefrontImages__AccessKey", FileStorage.StorefrontImageAccessKey)
+        .WithEnvironment("StorefrontImages__SecretKey", storefrontImageSecret);
 
 // Packages come from `npm ci`. The apps share one lockfile, so installing once per app would conflict.
 void AddWebApp(string name, int port) =>
