@@ -1,3 +1,4 @@
+import { resolve } from 'node:path'
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vitest/config'
@@ -6,6 +7,14 @@ export default defineConfig({
   plugins: [react(), tailwindcss()],
   // npm gives each workspace its own copy, and the bundle would otherwise hold one per importer.
   resolve: { dedupe: ['@hookform/resolvers'] },
+  build: {
+    rolldownOptions: {
+      // The storefront preview is a page of its own, so the styles of the portal do not reach it.
+      input: ['index.html', 'storefront-frame.html'].map((page) =>
+        resolve(import.meta.dirname, page),
+      ),
+    },
+  },
   server: {
     port: 3001,
     strictPort: true,

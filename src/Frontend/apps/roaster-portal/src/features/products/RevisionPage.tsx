@@ -13,7 +13,7 @@ import {
   sectionNames,
 } from './labels'
 import { Picture } from './Picture'
-import { revisionQuery, useLostAccess, type RevisionContent } from './queries'
+import { revisionQuery, useLostProducts, type RevisionContent } from './queries'
 import { revisionFacts } from './revision-facts'
 
 /** One submitted version, for reading. It stays as it was, whatever happens to the draft. */
@@ -22,7 +22,7 @@ export function RevisionPage() {
   const heading = useRef<HTMLHeadingElement>(null)
   useEffect(() => heading.current?.focus(), [id, revisionId])
   const query = useQuery(revisionQuery(id, revisionId))
-  const content = useLostAccess(query.error) ? undefined : query.data
+  const content = useLostProducts(query.error) ? undefined : query.data
   const title = content ? `${content.title} – ฉบับที่ ${content.revision.number}` : 'ฉบับที่ส่ง'
 
   return (

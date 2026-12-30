@@ -23,6 +23,32 @@ colors:
   line: "#d9ccb2"
   edge: "#907a5f"
   sage-mist: "#d3dac9"
+palettes:
+  cream:
+    surface: "#f5ede1"
+    floor: "#e8dbc8"
+    text: "#2c1c14"
+    soft: "#69543f"
+  stone:
+    surface: "#e9e8e4"
+    floor: "#d9d8d2"
+    text: "#2a2a27"
+    soft: "#55544e"
+  indigo:
+    surface: "#e0e6ef"
+    floor: "#cdd6e4"
+    text: "#22304a"
+    soft: "#47566f"
+  straw:
+    surface: "#f3e8c2"
+    floor: "#e6d79f"
+    text: "#3b2f0c"
+    soft: "#665520"
+  forest:
+    surface: "#21402f"
+    floor: "#2c5240"
+    text: "#fffdf9"
+    soft: "#d3dac9"
 typography:
   display:
     fontFamily: "Anuphan, Noto Sans Thai, sans-serif"
@@ -108,10 +134,25 @@ Modern Specialty Coffee × Editorial Commerce × Quiet Luxury หน้าเว
 - **Line / Edge** (#d9ccb2 / #907a5f): เส้นคั่น และขอบของสิ่งที่กดได้
 - **Sage Mist** (#d3dac9): ข้อความรองบน Origin Green ในแผ่นเวิร์กช็อปและท้ายหน้า
 
+### Storefront palettes
+แบรนด์เลือกสีพื้นของหน้าร้านได้จากห้าชุด ค่าอยู่ใน `src/Frontend/packages/storefront-view/src/styles.css`
+
+| รหัส | ชื่อ | พื้น | พื้นรอง | ตัวหนังสือ | ข้อความรอง |
+| --- | --- | --- | --- | --- | --- |
+| `cream` (ค่าเริ่มต้น) | ครีม | #f5ede1 | #e8dbc8 | #2c1c14 | #69543f |
+| `stone` | หิน | #e9e8e4 | #d9d8d2 | #2a2a27 | #55544e |
+| `indigo` | คราม | #e0e6ef | #cdd6e4 | #22304a | #47566f |
+| `straw` | ฟาง | #f3e8c2 | #e6d79f | #3b2f0c | #665520 |
+| `forest` | ป่า | #21402f | #2c5240 | #fffdf9 | #d3dac9 |
+
+- ใช้กับแผ่นสีของส่วนหัว ข้อความเปิดร้าน เรื่องราว ประกาศ และช่องทาง พื้นหน้ายังเป็น Page Ivory
+- ปุ่มใช้สีของระบบ และเป็นครีมบน `forest` ฉากหลังสินค้าใช้สีบอกรสเสมอ
+- รหัสเปลี่ยนไม่ได้ ปรับค่าสีได้ถ้าตัวหนังสือทุกสีตัดกับพื้นทั้งสองอย่างน้อย 4.5:1
+
 ### Named Rules
 **The Colour Is Taste Rule.** สีฉากหลังถุงมาจากรสของกาแฟเสมอ ไม่ใช้เลือกตามความสวยหรือตามสีของร้าน และต้องมีคำบอกรสกำกับอย่างน้อยหนึ่งที่ในเส้นทางซื้อ
 
-**The Shop Owns the Bag Rule.** สีของร้านอยู่บนถุงและฉลากเท่านั้น ปุ่มและตัวเลือกใช้สีของระบบทุกร้าน
+**The Shop Owns the Bag Rule.** สีของร้านเองอยู่บนถุงและฉลากเท่านั้น บนหน้าร้าน แบรนด์เลือกได้เฉพาะชุดสีพื้นใน Storefront palettes ปุ่มและตัวเลือกใช้สีของระบบทุกร้าน
 
 **The Quiet Price Rule.** ราคาแสดงตรงไปตรงมาในหน้าร้าน หน้ากาแฟ และหน้ารวมกาแฟ ด้วยขนาดใกล้ข้อความปกติ หน้าแรกไม่แสดงราคา และไม่มีการเรียงตามราคาในทุกหน้า
 

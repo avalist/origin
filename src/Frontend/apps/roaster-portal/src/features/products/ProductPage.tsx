@@ -33,7 +33,7 @@ import {
   draftQuery,
   optionsQuery,
   revisionsQuery,
-  useLostAccess,
+  useLostProducts,
   type Draft,
   type Term,
 } from './queries'
@@ -55,7 +55,7 @@ function Product({ id }: { id: string }) {
   const [notice, setNotice] = useState('')
   const product = useQuery(draftQuery(id))
   const options = useQuery(optionsQuery)
-  const isLost = useLostAccess(product.error ?? options.error)
+  const isLost = useLostProducts(product.error ?? options.error)
   const draft = isLost ? undefined : product.data
   const isReady = !!draft && !!options.data
   const failing = product.error || !options.error ? product : options
@@ -164,7 +164,7 @@ function Editor({
 
   // A product that was never submitted has no history to ask for.
   const history = useQuery({ ...revisionsQuery(id), enabled: draft.review !== null })
-  const isHistoryLost = useLostAccess(history.error)
+  const isHistoryLost = useLostProducts(history.error)
   const revisions = isHistoryLost ? undefined : history.data
   const review = useReviewActions(id, { refresh, onNotice })
 

@@ -16,7 +16,7 @@ import {
   draftQuery,
   optionsQuery,
   productsQuery,
-  useLostAccess,
+  useLostProducts,
   type ProductSummary,
 } from './queries'
 
@@ -26,7 +26,7 @@ export function ProductsPage() {
   const [isCreating, setIsCreating] = useState(false)
   const products = useInfiniteQuery(productsQuery)
   const options = useQuery(optionsQuery)
-  const isLost = useLostAccess(products.error ?? options.error)
+  const isLost = useLostProducts(products.error ?? options.error)
   // A draft that was saved meanwhile moves to the top, and can then be on two pages.
   const items = isLost
     ? undefined
