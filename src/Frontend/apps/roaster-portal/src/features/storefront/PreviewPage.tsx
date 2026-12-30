@@ -59,7 +59,13 @@ export function PreviewPage() {
         <>
           <Omitted view={view} />
           {view.blocks.length === 0 && <p>ฉบับร่างยังไม่มีบล็อก ตัวอย่างจึงมีเฉพาะส่วนหัวของหน้าร้าน</p>}
-          <div className="overflow-x-auto rounded-plate border bg-ivory-cream-floor">
+          <div
+            // It scrolls sideways on a narrow screen, and the storefront may hold nothing that takes focus.
+            role="region"
+            aria-label="ตัวอย่างหน้าร้าน"
+            tabIndex={0}
+            className="overflow-x-auto rounded-plate border bg-ivory-cream-floor"
+          >
             <iframe
               // The frame reads the draft itself. It starts again when this page learns that something changed.
               key={JSON.stringify([view.version, view.omitted])}

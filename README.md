@@ -33,7 +33,8 @@ This runs the checks that your change can affect and names each one that fails. 
 | Anything | Static demo and spec registry, which take seconds |
 | A web app or a package in `src/Frontend` | Lint, format and browser tests, and the types, unit tests and builds of that workspace and those that use it |
 | `@origin/api-client`, or shared files in `src/Frontend` | The checks above for the workspaces affected, and the API contract |
-| Catalogue, Notification, Operations or Seller | Unit and architecture tests, the integration tests of that module, of the modules that use it and of rules that span modules, and the API contract |
+| `apps/cms` | The checks above for the CMS, the Content tests and the AppHost test |
+| Catalogue, Content, Notification, Operations or Seller | Unit and architecture tests, the integration tests of that module, of the modules that use it and of rules that span modules, and the API contract |
 | Identity, Audit, `src/BuildingBlocks` or a .NET host | Every .NET test, the API contract and the browser tests |
 | `tools/verify.mjs`, package versions, or a file it does not recognise | Everything |
 
@@ -55,6 +56,12 @@ To run one part:
 | Spec registry | `python docs/scripts/spec_index.py validate --all` | Repository root |
 
 Release builds treat warnings as errors.
+
+The Content tests run the production build of the CMS, and fail if it is missing or older than its sources. `verify.mjs` builds it. Before you run .NET tests yourself, and after each change to the CMS, run this in `src/Frontend`:
+
+```shell
+npm run build --workspace @origin/cms
+```
 
 For shorter runs during development, use these from the repository root. The integration tests need Docker.
 
@@ -91,7 +98,7 @@ Derive a test class that needs PostgreSQL from `DatabaseTest`. Each test then ha
 dotnet run --project src/Aspire/AppHost
 ```
 
-This starts PostgreSQL, Mailpit and a file server with an S3 API ([SeaweedFS](https://github.com/seaweedfs/seaweedfs)), applies the migrations, then starts the API, the background worker and the web apps:
+This starts PostgreSQL, Mailpit and a file server with an S3 API ([SeaweedFS](https://github.com/seaweedfs/seaweedfs)), applies the migrations, then starts the API, the background worker, the CMS and the web apps:
 
 | Application | Address |
 | --- | --- |
@@ -99,12 +106,15 @@ This starts PostgreSQL, Mailpit and a file server with an S3 API ([SeaweedFS](ht
 | Brand portal | `http://localhost:3001` |
 | System admin | `http://localhost:3002` |
 | API | `http://localhost:5018` |
+| CMS, for the API and the worker only | `http://localhost:3003` |
 
 The Aspire dashboard shows every application's state and logs, and links to Mailpit, which catches every email. Nothing is sent outside your computer. The database is kept in the Docker volume `origin-dev-postgres`, uploaded files in `origin-dev-files`, and the generated passwords in `.aspire/secrets/origin-apphost` in your home folder. See [Local data](#local-data). The API reports its status at `/alive` and `/health`, and its documentation is at `/swagger` in Development only.
 
 The dashboard uses the .NET development certificate. If the browser does not trust it, run `dotnet dev-certs https --trust`, or add `--launch-profile http` to the command above.
 
-The storefront calls the API from its server, and each portal proxies `/api` to it. To run one web app alone, use `npm run dev --workspace @origin/storefront` in `src/Frontend`, with `API_HTTP` set if the API is not on port 5018.
+The storefront calls the API from its server, and each portal proxies `/api` to it. The CMS has no pages and no sign-in. Without its key it answers only `/health`. Everything except storefront editing works while it is down.
+
+To run one web app alone, use `npm run dev --workspace @origin/storefront` in `src/Frontend`, with `API_HTTP` set if the API is not on port 5018.
 
 ### Local data
 
@@ -115,6 +125,8 @@ The storefront calls the API from its server, and each portal proxies `/api` to 
 | Delete the kept data | Stop AppHost, then `docker volume rm origin-dev-postgres origin-dev-files` |
 
 Tests and `node tools/verify.mjs` always use an empty database and file server of their own. The two volumes and the passwords belong together, because each file belongs to a database row. Delete both volumes or neither, and delete them if the passwords are lost.
+
+Local data from before R1-FS08 has no database logins for the CMS, because they are created only in an empty database. `cms-migrations` then fails and storefront editing answers `cms_unavailable`. Delete the kept data once. This also deletes your local accounts, brands and files.
 
 ## Sign in to the admin portal
 
@@ -153,10 +165,21 @@ The API and the background worker need the `Operations` settings with the same v
 | `Email:Smtp:*` | `Host`, `Port`, `Tls` (`StartTls` or `Implicit`), `UserName`, `Password`, `SenderAddress` and `SendingHost`. Development accepts only a mail server on the same computer. |
 | `Files:Endpoint`, `Files:EvidenceBucket`, `Files:AccessKey` and `Files:SecretKey` | Private file storage with an S3 API, for the API and the worker. Set all four or none. Without them, uploads and downloads answer `files_unavailable` and everything else works. Outside Development the endpoint must use HTTPS. |
 | `ProductImages:Endpoint`, `ProductImages:Bucket`, `ProductImages:AccessKey` and `ProductImages:SecretKey` | Private storage for product images, for the API and the worker. The bucket must differ from `Files:EvidenceBucket`, which must also be set. Otherwise product images answer `files_unavailable`. |
+| `StorefrontImages:Endpoint`, `StorefrontImages:Bucket`, `StorefrontImages:AccessKey` and `StorefrontImages:SecretKey` | Private storage for storefront images, for the API and the worker. The bucket must differ from `Files:EvidenceBucket` and `ProductImages:Bucket`, which must both be set. Otherwise storefront images answer `files_unavailable`. |
+| `Cms:Endpoint` and `Cms:Key` | Address and key of the CMS, for the API and the worker. Set both or neither. Without them, storefront editing answers `cms_unavailable` and everything else works. Outside Development the endpoint must use HTTPS. |
 | `Admin:Origin` | The admin portal's origin. Set for Development. Without it, the API refuses every admin request that changes something. |
 | `Brand:Origin` | The brand portal's origin, for the API and the worker. AppHost sets it for local use. Without it, the API refuses every brand request that changes something, and invitation emails fail with `brand_origin_missing`. |
 | `DataProtection:CertificatePath` and `DataProtection:CertificatePassword` | A PKCS #12 certificate that encrypts the keys behind sessions and stored authenticator secrets. Outside Development, the API does not start without it. |
 | `ForwardedHeaders:KnownProxies` | Addresses of proxies whose forwarded client address is trusted. Leave it unset when there is no proxy. |
+
+The CMS reads environment variables:
+
+| Variable | Purpose |
+| --- | --- |
+| `CMS_KEY` | The key that the API and the worker send, at least 32 characters |
+| `CMS_KEY_NEXT` | Optional second key that is accepted too. To replace a key without downtime, set the new one here, change `Cms:Key` in the API and the worker, then move it to `CMS_KEY` and clear this one. |
+| `PAYLOAD_SECRET` | Payload's own secret, at least 32 characters |
+| `PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER` and `PGPASSWORD` | Its database and login: `cms_app` to run, `cms_migrator` to migrate |
 
 If an `Operations` setting is missing or invalid, everything counts as held: no real activity is allowed and no background work starts.
 
@@ -202,6 +225,16 @@ An approval lasts at most 12 months, and the operator can choose an earlier last
 
 An image that was removed from a draft is kept while a submitted version uses it. Do not run code from before R1-FS07 against a database that holds such images, because it cannot read their state. Delete the [local data](#local-data) first.
 
+## Edit a storefront
+
+Storefront drafts work only in Development, with synthetic data. The brand must be approved, and onboarding must still be approved for it. No draft or version is public.
+
+1. In the brand portal, the owner, or staff with the storefront right, opens หน้าร้าน and uploads images to the library.
+2. Choose a palette, a logo and a banner, and add up to 12 blocks. Only products with a current listing approval and verified channels can be added. Saving replaces the whole draft. If someone else saved first, the save is refused and what you typed stays on the page.
+3. Open ดูตัวอย่าง to see the saved draft at desktop and phone width. It leaves out products and channels that no longer qualify, and says so.
+
+The API can request publishing of the current version with `POST /api/v1/brand/storefront/publications`, when `public_publishing` is approved. The worker then checks that exact version and acknowledges it, or the request fails, after two hours at the latest. An acknowledged version is only a candidate. The portal has no button for this, and no page shows it yet.
+
 ## Approve and pause activities
 
 A real activity, such as publishing, works only with a current approval. In the admin portal, open ควบคุมกิจกรรม from the menu to approve, pause, reopen or revoke one, for everyone or for one brand. An approval of either is enough, and a pause of either stops the activity. To stop one brand while everyone is approved, pause that brand. The portal records what the operator enters about the founder's authorization and cannot verify it. Pausing and reopening send a notice and an email to every active operator.
@@ -236,6 +269,18 @@ An endpoint for a real activity also needs `RequireActivity`. If the brand is kn
 
 Before showing or allowing anything that needs an approved brand, ask `IVerifiedBrands` each time. It gives the public facts, the approved categories and roles, and the end date, or nothing.
 
+## Change the storefront content
+
+.NET (`src/Modules/Content/Domain/StorefrontContent.cs`) and the CMS (`src/Frontend/apps/cms/src/content-rules.ts`) apply the same rules, so change both. Only .NET checks that images, products and channels belong to the brand. Saved versions stay readable for good:
+
+- Never delete a field or block type. Refuse it on save and keep reading it.
+- Add only optional fields, and deploy what reads them before what writes them.
+- Do not change how the content hash is made, because every read checks it.
+
+`@origin/storefront-view` renders a storefront for the preview. Keep it free of browser-only code, because the public storefront will use it on the server. Its palettes must match [DESIGN.md](DESIGN.md).
+
+Payload is pinned, and its behavior behind our gate was checked for that version only. After an upgrade, run the Content tests.
+
 ## Store private files
 
 Use `IPrivateFileStore`, which only the module that owns the data calls. Save the row before the object, so that an interrupted upload can be found, and delete objects from an outbox handler. Read uploads and send downloads with `PrivateFileHttp`, after checking who asks. `UploadEvidence` and `DeleteEvidence` in `Seller` are the working example. Never log keys or names of files.
@@ -259,7 +304,15 @@ dotnet tool restore
 dotnet ef migrations add <Name> --project src/Modules/<Module> -o Infrastructure/Persistence/Migrations
 ```
 
-Only MigrationService applies migrations. The database logins of the API and the worker cannot change the schema.
+Only MigrationService applies these. The database logins of the API and the worker cannot change the schema.
+
+The CMS has its own database and migrations. After changing its collections, run this in `src/Frontend/apps/cms` and commit the files in `src/migrations`:
+
+```shell
+npm run migrate:create -- <name>
+```
+
+`npm run migrate` applies them as `cms_migrator`, as a separate step before the CMS starts. AppHost runs it as `cms-migrations`. The login of the running CMS cannot change the schema.
 
 ## Static demo
 
@@ -280,6 +333,8 @@ This rewrites the pages in `site/`. Set `OUT` to write them to another directory
 | `src/Frontend/packages/api-client` | OpenAPI snapshot, generated types and the typed fetch client |
 | `src/Frontend/packages/ui` | Design tokens and shared components |
 | `src/Frontend/packages/account` | Sign-in and account setup screens of both portals |
+| `src/Frontend/packages/storefront-view` | Shows a brand's storefront, for the preview now and the public storefront later |
+| `src/Frontend/apps/cms` | Payload CMS, which stores storefront content behind the API |
 | `src/Frontend/apps/storefront` | Next.js storefront for customers |
 | `src/Frontend/apps/roaster-portal` | Portal for brand owners and staff (`@origin/roaster-portal`) |
 | `src/Frontend/apps/system-admin` | Portal for platform administrators |
@@ -293,4 +348,4 @@ This rewrites the pages in `site/`. Set `OUT` to write them to another directory
 | `site`, `tools` | Static demo and its generator, and `tools/verify.mjs` |
 | `docs` | Product, architecture and delivery documents |
 
-Package versions live in `Directory.Packages.props` and `src/Frontend/package-lock.json`. The current specifications are [R1-FS01](docs/specs/slice-r1-fs01.md) for the platform, [R1-FS02](docs/specs/slice-r1-fs02.md) for operator access and audit, [R1-FS03](docs/specs/slice-r1-fs03.md) for stage controls, background work and notices, [R1-FS04](docs/specs/slice-r1-fs04.md) for brand onboarding and team access, [R1-FS05](docs/specs/slice-r1-fs05.md) for brand verification and channels, [R1-FS06](docs/specs/slice-r1-fs06.md) for product terms and drafts, and [R1-FS07](docs/specs/slice-r1-fs07.md) for product listing approval.
+Package versions live in `Directory.Packages.props` and `src/Frontend/package-lock.json`. The current specifications are [R1-FS01](docs/specs/slice-r1-fs01.md) for the platform, [R1-FS02](docs/specs/slice-r1-fs02.md) for operator access and audit, [R1-FS03](docs/specs/slice-r1-fs03.md) for stage controls, background work and notices, [R1-FS04](docs/specs/slice-r1-fs04.md) for brand onboarding and team access, [R1-FS05](docs/specs/slice-r1-fs05.md) for brand verification and channels, [R1-FS06](docs/specs/slice-r1-fs06.md) for product terms and drafts, [R1-FS07](docs/specs/slice-r1-fs07.md) for product listing approval, and [R1-FS08](docs/specs/slice-r1-fs08.md) for storefront editing.
