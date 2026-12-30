@@ -184,11 +184,23 @@ An approval lasts at most 12 months, and ends earlier when a required document e
 
 ## Prepare products
 
-Product drafts work only in Development, with synthetic data. The brand must be approved, and onboarding must still be approved for it. Drafts are private. Nothing here submits or publishes them.
+Product drafts work only in Development, with synthetic data. The brand must be approved, and onboarding must still be approved for it. Drafts are private.
 
 1. In the admin portal, open คำที่ใช้กับสินค้า to add, rename or retire the terms that brands choose from.
 2. In the brand portal, the owner, or staff with the product right, opens สินค้า and creates a draft with a title and an approved category. The category cannot change later.
 3. Fill in the details, packs, tastes and images in any order. The page lists what is still missing. A retired term stays on the draft until it is replaced, and the draft is incomplete until then.
+
+## Review products
+
+An approval makes one version a candidate for publishing. Nothing is public yet, and no product or claims document is checked.
+
+1. In the brand portal, open a complete draft and submit it. The submitted version never changes. The draft and its images are locked while it waits, and the brand can take the version back to edit them.
+2. In the admin portal, open สินค้าที่ส่งตรวจสอบ from the menu, or the link in the notice. Approve the version, ask for corrections or reject it. Approving needs a brand that is approved for the category, and no retired term in the version.
+3. The owner gets an email that there is a result. The product page shows the reason and every earlier version. The brand corrects the draft and submits it as the next version.
+
+An approval lasts at most 12 months, and the operator can choose an earlier last day. It stops counting while the brand is not approved for the category. A newer approval does not end an earlier one, so withdraw a version that must not count any more. Withdrawing also works while onboarding is paused. The filter on the same page lists approvals that end within 30 days, and nobody is reminded of them.
+
+An image that was removed from a draft is kept while a submitted version uses it. Do not run code from before R1-FS07 against a database that holds such images, because it cannot read their state. Delete the [local data](#local-data) first.
 
 ## Approve and pause activities
 
@@ -281,4 +293,4 @@ This rewrites the pages in `site/`. Set `OUT` to write them to another directory
 | `site`, `tools` | Static demo and its generator, and `tools/verify.mjs` |
 | `docs` | Product, architecture and delivery documents |
 
-Package versions live in `Directory.Packages.props` and `src/Frontend/package-lock.json`. The current specifications are [R1-FS01](docs/specs/slice-r1-fs01.md) for the platform, [R1-FS02](docs/specs/slice-r1-fs02.md) for operator access and audit, [R1-FS03](docs/specs/slice-r1-fs03.md) for stage controls, background work and notices, [R1-FS04](docs/specs/slice-r1-fs04.md) for brand onboarding and team access, [R1-FS05](docs/specs/slice-r1-fs05.md) for brand verification and channels, and [R1-FS06](docs/specs/slice-r1-fs06.md) for product terms and drafts.
+Package versions live in `Directory.Packages.props` and `src/Frontend/package-lock.json`. The current specifications are [R1-FS01](docs/specs/slice-r1-fs01.md) for the platform, [R1-FS02](docs/specs/slice-r1-fs02.md) for operator access and audit, [R1-FS03](docs/specs/slice-r1-fs03.md) for stage controls, background work and notices, [R1-FS04](docs/specs/slice-r1-fs04.md) for brand onboarding and team access, [R1-FS05](docs/specs/slice-r1-fs05.md) for brand verification and channels, [R1-FS06](docs/specs/slice-r1-fs06.md) for product terms and drafts, and [R1-FS07](docs/specs/slice-r1-fs07.md) for product listing approval.
