@@ -1142,12 +1142,13 @@ issues:
     kind: spike
     story_ref: github:#90
     story_revision: 1
-    status: unrefined
-    spec: null
-    revision: null
+    status: ready
+    spec: issue-90.md
+    revision: 1
     depends_on:
     - '91'
     - '103'
+    dependency_revisions: {"91": 4, "103": 2}
   "91":
     title: TSP-03 — AWS/local same-origin route, cookie, CSRF, key persistence; 1–2 pd
     kind: spike
