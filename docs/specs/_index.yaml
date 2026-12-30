@@ -272,23 +272,25 @@ issues:
     kind: story
     story_ref: github:#21
     story_revision: 1
-    status: unrefined
-    spec: null
-    revision: null
+    status: ready
+    spec: slice-r1-fs08.md
+    revision: 1
     depends_on:
     - '74'
     - '11'
+    dependency_revisions: {"74": 1, "11": 2}
     planned_slice: R1-FS08
   "22":
     title: US-022 — Brand Manages Storefront Content Blocks
     kind: story
     story_ref: github:#22
     story_revision: 1
-    status: unrefined
-    spec: null
-    revision: null
+    status: ready
+    spec: slice-r1-fs08.md
+    revision: 1
     depends_on:
     - '21'
+    dependency_revisions: {"21": 1}
     planned_slice: R1-FS08
   "23":
     title: US-023 — Brand Previews & Publishes Storefront
@@ -938,13 +940,14 @@ issues:
     kind: technical
     story_ref: github:#74
     story_revision: 1
-    status: unrefined
-    spec: null
-    revision: null
+    status: ready
+    spec: slice-r1-fs08.md
+    revision: 1
     depends_on:
     - '71'
     - '73'
     - '90'
+    dependency_revisions: {"71": 2, "73": 4, "90": 1}
     planned_slice: R1-FS08
   "75":
     title: TF-12 — Authoritative Visibility & Cache Enforcement
