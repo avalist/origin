@@ -7,8 +7,10 @@ using Microsoft.EntityFrameworkCore;
 using Origin.BuildingBlocks.Brands;
 using Origin.BuildingBlocks.Http;
 using Origin.BuildingBlocks.Messaging;
+using Origin.BuildingBlocks.Outbox;
 using Origin.BuildingBlocks.Results;
 using Origin.BuildingBlocks.Security;
+using Origin.BuildingBlocks.Stages;
 using Origin.Modules.Catalogue.Domain;
 using Origin.Modules.Catalogue.Features.Shared;
 using Origin.Modules.Catalogue.Infrastructure;
@@ -30,7 +32,8 @@ internal sealed class SubmitListingValidator : AbstractValidator<SubmitListingCo
 }
 
 internal sealed class SubmitListingHandler(CatalogueDbContext context, ProductAccess access, IVerifiedBrands brands,
-    IActorContext actor, TimeProvider time) : ICommandHandler<SubmitListingCommand, Result<ListingRevisionResponse>>
+    IActorContext actor, RecoverySettings recovery, TimeProvider time)
+    : ICommandHandler<SubmitListingCommand, Result<ListingRevisionResponse>>
 {
     public async Task<Result<ListingRevisionResponse>> Handle(SubmitListingCommand request, CancellationToken cancellationToken)
     {
@@ -57,6 +60,8 @@ internal sealed class SubmitListingHandler(CatalogueDbContext context, ProductAc
 
         context.ListingRevisions.Add(revision);
         access.Audit("listing.submitted", new("listing", revision.Id.ToString()));
+        context.AppendEvent(new ListingSubmitted(
+            revision.Id, revision.Version, revision.BrandId, revision.ProductId, revision.SubmittedAt), recovery, time);
         await context.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return RevisionRow.From(revision).ToResponse(now, brandIsEligible: true);

@@ -9476,6 +9476,7 @@
           "title",
           "body",
           "brandId",
+          "productId",
           "occurredAt",
           "readAt"
         ],
@@ -9492,6 +9493,13 @@
             "type": "string"
           },
           "brandId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "productId": {
             "type": [
               "null",
               "string"

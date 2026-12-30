@@ -8,6 +8,7 @@ using Origin.BuildingBlocks.Auditing;
 using Origin.BuildingBlocks.Brands;
 using Origin.BuildingBlocks.Http;
 using Origin.BuildingBlocks.Messaging;
+using Origin.BuildingBlocks.Outbox;
 using Origin.BuildingBlocks.Results;
 using Origin.BuildingBlocks.Security;
 using Origin.BuildingBlocks.Stages;
@@ -53,7 +54,7 @@ internal sealed class DecideListingValidator : AbstractValidator<DecideListingCo
 }
 
 internal sealed class DecideListingHandler(CatalogueDbContext context, IVerifiedBrands brands, IActivityGate activities,
-    IActorContext actor, TimeProvider time) : ICommandHandler<DecideListingCommand, Result>
+    IActorContext actor, RecoverySettings recovery, TimeProvider time) : ICommandHandler<DecideListingCommand, Result>
 {
     public async Task<Result> Handle(DecideListingCommand request, CancellationToken cancellationToken)
     {
@@ -76,6 +77,8 @@ internal sealed class DecideListingHandler(CatalogueDbContext context, IVerified
 
         context.AuditByOperator("listing.decided", revision, actor, time,
             new AuditChanges("status").Add("status", before, revision.Status));
+        context.AppendEvent(
+            new ListingDecided(revision.Id, revision.Version, revision.BrandId, revision.ProductId), recovery, time);
         await context.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return Result.Success();

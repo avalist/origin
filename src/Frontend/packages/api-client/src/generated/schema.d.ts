@@ -1871,6 +1871,8 @@ export interface components {
             body: string;
             /** Format: uuid */
             brandId: null | string;
+            /** Format: uuid */
+            productId: null | string;
             /** Format: date-time */
             occurredAt: string;
             /** Format: date-time */

@@ -3,10 +3,13 @@ using FluentValidation;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
+using Origin.BuildingBlocks.Brands;
 using Origin.BuildingBlocks.Http;
 using Origin.BuildingBlocks.Messaging;
+using Origin.BuildingBlocks.Outbox;
 using Origin.BuildingBlocks.Results;
 using Origin.BuildingBlocks.Security;
+using Origin.BuildingBlocks.Stages;
 using Origin.Modules.Catalogue.Domain;
 using Origin.Modules.Catalogue.Features.Shared;
 using Origin.Modules.Catalogue.Infrastructure;
@@ -25,7 +28,8 @@ internal sealed class WithdrawListingValidator : AbstractValidator<WithdrawListi
 }
 
 /// <summary>Does not ask whether onboarding is allowed, so that a pause never keeps an approval in force.</summary>
-internal sealed class WithdrawListingHandler(CatalogueDbContext context, IActorContext actor, TimeProvider time)
+internal sealed class WithdrawListingHandler(
+    CatalogueDbContext context, IActorContext actor, RecoverySettings recovery, TimeProvider time)
     : ICommandHandler<WithdrawListingCommand, Result>
 {
     public async Task<Result> Handle(WithdrawListingCommand request, CancellationToken cancellationToken)
@@ -40,6 +44,8 @@ internal sealed class WithdrawListingHandler(CatalogueDbContext context, IActorC
             return withdrawn;
 
         context.AuditByOperator("listing.withdrawn", revision, actor, time);
+        context.AppendEvent(
+            new ListingDecided(revision.Id, revision.Version, revision.BrandId, revision.ProductId), recovery, time);
         await context.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return Result.Success();

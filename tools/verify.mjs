@@ -24,7 +24,7 @@ const python = process.platform === 'win32' ? 'python' : 'python3';
 // because they use its contracts, events or test helpers. A folder that is not listed runs every .NET test. Identity
 // and Audit are left out on purpose: every module depends on them.
 const alsoTest = {
-  Catalogue: [],
+  Catalogue: ['Notification'],
   Files: [],
   Hosting: [],
   Http: [],
