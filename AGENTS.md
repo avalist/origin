@@ -7,7 +7,7 @@
 - GitHub slice projection — enabled for Release 1 in `avalist/origin`. Use native parent and sub-issue relationships. No GitHub Project field is configured for this workflow.
 - Git target and workflow — `main`. Branch, review and merge rules are pending.
 - Stack and architecture — an ASP.NET Core modular monolith on .NET 11 with EF Core and PostgreSQL 17, a Next.js storefront, two React/Vite portals, a background worker, and Aspire for local orchestration. Payload CMS and AWS are planned and do not exist yet. The static demo uses dependency-free Node.js. See [README](README.md) for the layout and [architecture](docs/ARCHITECTURE.md) for the target.
-- Verification — `node tools/verify.mjs` runs every local check and names failures. Run single checks with the commands in [README](README.md). Needs .NET SDK 11.0.101, Node.js 24.24.0, Docker, Python 3.13 and PyYAML 6.0.3. CI is pending and owned by the project developer.
+- Verification — `node tools/verify.mjs` runs the local checks that the change can affect and names failures. `--all` runs every check. Run single checks with the commands in [README](README.md). Needs .NET SDK 11.0.101, Node.js 24.24.0, Docker, Python 3.13 and PyYAML 6.0.3. CI is pending and owned by the project developer.
 - Business decision owner — Founder, as recorded in the BRD.
 - Technical decision owner — project developer.
 - Publication authority — project developer.
@@ -44,10 +44,10 @@ A seam is the public boundary you test at: the interface where you observe behav
 - Match the integration test run to the stage of work, with the commands in [README](README.md):
   1. While writing code, run only the module being changed.
   2. At the end of each chunk, run the integration tests without the `Smoke` and `Crash` categories. Include `Crash` when the chunk changes transactions, the outbox, leases or the worker, and `Smoke` when it changes AppHost or migrations.
-  3. Before opening a PR, run `node tools/verify.mjs`, which runs every test.
+  3. Before opening a PR, run `node tools/verify.mjs`. It selects the checks and tests from the files changed since `main`.
 - When changing database transaction behavior, outbox leases or worker crash recovery, run the relevant integration tests against PostgreSQL. For example, to check worker crash recovery, run `dotnet test --project tests/WebApi.IntegrationTests/WebApi.IntegrationTests.csproj --configuration Release -- --filter-class '*WorkerCrashTests'`.
 - Integration test classes run in parallel, each test with a database to itself. Respawn removes only rows afterwards, so a test must not change the schema or permissions that another test uses. Follow the collection table in [README](README.md) when a class shares anything else, and never share data between tests.
-- Also run `node tools/verify.mjs` when the user requests full verification, or when the change spans enough of the repo to warrant it. During iteration, rerun the checks affected by the latest edit. Report the checks run and any relevant checks still pending.
+- Run `node tools/verify.mjs --all` when the user requests full verification. Without `--all` it already runs everything for a change that can affect everything. During iteration, rerun the checks affected by the latest edit. Report the checks run and any relevant checks still pending.
 
 <!-- BEGIN COVERPRO SDLC -->
 

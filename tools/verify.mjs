@@ -1,6 +1,9 @@
-// Runs every local check and names the ones that fail.
-//   node tools/verify.mjs [--base <git ref>]   The ref whose API contract must stay compatible. Default: main.
-import { spawn } from 'node:child_process';
+// Runs the local checks that the current change can affect, and names the ones that fail.
+//   node tools/verify.mjs [--all] [--list] [--base <git ref>]
+//     --all    Run every check and every test.
+//     --list   Show what would run, without running it.
+//     --base   The ref to find changes from, whose API contract must stay compatible. Default: main.
+import { execFileSync, spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { connect } from 'node:net';
@@ -12,24 +15,60 @@ import { parseArgs } from 'node:util';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const frontend = join(root, 'src/Frontend');
-const { base } = parseArgs({ options: { base: { type: 'string', default: 'main' } } }).values;
+const { all, base, list } = parseArgs({
+  options: { all: { type: 'boolean' }, base: { type: 'string', default: 'main' }, list: { type: 'boolean' } },
+}).values;
 const python = process.platform === 'win32' ? 'python' : 'python3';
 
+// Integration tests are chosen by folder. A change to a module, or to its tests, also runs the folders listed here,
+// because they use its contracts, events or test helpers. A folder that is not listed runs every .NET test. Identity
+// and Audit are left out on purpose: every module depends on them.
+const alsoTest = {
+  Catalogue: [],
+  Files: [],
+  Hosting: [],
+  Http: [],
+  Notification: ['Seller'],
+  Operations: ['Catalogue', 'Notification', 'Outbox', 'Seller'],
+  Outbox: ['Catalogue', 'Notification', 'Seller'],
+  Persistence: [],
+  Seller: ['Catalogue', 'Notification', 'Operations'],
+  Telemetry: ['Identity', 'Notification', 'Seller'],
+};
+// These look at every module together: its routes and their access rules, the API document and the migrations.
+const crossModule = ['Http.*', 'Persistence.*', 'Identity.ApiAccessTests', 'Seller.BrandAccessTests'];
+
+const workspaces = readWorkspaces();
+const scope = findScope();
+const integration = [...scope.integration].sort();
+const web = [...scope.web].sort();
+const allWeb = web.length === workspaces.length;
+const inWeb = allWeb ? '' : ` ${web.map((name) => `--workspace ${name}`).join(' ')}`;
+const webNames = allWeb ? '' : ` (${web.map((name) => name.replace('@origin/', '')).join(', ')})`;
+
 const checks = [
-  ['Static demo', checkDemo],
-  ['Spec registry', () => run(python, ['docs/scripts/spec_index.py', 'validate', '--all'])],
-  ['.NET build and tests', () => run('dotnet', ['test', '--configuration', 'Release'])],
-  ['Frontend lint', () => npm('lint')],
-  ['Frontend format', () => npm('format:check')],
-  ['Frontend types', () => npm('typecheck')],
-  ['Frontend unit tests', () => npm('test')],
-  ['Frontend builds', () => npm('build')],
-  ['API contract is up to date', () => npm('api:check')],
+  [true, 'Static demo', checkDemo],
+  [true, 'Spec registry', () => run(python, ['docs/scripts/spec_index.py', 'validate', '--all'])],
+  [scope.dotnet === 'all', '.NET build and tests', () => run('dotnet', ['test', '--configuration', 'Release'])],
+  ...['ArchitectureTests', 'BuildingBlocks.UnitTests', 'Modules.UnitTests'].map((project) => [
+    scope.dotnet === 'some', `.NET ${project}`, () => dotnetTest(project)]),
+  [scope.dotnet === 'some' && integration.length, `.NET integration tests (${integration.join(', ')})`, () =>
+    dotnetTest('WebApi.IntegrationTests', '--filter-class',
+      ...[...integration.map((folder) => `${folder}.*`), ...crossModule].map((name) => `Origin.WebApi.IntegrationTests.${name}`))],
+  [web.length, 'Frontend lint', () => npm('lint')],
+  [web.length, 'Frontend format', () => npm('format:check')],
+  [web.length, `Frontend types${webNames}`, () => npm(`typecheck${inWeb}`)],
+  [web.length, `Frontend unit tests${webNames}`, () => npm(`test${inWeb}`)],
+  [web.length, `Frontend builds${webNames}`, () => npm(allWeb ? 'build' : `build${inWeb} --if-present`)],
+  [scope.contract, 'API contract is up to date', () => npm('api:check')],
   // Called directly, because npm on Windows needs a shell and the ref comes from the command line.
-  [`API is compatible with ${base}`, () =>
+  [scope.contract, `API is compatible with ${base}`, () =>
     run(process.execPath, ['packages/api-client/scripts/api-contract.mjs', 'compat', '--base', base], { cwd: frontend })],
-  ['Browser smoke', checkBrowser],
-];
+  [scope.browser, 'Browser smoke', checkBrowser],
+].filter(([needed]) => needed).map(([, name, check]) => [name, check]);
+
+console.log(`${scope.reason}\n${checks.map(([name]) => `- ${name}`).join('\n')}`);
+if (list) process.exit();
 
 const ports = [3000, 3001, 3002, 5018];
 const failed = [];
@@ -51,7 +90,95 @@ if (failed.length) {
   console.error(`\n${failed.length} of ${checks.length} checks failed:\n${failed.map((name) => `- ${name}`).join('\n')}`);
   process.exitCode = 1;
 } else {
-  console.log(`\nAll ${checks.length} checks passed.`);
+  console.log(`\nAll ${checks.length} ${scope.everything ? '' : 'selected '}checks passed.`);
+  if (!scope.everything) console.log('Checks that this change does not affect were left out. Use --all to run everything.');
+}
+
+/** Decides from the changed files what to check. A file it does not recognise means everything. */
+function findScope() {
+  const everything = (reason) => ({
+    everything: true, reason: `${reason} Running everything:`,
+    dotnet: 'all', integration: new Set(), web: new Set(workspaces.map(({ name }) => name)), contract: true, browser: true,
+  });
+  if (all) return everything('--all was given.');
+
+  const files = changedFiles();
+  if (!files.length) return everything(`Nothing changed since ${base}.`);
+
+  const scope = { everything: false, dotnet: 'none', integration: new Set(), web: new Set(), contract: false, browser: false };
+  const wholeBackend = () => {
+    scope.dotnet = 'all';
+    scope.contract = true;
+    scope.browser = true;
+  };
+  const testFolder = (folder) => {
+    if (!Object.hasOwn(alsoTest, folder)) wholeBackend();
+    else if (scope.dotnet === 'none') scope.dotnet = 'some';
+    for (const name of [folder, ...(alsoTest[folder] ?? [])]) scope.integration.add(name);
+  };
+
+  for (const file of files) {
+    const [top, second, third, fourth] = file.split('/');
+    if (file.startsWith('src/Frontend/')) {
+      const changed = workspaces.find(({ path }) => file.startsWith(`src/Frontend/${path}/`));
+      for (const { name } of changed ? withDependents(changed) : workspaces) scope.web.add(name);
+      scope.browser = true;
+      if (!changed || changed.name === '@origin/api-client') scope.contract = true;
+    } else if (top === 'src' && second === 'Modules' && fourth) {
+      testFolder(third);
+      scope.contract = true;
+      // AppHost's own test applies the migrations with the real database roles.
+      if (file.includes('/Migrations/')) testFolder('Hosting');
+    } else if (top === 'tests' && second === 'WebApi.IntegrationTests' && fourth) {
+      testFolder(third);
+    } else if (top === 'tests' && /^(ArchitectureTests|BuildingBlocks\.UnitTests|Modules\.UnitTests)$/.test(second)) {
+      if (scope.dotnet === 'none') scope.dotnet = 'some';
+    } else if (top === 'ops') {
+      testFolder('Outbox');
+      testFolder('Telemetry');
+    } else if (top === 'src' || top === 'tests') {
+      wholeBackend();
+    } else if (!/^(docs|site|\.impeccable)\/|^[^/]+\.md$|^tools\/(build|shops|trust)\.mjs$/.test(file)) {
+      return everything(`${file} can affect any check.`);
+    }
+  }
+  scope.reason = `Files changed since ${base}: ${files.length}. Running what they can affect:`;
+  return scope;
+}
+
+/** Everything that differs from where this branch left the base: committed, uncommitted and new files. */
+function changedFiles() {
+  const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+  const start = git('merge-base', '--end-of-options', base, 'HEAD').trim();
+  // Without rename detection a moved file counts at both its old and its new place.
+  const changed = git('diff', '--name-only', '--no-renames', '-z', start);
+  const added = git('ls-files', '--others', '--exclude-standard', '-z');
+  return [...new Set(`${changed}${added}`.split('\0').filter(Boolean))];
+}
+
+function readWorkspaces() {
+  return ['apps', 'packages'].flatMap((group) =>
+    readdirSync(join(frontend, group))
+      .filter((folder) => existsSync(join(frontend, group, folder, 'package.json')))
+      .map((folder) => {
+        const { name, dependencies, devDependencies } =
+          JSON.parse(readFileSync(join(frontend, group, folder, 'package.json'), 'utf8'));
+        return { name, path: `${group}/${folder}`, uses: Object.keys({ ...dependencies, ...devDependencies }) };
+      }));
+}
+
+/** The workspace and every workspace that uses it, directly or not. */
+function withDependents(workspace) {
+  const found = new Set([workspace]);
+  for (const { name } of found) {
+    for (const other of workspaces) if (other.uses.includes(name)) found.add(other);
+  }
+  return found;
+}
+
+function dotnetTest(project, ...filter) {
+  return run('dotnet', ['test', '--project', `tests/${project}/${project}.csproj`, '--configuration', 'Release',
+    ...(filter.length ? ['--', ...filter] : [])]);
 }
 
 async function run(command, args, options = {}) {

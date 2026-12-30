@@ -26,7 +26,24 @@ On Linux, use `npx playwright install --with-deps chromium` to install the brows
 node tools/verify.mjs
 ```
 
-This runs every check, starts and stops the local applications for the browser tests, and names each check that fails. Stop any running AppHost first. The API contract is compared with `main`; use `--base <git ref>` to choose another ref.
+This runs the checks that your change can affect and names each one that fails. It compares the working tree, including uncommitted and new files, with the point where the branch left `main`. Stop any running AppHost first, because the browser tests start and stop the local applications.
+
+| Changed | Runs |
+| --- | --- |
+| Anything | Static demo and spec registry, which take seconds |
+| A web app or a package in `src/Frontend` | Lint, format and browser tests, and the types, unit tests and builds of that workspace and those that use it |
+| `@origin/api-client`, or shared files in `src/Frontend` | The checks above for the workspaces affected, and the API contract |
+| Catalogue, Notification, Operations or Seller | Unit and architecture tests, the integration tests of that module, of the modules that use it and of rules that span modules, and the API contract |
+| Identity, Audit, `src/BuildingBlocks` or a .NET host | Every .NET test, the API contract and the browser tests |
+| `tools/verify.mjs`, package versions, or a file it does not recognise | Everything |
+
+| Option | Effect |
+| --- | --- |
+| `--list` | Shows what would run, without running it |
+| `--all` | Runs every check and every test. This also happens when nothing differs from `main`. |
+| `--base <git ref>` | Compares the files and the API contract with another ref |
+
+When a module starts to use another module's contract, event or test helper, add it to `alsoTest` in `tools/verify.mjs`. A module that is missing there runs every .NET test.
 
 To run one part:
 
@@ -59,7 +76,7 @@ At the end of each chunk, skip the slowest groups:
 dotnet test --project tests/WebApi.IntegrationTests/WebApi.IntegrationTests.csproj --configuration Release -- --filter-not-trait Category=Smoke Category=Crash
 ```
 
-This skips Aspire startup (`Smoke`) and worker crash recovery (`Crash`). Remove `Category=Crash` from the filter when changing transactions, the outbox, leases or the worker, and `Category=Smoke` when changing AppHost or migrations. Before opening a PR, run `node tools/verify.mjs`, which runs every test.
+This skips Aspire startup (`Smoke`) and worker crash recovery (`Crash`). Remove `Category=Crash` from the filter when changing transactions, the outbox, leases or the worker, and `Category=Smoke` when changing AppHost or migrations. Before opening a PR, run `node tools/verify.mjs`, which chooses the tests for the change.
 
 Derive a test class that needs PostgreSQL from `DatabaseTest`. Each test then has a migrated database to itself while it runs, and test classes run in parallel. [Respawn](https://github.com/jbogard/Respawn) deletes the rows afterwards and the next test uses the same database. It does not undo changes to the schema or permissions, so a test must not make any that affect another test. A test of the migrations themselves uses `DatabaseFixture.CreateEmptyAsync`. Add a collection only if the class shares more than its database:
 
