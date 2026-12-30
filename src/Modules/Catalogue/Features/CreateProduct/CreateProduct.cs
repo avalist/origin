@@ -49,7 +49,7 @@ internal sealed class CreateProductHandler(CatalogueDbContext context, ProductAc
         context.Drafts.Add(draft);
         access.Record(draft, "product.created");
         await context.SaveChangesAsync(cancellationToken);
-        return DraftResponse.From(draft, []);
+        return DraftResponse.From(draft, [], null);
     }
 }
 

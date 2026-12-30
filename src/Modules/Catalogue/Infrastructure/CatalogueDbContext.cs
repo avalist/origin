@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Origin.BuildingBlocks.Auditing;
 using Origin.BuildingBlocks.Outbox;
 using Origin.BuildingBlocks.Security;
@@ -16,6 +17,8 @@ internal sealed class CatalogueDbContext(DbContextOptions<CatalogueDbContext> op
     public DbSet<Product> Products => Set<Product>();
     public DbSet<ProductDraft> Drafts => Set<ProductDraft>();
 
+    public DbSet<ListingRevision> ListingRevisions => Set<ListingRevision>();
+
     public DbSet<TaxonomyTerm> Terms => Set<TaxonomyTerm>();
 
     /// <summary>One revision can hold more than one change, such as a new label and the retirement. Each is audited.</summary>
@@ -29,13 +32,10 @@ internal sealed class CatalogueDbContext(DbContextOptions<CatalogueDbContext> op
         }
     }
 
-    private static AttributeDocument ReadAttributes(string json) =>
-        JsonSerializer.Deserialize<AttributeDocument>(json) is { Version: 1 } document
-            ? document : throw new JsonException("Unknown attribute version.");
-
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.HasDefaultSchema(Schema).MapOutbox().MapHandlerReceipts();
+        modelBuilder.MapListings();
 
         modelBuilder.Entity<ProductImage>(image =>
         {
@@ -64,9 +64,7 @@ internal sealed class CatalogueDbContext(DbContextOptions<CatalogueDbContext> op
             draft.Property(row => row.Description).HasMaxLength(ProductDraft.DescriptionLength);
             draft.Property(row => row.Claims).HasMaxLength(ProductDraft.ClaimsLength);
             draft.Property(row => row.Notes).HasMaxLength(ProductDraft.NotesLength);
-            draft.Property(row => row.Attributes).HasColumnType("jsonb").HasConversion(
-                document => JsonSerializer.Serialize(document, JsonSerializerOptions.Default),
-                json => ReadAttributes(json));
+            draft.Property(row => row.Attributes).HasAttributeConversion();
             draft.HasIndex(row => new { row.BrandId, row.UpdatedAt, row.ProductId }).IsDescending(false, true, false);
         });
 
@@ -127,4 +125,16 @@ internal sealed class CatalogueDbContext(DbContextOptions<CatalogueDbContext> op
             revision.HasOne<TaxonomyTerm>().WithMany().HasForeignKey(row => row.TermId).OnDelete(DeleteBehavior.Restrict);
         });
     }
+}
+
+internal static class AttributeMapping
+{
+    /// <summary>Stores the attributes with the version of their shape, and refuses a version that it does not know.</summary>
+    public static PropertyBuilder<AttributeDocument> HasAttributeConversion(this PropertyBuilder<AttributeDocument> property) =>
+        property.HasColumnType("jsonb").HasConversion(
+            document => JsonSerializer.Serialize(document, JsonSerializerOptions.Default), json => Read(json));
+
+    private static AttributeDocument Read(string json) =>
+        JsonSerializer.Deserialize<AttributeDocument>(json) is { Version: 1 } document
+            ? document : throw new JsonException("Unknown attribute version.");
 }

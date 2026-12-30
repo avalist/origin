@@ -19,8 +19,12 @@ using Origin.Modules.Catalogue.Features.CreateTaxonomyTerm;
 using Origin.Modules.Catalogue.Features.EditProduct;
 using Origin.Modules.Catalogue.Features.GetProduct;
 using Origin.Modules.Catalogue.Features.GetProductOptions;
+using Origin.Modules.Catalogue.Features.GetRevision;
 using Origin.Modules.Catalogue.Features.ListProducts;
+using Origin.Modules.Catalogue.Features.ListRevisions;
 using Origin.Modules.Catalogue.Features.ListTaxonomy;
+using Origin.Modules.Catalogue.Features.RecallListing;
+using Origin.Modules.Catalogue.Features.SubmitListing;
 using Origin.Modules.Catalogue.Features.UpdateTaxonomyTerm;
 using Origin.Modules.Catalogue.Features.Shared;
 using Origin.Modules.Catalogue.Infrastructure;
@@ -59,6 +63,10 @@ public sealed class CatalogueModule : IModule
         GetProductOptionsEndpoint.MapEndpoint(products);
         ListProductsEndpoint.MapEndpoint(products);
         ProductImageEndpoints.MapEndpoint(products);
+        SubmitListingEndpoint.MapEndpoint(products);
+        RecallListingEndpoint.MapEndpoint(products);
+        ListRevisionsEndpoint.MapEndpoint(products);
+        GetRevisionEndpoint.MapEndpoint(products);
 
         var taxonomy = endpoints.MapGroup("/admin/taxonomy")
             .RequirePermission(Permissions.TaxonomyManage)

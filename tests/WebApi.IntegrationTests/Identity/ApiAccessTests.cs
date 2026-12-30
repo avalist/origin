@@ -35,7 +35,7 @@ public sealed class ApiAccessTests(DatabaseFixture database) : DatabaseTest(data
 
         Assert.Equal(Public, endpoints.Where(item => item.Open).Select(item => item.Name).Order(StringComparer.Ordinal));
         var closed = endpoints.Where(item => !item.Open).ToList();
-        Assert.Equal(75, closed.Count);
+        Assert.Equal(80, closed.Count);
         Assert.All(closed, item => Assert.True(item.Guarded, item.Name));
         foreach (var (name, _, _) in closed)
         {
@@ -49,6 +49,7 @@ public sealed class ApiAccessTests(DatabaseFixture database) : DatabaseTest(data
                 .Replace("{checkId:guid}", Guid.CreateVersion7().ToString(), StringComparison.Ordinal)
                 .Replace("{fileId:guid}", Guid.CreateVersion7().ToString(), StringComparison.Ordinal)
                 .Replace("{imageId:guid}", Guid.CreateVersion7().ToString(), StringComparison.Ordinal)
+                .Replace("{revisionId:guid}", Guid.CreateVersion7().ToString(), StringComparison.Ordinal)
                 .Replace("{termId:guid}", Guid.CreateVersion7().ToString(), StringComparison.Ordinal);
             var browser = api.Browser(area);
             var body = new { code = "000000" };
