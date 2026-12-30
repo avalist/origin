@@ -1,5 +1,5 @@
 ---
-revision: 1
+revision: 2
 core_baseline: "PRODUCT-0.7/ARCHITECTURE-0.6/BRD-1.3/TDD-1.3/R1-PLAN-2.1"
 status: ready
 planned_slice: R1-FS08
@@ -12,24 +12,26 @@ stories:
   "21":
     story_revision: 1
     depends_on: ["74", "11"]
-    dependency_revisions: {"74": 1, "11": 2}
+    dependency_revisions: {"74": 2, "11": 2}
   "22":
     story_revision: 1
     depends_on: ["21"]
-    dependency_revisions: {"21": 1}
+    dependency_revisions: {"21": 2}
 ---
 
 # R1-FS08 — Storefront CMS editing
 
 ## 1. Objective, scope and non-goals
 
-A brand chooses a theme, uploads its images and arranges content blocks in a private storefront draft, then previews it on desktop and phone width. Payload holds the content behind our API. An exact version can be requested for publishing and acknowledged by the worker. Nothing is shown in public.
+A brand chooses a ready-made template and fills in its pictures and words in a private storefront draft, and sees the page while editing. Someone without IT skills must be able to do this alone. Payload holds the content behind our API. An exact version can be requested for publishing and acknowledged by the worker. Nothing is shown in public.
 
 | Item | Included outcome |
 | --- | --- |
 | TF-11 (#74) | Payload runs behind a closed gate, every save records an exact version, and the worker acknowledges only the version that was requested |
-| US-021 (#21) | An owner or authorized staff member chooses a palette, logo and banner and previews the result |
-| US-022 (#22) | The same people add, edit, reorder and remove six kinds of block with references to their own images, products and channels |
+| US-021 (#21) | An owner or authorized staff member chooses a template, palette, logo and banner and sees the result while editing |
+| US-022 (#22) | The same people fill in, hide and show six predefined parts with references to their own images, products and channels |
+
+Revision 1 (chunks C01 to C08) is delivered. Its editor let the brand arrange blocks. Revision 2 replaces that editor and adds chunks C09 to C12. Git history holds revision 1.
 
 Not included:
 
@@ -38,8 +40,9 @@ Not included:
 - Payload's admin screens, the operator sign-in bridge and editorial content (R1-FS14).
 - Prices on product cards (R1-FS10), version history or restore for brands, autosave and scheduled publishing.
 - Free links, rich text, custom colours and custom code.
+- New block types, a visual style per template, cropping, and editing the brand name, address or contact details, which stay in brand verification.
 - AWS, private networking and secret storage (TF-18).
-- New automated worker tests and brand portal tests. See §8.
+- New automated worker tests. See §8.
 
 Everything is L0: Development and test hosts, synthetic data. The routes stay absent elsewhere.
 
@@ -51,7 +54,7 @@ Everything is L0: Development and test hosts, synthetic data. The routes stay ab
 | US-021 | BRD 1.3 §6 FEAT-02; BRD-D08; R1 plan 2.1 §4 |
 | US-022 | FEAT-02; BRD-D08; TDD §5.2; R1 plan 2.1 §4 |
 
-GitHub `avalist/origin` #115 is the parent of #21, #22 and #74. It matched the registry on 2026-12-30. All sources are at revision 1.
+GitHub `avalist/origin` #115 is the parent of #21, #22 and #74. It matched the registry on 2026-12-30. All sources are at revision 1. Revision 2 was approved without a change to GitHub: #22 still says "adds/reorders", and it and the R1 plan disagree with this spec until someone with publication authority updates them.
 
 External prerequisites are #71 and #11 (R1-FS05 revision 2), #73 (R1-FS03 revision 4) and #90 (revision 1). The first three are closed and on `main`. The project developer accepted the #90 result on 2026-12-30, and `issue-90.md` records it. Its GitHub issue is still open.
 
@@ -83,7 +86,7 @@ Internal order: TF-11 → US-021 → US-022.
 
 ### Blocks
 
-At most 12 blocks, in the order the brand chooses, with at most one `hero` and one `contact`.
+A block is what the editor shows as a part. Content without a template holds at most 12 blocks, with at most one `hero` and one `contact`. With a template, each type appears at most once. The table says what a complete block holds.
 
 | Type | Content |
 | --- | --- |
@@ -98,7 +101,40 @@ At most 12 blocks, in the order the brand chooses, with at most one `hero` and o
 - Text is plain. Line breaks are allowed only in the text of `hero`, `story` and `announcement`. Text that contains an HTML tag or a control character is refused. No field holds an address or link.
 - Unknown block types, unknown fields and wrong types are refused, never dropped.
 - A product can be added only while one of its listing approvals counts. A channel can be added only while it is verified.
-- A product or channel that stops qualifying stays in the draft and can be saved again there. The preview leaves it out and says so. It must be removed or qualify again before publishing can be requested.
+- A product or channel that stops qualifying stays in the draft and can be saved again there. The preview leaves it out and says so. It must be removed, qualify again or be in a hidden part before publishing can be requested.
+
+### Templates and parts
+
+| Code | Name | Order after the shop's name | Hidden at first |
+| --- | --- | --- | --- |
+| `products` | เน้นสินค้า | announcement, hero, products, story, gallery, contact | announcement, gallery |
+| `story` | เน้นเรื่องราว | announcement, hero, story, products, gallery, contact | announcement, gallery |
+| `gallery` | เน้นภาพ | announcement, hero, gallery, products, story, contact | announcement, story |
+
+- Template codes are permanent. A template sets the order and what is hidden at first, nothing else.
+- Each part exists at most once. Logo, banner, greeting (`hero`) and palette are always shown. The other five can be hidden.
+- A first visit starts with the choice of a template. The system fills in the greeting `ยินดีต้อนรับสู่{brand name}`, or `ยินดีต้อนรับ` when that is over 80 characters. It also selects the first 12 approved products and the first 8 verified channels. Nothing is stored before the first save.
+- Changing the template keeps all content. A part that is complete and shown stays shown.
+- Products and channels are chosen with checkboxes. Existing choices keep their order and new ones go last. Later approvals are not added by themselves. The part says how many of the available ones are shown.
+- Products, gallery and contact have no heading field. The page uses `สินค้าของเรา`, `บรรยากาศของร้าน` and `ช่องทางของร้าน`.
+
+### Unfinished and hidden parts
+
+- A draft can be saved with parts that are hidden or unfinished, and gets back exactly what was typed.
+- A part is **complete** when it meets the required texts and minimum counts under "Blocks", including alternative text for each image.
+- Customers never see a hidden or unfinished part. The editor names what is missing in one short sentence.
+- Publishing can be requested when every shown part is complete, at least one is shown, and every reference in a shown part is valid. A hidden part does not stop publishing.
+- Too long text, markup, unknown fields, and foreign or unknown references are still refused on save, also in hidden parts.
+
+### Pictures
+
+- A picture is added where it is used: choose a file, confirm the right to use it, and it is in place. The confirmation is one button per file and is stored as before.
+- Earlier pictures can be reused. One that the draft does not use can be deleted there, after a question. This is needed because the library holds at most 30.
+- The logo and banner need no alternative text. Story and gallery images do, asked as `ในภาพมีอะไร`.
+
+### Drafts from before templates
+
+They stay readable. Opening one shows the choice of template, which takes the first block of each type. If something would be left out, the page says how many blocks before the choice is made. The stored draft changes only on save, and earlier versions are never changed. Only synthetic drafts exist.
 
 ### Images
 
@@ -110,7 +146,7 @@ At most 12 blocks, in the order the brand chooses, with at most one `hero` and o
 ### Saving and publishing
 
 - Saving replaces the whole draft and records a new version. A save based on an older version is refused, and the typed content stays on the page.
-- Publishing can be requested only for the current version, when it has at least one block and every reference is valid.
+- Publishing can be requested only for the current version, when at least one part is shown, every shown part is complete and every reference in it is valid.
 - A newer request replaces one that is still waiting. Until the newer one is acknowledged, the earlier acknowledged version stays current.
 - An acknowledged version is a candidate. Showing it needs every current check in R1-FS09.
 - When a suspension or other restriction ends, the last acknowledged version returns by itself if every check passes. A restriction therefore never clears the acknowledged version.
@@ -125,10 +161,10 @@ Feature: US-021 Storefront theme
     When they save a palette, a logo and a banner from the brand's library
     Then the draft holds exactly those choices and the save is audited
 
-  Scenario: US-021-AC02 Preview on two widths
-    Given a saved draft
-    When the editor opens the preview and switches between desktop and phone width
-    Then they see that draft in its palette, marked as not public
+  Scenario: US-021-AC02 See the page while editing
+    Given an open editor
+    When the editor changes a text, picture, palette or part
+    Then the page beside the form shows it before saving, at desktop or phone width
 
   Scenario: US-021-AC03 Only allowed choices
     When a save names an unknown palette, a colour value, markup, or an extra field
@@ -151,14 +187,30 @@ Feature: US-021 Storefront theme
     When an editor uploads without a rights confirmation, sends another file type, exceeds 30 images, or removes one that the draft uses
     Then it is refused and the library is unchanged
 
+  Scenario: US-021-AC08 Choose a template
+    Given an approved brand without a saved storefront
+    When its owner opens the storefront page and chooses a template
+    Then the parts appear in the order of that template
+    And the brand name, approved products and verified channels are already filled in
+
+  Scenario: US-021-AC09 Change the template
+    Given a draft with text and pictures
+    When the owner chooses another template and saves
+    Then the order changes and all content is kept
+
+  Scenario: US-021-AC10 Add a picture in place
+    When the owner chooses a file for the logo and confirms the right to use it
+    Then it is the logo, without a visit to another part of the page
+    And without the confirmation nothing is uploaded
+
 Feature: US-022 Storefront blocks
 
-  Scenario: US-022-AC01 Arrange blocks
-    When an editor adds, edits, reorders and removes blocks and saves
-    Then the draft and preview show the blocks in that order
+  Scenario: US-022-AC01 Fill in and hide parts
+    When an editor fills in, hides and shows parts and saves
+    Then the draft holds them, and hidden parts keep their content
 
   Scenario: US-022-AC02 Invalid content
-    When a save breaks a block limit, a text rule or a block's fields
+    When a save has text that is too long, markup, an unknown field or a repeated part
     Then it is refused, the field is named, and the draft is unchanged
 
   Scenario: US-022-AC03 Foreign references
@@ -168,7 +220,8 @@ Feature: US-022 Storefront blocks
   Scenario: US-022-AC04 A product stops qualifying
     Given a draft with an approved product
     When the approval ends
-    Then the preview leaves the product out with a note, the draft keeps it, and publishing cannot be requested
+    Then the page leaves the product out, the editor says so, and the draft keeps it
+    And publishing cannot be requested while that part is shown
 
   Scenario: US-022-AC05 Two editors
     Given two editors with the same version open
@@ -178,6 +231,20 @@ Feature: US-022 Storefront blocks
   Scenario: US-022-AC06 The draft stays private
     When a draft is saved, or a version is requested or acknowledged
     Then no public route shows it
+
+  Scenario: US-022-AC07 Save unfinished work
+    Given a story with an image but no alternative text
+    When the owner saves
+    Then the save succeeds and the editor says what is missing
+    And customers would not see the story
+
+  Scenario: US-022-AC08 Request publishing
+    When publishing is requested while a shown part is unfinished
+    Then it is refused, and accepted once that part is hidden or complete
+
+  Scenario: US-022-AC09 Undo
+    When the owner undoes a change that is not saved yet
+    Then the form and the page return to the state before it
 ```
 
 ## 4. Technical completion criteria for TF-11
@@ -194,6 +261,8 @@ Feature: US-022 Storefront blocks
 | TF-11-TC08 | **CMS down.** Reading, previewing and saving answer `cms_unavailable`, nothing is half saved, and the rest of the API and the worker keep running. |
 | TF-11-TC09 | **Trace and redaction.** One trace ID links the API request to the CMS log line. Content, keys, submitted values and database messages appear in no log. |
 | TF-11-TC10 | **Key rotation.** The CMS accepts a current and a next key, so a key can be replaced without downtime. |
+| TF-11-TC11 | **Earlier versions.** A version saved before revision 2 returns the same content and hash after the CMS migration. |
+| TF-11-TC12 | **New fields.** A version with a template, hidden parts and unfinished parts returns the same content and hash. |
 
 ## 5. Solution design
 
@@ -261,6 +330,22 @@ One migration in schema `content`. Every table is keyed by `brand_id`, and refer
 - The hash is SHA-256 over UTF-8 JSON with no spaces, property names in ordinal order, arrays in their own order, and fields without a value left out. It covers `schemaVersion`, theme and blocks, not the save ID. Payload's own extra fields are removed first.
 - Never delete a field or block type from either side. Mark it retired, refuse it on save and keep reading it. Add only optional fields, and deploy readers before writers.
 
+**Revision 2.** `schemaVersion` stays 1, because only optional fields are added.
+
+| Change | Rule |
+| --- | --- |
+| `theme.template` | Optional: `products`, `story` or `gallery`. With it, each block type may appear once. |
+| `blocks[].hidden` | Optional, and only `true`. A shown block leaves it out, so that one state has one hash. Refused on `hero`. |
+| Required texts, `imageAlt`, `images`, `productIds`, `channelIds` | May be missing. An empty text or list is still refused, so missing has one form. A gallery may hold one image. |
+| `images[].alt` | Stays a required field, and may be an empty text while the gallery is unfinished. |
+
+- The server does not check the order against the template. The editor writes it, and the page shows the stored order.
+- In `StorefrontContent.cs` and `StorefrontBlock.cs`, `Check()` keeps the rules for saving, and a new completeness check holds the rest. `content-rules.ts` needs only the rules for saving.
+- The way the hash is made does not change.
+
+- One Payload migration adds the template column to the document and version tables. Blocks are stored as JSON (`blocksAsJSON`) and need no column.
+- An empty `alt` must read back as empty, and a missing `hidden` as missing. A Payload checkbox can turn a missing value into `false`, which breaks the hash of every earlier version. TF-11-TC11 checks this.
+
 ### 5.5 Saving and reading
 
 A save carries the version it is based on, a save ID made by the browser, and the whole content.
@@ -315,6 +400,18 @@ Under `/api/v1/brand/storefront`. Unknown and foreign IDs give the same answer. 
 - Audit actions: `storefront.saved`, `storefront.image_added`, `storefront.image_removed`, `storefront.publish_requested`, `storefront.acknowledged`, `storefront.publish_failed`. They hold IDs and version numbers, never content. The worker records itself as actor type `system`.
 - Settings for the API and worker: `Cms:Endpoint` and `Cms:Key`, both or neither. The endpoint needs HTTPS outside Development. `StorefrontImages:*` follows `ProductImages:*`.
 
+**Revision 2:**
+
+| Route | Change |
+| --- | --- |
+| `GET /`, `PUT /` | Content gains the fields above. The answer gains `publicName`, the approved name, and `templates`, the codes that can be chosen. |
+| `POST /publications` | New code `storefront_incomplete` (409) for an unfinished shown part. `storefront_empty` applies when nothing is shown. References in hidden parts are not checked. |
+| `GET /preview` | Leaves out hidden and unfinished blocks. `omitted` covers shown blocks only. |
+
+- No route, table, event or audit action is added. There is no EF migration.
+- A gallery image without alternative text uses an empty `alt`. Making the field optional would break `api:compat`, which was tried on the current snapshot on 2026-12-30. `api:compat` must pass in C09.
+- Images in hidden parts count as used, and stay protected from deletion.
+
 ### 5.9 Publishing
 
 - A request locks the storefront, compares the version, checks every reference again, marks a waiting publication `superseded`, raises the generation and adds two events: `content.storefront_publish_requested.v1` now, and `content.storefront_publish_overdue.v1` two hours later. They hold the publication ID, generation and brand ID.
@@ -328,24 +425,35 @@ Under `/api/v1/brand/storefront`. Unknown and foreign IDs give the same answer. 
 Follow `DESIGN.md` "Back office", `@origin/ui` and `ProductPage.tsx`. All copy is Thai.
 
 ```text
-Menu: หน้าร้าน (with storefront.manage)
+First visit: three templates, each drawn with this shop's own name and products   [use this one]
 
-Storefront page                                   [open preview]
-  Section list   Theme      five palettes by name and sample, logo, banner
-                 Blocks     numbered list: type, short summary, up / down / edit / remove
-                            [add block] offers only types that still fit
-                 Library    images, rights confirmation, in use or not
-  Sticky bar     unsaved changes, newer version, errors          [save draft]
-
-Preview page
-  "ฉบับร่าง ผู้บริโภคยังไม่เห็น"   desktop | phone   left-out items with reasons
-  frame with the storefront
+หน้าร้าน   "ลูกค้ายังไม่เห็นหน้านี้"
++ Template name            [change] +   desktop | phone
+| Logo, pictures, greeting          |   +-----------------------------+
+| Colours                           |   | the page as customers will  |
+| Products                  [shown] |   | see it; pressing a part     |
+| Story        what is missing [on] |   | opens its fields            |
+| Gallery                  [hidden] |   +-----------------------------+
+| Contact / Announcement            |
++-----------------------------------+
+note or error                                          [undo]  [save]
 ```
 
-- Reordering uses buttons, works by keyboard, keeps focus on the moved block and announces its new position.
-- Opening the preview with unsaved changes saves first. Removing a block that has content asks for confirmation.
+- One part is open at a time. Below 64rem, the form and the page are two tabs, and pressing a part on the page opens its fields.
+- Words such as บล็อก, ธีม, ฉบับร่าง and คลังภาพ do not appear in the editor.
+- Every part can be opened with a real button in the list and on the page. Hiding a part is a labelled switch. Changes keep focus, and a status is never shown by colour alone.
+- Undo covers unsaved changes in the open form, with typing in one field as one step. It does not bring back a deleted picture.
+- Stale versions, lost answers, the leave guard, CMS outages and lost access keep the behavior of `StorefrontPage.tsx`.
+- `/storefront/preview` redirects to `/storefront`. Remove `PreviewPage`, `BlockList`, `ReferenceList` and `Library` once nothing uses them.
+
+Live page and shared behavior:
+
+- `@origin/storefront-view` gets the three default headings and keeps the stored order. It stays free of browser-only code. It also needs a way for its caller to mark parts and add a control to each, with unchanged output when that is not used.
+- The live page stays in `storefront-frame.html`, so portal styles do not reach it. The editor sends the unsaved view into the frame, and the frame sends back which part was pressed. Both accept messages only from their own origin and window. The frame no longer reads the preview itself.
+- The editor builds the view from the form and the existing product, channel and image reads.
+- When access is lost, the editor empties the frame. The frame shows nothing when the browser restores it from memory, until the editor sends a view again.
 - Cover loading, empty, error, lost access, stale version, CMS down, and each kind of reference that no longer qualifies. Typed content stays after every failure. A repeat after an unknown result reuses the save ID.
-- The frame is a second Vite entry, `storefront-frame.html`, so that portal styles do not reach it. It has its own `noindex`, fetches the preview with the session cookie, and loads again when the browser restores it from memory. Phone width is 390 px.
+- The frame is a second Vite entry, `storefront-frame.html`, so that portal styles do not reach it. It has its own `noindex`. Phone width is 390 px.
 - `@origin/storefront-view` has no browser-only code, so Next.js can render it on the server. It takes the resolved view and image addresses as input. It renders text only as text, skips an unknown block type, and loads its palettes from its own stylesheet, which matches `DESIGN.md`.
 - The admin portal's audit and failed-work labels gain the new actions and events.
 
@@ -353,10 +461,12 @@ Preview page
 
 Migrations only add tables, roles and one bucket. To roll back, stop the worker and deploy the earlier version. The CMS database can stay. Local databases from before this slice must be recreated, as §5.2 says.
 
+**Revision 2.** Deploy the CMS migration, then the API and worker, then the portal. After the first save with a new field, earlier code cannot read that draft and answers `cms_content_invalid`. Going back then means recreating the synthetic drafts. This is acceptable at L0 only.
+
 ## 6. What later slices rely on
 
 - R1-FS09 reads `acknowledged_publication_id`, adds restrictions and current eligibility, and serves images through TF-21. It must not clear the acknowledged version when a restriction starts.
-- R1-FS12 adds the publish button on the existing route and renders `@origin/storefront-view`.
+- R1-FS12 adds the publish button on the existing route and renders `@origin/storefront-view`. It must leave out hidden and unfinished parts and explain `storefront_incomplete`.
 - An acknowledged version is never permission to show it. No cross-module contract for reading it exists yet, because nothing uses one.
 
 ## 7. Implementation Chunk Plan
@@ -374,6 +484,17 @@ One chunk per `cp-implement-spec` run.
 | C07 | Editor, library, menu, admin labels | §5.10; `ProductPage.tsx`, `ImageFields.tsx`, `AppLayout.tsx`, `SessionGate.tsx` | C06 | Brand side of US-021 and US-022 | Lint, format, types, existing Vitest, build | A brand can finish every task, including error states |
 | C08 | README, `docs/core-rules.md`, `docs/TDD.md` §§3 and 5.2, `docs/ARCHITECTURE.md` | §§3 to 6, 8; `issue-90.md` §6 "Follow-up" | C05, C07 | Recheck all | Manual check in §8, then `node tools/verify.mjs` | Every criterion passes together |
 
+Revision 2 follows:
+
+| Chunk | Scope | Needs | Criteria | Checks | Done when |
+| --- | --- | --- | --- | --- | --- |
+| C09 | Content contract, completeness, publish and preview rules, CMS rules and migration, API types. Smallest portal edits that keep it compiling. | — | TF-11-TC11, TC12; US-022-AC02, AC04, AC07, AC08 | U, I and P for Content; `Smoke`, because of the migration; `api:update`, `api:check`, `api:compat`; portal types | Unfinished and hidden parts survive a save, and cannot be published by mistake |
+| C10 | `storefront-view` and the live frame | C09 | US-021-AC02, AC06 | Lint, types, unit tests, builds; look at both widths | An unsaved view shows in the frame, and pressing a part is reported |
+| C11 | Template choice, parts, pictures in place, undo, old drafts; removal of the old editor | C10 | US-021-AC01, AC08 to AC10; US-022-AC01, AC05, AC07, AC09 | Portal tests in §8; lint, types, build | Every task works by mouse, keyboard and touch, including the error states |
+| C12 | README, `DESIGN.md` "Back office", `docs/TDD.md` §5.2 | C11 | Recheck all | Manual check of revision 2 in §8, then `node tools/verify.mjs` | Every criterion passes together |
+
+C01 to C08 are delivered, and their rows describe revision 1. Integration checkpoints of revision 2 follow C09 and C11.
+
 C05 can run before or after C06 and C07. Integration checkpoints follow C02 (API with real Payload), C05 (whole backend) and C08 (everything).
 
 C08 records in the TDD that brand images stay in our storage, that our API uses one service key, that Payload's admin is off and that Payload has no publish step. It changes the core rule on migrations to include the separate CMS step.
@@ -387,8 +508,9 @@ Confirmed test seams for new tests:
 | U: domain types and validators, `tests/Modules.UnitTests/Content` | Block, text and palette rules, hash order, and which publication changes are allowed | Anything that needs a database or Payload |
 | I: HTTP API with PostgreSQL and real Payload, `tests/WebApi.IntegrationTests/Content` | Access, brand isolation, exact versions, conflicts, audit | Page behavior |
 | P: Payload's routes directly, same folder | A route or operation that an upgrade opens, a missing brand guard | Our own access rules |
+| Portal: the rendered page with `fake-api.ts`, as in `Products.test.tsx` (confirmed for revision 2) | Starting from a template, hiding a part without losing it, adding a picture only after confirmation | Layout and the frame |
 
-The project developer did not choose the worker and brand portal seams. Existing tests there must still pass, and change only where a contract or fake answer requires it. To keep the acknowledgement rules testable, put them in a domain type without I/O: given the publication, the current generation, and the brand and hash that were read, it decides to acknowledge, ignore or fail. The worker handlers only load, call it and save.
+The project developer did not choose the worker seam. Existing tests there must still pass, and change only where a contract or fake answer requires it. To keep the acknowledgement rules testable, put them in a domain type without I/O: given the publication, the current generation, and the brand and hash that were read, it decides to acknowledge, ignore or fail. The worker handlers only load, call it and save.
 
 - Tests use a production build of the CMS. The helper starts it once per run, only when a test asks for it, against the run's own `cmsdb`. Tests share it and use their own brand IDs. If the build is missing or older than its sources, the helper fails and names the command. A test that restarts or stops the CMS starts its own copy.
 - `verify.mjs` treats `apps/cms` as affecting the Content tests, builds the CMS before the .NET tests, and adds port 3003 to its list. The Content tests also run for changes to Catalogue and Seller.
@@ -418,6 +540,12 @@ Manual deletion check in C03: remove an image that no requested version uses, an
 
 Manual page check in C08, with AppHost running, by mouse and keyboard, at desktop width and 390 px: upload images, choose each palette, add all six blocks, reorder, save, preview at both widths, edit in two windows, withdraw a product's approval and preview again, remove a used and an unused image, stop the CMS and save, sign out with the preview open and go back in the browser. Report each result in the handoff of its chunk.
 
+Revision 2 checks: TF-11-TC11 and TC12 with I and P. US-022-AC02, AC04, AC07 and AC08 with U and I. US-021-AC08 to AC10 and US-022-AC01 and AC07 with the portal seam. US-021-AC02, AC09 and US-022-AC09 also by hand.
+
+Manual check in C12, at desktop width and 390 px, by mouse, touch and keyboard: first visit, all three templates, all five palettes, hide and show, unfinished save and reload, a full library, edit in two windows, an ended approval, CMS down, and sign out with the page open.
+
+Usability check in C12: two people who run a shop and do not work in IT, without help, change the logo, write the introduction and hide one part. The founder judges the result. It informs the next change and does not block the merge. This replaces the C08 page check for the new editor.
+
 Commands are in the README. While writing code, filter with `--filter-namespace '*Content*'`. At the end of each chunk, run integration tests without `Smoke` and `Crash`, adding them where the plan says so. After an API change, run `npm run api:update` and commit both files. Run `node tools/verify.mjs` before the PR.
 
 ## 9. Decisions, approvals and risks
@@ -440,6 +568,17 @@ The project developer approved revision 1 on 2026-12-30, and approved the busine
 
 These settle BRD-VAL-03 and TVAL-02/21 for storefront blocks and themes with synthetic data in this slice only. They stay open for real content, and this slice authorizes no real activity.
 
+Confirmed on 2026-12-30 for revision 2:
+
+1. The layout is fixed. The brand fills in, hides and shows parts, and cannot add, repeat or reorder them. This replaces the brand's own ordering in decision 2.
+2. Three templates made of the existing blocks.
+3. "Profile" means the shop's introduction on the storefront. Verified details stay in brand verification.
+4. Unfinished drafts can be saved, and completeness is checked when publishing is requested.
+5. The portal seam is added, which changes decision 11.
+6. The page is shown live beside the form, which replaces the separate preview page.
+
+The project developer approved revision 2 on 2026-12-30: the business rules, acceptance and BRD wording as business owner or with the founder's agreement, and the design, rollback limit, chunks C09 to C12 and the portal seam as technical owner. GitHub was left unchanged on request.
+
 Risks:
 
 - Whoever obtains the CMS key can read and change every brand's drafts. Separate keys per environment and rotation reduce this. The private network comes with TF-18.
@@ -448,7 +587,7 @@ Risks:
 - Every save keeps a version for good, and removed images of requested versions are kept until BRD-VAL-05 sets a retention period.
 - Payload upgrades can change the behavior that #90 found. The P and I tests must pass before any upgrade.
 - No automated test runs the publish and image deletion handlers. A later change can break them unnoticed, so repeat the manual worker checks after changing them. R1-FS09 should reconsider this before anything is public.
-- Without new portal tests, a later change can break the editor unnoticed.
+- The portal tests cover three behaviors. A later change can break the rest of the editor unnoticed.
 - The CMS build makes affected test runs slower.
 - Load, AWS and browsers other than Chromium are not proven.
 - BRD 1.3 and TDD 1.3 are not formally signed off. Approval here accepts them as the baseline for this slice only.

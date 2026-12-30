@@ -184,7 +184,7 @@ All acceptance conditions are observable requirements for later testing, not pas
 
 ### FEAT-02 — Brand storefront and content
 **Sources:** BRD-D03/08/15, PD-06/13/17/25, AP-D03/08, SR-TD02; ARCH §§4–5; JRN-02.
-- Approved owner/delegated staff selects defined theme/colors, logo/banner, orders predefined blocks, adds story/media/product selection and verified contacts; preview and publish eligible version. Platform defines block inventory (hero/story/gallery/selection/contact illustrative). Non-compliance-sensitive eligible content may self-publish; claims/rights and listing changes governed by reviewed material-edit policy. Operator moderates after publication; independent product/brand restrictions constrain each embedded reference.
+- Approved owner/delegated staff chooses a ready-made template and colors, sets logo/banner and greeting, fills in or hides predefined parts (story, media, product selection, verified contacts, announcement), sees the page while editing, and publishes an eligible version. Platform defines block inventory (hero/story/gallery/selection/contact illustrative). Non-compliance-sensitive eligible content may self-publish; claims/rights and listing changes governed by reviewed material-edit policy. Operator moderates after publication; independent product/brand restrictions constrain each embedded reference.
 - Draft, preview, pending/acknowledged publication and suppressed state distinct; incomplete/unsafe content blocked. Publishing must correspond to exact eligible version, not mutable draft; no public preview or fallback to unapproved content. If publishing integration fails, show last still eligible version or hide, never claim success prematurely.
 - Logical data: brand/theme, block content/order, media rights, content revision/publication acknowledgement, governance flags. Limited profile after paid expiry is future R3, not an R1 membership state.
 - Acceptance: independent themes and content for two brands; preview private; publish acknowledged version only; suspended item absent including in featured block/direct/share; seller cannot override restriction; inaccessible content fails closed. No arbitrary page builder, paid promotion or unrestricted CMS access.
@@ -302,7 +302,7 @@ No approved numerical throughput, availability, propagation or accessibility com
 | BRD-D05 | Verified external purchase channels and disclaimer | 02/04 | Retain external verified link, no transaction management. |
 | BRD-D06 | Operator invitation; seller submits evidence | 01 | Retain invite-only, category-specific evidence. |
 | BRD-D07 | Owner/staff basic delegated rights | Foundation/01 | Retain, privileged MFA by capability. |
-| BRD-D08 | Theme, colors, logo, banner, ordered predefined blocks | 02 | Retain predefined theme/blocks and review policy. |
+| BRD-D08 | Ready-made templates with colors, logo, banner and predefined parts | 02 | Revise (2026-12-30): the brand chooses one of three templates and fills in, hides or shows its parts. The template fixes their order. Review policy retained. |
 | BRD-D09 | Product variants weight/grind/price | 03 | Extend category variants; no quantity. |
 | BRD-D10 | Central taxonomy plus free-text notes | 03/04 | Extend system-defined category attrs and governed taxonomy. |
 | BRD-D11 | Four tastes, multiple selection, one primary | 03/04 | Retain four taste groups where applicable, category-specific tags. |
