@@ -20,7 +20,9 @@ internal sealed class CreateProductValidator : AbstractValidator<CreateProductCo
     public CreateProductValidator()
     {
         RuleFor(row => row.Title).Must(ProductDraft.ValidTitle)
-            .WithErrorCode("product_title_required").WithMessage("Enter a title.");
+            .WithErrorCode("product_title_required").WithMessage("Enter a title.")
+            .Must(value => ProductDraft.Fits(value?.Trim(), ProductDraft.TitleLength)).WithErrorCode("text_too_long")
+            .WithMessage($"Use at most {ProductDraft.TitleLength} characters.");
         RuleFor(row => row.Category).Must(category => TaxonomySchema.AllowsField(category, "format"))
             .WithErrorCode("product_category_invalid").WithMessage("Choose a supported category.");
     }

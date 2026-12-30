@@ -30,15 +30,23 @@ internal sealed class EditProductValidator : AbstractValidator<EditProductComman
     public EditProductValidator()
     {
         RuleFor(row => row.Draft.Title).Must(ProductDraft.ValidTitle).OverridePropertyName("Title")
-            .WithErrorCode("product_title_required").WithMessage("Enter a title.");
+            .WithErrorCode("product_title_required").WithMessage("Enter a title.")
+            .Must(value => ProductDraft.Fits(value?.Trim(), ProductDraft.TitleLength)).WithErrorCode("text_too_long")
+            .WithMessage($"Use at most {ProductDraft.TitleLength} characters.");
         RuleFor(row => row.Draft.Version).GreaterThan(0).OverridePropertyName("Version")
             .WithErrorCode("product_version_invalid").WithMessage("Send the current version.");
         RuleFor(row => row.Draft.Description).Must(ProductDraft.IsText).OverridePropertyName("Description")
-            .WithErrorCode("description_invalid").WithMessage("Enter plain text.");
+            .WithErrorCode("description_invalid").WithMessage("Enter plain text.")
+            .Must(value => ProductDraft.Fits(value, ProductDraft.DescriptionLength)).WithErrorCode("text_too_long")
+            .WithMessage($"Use at most {ProductDraft.DescriptionLength} characters.");
         RuleFor(row => row.Draft.Claims).Must(ProductDraft.IsText).OverridePropertyName("Claims")
-            .WithErrorCode("claims_invalid").WithMessage("Enter plain text.");
+            .WithErrorCode("claims_invalid").WithMessage("Enter plain text.")
+            .Must(value => ProductDraft.Fits(value, ProductDraft.ClaimsLength)).WithErrorCode("text_too_long")
+            .WithMessage($"Use at most {ProductDraft.ClaimsLength} characters.");
         RuleFor(row => row.Draft.Notes).Must(ProductDraft.IsText).OverridePropertyName("Notes")
-            .WithErrorCode("notes_invalid").WithMessage("Enter plain text.");
+            .WithErrorCode("notes_invalid").WithMessage("Enter plain text.")
+            .Must(value => ProductDraft.Fits(value, ProductDraft.NotesLength)).WithErrorCode("text_too_long")
+            .WithMessage($"Use at most {ProductDraft.NotesLength} characters.");
         RuleFor(row => row.Draft.ImageIds).Must(Unique).OverridePropertyName("ImageIds")
             .WithErrorCode("images_invalid").WithMessage("Send each attached image once.");
         RuleFor(row => row.Draft.Tastes).Must(Unique).OverridePropertyName("Tastes")

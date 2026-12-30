@@ -16,7 +16,7 @@ partial class CatalogueDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261229142811_ProductImages";
+    public override string LastMigrationId => "20261230033210_DraftTextLimits";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -303,7 +303,8 @@ partial class CatalogueDbContextModelSnapshot : ModelSnapshot
                     .HasColumnName("attributes");
 
                 b.Property<string>("Claims")
-                    .HasColumnType("text")
+                    .HasMaxLength(2000)
+                    .HasColumnType("character varying(2000)")
                     .HasColumnName("claims");
 
                 b.Property<Guid?>("CoverImageId")
@@ -311,11 +312,13 @@ partial class CatalogueDbContextModelSnapshot : ModelSnapshot
                     .HasColumnName("cover_image_id");
 
                 b.Property<string>("Description")
-                    .HasColumnType("text")
+                    .HasMaxLength(5000)
+                    .HasColumnType("character varying(5000)")
                     .HasColumnName("description");
 
                 b.Property<string>("Notes")
-                    .HasColumnType("text")
+                    .HasMaxLength(1000)
+                    .HasColumnType("character varying(1000)")
                     .HasColumnName("notes");
 
                 b.Property<Guid?>("PrimaryTaste")
@@ -324,7 +327,8 @@ partial class CatalogueDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<string>("Title")
                     .IsRequired()
-                    .HasColumnType("text")
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
                     .HasColumnName("title");
 
                 b.Property<DateTimeOffset>("UpdatedAt")
@@ -338,11 +342,6 @@ partial class CatalogueDbContextModelSnapshot : ModelSnapshot
 
                 b.HasKey("BrandId", "ProductId")
                     .HasName("pk_drafts");
-
-                var index = b.HasIndex("Attributes")
-                    .HasDatabaseName("ix_drafts_attributes");
-
-                NpgsqlIndexBuilderExtensions.HasMethod(index, "gin");
 
                 b.HasIndex("BrandId", "UpdatedAt", "ProductId")
                     .IsDescending(false, true, false)

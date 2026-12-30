@@ -60,10 +60,13 @@ internal sealed class CatalogueDbContext(DbContextOptions<CatalogueDbContext> op
             draft.HasKey(row => new { row.BrandId, row.ProductId });
             draft.HasOne<Product>().WithOne().HasForeignKey<ProductDraft>(row => new { row.BrandId, row.ProductId });
             draft.Property(row => row.Version).IsConcurrencyToken();
+            draft.Property(row => row.Title).HasMaxLength(ProductDraft.TitleLength);
+            draft.Property(row => row.Description).HasMaxLength(ProductDraft.DescriptionLength);
+            draft.Property(row => row.Claims).HasMaxLength(ProductDraft.ClaimsLength);
+            draft.Property(row => row.Notes).HasMaxLength(ProductDraft.NotesLength);
             draft.Property(row => row.Attributes).HasColumnType("jsonb").HasConversion(
                 document => JsonSerializer.Serialize(document, JsonSerializerOptions.Default),
                 json => ReadAttributes(json));
-            draft.HasIndex(row => row.Attributes).HasMethod("gin");
             draft.HasIndex(row => new { row.BrandId, row.UpdatedAt, row.ProductId }).IsDescending(false, true, false);
         });
 
