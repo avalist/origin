@@ -211,9 +211,13 @@ An image that was removed from a draft is kept while a submitted version uses it
 
 Storefront drafts work only in Development, with synthetic data. The brand must be approved, and onboarding must still be approved for it. No draft or version is public.
 
-1. In the brand portal, the owner, or staff with the storefront right, opens หน้าร้าน and uploads images to the library.
-2. Choose a palette, a logo and a banner, and add up to 12 blocks. Only products with a current listing approval and verified channels can be added. Saving replaces the whole draft. If someone else saved first, the save is refused and what you typed stays on the page.
-3. Open ดูตัวอย่าง to see the saved draft at desktop and phone width. It leaves out products and channels that no longer qualify, and says so.
+1. In the brand portal, the owner, or staff with the storefront right, opens หน้าร้าน and chooses one of three templates. The brand's name, its first 12 approved products and first 8 verified channels are already filled in. Nothing is stored before the first save.
+2. Open a part in the list, or press it on the page beside the form, and change its text, pictures or choices. The page shows every change before it is saved, at desktop or phone width. A part can be hidden and keeps its content. A picture is uploaded only after the right to use it is confirmed.
+3. Save at any time. The list says what an unfinished part still needs, and customers will not see that part until it is finished. If someone else saved first, the save is refused and what you typed stays on the page.
+
+Changing the template keeps all content, but it can show parts again that were hidden. A product or channel that no longer qualifies stays in the draft, and the page leaves it out and says so.
+
+A publishing request needs at least one shown part (`storefront_empty`), and every shown part must be complete (`storefront_incomplete`).
 
 The API can request publishing of the current version with `POST /api/v1/brand/storefront/publications`, when `public_publishing` is approved. The worker then checks that exact version and acknowledges it, or the request fails, after two hours at the latest. An acknowledged version is only a candidate. The portal has no button for this, and no page shows it yet.
 
@@ -259,7 +263,9 @@ The Content module keeps each saved version as JSONB, and `src/Modules/Content/D
 - Add only optional fields, and deploy what reads them before what writes them.
 - Do not change how the content hash is made, because every read checks it.
 
-`@origin/storefront-view` renders a storefront for the preview. Keep it free of browser-only code, because the public storefront will use it on the server. Its palettes must match [DESIGN.md](DESIGN.md).
+`@origin/storefront-view` renders a storefront for the live page of the editor. Keep it free of browser-only code, because the public storefront will use it on the server. Its palettes must match [DESIGN.md](DESIGN.md).
+
+The templates are in the brand portal, in `features/storefront/content-values.ts`. The API knows only their codes, which are permanent. The editor sends the page to `storefront-frame.html`, which reads nothing itself, so that the styles of the portal do not reach it. The sample photos in `public/samples` are stock photos. Replace them before launch.
 
 ## Store private files
 
@@ -305,7 +311,7 @@ This rewrites the pages in `site/`. Set `OUT` to write them to another directory
 | `src/Frontend/packages/api-client` | OpenAPI snapshot, generated types and the typed fetch client |
 | `src/Frontend/packages/ui` | Design tokens and shared components |
 | `src/Frontend/packages/account` | Sign-in and account setup screens of both portals |
-| `src/Frontend/packages/storefront-view` | Shows a brand's storefront, for the preview now and the public storefront later |
+| `src/Frontend/packages/storefront-view` | Shows a brand's storefront, in the editor now and the public storefront later |
 | `src/Frontend/apps/storefront` | Next.js storefront for customers |
 | `src/Frontend/apps/roaster-portal` | Portal for brand owners and staff (`@origin/roaster-portal`) |
 | `src/Frontend/apps/system-admin` | Portal for platform administrators |
