@@ -4,6 +4,7 @@ import { useEffect, useRef, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
 import { createRoot } from 'react-dom/client'
 import {
+  imageUrl,
   readMessage,
   sendMessage,
   type EditablePart,
@@ -17,15 +18,14 @@ import './storefront-frame.css'
 // reads nothing itself, and shows only what the page around it sends.
 const root = createRoot(document.getElementById('root')!)
 const report = (message: FrameReport) => sendMessage(window.parent, message)
-const images = '/api/v1/brand/storefront'
 
 function LivePage({ view, parts = {} }: FramePage) {
   const openId = Object.keys(parts).find((id) => parts[id]?.isOpen)
   return (
     <Storefront
       view={view}
-      imageUrl={(id) => `${images}/images/${id}`}
-      coverUrl={(id) => `${images}/products/${id}/cover`}
+      imageUrl={imageUrl}
+      coverUrl={(id) => `/api/v1/brand/storefront/products/${id}/cover`}
       wrapPart={(id, content) => {
         const part = parts[id]
         return part ? (
@@ -56,7 +56,17 @@ function Part({
 }) {
   const element = useRef<HTMLDivElement>(null)
   useEffect(() => {
-    if (isFirstOpen) bringIntoView(element.current!)
+    if (!isFirstOpen) return
+    const show = () => bringIntoView(element.current!)
+    show()
+    // On a narrow screen the fields are open while the page is not in view, and has no height.
+    let height = window.innerHeight
+    const onResize = () => {
+      if (height === 0) show()
+      height = window.innerHeight
+    }
+    window.addEventListener('resize', onResize)
+    return () => window.removeEventListener('resize', onResize)
   }, [isFirstOpen])
 
   return (

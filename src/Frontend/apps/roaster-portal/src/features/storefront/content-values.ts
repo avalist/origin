@@ -1,118 +1,69 @@
-import { z } from 'zod'
+import type { StorefrontBlock, StorefrontView } from '@origin/storefront-view'
+import { samplePrefix } from './frame-messages'
 import { textProblems } from './labels'
-import type { Content } from './queries'
+import type { Channel, Content, Product, StorefrontDraft } from './queries'
 
-export const blockTypes = [
-  'hero',
-  'story',
-  'gallery',
-  'products',
-  'announcement',
-  'contact',
-] as const
-export type BlockType = (typeof blockTypes)[number]
+const partTypes = ['hero', 'story', 'gallery', 'products', 'announcement', 'contact'] as const
+export type PartType = (typeof partTypes)[number]
+/** What can be opened in the editor. The logo and the banner are with the greeting. */
+export type SectionId = PartType | 'colors'
 
-export const maxBlocks = 12
-const singleTypes: readonly string[] = ['hero', 'contact'] satisfies BlockType[]
-export const listLimits = {
-  images: { min: 2, max: 8 },
-  productIds: { min: 1, max: 12 },
-  channelIds: { min: 1, max: 8 },
+/** A template decides the order and what is hidden at first, and nothing else. */
+const templates = {
+  products: {
+    order: ['announcement', 'hero', 'products', 'story', 'gallery', 'contact'],
+    hiddenAtFirst: ['announcement', 'gallery'],
+  },
+  story: {
+    order: ['announcement', 'hero', 'story', 'products', 'gallery', 'contact'],
+    hiddenAtFirst: ['announcement', 'gallery'],
+  },
+  gallery: {
+    order: ['announcement', 'hero', 'gallery', 'products', 'story', 'contact'],
+    hiddenAtFirst: ['announcement', 'story'],
+  },
+} satisfies Record<string, { order: PartType[]; hiddenAtFirst: PartType[] }>
+export type TemplateCode = keyof typeof templates
+
+export const isTemplate = (code: string | null | undefined): code is TemplateCode =>
+  !!code && Object.hasOwn(templates, code)
+
+export const listLimits = { images: { min: 2, max: 8 }, productIds: 12, channelIds: 8 }
+export const altLength = 150
+const headingLength = 80
+/** The parts whose texts a brand writes. The others get their heading from the page. */
+export const textLengths = {
+  hero: { heading: headingLength, text: 300 },
+  story: { heading: headingLength, text: 3000 },
+  announcement: { text: 200 },
 }
 const schemaVersion = 1
 
-const text = z.string().trim()
-const fields = z.object({
-  palette: z.string(),
-  logoImageId: z.string(),
-  bannerImageId: z.string(),
-  blocks: z.array(
-    // Every type has all the fields, and those that it does not use stay empty.
-    z.object({
-      id: z.string(),
-      type: z.string(),
-      heading: text,
-      text,
-      imageId: z.string(),
-      imageAlt: text,
-      images: z.array(z.object({ imageId: z.string(), alt: text })),
-      productIds: z.array(z.string()),
-      channelIds: z.array(z.string()),
-    }),
-  ),
-})
-
-/** What the form holds. A text or a choice that is not made is empty. */
-export type StorefrontValues = z.infer<typeof fields>
-export type BlockValues = StorefrontValues['blocks'][number]
-
-const headingLength = 80
-const altLength = 150
-
-/** Mirrors the server's rules, which decide. */
-export const storefrontSchema = fields.superRefine(({ blocks }, context) => {
-  blocks.forEach((block, index) => {
-    const report = (path: (string | number)[], message?: string) => {
-      if (message) context.addIssue({ code: 'custom', path: ['blocks', index, ...path], message })
-    }
-    const checkText = (
-      name: 'heading' | 'text' | 'imageAlt',
-      max: number,
-      rules: { isRequired?: boolean; hasLines?: boolean } = {},
-    ) => report([name], textProblem(block[name], max, rules))
-    const checkCount = (name: keyof typeof listLimits) => {
-      const { min, max } = listLimits[name]
-      const count = block[name].length
-      if (count < min || count > max)
-        report([name], min === 1 ? `เลือกอย่างน้อย 1 รายการ` : `เลือก ${min} ถึง ${max} รายการ`)
-    }
-
-    switch (block.type) {
-      case 'hero':
-        checkText('heading', headingLength, { isRequired: true })
-        checkText('text', 300, { hasLines: true })
-        break
-      case 'story':
-        checkText('heading', headingLength, { isRequired: true })
-        checkText('text', 3000, { isRequired: true, hasLines: true })
-        if (block.imageId) checkText('imageAlt', altLength, { isRequired: true })
-        break
-      case 'gallery':
-        checkText('heading', headingLength)
-        checkCount('images')
-        block.images.forEach(({ alt }, position) =>
-          report(['images', position, 'alt'], textProblem(alt, altLength, { isRequired: true })),
-        )
-        break
-      case 'products':
-        checkText('heading', headingLength)
-        checkCount('productIds')
-        break
-      case 'announcement':
-        checkText('text', 200, { isRequired: true, hasLines: true })
-        break
-      case 'contact':
-        checkText('heading', headingLength)
-        checkCount('channelIds')
-        break
-    }
-  })
-})
-
-function textProblem(
-  value: string,
-  max: number,
-  { isRequired, hasLines }: { isRequired?: boolean; hasLines?: boolean },
-) {
-  if (!value) return isRequired ? textProblems.required : undefined
-  if (value.length > max) return textProblems.tooLong(max)
-  const line = hasLines ? value.replaceAll('\n', '') : value
-  return /<[a-z/!?]|[\p{Cc}\u2028\u2029]/iu.test(line) ? textProblems.markup : undefined
+/** Every part has all the fields, and those that it does not use stay empty. */
+export interface PartValues {
+  id: string
+  isHidden: boolean
+  heading: string
+  text: string
+  imageId: string
+  imageAlt: string
+  images: { imageId: string; alt: string }[]
+  productIds: string[]
+  channelIds: string[]
 }
 
-export const newBlock = (type: BlockType): BlockValues => ({
+/** What the editor holds. A text or a choice that is not made is empty. */
+export interface StorefrontValues {
+  template: TemplateCode
+  palette: string
+  logoImageId: string
+  bannerImageId: string
+  parts: Record<PartType, PartValues>
+}
+
+const emptyPart = (): PartValues => ({
   id: crypto.randomUUID(),
-  type,
+  isHidden: false,
   heading: '',
   text: '',
   imageId: '',
@@ -122,76 +73,329 @@ export const newBlock = (type: BlockType): BlockValues => ({
   channelIds: [],
 })
 
-export const isEmptyBlock = (block: BlockValues) =>
-  !block.heading.trim() &&
-  !block.text.trim() &&
-  !block.imageId &&
-  block.images.length + block.productIds.length + block.channelIds.length === 0
+const mapParts = (read: (type: PartType) => PartValues) =>
+  Object.fromEntries(partTypes.map((type) => [type, read(type)])) as Record<PartType, PartValues>
 
-/** The types that the page still has room for. */
-export const typesThatFit = (blocks: readonly BlockValues[]) =>
-  blocks.length >= maxBlocks
-    ? []
-    : blockTypes.filter(
-        (type) => !singleTypes.includes(type) || !blocks.some((block) => block.type === type),
-      )
-
-/** Where the page uses an image. */
-export const usesImage = (
-  { logoImageId, bannerImageId, blocks }: StorefrontValues,
-  imageId: string,
-) =>
-  logoImageId === imageId ||
-  bannerImageId === imageId ||
-  blocks.some(
-    (block) => block.imageId === imageId || block.images.some((image) => image.imageId === imageId),
+/** The first block of a type. A heading that the editor has no field for is left out, because nobody could change it. */
+function readPart({ blocks }: Content, type: PartType): PartValues | undefined {
+  const block = blocks.find((other) => other.type === type)
+  return (
+    block && {
+      id: block.id,
+      isHidden: block.hidden ?? false,
+      heading: (type in textLengths && block.heading) || '',
+      text: block.text ?? '',
+      imageId: block.imageId ?? '',
+      imageAlt: block.imageAlt ?? '',
+      images: (block.images ?? []).map(({ imageId, alt }) => ({ imageId, alt })),
+      productIds: block.productIds ?? [],
+      channelIds: block.channelIds ?? [],
+    }
   )
+}
 
-export const toValues = ({ theme, blocks }: Content): StorefrontValues => ({
+const readTheme = ({ theme }: Content) => ({
   palette: theme.palette,
   logoImageId: theme.logoImageId ?? '',
   bannerImageId: theme.bannerImageId ?? '',
-  blocks: blocks.map((block) => ({
-    id: block.id,
-    type: block.type,
-    heading: block.heading ?? '',
-    text: block.text ?? '',
-    imageId: block.imageId ?? '',
-    imageAlt: block.imageAlt ?? '',
-    images: (block.images ?? []).map(({ imageId, alt }) => ({ imageId, alt })),
-    productIds: block.productIds ?? [],
-    channelIds: block.channelIds ?? [],
-  })),
 })
+
+/** What a draft holds, once a template was chosen for it. */
+export const toValues = (content: Content): StorefrontValues | undefined =>
+  isTemplate(content.theme.template)
+    ? {
+        ...readTheme(content),
+        template: content.theme.template,
+        // A part that is not stored is one that was hidden while it held nothing.
+        parts: mapParts(
+          (type) => readPart(content, type) ?? { ...emptyPart(), isHidden: type !== 'hero' },
+        ),
+      }
+    : undefined
+
+/** Whether this version of the portal knows all that the draft holds. Saving would lose the rest. */
+export const isKnown = ({ theme, blocks }: Content) =>
+  (!theme.template || isTemplate(theme.template)) &&
+  blocks.every(({ type }) => (partTypes as readonly string[]).includes(type))
+
+/** How many blocks of a draft from before templates have no place, because each part exists once. */
+export const countLeftOut = ({ blocks }: Content) =>
+  blocks.length - new Set(blocks.map(({ type }) => type)).size
+
+/** What a shop starts with. The system already knows its name, its products and its channels. */
+export function startValues(
+  { content, publicName }: StorefrontDraft,
+  products: readonly Product[],
+  channels: readonly Channel[],
+): Omit<StorefrontValues, 'template'> {
+  const greeting = `ยินดีต้อนรับสู่${publicName}`
+  const ids = (items: readonly { id: string }[], max: number) =>
+    items.slice(0, max).map(({ id }) => id)
+  const known: Partial<Record<PartType, Partial<PartValues>>> = {
+    hero: { heading: greeting.length > headingLength ? 'ยินดีต้อนรับ' : greeting },
+    products: { productIds: ids(products, listLimits.productIds) },
+    contact: { channelIds: ids(channels, listLimits.channelIds) },
+  }
+  return {
+    ...readTheme(content),
+    parts: mapParts((type) => readPart(content, type) ?? { ...emptyPart(), ...known[type] }),
+  }
+}
+
+/** Keeps all content. A part that is complete and shown stays shown. */
+export const withTemplate = (
+  values: Omit<StorefrontValues, 'template'>,
+  template: TemplateCode,
+): StorefrontValues => {
+  const hiddenAtFirst: readonly PartType[] = templates[template].hiddenAtFirst
+  return {
+    ...values,
+    template,
+    parts: mapParts((type) => {
+      const part = values.parts[type]
+      const stays = !part.isHidden && !missingIn(type, part)
+      return { ...part, isHidden: hiddenAtFirst.includes(type) && !stays }
+    }),
+  }
+}
+
+export const withPart = (
+  values: StorefrontValues,
+  type: PartType,
+  change: Partial<PartValues>,
+): StorefrontValues => ({
+  ...values,
+  parts: { ...values.parts, [type]: { ...values.parts[type], ...change } },
+})
+
+/** The order of the list. What is always shown comes first, and an announcement is rare. */
+export const sectionOrder = (template: TemplateCode): SectionId[] => [
+  'hero',
+  'colors',
+  ...templates[template].order.filter((type) => type !== 'hero' && type !== 'announcement'),
+  'announcement',
+]
+
+/** What a part still needs before customers can see it, in one sentence. */
+export function missingIn(type: PartType, part: PartValues): string | undefined {
+  const has = (text: string) => text.trim() !== ''
+  switch (type) {
+    case 'hero':
+      return has(part.heading) ? undefined : 'เขียนคำทักทาย'
+    case 'story':
+      if (!has(part.heading) || !has(part.text)) return 'เขียนหัวข้อและเรื่องของร้าน'
+      return part.imageId && !has(part.imageAlt) ? 'บอกว่าในภาพมีอะไร' : undefined
+    case 'gallery': {
+      const left = listLimits.images.min - part.images.length
+      if (left > 0) return `ใส่ภาพอีก ${left} ภาพ`
+      return part.images.every(({ alt }) => has(alt)) ? undefined : 'บอกว่าในแต่ละภาพมีอะไร'
+    }
+    case 'products':
+      return part.productIds.length > 0 ? undefined : 'เลือกสินค้าอย่างน้อย 1 รายการ'
+    case 'announcement':
+      return has(part.text) ? undefined : 'เขียนประกาศ'
+    case 'contact':
+      return part.channelIds.length > 0 ? undefined : 'เลือกอย่างน้อย 1 ช่องทาง'
+  }
+}
+
+/** How many parts are shown but not finished. */
+export const countUnfinished = ({ parts }: StorefrontValues) =>
+  partTypes.filter((type) => !parts[type].isHidden && missingIn(type, parts[type])).length
+
+/** Where something is wrong: `palette`, `logoImageId`, `bannerImageId`, or a part and its field. */
+export type Problems = Readonly<Record<string, string>>
+
+export const sectionOf = (field: string): SectionId => {
+  const [first] = field.split('.')
+  if (first === 'palette') return 'colors'
+  return partTypes.find((type) => type === first) ?? 'hero'
+}
+
+/** What keeps the page from being saved, also in hidden parts. Mirrors the server's rules, which decide. */
+export function findProblems({ parts }: StorefrontValues): Problems {
+  const problems: Record<string, string> = {}
+  const check = (field: string, value: string, max: number, hasLines = false) => {
+    const text = value.trim()
+    if (text.length > max) problems[field] = textProblems.tooLong(max)
+    else if (/<[a-z/!?]|[\p{Cc}\u2028\u2029]/iu.test(hasLines ? text.replaceAll('\n', '') : text))
+      problems[field] = textProblems.markup
+  }
+  for (const type of ['hero', 'story'] as const) {
+    check(`${type}.heading`, parts[type].heading, textLengths[type].heading)
+    check(`${type}.text`, parts[type].text, textLengths[type].text, true)
+  }
+  check('announcement.text', parts.announcement.text, textLengths.announcement.text, true)
+  check('story.imageAlt', parts.story.imageAlt, altLength)
+  parts.gallery.images.forEach(({ alt }, index) =>
+    check(`gallery.images.${index}.alt`, alt, altLength),
+  )
+  return problems
+}
+
+/** The server writes `theme.palette` and `blocks[0].images[1].alt`, and the editor `palette` and `gallery.images.1.alt`. */
+export function toField(name: string, { blocks }: Content) {
+  if (name.startsWith('theme.')) return name.slice('theme.'.length)
+  const [, index, rest] = /^blocks\[(\d+)\]\.(.+)$/.exec(name) ?? []
+  const type = blocks[Number(index)]?.type
+  if (!type || !rest) return undefined
+  // A list of products or channels shows what is wrong once.
+  return `${type}.${rest.replace(/^(productIds|channelIds)\[\d+\]$/, '$1').replace(/\[(\d+)\]/g, '.$1')}`
+}
+
+/** Where the page uses an image. */
+export const usesImage = (
+  { logoImageId, bannerImageId, parts }: StorefrontValues,
+  imageId: string,
+) =>
+  [logoImageId, bannerImageId, parts.story.imageId].includes(imageId) ||
+  parts.gallery.images.some((image) => image.imageId === imageId)
+
+export const withoutImage = (values: StorefrontValues, imageId: string): StorefrontValues => {
+  if (!usesImage(values, imageId)) return values
+  const keep = (id: string) => (id === imageId ? '' : id)
+  const { story, gallery } = values.parts
+  return {
+    ...values,
+    logoImageId: keep(values.logoImageId),
+    bannerImageId: keep(values.bannerImageId),
+    parts: {
+      ...values.parts,
+      story: story.imageId === imageId ? { ...story, imageId: '', imageAlt: '' } : story,
+      gallery: {
+        ...gallery,
+        images: gallery.images.filter((image) => image.imageId !== imageId),
+      },
+    },
+  }
+}
 
 const filled = <Item>(items: Item[]) => (items.length > 0 ? items : undefined)
 
 /** The API replaces the whole draft, and refuses an empty field that could have been left out. */
-export const toContent = ({
-  palette,
-  logoImageId,
-  bannerImageId,
-  blocks,
-}: StorefrontValues): Content => ({
-  schemaVersion,
-  theme: {
-    palette,
-    logoImageId: logoImageId || undefined,
-    bannerImageId: bannerImageId || undefined,
-  },
-  blocks: blocks.map((block) => ({
-    id: block.id,
-    type: block.type,
+export function toContent(values: StorefrontValues): Content {
+  const blocks = templates[values.template].order.map((type) => {
+    const part = values.parts[type]
+    const imageAlt = part.imageAlt.trim()
+    return {
+      id: part.id,
+      type,
+      schemaVersion,
+      heading: part.heading.trim() || undefined,
+      text: part.text.trim() || undefined,
+      imageId: part.imageId || undefined,
+      imageAlt: (part.imageId && imageAlt) || undefined,
+      images: filled(part.images.map(({ imageId, alt }) => ({ imageId, alt: alt.trim() }))),
+      productIds: filled(part.productIds),
+      channelIds: filled(part.channelIds),
+      hidden: part.isHidden || undefined,
+    }
+  })
+  return {
     schemaVersion,
-    heading: block.heading || undefined,
-    text: block.text || undefined,
-    imageId: block.imageId || undefined,
-    imageAlt: (block.imageId && block.imageAlt) || undefined,
-    images: filled(block.images),
-    productIds: filled(block.productIds),
-    channelIds: filled(block.channelIds),
-  })),
+    theme: {
+      palette: values.palette,
+      logoImageId: values.logoImageId || undefined,
+      bannerImageId: values.bannerImageId || undefined,
+      template: values.template,
+    },
+    // `toValues` reads a part that is not there as hidden and empty.
+    blocks: blocks.filter(
+      ({ hidden, text, heading, imageId, images, productIds, channelIds }) =>
+        !hidden || text || heading || imageId || images || productIds || channelIds,
+    ),
+  }
+}
+
+/** The same text for the same page. The IDs of parts are left out, because a new part gets one without being changed. */
+export const fingerprint = (values: StorefrontValues | undefined) => {
+  if (!values) return undefined
+  const { theme, blocks } = toContent(values)
+  return JSON.stringify([theme, blocks.map((block) => ({ ...block, id: undefined }))])
+}
+
+interface ShopFacts {
+  publicName: string
+  /** What qualifies now. Anything else that was chosen is left out of the page. */
+  products: readonly Product[]
+  channels: readonly Channel[]
+}
+
+/** The page of these values, with parts that are not finished and without parts that are hidden. */
+export const toView = (
+  { template, palette, logoImageId, bannerImageId, parts }: StorefrontValues,
+  { publicName, products, channels }: ShopFacts,
+): StorefrontView => ({
+  publicName,
+  theme: { palette, logoImageId, bannerImageId },
+  blocks: templates[template].order
+    .filter((type) => !parts[type].isHidden)
+    .map((type): StorefrontBlock => {
+      const part = parts[type]
+      return {
+        id: part.id,
+        type,
+        heading: part.heading.trim() || null,
+        text: part.text.trim() || null,
+        imageId: part.imageId || null,
+        imageAlt: part.imageAlt || null,
+        images: part.images,
+        products: qualified(part.productIds, products),
+        channels: qualified(part.channelIds, channels),
+      }
+    }),
 })
 
-/** The same text for the same content, whether it comes from the form or from the server. */
-export const fingerprint = (content: Content) => JSON.stringify(toContent(toValues(content)))
+export const qualified = <Item extends { id: string }>(
+  ids: readonly string[],
+  items: readonly Item[],
+) =>
+  ids.flatMap((id) => {
+    const item = items.find((other) => other.id === id)
+    return item ? [item] : []
+  })
+
+/** Whether a part would show nothing at all. */
+export const isBlank = ({
+  type,
+  heading,
+  text,
+  imageId,
+  images,
+  products,
+  channels,
+}: StorefrontBlock) => {
+  if (type === 'products') return !products?.length
+  if (type === 'contact') return !channels?.length
+  if (type === 'gallery') return !images?.length
+  return !heading && !text && !imageId
+}
+
+/**
+ * Pictures and words for the small pages where a template is chosen. They are never saved. The photos are from Pexels,
+ * as `site/assets/img` records.
+ */
+export function withSamples(values: StorefrontValues): StorefrontValues {
+  const { hero, story, gallery } = values.parts
+  const shown = {
+    ...values,
+    bannerImageId: values.bannerImageId || `${samplePrefix}blue-roastery`,
+    parts: { ...values.parts, hero: { ...hero, text: hero.text || 'แนะนำร้านของคุณสั้น ๆ ตรงนี้' } },
+  }
+  if (!story.isHidden && missingIn('story', story))
+    shown.parts.story = {
+      ...story,
+      heading: 'เรื่องของร้านคุณ',
+      text: 'เล่าว่าร้านเริ่มมาอย่างไร\nและตั้งใจทำอะไร',
+      imageId: `${samplePrefix}hands`,
+    }
+  if (!gallery.isHidden && missingIn('gallery', gallery))
+    shown.parts.gallery = {
+      ...gallery,
+      images: ['pour-over', 'cupping-table', 'hands'].map((name) => ({
+        imageId: samplePrefix + name,
+        alt: '',
+      })),
+    }
+  return shown
+}

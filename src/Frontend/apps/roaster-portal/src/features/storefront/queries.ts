@@ -3,25 +3,18 @@ import { queryOptions } from '@tanstack/react-query'
 import { api } from '../../shared/api'
 
 type Schemas = components['schemas']
-export type Preview = Schemas['EarlierPreviewResponse']
-export type StorefrontDraft = Schemas['EarlierStorefrontResponse']
-export type Content = Schemas['EarlierContent']
+export type StorefrontDraft = Schemas['StorefrontResponse']
+export type Content = Schemas['StorefrontContent']
 export type LibraryImage = Schemas['StorefrontImageResponse']
 export type Product = Schemas['ApprovedProduct']
+export type Channel = Schemas['PublicBrandChannel']
 
 /** The first part of every key here, so that all of it can be dropped together. */
 export const storefrontKey = ['storefront'] as const
 
-export const previewQuery = queryOptions({
-  queryKey: [...storefrontKey, 'preview'],
-  queryFn: ({ signal }) => api.get('/api/v1/brand/storefront/preview', { signal }),
-  // The draft and what qualifies can change while this page is closed.
-  gcTime: 0,
-})
-
 export const draftQuery = queryOptions({
   queryKey: [...storefrontKey, 'draft'],
-  queryFn: ({ signal }) => api.get('/api/v1/brand/storefront', { signal }),
+  queryFn: ({ signal }) => api.get('/api/v1/brand/storefront/draft', { signal }),
   // The editor starts from what it is given first, so that must not be a copy from an earlier visit.
   gcTime: 0,
 })
@@ -33,7 +26,7 @@ export const libraryQuery = queryOptions({
 
 const pageSize = 100
 
-/** Every product that can be added now. All of them are needed to tell which ones in the draft no longer qualify. */
+/** Every product that can be shown now. All of them are needed to tell which ones in the draft no longer qualify. */
 export const productsQuery = queryOptions({
   queryKey: [...storefrontKey, 'products'],
   queryFn: async ({ signal }) => {

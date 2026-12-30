@@ -63,5 +63,8 @@
 @media (width < 48rem) {
   .part > :is(section, header):not(:has(> img)) {
     padding-top: 3.25rem;
+    @media (pointer: coarse) {
+      padding-top: 4rem;
+    }
   }
 }

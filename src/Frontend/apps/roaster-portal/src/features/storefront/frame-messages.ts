@@ -1,5 +1,13 @@
 import type { StorefrontView } from '@origin/storefront-view'
 
+/** Marks a picture that comes with the portal, for a page that a shop has not filled in yet. */
+export const samplePrefix = 'sample-'
+
+export const imageUrl = (imageId: string) =>
+  imageId.startsWith(samplePrefix)
+    ? `/samples/${imageId.slice(samplePrefix.length)}.webp`
+    : `/api/v1/brand/storefront/images/${imageId}`
+
 /** What the live page shows. The page around the frame sends it, saved or not. */
 export interface FramePage {
   view: StorefrontView

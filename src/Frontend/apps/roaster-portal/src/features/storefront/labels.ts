@@ -1,12 +1,40 @@
 import { imageErrors } from '../../shared/labels'
+import type { PartType, SectionId, TemplateCode } from './content-values'
 
-export const blockNames: Record<string, string> = {
-  hero: 'ข้อความเปิดร้าน',
-  story: 'เรื่องราว',
-  gallery: 'ภาพ',
+export const templateTexts: Record<TemplateCode, { name: string; about: string }> = {
+  products: {
+    name: 'เน้นสินค้า',
+    about: 'ลูกค้าเห็นสินค้าของร้านก่อน เหมาะกับร้านที่มีสินค้าหลายตัว',
+  },
+  story: {
+    name: 'เน้นเรื่องราว',
+    about: 'เล่าที่มาของร้านก่อน แล้วค่อยพาไปดูสินค้า เหมาะกับร้านที่มีเรื่องน่าเล่า',
+  },
+  gallery: {
+    name: 'เน้นภาพ',
+    about: 'เปิดด้วยภาพบรรยากาศของร้าน เหมาะกับร้านที่มีภาพสวยหลายภาพ',
+  },
+}
+
+export const sectionNames: Record<SectionId, string> = {
+  hero: 'โลโก้ ภาพ และคำทักทาย',
+  colors: 'สีของร้าน',
   products: 'สินค้า',
+  story: 'เรื่องของร้าน',
+  gallery: 'ภาพบรรยากาศ',
+  contact: 'ช่องทางติดต่อ',
   announcement: 'ประกาศ',
-  contact: 'ช่องทาง',
+}
+
+/** The buttons on the page itself. */
+export const partActions: Record<PartType | 'header', string> = {
+  header: 'แก้โลโก้และภาพ',
+  hero: 'แก้คำทักทาย',
+  products: 'เลือกสินค้า',
+  story: 'แก้เรื่องของร้าน',
+  gallery: 'แก้ภาพ',
+  contact: 'เลือกช่องทาง',
+  announcement: 'แก้ประกาศ',
 }
 
 const paletteNames: Record<string, string> = {
@@ -22,12 +50,11 @@ export const paletteName = (code: string) => paletteNames[code] ?? code
 export const storefrontErrors: Record<string, string> = {
   ...imageErrors,
   storefront_scope_denied: 'จัดการหน้าร้านได้เมื่อแบรนด์ผ่านการยืนยันแล้ว และเฉพาะผู้ที่ได้รับสิทธิ์',
-  activity_unavailable: 'ตอนนี้ยังจัดการหน้าร้านไม่ได้ ฉบับร่างที่บันทึกแล้วยังอยู่ กรุณาติดต่อผู้ดูแลระบบ',
-  storefront_content_invalid: 'ฉบับร่างที่เก็บไว้ไม่ตรงกับที่บันทึก จึงเปิดไม่ได้ กรุณาติดต่อผู้ดูแลระบบ',
-  storefront_format_newer: 'ฉบับร่างนี้แก้ไขจากหน้ารุ่นใหม่ โหลดหน้านี้ใหม่แล้วลองอีกครั้ง',
-  storefront_changed: 'ฉบับร่างในระบบใหม่กว่าที่เปิดอยู่ จึงยังไม่ได้บันทึก สิ่งที่กรอกไว้ยังอยู่',
-  image_in_use: 'ฉบับร่างที่บันทึกแล้วใช้ภาพนี้อยู่ บันทึกฉบับร่างที่ไม่มีภาพนี้ก่อน จึงจะนำออกได้',
-  image_limit: 'คลังภาพเต็มแล้ว รวมภาพที่กำลังอัปโหลด นำภาพที่ไม่ใช้ออกก่อน',
+  activity_unavailable: 'ตอนนี้ยังจัดการหน้าร้านไม่ได้ สิ่งที่บันทึกไว้แล้วยังอยู่ กรุณาติดต่อผู้ดูแลระบบ',
+  storefront_content_invalid: 'หน้าร้านที่เก็บไว้ไม่ตรงกับที่บันทึก จึงเปิดไม่ได้ กรุณาติดต่อผู้ดูแลระบบ',
+  storefront_changed: 'มีการบันทึกหน้าร้านจากที่อื่นหลังจากที่เปิดหน้านี้ จึงยังไม่ได้บันทึก สิ่งที่กรอกไว้ยังอยู่',
+  image_in_use: 'หน้าร้านที่บันทึกไว้ใช้ภาพนี้อยู่ เอาภาพออกแล้วบันทึกก่อน จึงจะลบได้',
+  image_limit: 'เก็บภาพครบจำนวนแล้ว ลบภาพที่ไม่ใช้ใน “ภาพที่เคยใช้” ก่อน',
 }
 
 /** Saving can fail after the content was stored, so nothing here says that it was lost. */
@@ -35,25 +62,23 @@ export const saveErrors: Record<string, string> = {
   ...storefrontErrors,
   storefront_content_invalid:
     'ตรวจสอบสิ่งที่บันทึกไม่ได้ สิ่งที่กรอกไว้ยังอยู่ ลองอีกครั้ง หากยังไม่ได้ กรุณาติดต่อผู้ดูแลระบบ',
-  product_not_available: 'มีสินค้าที่เพิ่มไม่ได้แล้ว ตรวจสอบบล็อกที่มีข้อผิดพลาด',
-  channel_not_available: 'มีช่องทางที่เพิ่มไม่ได้แล้ว ตรวจสอบบล็อกที่มีข้อผิดพลาด',
-  image_unknown: 'มีภาพที่ไม่อยู่ในคลังแล้ว เลือกภาพใหม่ตรงช่องที่มีข้อผิดพลาด',
+  product_not_available: 'มีสินค้าที่ใช้ไม่ได้แล้ว เอาออกแล้วบันทึกอีกครั้ง',
+  channel_not_available: 'มีช่องทางที่ใช้ไม่ได้แล้ว เอาออกแล้วบันทึกอีกครั้ง',
+  image_unknown: 'มีภาพที่ถูกลบไปแล้ว เลือกภาพใหม่ตรงช่องที่มีข้อผิดพลาด',
   payload_too_large: 'เนื้อหาหน้าร้านยาวเกินไป ลดข้อความแล้วบันทึกอีกครั้ง',
 }
 
 export const textProblems = {
-  required: 'กรอกข้อความ',
-  tooLong: (max: number) => `ใช้ไม่เกิน ${max.toLocaleString('en-US')} ตัวอักษร`,
+  tooLong: (max: number) => `ยาวเกินไป ใช้ไม่เกิน ${max.toLocaleString('en-US')} ตัวอักษร`,
   markup: 'ใช้ข้อความธรรมดา ไม่มีแท็ก HTML หรืออักขระที่มองไม่เห็น',
 }
 
 /** What to say beside a field that the server refused. */
 export const fieldErrors: Record<string, string> = {
-  palette_unknown: 'เลือกชุดสีจากรายการ',
-  text_required: textProblems.required,
+  palette_unknown: 'เลือกสีจากรายการ',
   text_too_long: 'ข้อความยาวเกินไป',
   text_markup: textProblems.markup,
-  image_unknown: 'ภาพนี้ไม่อยู่ในคลังแล้ว เลือกภาพอื่น',
-  product_not_available: 'มีสินค้าที่เพิ่มไม่ได้แล้ว นำออกแล้วบันทึกอีกครั้ง',
-  channel_not_available: 'มีช่องทางที่เพิ่มไม่ได้แล้ว นำออกแล้วบันทึกอีกครั้ง',
+  image_unknown: 'ภาพนี้ถูกลบไปแล้ว เลือกภาพอื่น',
+  product_not_available: saveErrors.product_not_available!,
+  channel_not_available: saveErrors.channel_not_available!,
 }
