@@ -6,6 +6,7 @@ using Origin.BuildingBlocks.Files;
 using Origin.BuildingBlocks.Http;
 using Origin.BuildingBlocks.Messaging;
 using Origin.BuildingBlocks.Results;
+using IHttpResult = Microsoft.AspNetCore.Http.IResult;
 
 namespace Origin.Modules.Content.Features.StorefrontImages;
 
@@ -34,8 +35,7 @@ internal static class StorefrontImageEndpoints
             .WithName("UploadStorefrontImage").WithTags("Brand");
 
         endpoints.MapGet(Item, async (Guid imageId, ISender sender, CancellationToken cancellationToken) =>
-                (await sender.Send(new OpenStorefrontImage(imageId), cancellationToken))
-                    .ToHttpResult(image => PrivateFileHttp.Image(image.Content, image.ContentType)))
+                Send(await sender.Send(new OpenStorefrontImage(imageId), cancellationToken)))
             .Produces<Stream>(StatusCodes.Status200OK, "image/jpeg", "image/png")
             .ProducesProblems(StatusCodes.Status404NotFound, StatusCodes.Status503ServiceUnavailable)
             .WithName("OpenStorefrontImage").WithTags("Brand");
@@ -47,6 +47,9 @@ internal static class StorefrontImageEndpoints
             .ProducesProblems(StatusCodes.Status404NotFound, StatusCodes.Status409Conflict)
             .WithName("RemoveStorefrontImage").WithTags("Brand");
     }
+
+    public static IHttpResult Send(Result<StorefrontImageContent> result) =>
+        result.ToHttpResult(image => PrivateFileHttp.Image(image.Content, image.ContentType));
 
     private static async Task<Result<PrivateFile>> ReadAsync(HttpRequest request, CancellationToken cancellationToken) =>
         (await request.ReadImageFormAsync(cancellationToken)).Map(form => form.Image);

@@ -7,13 +7,15 @@ namespace Origin.Modules.Content.Features.Shared;
 internal sealed record QualifiedReferences(
     IReadOnlyDictionary<Guid, PublishedProduct> Products, IReadOnlyDictionary<Guid, PublicBrandChannel> Channels)
 {
+    /// <summary>Nothing qualifies while the brand is null, because then it does not count.</summary>
     public static async Task<QualifiedReferences> LoadAsync(IPublishedProducts products, Guid brandId,
-        VerifiedBrand brand, StorefrontContent content, CancellationToken cancellationToken)
+        VerifiedBrand? brand, StorefrontContent content, CancellationToken cancellationToken)
     {
         var ids = content.References().Where(reference => reference.Kind == StorefrontReference.Product)
             .Select(reference => reference.Id).Distinct().ToArray();
         var published = await products.FindAsync(brandId, ids, cancellationToken);
-        return new(published.ToDictionary(product => product.Id), brand.Facts.Channels.ToDictionary(channel => channel.Id));
+        return new(published.ToDictionary(product => product.Id),
+            (brand?.Facts.Channels ?? []).ToDictionary(channel => channel.Id));
     }
 
     public bool Contains(StorefrontReference reference) => reference.Kind == StorefrontReference.Product

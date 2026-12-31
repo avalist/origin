@@ -20,17 +20,6 @@ internal sealed record PreviewStorefrontQuery : IQuery<Result<StorefrontPreviewR
 internal sealed record StorefrontPreviewResponse(int Version, string PublicName, StorefrontTheme Theme,
     IReadOnlyList<StorefrontPreviewBlock> Blocks, IReadOnlyList<OmittedReference> Omitted);
 
-/// <summary>
-/// A block of any type. Fields that its type does not have are null. <c>Products</c> and <c>Channels</c> are empty if
-/// none of those in the block qualifies.
-/// </summary>
-internal sealed record StorefrontPreviewBlock(Guid Id, string Type, string? Heading, string? Text, Guid? ImageId,
-    string? ImageAlt, IReadOnlyList<GalleryImage>? Images, IReadOnlyList<PublishedProduct>? Products,
-    IReadOnlyList<PublicBrandChannel>? Channels);
-
-/// <param name="Kind"><c>product</c> or <c>channel</c>.</param>
-internal sealed record OmittedReference(Guid BlockId, string Kind, Guid Id);
-
 internal sealed class PreviewStorefrontHandler(
     StorefrontAccess access, StorefrontReader reader, IPublishedProducts products)
     : IQueryHandler<PreviewStorefrontQuery, Result<StorefrontPreviewResponse>>
@@ -45,18 +34,10 @@ internal sealed class PreviewStorefrontHandler(
         if (!read.TryGetValue(out var draft))
             return read.Errors[0];
 
-        var shown = draft.Content.Shown();
-        var qualified = await QualifiedReferences.LoadAsync(products, access.BrandId, brand, shown, cancellationToken);
-        return new StorefrontPreviewResponse(draft.Version, brand.Facts.PublicName, shown.Theme,
-            [.. shown.Blocks.Where(block => block.IsComplete()).Select(block => new StorefrontPreviewBlock(block.Id,
-                block.Type, block.Heading, block.Text, block.ImageId, block.ImageAlt, block.Images,
-                Resolve(block.ProductIds, qualified.Products), Resolve(block.ChannelIds, qualified.Channels)))],
-            [.. shown.References().Where(reference => !qualified.Contains(reference))
-                .Select(reference => new OmittedReference(reference.BlockId, reference.Kind, reference.Id))]);
+        var page = await StorefrontPage.LoadAsync(products, access.BrandId, brand, draft.Content, cancellationToken);
+        return new StorefrontPreviewResponse(
+            draft.Version, brand.Facts.PublicName, draft.Content.Theme, page.Blocks, page.Omitted);
     }
-
-    private static List<T>? Resolve<T>(Guid[]? ids, IReadOnlyDictionary<Guid, T> qualified) =>
-        ids is null ? null : [.. ids.Where(qualified.ContainsKey).Select(id => qualified[id])];
 }
 
 internal static class PreviewStorefrontEndpoint

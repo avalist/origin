@@ -12,6 +12,9 @@ internal static class ContentError
     public static Error ScopeDenied() =>
         Error.Forbidden("storefront_scope_denied", "The brand needs a valid approval.");
 
+    /// <summary>Also for a brand that does not exist.</summary>
+    public static Error NotPublished() => Error.NotFound("storefront_not_published", "No version of the storefront is published.");
+
     /// <summary>The save is based on an older version.</summary>
     public static Error Changed() => Error.Conflict("storefront_changed", "The storefront has changed. Load it again.");
 
