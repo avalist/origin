@@ -96,7 +96,7 @@ R1-FS11 updates TDD §§8.1 and 8.2 and PD-26 once the result is accepted.
 
 ### Trial result
 
-On 2026-12-31 the project developer accepted the three tables with counts added up in memory (TSP-09-E04). Revision 2 changes §3 to match. The Founder's agreement below is still needed before #79 can rely on the result.
+On 2026-12-31 the project developer accepted the three tables with counts added up in memory (TSP-09-E04). Revision 2 changes §3 to match. The Founder agreed to its limits the same day, so #79 can rely on the result.
 
 - **E01 and E02 pass** with counts in memory.
 - **E03 passes** with counts in memory, in two complete runs. It failed when each click was written straight to the daily count, mostly because the callers waited for the same row.
@@ -116,11 +116,10 @@ In the trial, a fact that arrived after its month was final added neither a pair
 - A crash loses the counts since the last save, about 2 seconds. It can leave a pair whose click was not counted.
 - Reports lag by up to 2 seconds.
 - Not tested: several instances saving at once, a save that succeeds but whose answer is lost and so may be counted twice, AWS hardware, HTTP and the real outbox. R1-FS11 covers the first two, HTTP and the outbox.
-- Repeated clicks by a guest, bots posing as browsers, and a brand's visits to its own page all count. BRD FEAT-16 asks to leave out own visits, so this needs the Founder's agreement.
+- Repeated clicks by a guest, bots posing as browsers, and a brand's visits to its own page all count. BRD FEAT-16 asks to leave out own visits, and the Founder agreed to count them.
 - A favorite or follow that arrives just after its account was deleted can leave a pair, until its month becomes final.
 - Anything else that needs pairs, such as consumers who engage with several brands, must be saved before the pairs are deleted. R1-FS19 decides.
 
-Still open:
+The Founder agreed on 2026-12-31 to decisions 2 and 3, and to counting a brand's visits to its own page.
 
-- The Founder's agreement to decisions 2 and 3, and to counting a brand's visits to its own page. #79 stays blocked until then.
-- Legal's approval, needed before real collection.
+Still open: Legal's approval, needed before real collection.
