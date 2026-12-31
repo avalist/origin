@@ -181,11 +181,11 @@ To change the owner, invite the new one with a reason. To restore lost access, c
 
 Use synthetic data and files only. Uploads work only in Development, because files are not scanned for malware yet. Onboarding must be approved for the brand (see below).
 
-1. In the brand portal, the owner opens ยืนยันแบรนด์, accepts the seller agreement, fills in each part, uploads the documents and submits. The agreement is a placeholder and can be accepted only in Development.
-2. In the admin portal, open รายการรอตรวจสอบ from the menu, or the link in the notice. Approve the version, ask for corrections or reject it. The owner reads the reason and can submit a new version.
+1. In the brand portal, the owner opens ยืนยันแบรนด์, accepts the seller agreement, fills in each part and submits. Documents are optional, but the owner must confirm the right to use the brand's name, logo and photos. The agreement is a placeholder and can be accepted only in Development.
+2. In the admin portal, open รายการรอตรวจสอบ from the menu, or the link in the notice. Approve the version, ask for corrections or reject it. A version without documents can be approved. To get one, ask for corrections. The owner reads the reason and can submit a new version.
 3. The owner adds shops and profiles under ช่องทาง. They count at once, unless another brand uses the same address or an earlier review of it never passed. The operator passes or refuses those on the page of the brand, and can put any other channel into review with a reason. A channel in review is hidden. The server never opens an address, and nobody proves who owns the page. Reserved host names such as `.test` are refused, so use `example.com`.
 
-The approval of a brand lasts at most 12 months, and ends earlier when a required document expires or an operator withdraws it. Both portals preview what consumers may see.
+The approval of a brand has no end date. It lasts until an operator withdraws it or approves a later version. Both portals preview what consumers may see.
 
 ## Prepare products
 
@@ -256,7 +256,7 @@ Every failure is an RFC 9457 problem with a stable `code` and a `traceId`. Retur
 
 An endpoint for a real activity also needs `RequireActivity`. If the brand is known only inside the handler, call `IActivityGate` there.
 
-Before showing or allowing anything that needs an approved brand, ask `IVerifiedBrands` each time. It gives the public facts, the approved categories and roles, and the end date, or nothing.
+Before showing or allowing anything that needs an approved brand, ask `IVerifiedBrands` each time. It gives the public facts, with the approved categories and roles, or nothing.
 
 ## Change the storefront content
 
