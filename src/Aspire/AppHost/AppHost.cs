@@ -49,6 +49,8 @@ if (keepData)
 var api = WithFileSettings(WithRecoverySettings(
         builder.AddDotnetProject("api", "../../Web/WebApi/WebApi.csproj", options => options.LaunchProfileName = "http")))
     .WithReference(businessDatabase)
+    // Where the public address of a shop leads.
+    .WithEnvironment("Storefront__Origin", "http://localhost:3000")
     .WithHttpHealthCheck("/health")
     .WaitForCompletion(migrations);
 

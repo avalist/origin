@@ -66,8 +66,8 @@ internal static class VerificationChanges
 
     public static void AuditByOwner(
         this SellerDbContext context, string action, AuditTarget target, IBrandContext caller, IActorContext actor,
-        TimeProvider time) =>
-        context.AuditVerification(action, "brand_user", target, caller.BrandId, actor, time);
+        TimeProvider time, AuditChanges? changes = null) =>
+        context.AuditVerification(action, "brand_user", target, caller.BrandId, actor, time, changes);
 
     public static void AuditByOperator(
         this SellerDbContext context, string action, AuditTarget target, Guid brandId, IActorContext actor,

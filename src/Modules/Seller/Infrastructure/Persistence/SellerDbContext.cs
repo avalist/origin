@@ -13,6 +13,9 @@ internal sealed class SellerDbContext(DbContextOptions<SellerDbContext> options)
 {
     internal const string Schema = "seller";
 
+    /// <summary>Decides which of two brands gets a slug that both choose at once.</summary>
+    internal const string UniqueSlug = "ix_brands_slug";
+
     public DbSet<Brand> Brands => Set<Brand>();
 
     public DbSet<Invitation> Invitations => Set<Invitation>();
@@ -52,11 +55,15 @@ internal sealed class SellerDbContext(DbContextOptions<SellerDbContext> options)
                 table.HasCheckConstraint("ck_brands_name", "char_length(name) > 0");
                 table.HasCheckConstraint("ck_brands_categories",
                     $"cardinality(categories) > 0 AND categories <@ {Array(BrandCategories.All)}");
+                table.HasCheckConstraint("ck_brands_slug",
+                    $"char_length(slug) BETWEEN {ShopSlug.ShortestLength} AND {ShopSlug.LongestLength} "
+                    + "AND slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$' AND slug ~ '[a-z]'");
             });
             brand.Property(row => row.Id).ValueGeneratedNever();
             brand.Property(row => row.Name).HasMaxLength(BrandLimits.Name);
             brand.Property(row => row.Version).IsConcurrencyToken();
             brand.HasIndex(row => new { row.CreatedAt, row.Id });
+            brand.HasIndex(row => row.Slug).IsUnique().HasDatabaseName(UniqueSlug);
         });
 
         modelBuilder.Entity<Invitation>(invitation =>

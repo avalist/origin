@@ -16,7 +16,7 @@ partial class SellerDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261231105302_AddBrandActivity";
+    public override string LastMigrationId => "20261231143519_AddShopSlug";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -341,6 +341,10 @@ partial class SellerDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character varying(120)")
                     .HasColumnName("name");
 
+                b.Property<string>("Slug")
+                    .HasColumnType("text")
+                    .HasColumnName("slug");
+
                 b.Property<int>("Version")
                     .IsConcurrencyToken()
                     .HasColumnType("integer")
@@ -348,6 +352,10 @@ partial class SellerDbContextModelSnapshot : ModelSnapshot
 
                 b.HasKey("Id")
                     .HasName("pk_brands");
+
+                b.HasIndex("Slug")
+                    .IsUnique()
+                    .HasDatabaseName("ix_brands_slug");
 
                 b.HasIndex("CreatedAt", "Id")
                     .HasDatabaseName("ix_brands_created_at_id");
@@ -357,6 +365,8 @@ partial class SellerDbContextModelSnapshot : ModelSnapshot
                         t.HasCheckConstraint("ck_brands_categories", "cardinality(categories) > 0 AND categories <@ ARRAY['coffee', 'tea', 'matcha', 'craft_chocolate']::text[]");
 
                         t.HasCheckConstraint("ck_brands_name", "char_length(name) > 0");
+
+                        t.HasCheckConstraint("ck_brands_slug", "char_length(slug) BETWEEN 3 AND 40 AND slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$' AND slug ~ '[a-z]'");
                     });
             });
 
