@@ -21,7 +21,7 @@ Consumer (guest or registered), invited Brand Owner, delegated Brand Staff, Plat
 ## 3. Release boundaries
 | Release | Included outcome | Activation boundary |
 |---|---|---|
-| R1 Discovery Foundation | Invite-only onboarding, category-specific catalogue, storefront, SEO, editorial, search, related products, new releases, favorites/follow/following feed, sharing, verified external links, complaints/governance, basic analytics | L1/L2 as applicable, operational, governance, security and pilot budget gates |
+| R1 Discovery Foundation | Invite-only onboarding, category-specific catalogue, storefront, SEO, editorial, search, related products, new releases, favorites/follow/following feed, sharing, external links, complaints/governance, basic analytics | L1/L2 as applicable, operational, governance, security and pilot budget gates |
 | R2 Marketing Pilot | Campaign submission/review, reserved inventory, contextual rotation, sponsored labels, campaign reporting, manual membership entitlement | R1 relevant gates + L3-M; free pilot only |
 | R3 Paid Membership Pilot | Manual billing, paid entitlement, optional packages, renewal and cancellation tracking, service remedies | L4 + applicable L1/L2/L3-M, financial/operational and pricing approval |
 | R4 Marketing Automation | Automated billing, self-service booking, advanced operational reports | Post-MVP candidate, separate approval |
@@ -45,9 +45,9 @@ Outcome-based pilot approximately 12 invited brands across four categories. Revi
 ## 7. User journeys
 | ID | Journey | Outcome | Trace |
 |---|---|---|---|
-| JRN-01 | Invite brand → L2 → identity, agreement, applicable food evidence → approve brand | Verified brand; listing approval separate | D03; PD-02,11,22; LG-D07/08 |
+| JRN-01 | Invite brand → L2 → identity, agreement, applicable food evidence → approve brand | Verified brand that can publish its own listings; some listings are reviewed | D03; PD-02,11,22; LG-D07/08 |
 | JRN-02 | Create category-specific listing/storefront → compliance checks → publish eligible content → share | Discoverable accurate product; take down if required | PD-02,13,22; LG-D07/10 |
-| JRN-03 | Discover → view eligible listing → verified external purchase link with off-platform disclosure | Outbound intent only; historical internal order deferred | PD-04,06,13; D01 deferred |
+| JRN-03 | Discover → view eligible listing → brand's external purchase link with off-platform disclosure | Outbound intent only; historical internal order deferred | PD-04,06,13; D01 deferred |
 | JRN-04 | Historical internal fulfilment journey retained but deferred; external seller handles delivery | No platform order/tracking state | D11–13; PD-04 |
 | JRN-05 | Complaint → triage → evidence → decision → remedy tracking → enforcement/appeal | Separate complaint and remedy outcomes; safety action | D26–30; LG-D09–11; PD-24 |
 | JRN-06 | Free pilot → manual entitlement → voluntary paid offer → billing/renewal/expiry | Brand membership; limited profile after expiry | PD-03,05,07,12,16–19,23–25 |
@@ -93,7 +93,7 @@ PR-01–07 retained: verify brand (payee deferred), preserve obligations on susp
 
 | ID | Marketing rule |
 |---|---|
-| MKT-R01 | Eligible approved brand and listing only; campaign approval separate. |
+| MKT-R01 | Eligible approved brand and published listing that is not in review only; campaign approval separate. |
 | MKT-R02 | Identify product, placement and time window. |
 | MKT-R03 | Operator approval before activation. |
 | MKT-R04 | Reserve finite capacity; no overbooking. |
@@ -107,7 +107,7 @@ PR-01–07 retained: verify brand (payee deferred), preserve obligations on susp
 | MKT-R12 | Reschedule or refund platform delivery failure under agreement/law. |
 
 ## 10. Governance, safety and remedies
-Brand approval: identity, entity/premises evidence as applicable, agreement. Listing approval: category-specific food documentation, label and claims, expiry and content rights. Campaign approval: advertising claims, image rights and required permissions. Actual checklist and review mechanism subject to legal evidence; no universal license assumption. No new standalone compliance module required. Warning, product/content/seller suspension, termination and appeal with reasons and audit; preserve existing obligations and complaint access. Urgent safety action: disable listing and campaign, coordinate seller-led recall and authority route, publish notice as needed, notify identifiable relevant users only with lawful basis. No internal order data or claim of complete buyer identification. Complaint categories include non-delivery, lost, wrong/damaged, quality, misleading advertising, payment, misconduct, safety and platform service. D30 three business days from complete evidence for review and seller remedy as applicable; legal deadlines and urgent cases take precedence. Closed complaint is not proof of remedy. Record actual evidence, unresolved status and recourse. Platform service remedies separate from seller-default compensation; no waiver of statutory liability.
+Brand approval: identity, entity/premises evidence as applicable, agreement. Listings: an approved brand publishes without an operator. The system reviews a brand's first listing and one that follows an open or failed review, and operators can review any other. A listing in review is hidden until it passes (changed 2026-12-31). A review looks at category-specific food documentation, label and claims, and content rights. Campaign approval: advertising claims, image rights and required permissions. Actual checklist and review mechanism subject to legal evidence; no universal license assumption. No new standalone compliance module required. Warning, product/content/seller suspension, termination and appeal with reasons and audit; preserve existing obligations and complaint access. Urgent safety action: disable listing and campaign, coordinate seller-led recall and authority route, publish notice as needed, notify identifiable relevant users only with lawful basis. No internal order data or claim of complete buyer identification. Complaint categories include non-delivery, lost, wrong/damaged, quality, misleading advertising, payment, misconduct, safety and platform service. D30 three business days from complete evidence for review and seller remedy as applicable; legal deadlines and urgent cases take precedence. Closed complaint is not proof of remedy. Record actual evidence, unresolved status and recourse. Platform service remedies separate from seller-default compensation; no waiver of statutory liability.
 
 ## 11. Legal and launch gates — none approved
 | Gate | Required before activity | Dependencies / evidence |
@@ -168,7 +168,7 @@ Audience cold start, seller-referred traffic without incremental discovery, unev
 | PD-19 | Outcome-based pilot, experimental KPI, budget cap, 30-day review | 6,12 |
 | PD-20 | Business MVP R1–R3 | 3 |
 | PD-21 | L3-M and L3-C under L3 | 11 |
-| PD-22 | Separate brand/listing/campaign approval | 10,11 |
+| PD-22 | Approve brands and campaigns before they appear. Approved brands publish listings themselves, and some listings are reviewed (changed 2026-12-31) | 10,11 |
 | PD-23 | Unused allowance expires; platform failure reschedule/remedy | 5 |
 | PD-24 | Reschedule or refund platform service failure under terms/law | 5,10 |
 | PD-25 | Limited profile; hide unconfirmed active listings | 5 |
@@ -285,7 +285,7 @@ Historical wording below is not active scope. PD register and current sections p
 
 | ID | Historical direction | Historical trace | Current disposition |
 |---|---|---|---|
-| LG-D07 | ตรวจสอบเอกสารตามประเภทโรงคั่วและสินค้า ก่อนอนุญาตให้ขาย | FEAT-01/03/14; BR-01; VAL-54; L2/L3 | Extend listing and campaign checks PD-22 |
+| LG-D07 | ตรวจสอบเอกสารตามประเภทโรงคั่วก่อนอนุญาตให้ขาย ส่วนสินค้า แบรนด์ที่ผ่านแล้วเผยแพร่เองได้ และบางรายการถูกดึงเข้าคิวตรวจ (แก้ไข 2026-12-31) | FEAT-01/03/14; BR-01; VAL-54; L2/L3 | Extend listing and campaign checks PD-22 |
 | LG-D08 | แบ่ง Legal Gate เป็น L0–L4 ตามกิจกรรมที่เปิดใช้งาน | §12.2; VAL-03/06/55/56 | Retain L0–L4; split L3 PD-21 |
 | LG-D09 | บังคับใช้สัญญา ระงับผู้ขาย และแจ้งช่องทางใช้สิทธิเมื่อผู้ขายไม่คืนเงินจริง โดย Platform ไม่จ่ายแทน | FEAT-08/14; BR-02/06/07; VAL-04/25/50/53 | Retain seller enforcement; service liability separate |
 | LG-D10 | รองรับ Take Down และประสานแจ้งผู้ซื้อที่ได้รับผลกระทบผ่าน Existing Modules | FEAT-03/06/08/14; BR-05; VAL-57 | Retain recall without order data |

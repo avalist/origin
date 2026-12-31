@@ -11,7 +11,7 @@ stories:
   "16":
     story_revision: 1
     depends_on: ["94", "11", "15"]
-    dependency_revisions: {"94": 1, "11": 2, "15": 2}
+    dependency_revisions: {"94": 1, "11": 3, "15": 2}
   "17":
     story_revision: 1
     depends_on: ["16"]

@@ -8,10 +8,10 @@ Coffee Collective is a Thai-first discovery and marketing platform for independe
 
 | Rule ID | Shared rule | Source |
 | --- | --- | --- |
-| PD-04 | Purchases go through the brand's verified external channel. Merchandise checkout, orders, payments and fulfillment are deferred. | [Product 0.7 §§3, 7, 9](PRODUCT.md) |
+| PD-04 | Purchases go through the brand's own external channel. Owners add channels without an operator, and some are reviewed. Never call one verified. Merchandise checkout, orders, payments and fulfillment are deferred. | [Product 0.7 §§3, 7, 9](PRODUCT.md), BR-R1-06 in [BRD 1.3](BRD.md) |
 | PD-09 | Keep organic relevance independent of payment. Clearly label sponsored placement when campaigns are enabled. | [Product 0.7 §§4, 9](PRODUCT.md) |
 | PD-10 | Consumer access is free throughout the MVP. | [Product 0.7 §3](PRODUCT.md) |
-| PD-22 | Invite brands for onboarding and require separate approval for brands, listings and campaigns in their applicable releases. | [Product 0.7 §§7, 9, 11](PRODUCT.md) |
+| PD-22 | Invite brands for onboarding, and approve brands and campaigns before they appear. An approved brand publishes its own listings. A listing in review is hidden until it passes. Decided 2026-12-31 and specified in [R1-FS07](specs/slice-r1-fs07.md) revision 2. Until that is implemented, the code still needs an approval for every listing and channel, as the constraints below describe. | [Product 0.7 §§7, 9, 11](PRODUCT.md), BR-R1-12 in [BRD 1.3](BRD.md) |
 | BR-05 | Keep complaint and remedy outcomes separate, with traceable decisions and controlled evidence access. | [Product 0.7 §§2, 9](PRODUCT.md) |
 | BR-06 | Preserve complaint access across membership changes. | [Product 0.7 §§5, 9](PRODUCT.md) |
 | PD-26 | Count outbound clicks as purchase intent. Measure monthly qualified engagement as distinct qualifying consumer–brand pairs. Guest measurement depends on approved privacy and deduplication rules. | [BRD 1.3 §6](BRD.md), [TDD 1.3 §8](TDD.md) |

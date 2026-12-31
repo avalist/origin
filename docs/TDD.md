@@ -56,7 +56,7 @@ The original table below is evidence of confirmed direction, not proof of librar
 | ID | Confirmed direction | R1 implementation boundary / trace |
 |---|---|---|
 | TDD-PD01 | Common Relational Fields + Typed JSONB Attributes | Catalogue versioned category schemas with typed .NET contracts + whitelisted indexed relational projections. AP-D02; BRD-PD01/06; BR-R1-11; TSP-06/TVAL-21 |
-| TDD-PD02 | Immutable Approved Listing Version + Mutable Draft | Exact approved compliance revision, separate safe commercial facts, publication ack and independent validity/enforcement. AP-D08; BRD-PD02/07; BR-R1-12; TSP-02/04/08 |
+| TDD-PD02 | Immutable Published Listing Version + Mutable Draft (§4.3, changed 2026-12-31) | Exact published revision, reviewed only in the cases of §4.3, separate safe commercial facts, publication ack and independent validity/enforcement. AP-D08; BRD-PD02/07; BR-R1-12; TSP-02/04/08 |
 | TDD-PD03 | Authoritative Media Delivery + cache only safe assets | Private origin/governed asset delivery checked for current eligibility, no CDN bypass; canonical/meta/redirect/sitemap/feed checks. AP-D03/08; BR-R1-15; TSP-04/15, CSP-SEO |
 | TDD-PD04 | Published Activity Records + Query-time Feed | Engagement reads followed brand events and current eligible resources; no fan-out or feed service. BRD-PD04/09; BR-R1-16; TSP-08/18 |
 | TDD-PD05 | Authenticated Pairs + Privacy-approved Guest Measurement | Reporting owns monthly distinct valid consumer–brand pairs, guests only under lawful identity/dedup policy; separate valid raw counts. AP-D07; BRD-PD05/10; BR-R1-17/18; TSP-09 |
@@ -212,7 +212,9 @@ UTC instants and opaque stable IDs, local Bangkok display; versioned business-da
 - Schema evolution: version every contract; additive optional fields if backward compatible, explicit migration for changed meaning/required fields; no silent mutation of approved revision. Validate existing draft and approved data on version changes. If compliance/current accuracy not provable hide affected listing pending review; retain prior readable versions and history. Index projections produced from validated approved facts atomically with relevant owner changes or reconciled with version check; stale projection cannot determine visibility. Prefer typed projection equality/range index/pg_trgm evidence over blanket JSONB GIN. Exact schema, index design, weight units, variant price/availability, Thai normalization/ranking and migration mapping depend on BRD-VAL-03/08/TVAL-07/21; TSP-06.
 - Proposed prices integer minor units with explicit currency; no checkout calculation or settlement. No quantity/stock ledger. Variant identity and commercial state scoped to approved variant structure; topology changes involving compliance reviewed. Validate allowed current price/availability policy before specs.
 
-### 4.3 Listing approval and version consistency (TDD-PD02)
+### 4.3 Listing publishing, review and version consistency (TDD-PD02)
+**Changed 2026-12-31.** An approved brand publishes a listing without an operator, and only its latest version counts. A version in review is hidden until an operator passes it, and no earlier version takes its place. [R1-FS07 §3](specs/slice-r1-fs07.md) has the rules. In this document, "approved listing revision" and "current approved version" now mean the latest published version that is not in review. Text that requires approval before publishing, or keeps an earlier version visible during a review, no longer applies. Everything about exact versions, acknowledgement, freshness and restrictions still does.
+
 Immutable ApprovedListingRevision is Catalogue-owned exact approved compliance content/reference, distinct from mutable draft and separately governed commercial facts. Brand approval, listing review, acknowledgement, evidence validity, commercial availability, freshness and restriction are independent axes. Approval never follows a mutable pointer.
 - Draft edits validated and reviewed if new/sensitive; material field classification and required evidence version/validity under legal/operational matrix. Fail closed on unknown edit classification, no auto-publish. Approval command checks actor, current draft version, current brand/evidence and restriction; create immutable approved candidate with evidence refs and audit. Publication intent pins candidate plus exact CMS content/media version; prior public pointer remains until matching ack and current eligibility. Version conflict or stale ack rejected. Technical acknowledgement may establish current revision while freshness is still unconfirmed; it does not authorize serving.
 - Price/availability updates can use separately typed commercial fields only per approved non-sensitive whitelist, current approved variant/version anchor and compare-and-set; do not copy draft, create unreviewed variant/claim, or mix sensitive pending fields into view. Need validated truthful rendered combination; if conflict, hide or require new review. Draft edits never mutate prior approved revision; safe prior version may remain during review **only** while current rights, accuracy, freshness, evidence and governance permit. On unsafe old version revoke eligibility immediately; CMS publication cannot restore.
@@ -265,7 +267,7 @@ sequenceDiagram
 
 SR-TD02: Published Version Reference is the primary shared contract (owner/SellerId where applicable, ContentId, approved exact version). Recorded content versions are immutable, so this is the contract in use. If a separate published snapshot is ever needed, bind it to owner/version, verify integrity and access, apply current .NET visibility on every governed request, and reconcile/purge according to policy. Snapshot storage details remain spec-level. No fallback waives isolation or governance tests.
 
-Catalogue independent approval requirement §4.3 constrains every listing publish intent; seller self-publish only eligible approved listing or safe non-sensitive changes per policy. Brand updates and editorial follow current governing state; publication activity emitted only on committed matching acknowledgement, not draft/edit. Failed integration leaves safe previous version only as allowed under §4.3; otherwise hidden.
+The review rules of §4.3 apply to every listing publish intent; an approved brand publishes its own listings. Brand updates and editorial follow current governing state; publication activity emitted only on committed matching acknowledgement, not draft/edit. Failed integration leaves safe previous version only as allowed under §4.3; otherwise hidden.
 
 ### 5.3 Authoritative media delivery and SEO (TDD-PD03)
 | Surface | R1 delivery contract |
@@ -471,7 +473,7 @@ Critical controls include suspended seller/product direct link, search facets/me
 | Evidence family | Required outcome / negative tests | Trace |
 |---|---|---|
 | Typed category persistence | Invalid schema/version/value/tag, category mismatch, retired taxonomy, variant/pricing and tenant isolation; projections consistent with validated version; migration does not mutate approval | TDD-PD01, TSP-06, TVAL-07/21 |
-| Immutable approvals | Brand approval not listing approval; stale draft/ack rejected, price-only update independent; safe old version only, unsafe old revoked; draft never public | TDD-PD02, TSP-02/04/08 |
+| Immutable approvals | Brand approval not listing approval; stale draft/ack rejected, price-only update independent; a version in review is hidden and no older version returns; draft never public | TDD-PD02, TSP-02/04/08 |
 | Freshness | Due/stale derived despite job outage, batch partial outcomes, no stale link or automatic recall reversal, independent restrictions | BR-R1-13, BRD-VAL-03, VAL-64 |
 | SEO and media | All-platform paths (direct, SSR, content block, OG, canonical, sitemap, redirect, facet/count/related/feed, media/range/origin) current authority; warm cache/outage/race and private preview no leak | TDD-PD03, CSP-SEO/TSP-04/15 |
 | Feed | First publication and restock/update facts dedup, chronological order, no edit bump, own follow/unfollow private, ineligible item filtered, replay safe | TDD-PD04, TSP-08/18 |
@@ -592,18 +594,18 @@ Current Product/Architecture tables carry feature and journey IDs across release
 
 | ID | Active R1 requirement | Trace |
 |---|---|---|
-| BR-R1-01 | Every public surface requires eligible brand, exact approved acknowledged listing revision where relevant, compatible version-bound commercial facts, current evidence/freshness and no overriding restriction; fail closed on uncertainty | BRD-D03/18; PD-22; AP-D03/08; SR-PD01 |
+| BR-R1-01 | Every public surface requires eligible brand, exact published acknowledged listing revision that is not in review where relevant, compatible version-bound commercial facts, current evidence/freshness and no overriding restriction; fail closed on uncertainty | BRD-D03/18; PD-22; AP-D03/08; SR-PD01 |
 | BR-R1-02 | Seller scope and server-enforced delegated capabilities; no cross-brand access | BRD-D07/22; SR-TD05 |
-| BR-R1-03 | Keep brand verification, listing approval, publish, availability, freshness and enforcement independent; no seller override | BRD-D14/18; BRD-PD07/08 |
+| BR-R1-03 | Keep brand verification, listing review, publish, availability, freshness and enforcement independent; no seller override | BRD-D14/18; BRD-PD07/08 |
 | BR-R1-04 | Guest browse freely; account for personal features, never require login for eligible external link or complaint | BRD-D02/13/16; PD-10 |
 | BR-R1-05 | Own-brand aggregate only; no follower identities, individual histories or export of private consumer metrics; lawful minimum complaint disclosure separately | BRD-D21/22; BRD-PD10 |
-| BR-R1-06 | Show verified external channel and explicit off-platform disclaimer; no purchase link if unavailable, stale or restricted; reverify changes | BRD-D05/14/18; PD-04 |
+| BR-R1-06 | Show the brand's live external channel and explicit off-platform disclaimer; no purchase link if unavailable, stale, in review or restricted. Owners add channels themselves; an address that another brand uses, or whose review never passed, is reviewed first. Never call a channel verified (changed 2026-12-31) | BRD-D05/14/18; PD-04 |
 | BR-R1-07 | Review within 3 business days after evidence complete; seller remedy within 3 business days as applicable; urgent/legal deadlines take precedence | D30; BRD-D16–20 |
 | BR-R1-08 | Enforcement records actor, reason, evidence, affected item/version, time, notice, outcome and execution acknowledgment | D29; LG-D10; SR-TD03; SR-PD03 |
 | BR-R1-09 | Closing case does not imply remedy or waive rights; record actual proof, unfulfilled outcome and recourse | LG-D09/11; VAL-53 |
 | BR-R1-10 | Separate scoped stage approval records and explicit capability matrix; default-deny unapproved real activity; R1 external only, no paid runtime; preserve independently authorized safe complaint/appeal and require reconciled Operator approval before applicable reopening | PD-20/21; AP-D08; SR-PD03/04 |
 | BR-R1-11 | System-defined common and category-specific attributes; operator-managed taxonomy, seller selects valid terms and adds notes; no arbitrary seller-defined fields | BRD-PD01/06; SR-PD06 |
-| BR-R1-12 | New listing and compliance-sensitive edits require separate review. Public fields from exact approved revision plus only version-bound whitelisted commercial facts. Keep prior approved version only if safe, truthful, fresh and eligible; otherwise remove immediately | PD-22; BRD-PD02/07; SR-PD01 |
+| BR-R1-12 | An approved brand publishes a listing without an operator. The brand's first listing, a listing after an open or failed review, and any listing an operator selects are reviewed and hidden until they pass, without falling back to an earlier version. Public fields come from the exact published revision plus only version-bound whitelisted commercial facts (changed 2026-12-31) | PD-22; BRD-PD02/07; SR-PD01 |
 | BR-R1-13 | Periodic/bulk confirmation binds to current acknowledged approved revision; no draft or implicit transfer to new revision, evidence expiry or restriction bypass. Stale hiding; 30/60 days proposed only | BRD-PD08; VAL-64; SR-PD02 |
 | BR-R1-14 | Organic result relevance independent of money; contextual category/taste related products only; no personalized profiling | PD-09; BRD-PD03 |
 | BR-R1-15 | Eligible public products, category and brand pages shareable/indexable; draft/private/ineligible content excluded from all delivery including metadata/assets | PD-13; AP-D03/08; SR-PD06 |
@@ -647,12 +649,12 @@ R1 technical map: FEAT-01 Seller + Identity §§3/4/7; FEAT-02 Content Integrati
 | ID | Confirmed direction | Requirement |
 |---|---|---|
 | BRD-PD01 | Common Attributes + Category-specific Attributes | FEAT-03 §6, BR-R1-11 |
-| BRD-PD02 | Review new listings and compliance-sensitive edits only | FEAT-03/14, BR-R1-12 |
+| BRD-PD02 | Review a brand's first listing, listings that follow an open or failed review, and those an operator selects (changed 2026-12-31) | FEAT-03/14, BR-R1-12 |
 | BRD-PD03 | Four Taste Groups + category tags + rule-based related products | FEAT-03/04, BR-R1-11/14 |
 | BRD-PD04 | Published new releases and brand updates in chronological feed | FEAT-11/17, BR-R1-16 |
 | BRD-PD05 | Deduplicated qualified consumer–brand pair for favorite/follow/valid outbound | FEAT-16, BR-R1-17 |
 | BRD-PD06 | System-defined schema + Operator-managed taxonomy + free-text notes | FEAT-03/04, BR-R1-11 |
-| BRD-PD07 | Compliance-sensitive review; retain safe approved version | FEAT-03/14, BR-R1-12 |
+| BRD-PD07 | A listing in review is hidden, without falling back to an earlier version (changed 2026-12-31) | FEAT-03/14, BR-R1-12 |
 | BRD-PD08 | Periodic/bulk confirmation and stale hiding; 30/60 days proposed | FEAT-03/14, BR-R1-13 |
 | BRD-PD09 | New releases, restock and short one-way updates | FEAT-11/17, BR-R1-16 |
 | BRD-PD10 | Monthly qualified pairs, privacy-safe guest measurement and separate raw metrics | FEAT-16, BR-R1-17/18 |
@@ -680,7 +682,7 @@ R1 technical map: FEAT-01 Seller + Identity §§3/4/7; FEAT-02 Content Integrati
 | PD-19 | Outcome-based pilot, experimental KPI, budget cap, 30-day review | 6,12 | §11 |
 | PD-20 | Business MVP R1–R3 | 3 | §1.1/12 |
 | PD-21 | L3-M and L3-C under L3 | 11 | §10 |
-| PD-22 | Separate brand/listing/campaign approval | 10,11 | §4 |
+| PD-22 | Approve brands and campaigns before they appear. Approved brands publish listings themselves, and some listings are reviewed (changed 2026-12-31) | 10,11 | §4 |
 | PD-23 | Unused allowance expires; platform failure reschedule/remedy | 5 | §6.2/6.3 |
 | PD-24 | Reschedule or refund platform service failure under terms/law | 5,10 | §6.3 |
 | PD-25 | Limited profile; hide unconfirmed active listings | 5 | §6.2 |
@@ -753,7 +755,7 @@ Historical wording below is not active scope. PD register and current sections p
 
 | ID | Historical direction | Historical trace | Current disposition |
 |---|---|---|---|
-| LG-D07 | ตรวจสอบเอกสารตามประเภทโรงคั่วและสินค้า ก่อนอนุญาตให้ขาย | FEAT-01/03/14; BR-01; VAL-54; L2/L3 | Extend listing and campaign checks PD-22 |
+| LG-D07 | ตรวจสอบเอกสารตามประเภทโรงคั่วก่อนอนุญาตให้ขาย ส่วนสินค้า แบรนด์ที่ผ่านแล้วเผยแพร่เองได้ และบางรายการถูกดึงเข้าคิวตรวจ (แก้ไข 2026-12-31) | FEAT-01/03/14; BR-01; VAL-54; L2/L3 | Extend listing and campaign checks PD-22 |
 | LG-D08 | แบ่ง Legal Gate เป็น L0–L4 ตามกิจกรรมที่เปิดใช้งาน | §12.2; VAL-03/06/55/56 | Retain L0–L4; split L3 PD-21 |
 | LG-D09 | บังคับใช้สัญญา ระงับผู้ขาย และแจ้งช่องทางใช้สิทธิเมื่อผู้ขายไม่คืนเงินจริง โดย Platform ไม่จ่ายแทน | FEAT-08/14; BR-02/06/07; VAL-04/25/50/53 | Retain seller enforcement; service liability separate |
 | LG-D10 | รองรับ Take Down และประสานแจ้งผู้ซื้อที่ได้รับผลกระทบผ่าน Existing Modules | FEAT-03/06/08/14; BR-05; VAL-57 | Retain recall without order data |
