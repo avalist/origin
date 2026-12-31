@@ -130,7 +130,11 @@ function Sections({
     ...(shown
       ? [
           { id: 'submission', name: 'ข้อมูลที่ส่ง', summary: `ฉบับที่ ${shown.number}` },
-          { id: 'documents', name: 'เอกสาร', summary: `${shown.documents.length} ไฟล์` },
+          {
+            id: 'documents',
+            name: 'เอกสาร',
+            summary: shown.documents.length > 0 ? `${shown.documents.length} ไฟล์` : 'ไม่มีเอกสารแนบ',
+          },
           {
             id: 'decision',
             name: 'ผลการตรวจสอบ',

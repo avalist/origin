@@ -21,7 +21,6 @@ export const submissionState = stateIn({
 
 export const approvalState = stateIn({
   valid: { name: 'ผลอนุมัติใช้ได้', tone: 'ok' },
-  expired: { name: 'ผลอนุมัติหมดอายุ', tone: 'stop' },
   withdrawn: { name: 'ผลอนุมัติถูกยกเลิก', tone: 'stop' },
   replaced: { name: 'มีฉบับใหม่แทนแล้ว', tone: 'idle' },
 })
@@ -54,19 +53,16 @@ export const waitingIn = ({ submissions, channels }: Verification) => ({
 export const filterNames: Record<ReviewFilter, string> = {
   waiting: 'รอการตรวจสอบ',
   agreement_missing: 'ยังไม่ยอมรับข้อตกลงฉบับปัจจุบัน',
-  approval_ending: 'ผลอนุมัติสิ้นสุดใน 30 วัน',
 }
 /** What the time of a review means depends on the filter. */
 export const filterTimes: Record<ReviewFilter, string> = {
   waiting: 'รอตั้งแต่',
   agreement_missing: 'เจ้าของเริ่มเมื่อ',
-  approval_ending: 'สิ้นสุดเมื่อ',
 }
 export const reviewKindName = nameIn({
   submission: 'ข้อมูลยืนยันแบรนด์',
   channel: 'ช่องทาง',
   agreement: 'ข้อตกลงผู้ขาย',
-  approval: 'ผลอนุมัติ',
 })
 
 export const channelTypeName = nameIn({
@@ -149,7 +145,6 @@ export const reviewErrors: Record<string, string> = {
   activity_unavailable:
     'ตอนนี้บันทึกผลไม่ได้ เพราะกิจกรรมการรับแบรนด์เข้าร่วมไม่ได้เปิดให้แบรนด์นี้ ตรวจสอบได้ที่หน้าควบคุมกิจกรรม',
   agreement_required: 'อนุมัติไม่ได้ เพราะเจ้าของแบรนด์ยังไม่ได้ยอมรับข้อตกลงฉบับปัจจุบัน',
-  evidence_expired: 'อนุมัติไม่ได้ เพราะเอกสารที่ต้องใช้หมดอายุหลังจากแบรนด์ส่งข้อมูล',
   submission_decided: 'มีผู้ดูแลคนอื่นบันทึกผลของฉบับนี้ไปแล้ว ผลที่บันทึกก่อนมีผล',
   submission_changed: 'ฉบับนี้ถูกเปลี่ยนไปแล้ว ปิดแบบฟอร์ม ตรวจข้อมูลล่าสุด แล้วบันทึกผลอีกครั้ง',
   submission_unknown: 'ไม่พบฉบับนี้แล้ว',

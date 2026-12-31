@@ -1,5 +1,5 @@
 import type { components } from '@origin/api-client'
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { App } from './App'
@@ -19,7 +19,6 @@ const startReview = `POST ${one}/channels/channel-1/review`
 const decideChannel = `POST ${one}/channels/channel-1/decide`
 const accepted = { currentVersion: 1, acceptedAt: '2026-12-20T03:00:00Z' }
 const reason = 'ที่อยู่ไม่ตรงกับเอกสารที่แนบมา'
-const lastDay = '2099-12-27'
 
 const details: Schemas['SubmissionDetails'] = {
   sellerType: 'company',
@@ -47,8 +46,6 @@ const file = (values: Partial<Schemas['DocumentResponse']> = {}) => ({
   state: 'stored',
   contentType: 'application/pdf',
   size: 2048,
-  expiresOn: null,
-  neverExpires: true,
   addedAt: '2026-12-20T03:00:00Z',
   ...values,
 })
@@ -61,9 +58,8 @@ const waiting = (values: Partial<Submission> = {}): Submission => ({
   version: 4,
   details,
   documents: [file()],
-  noFoodPermitReason: 'ขายเฉพาะเมล็ดกาแฟดิบ',
   contentRightsConfirmed: true,
-  checklistVersion: 1,
+  checklistVersion: 2,
   agreementVersion: 1,
   submittedBy: 'owner-1',
   submittedAt: '2026-12-28T03:00:00Z',
@@ -71,7 +67,6 @@ const waiting = (values: Partial<Submission> = {}): Submission => ({
   decidedAt: null,
   decisionReason: null,
   approval: null,
-  latestEndsOn: lastDay,
   ...values,
 })
 
@@ -82,11 +77,9 @@ const approved = (values: Partial<Submission> = {}) =>
     status: 'approved',
     decidedBy: 'operator-7',
     decidedAt: '2026-12-21T03:00:00Z',
-    latestEndsOn: null,
     approval: {
       status: 'valid',
       startedAt: '2026-12-21T03:00:00Z',
-      validUntil: '2099-12-21T03:00:00Z',
       endedAt: null,
       endedBy: null,
       endReason: null,
@@ -177,6 +170,7 @@ test('the brand page shows the status and leads to the verification', async () =
 
   const section = within(await part('การยืนยันแบรนด์'))
   expect(await section.findByText('ผลอนุมัติใช้ได้')).toBeVisible()
+  expect(section.getByText(/^ฉบับที่ 1 ตั้งแต่ 21 ธันวาคม 2569/)).toBeVisible()
   expect(section.getByText('ข้อมูลฉบับที่ 2 · ช่องทาง 1 รายการ')).toBeVisible()
   expect(section.getByRole('link', { name: 'เปิดหน้าตรวจสอบแบรนด์' })).toHaveAttribute(
     'href',
@@ -187,7 +181,7 @@ test('the brand page shows the status and leads to the verification', async () =
 test('approves a changed version after showing what differs from the approved one', async () => {
   const changed = waiting({
     details: { ...details, categories: ['coffee', 'tea'] },
-    documents: [file(), file({ fileId: 'file-2', type: 'premises', expiresOn: '2098-01-31' })],
+    documents: [file(), file({ fileId: 'file-2', type: 'premises' })],
   })
   const { server, saves, bodies, user } = open({
     approvedNumber: 1,
@@ -206,14 +200,7 @@ test('approves a changed version after showing what differs from the approved on
   await user.click(await button('บันทึกผล'))
   expect(await screen.findByText('เลือกผลการตรวจสอบ')).toBeVisible()
   await user.click(screen.getByRole('radio', { name: /^อนุมัติ/ }))
-  const day = screen.getByLabelText('วันสุดท้ายที่ผลอนุมัติใช้ได้')
-  expect(day).toHaveValue(lastDay)
-  fireEvent.change(day, { target: { value: '2099-12-28' } })
-  await user.click(await button('บันทึกผล'))
-  expect(await screen.findByText(/^เลือกตั้งแต่วันนี้/)).toBeVisible()
   expect(bodies(decide)).toEqual([])
-
-  fireEvent.change(day, { target: { value: '2099-06-30' } })
   saves(decide, {
     approvedNumber: 2,
     submissions: [
@@ -224,11 +211,28 @@ test('approves a changed version after showing what differs from the approved on
   await user.click(await button('บันทึกผล'))
 
   expect(await screen.findByText('บันทึกผลของฉบับที่ 2 แล้ว: อนุมัติ')).toBeVisible()
-  expect(bodies(decide)).toEqual([
-    { version: 4, decision: 'approved', reason: null, endsOn: '2099-06-30' },
-  ])
+  expect(bodies(decide)).toEqual([{ version: 4, decision: 'approved', reason: null }])
   expect(screen.queryByRole('button', { name: 'บันทึกผลการตรวจสอบ' })).not.toBeInTheDocument()
   expect(screen.getByRole('heading', { level: 1 })).toHaveFocus()
+})
+
+test('says that a version has no documents, and approves it all the same', async () => {
+  const { saves, bodies, user } = open({ submissions: [waiting({ documents: [] })] })
+  const documents = within(await part('เอกสาร'))
+  expect(documents.getByText('ไม่มีเอกสารแนบ')).toBeVisible()
+  expect(documents.queryByRole('table')).not.toBeInTheDocument()
+
+  await user.click(await button('บันทึกผลการตรวจสอบ'))
+  await user.click(screen.getByRole('radio', { name: /^อนุมัติ/ }))
+  expect(screen.getByText(/ฉบับนี้ไม่มีเอกสารแนบ แต่อนุมัติได้/)).toBeVisible()
+  saves(decide, {
+    approvedNumber: 2,
+    submissions: [approved({ id: 'submission-2', number: 2, documents: [] })],
+  })
+  await user.click(await button('บันทึกผล'))
+
+  expect(await screen.findByText('บันทึกผลของฉบับที่ 2 แล้ว: อนุมัติ')).toBeVisible()
+  expect(bodies(decide)).toEqual([{ version: 4, decision: 'approved', reason: null }])
 })
 
 test('says why a version cannot be approved, before and after the server refuses', async () => {
@@ -236,11 +240,10 @@ test('says why a version cannot be approved, before and after the server refuses
   await user.click(await button('บันทึกผลการตรวจสอบ'))
   await user.click(screen.getByRole('radio', { name: /^อนุมัติ/ }))
   api.answer(decide, () => {
-    // A new version of the agreement came out, and a document has expired.
+    // A new version of the agreement came out.
     server.data = {
       ...server.data,
       agreement: { currentVersion: 2, acceptedAt: null },
-      submissions: [waiting({ latestEndsOn: null })],
     }
     return Response.json(
       {
@@ -258,7 +261,7 @@ test('says why a version cannot be approved, before and after the server refuses
   expect(await screen.findByRole('alert')).toHaveTextContent('ยังไม่ได้ยอมรับข้อตกลงฉบับปัจจุบัน')
   const choice = await screen.findByRole('radio', { name: /ยังอนุมัติไม่ได้/ })
   expect(choice).toBeDisabled()
-  expect(choice).toHaveAccessibleName(/ฉบับที่ 2.*เอกสารที่ต้องใช้หมดอายุ/)
+  expect(choice).toHaveAccessibleName(/ข้อตกลงฉบับปัจจุบัน \(ฉบับที่ 2\)/)
 })
 
 test('asks for corrections with a reason, and asks first before rejecting', async () => {
@@ -283,9 +286,7 @@ test('asks for corrections with a reason, and asks first before rejecting', asyn
   })
   await user.click(await button('บันทึกผล'))
   expect(await screen.findByText('บันทึกผลของฉบับที่ 2 แล้ว: ให้แก้ไข')).toBeVisible()
-  expect(bodies(decide)).toEqual([
-    { version: 4, decision: 'correction_required', reason, endsOn: null },
-  ])
+  expect(bodies(decide)).toEqual([{ version: 4, decision: 'correction_required', reason }])
 })
 
 test('keeps what was typed when another operator decided first', async () => {
