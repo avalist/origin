@@ -22,6 +22,7 @@ public sealed class ReviewNoticeTests(DatabaseFixture server) : OutboxTest(serve
     private const string Address = "https://shop.example.com/";
     private const string BrandResult = "มีผลใหม่เกี่ยวกับการตรวจสอบแบรนด์ของคุณ";
     private const string ChannelResult = "มีข่าวเกี่ยวกับช่องทางของแบรนด์คุณ";
+    private const string BrandNews = "มีข่าวเกี่ยวกับแบรนด์ของคุณ";
 
     private const string Done = """
         SELECT 'done' WHERE NOT EXISTS (
@@ -147,6 +148,22 @@ public sealed class ReviewNoticeTests(DatabaseFixture server) : OutboxTest(serve
 
         Task EndOwnershipAsync() => ExecuteAsync(
             $"UPDATE seller.memberships SET ended_at = now(), ended_by = account_id WHERE brand_id = '{_brand}' AND ended_at IS NULL");
+    }
+
+    /// <summary>US-032-AC01. The owner hears about an action and its end, and operators about neither.</summary>
+    [Fact]
+    public async Task AnActionAndItsEndReachOnlyTheOwnerWithoutDetails()
+    {
+        var action = await _operator.EnforceAsync(_brand, "restriction", "brand");
+        await _operator.LiftAsync(_brand, action).ExpectAsync(HttpStatusCode.NoContent);
+
+        await RunAsync();
+
+        Assert.Equal([BrandNews, BrandNews], await SubjectsAsync(
+            Owner, Enforcements.Reason, Enforcements.Note, Enforcements.LiftReason, "Synthetic brand", "restriction", _brand.ToString()));
+        Assert.Empty(await SubjectsAsync(First));
+        Assert.Equal(["1", "2"], await QueryAsync(
+            $"SELECT aggregate_version::text FROM seller.outbox_messages WHERE aggregate_id = '{action}' ORDER BY 1"));
     }
 
     private async Task SubmittedAsync()

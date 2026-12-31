@@ -53,7 +53,9 @@ export function StatusPanel({
   const isChanged = isDirty || differs(draft)
   if (isChanged !== undefined)
     facts.push(['แบบร่าง', isChanged ? 'มีการแก้ไขที่ยังไม่ได้เผยแพร่' : 'ตรงกับฉบับล่าสุด'])
-  if (state.next) facts.push(['ขั้นตอนต่อไป', state.next])
+  // The page says above that an operator hides the product, so a published version is not in use.
+  if (state.next && !(draft.isRestricted && review?.status === 'published'))
+    facts.push(['ขั้นตอนต่อไป', state.next])
 
   return (
     <Panel

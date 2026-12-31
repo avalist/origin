@@ -96,6 +96,8 @@ public sealed class CatalogueModule : IModule
         ListTaxonomyEndpoint.MapEndpoint(taxonomy);
         CreateTaxonomyTermEndpoint.MapEndpoint(taxonomy);
         UpdateTaxonomyTermEndpoint.MapEndpoint(taxonomy);
+
+        OpenPublicImageEndpoint.MapEndpoint(endpoints);
     }
 
     public Task MigrateAsync(string connectionString, CancellationToken cancellationToken) =>

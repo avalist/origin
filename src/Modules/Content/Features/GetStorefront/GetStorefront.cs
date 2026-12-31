@@ -23,7 +23,8 @@ internal sealed class GetStorefrontHandler(ContentDbContext context, StorefrontA
         var read = await reader.ReadDraftAsync(access.BrandId, cancellationToken);
         if (!read.TryGetValue(out var draft))
             return read.Errors[0];
-        return await StorefrontResponse.CreateAsync(context, access.BrandId, brand, draft.Version, draft.Content, cancellationToken);
+        return await StorefrontResponse.CreateAsync(context, access.BrandId, brand, draft.Version, draft.Content,
+            await access.IsRestrictedAsync(cancellationToken), cancellationToken);
     }
 }
 

@@ -129,12 +129,14 @@ export interface Choice {
   obstacle?: string
 }
 
-/** The possible results of a review, each with what it does. */
+/** The possible results of a review, or other decisions, each with what it does. */
 export function DecisionChoices({
+  legend = 'ผลการตรวจสอบ',
   choices,
   error,
   field,
 }: {
+  legend?: string
   choices: Choice[]
   error?: string
   field: UseFormRegisterReturn
@@ -142,7 +144,7 @@ export function DecisionChoices({
   const errorId = useId()
   return (
     <fieldset className="space-y-1" aria-describedby={error ? errorId : undefined}>
-      <legend className="font-medium">ผลการตรวจสอบ</legend>
+      <legend className="font-medium">{legend}</legend>
       {choices.map(({ value, name, description, obstacle }) => (
         <label
           key={value}

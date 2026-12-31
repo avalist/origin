@@ -121,7 +121,7 @@ export const reviewCause = (code: string) => reviewCauses[code] ?? code
 
 export const productErrors: Record<string, string> = {
   ...imageErrors,
-  product_scope_denied: 'จัดการสินค้าได้เมื่อแบรนด์ผ่านการยืนยันแล้ว และเฉพาะหมวดที่ได้รับอนุมัติ',
+  product_scope_denied: 'จัดการสินค้าได้เมื่อแบรนด์ผ่านการยืนยันแล้วและไม่ถูกระงับ และเฉพาะหมวดที่ได้รับอนุมัติ',
   activity_unavailable: 'ตอนนี้ยังจัดการสินค้าไม่ได้ ข้อมูลที่บันทึกแล้วยังอยู่ กรุณาติดต่อผู้ดูแลระบบ',
   product_unknown: 'ไม่พบแบบร่างนี้',
   product_changed: 'แบบร่างในระบบใหม่กว่าที่เปิดอยู่ จึงยังไม่ได้บันทึก สิ่งที่กรอกไว้ยังอยู่',

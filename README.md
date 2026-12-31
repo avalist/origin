@@ -222,7 +222,16 @@ Changing the template keeps all content, but it can show parts again that were h
 
 A publishing request needs at least one shown part (`storefront_empty`), and every shown part must be complete (`storefront_incomplete`).
 
-The API can request publishing of the current version with `POST /api/v1/brand/storefront/publications`, when `public_publishing` is approved. The worker then checks that exact version and acknowledges it, or the request fails, after two hours at the latest. An acknowledged version is only a candidate. The portal has no button for this, and no page shows it yet.
+The API can request publishing of the current version with `POST /api/v1/brand/storefront/publications`, when `public_publishing` is approved. The worker then checks that exact version and acknowledges it, or the request fails, after two hours at the latest. An acknowledged version is only a candidate. The portal has no button for this, and no public page shows it yet. A version that uses a hidden product or channel is refused.
+
+## Warn or hide a brand, product or storefront
+
+1. In the admin portal, open the brand, or the product under สินค้า, and go to มาตรการ. Choose an action, then give a reason for the owner and an evidence note for operators only.
+2. A warning hides nothing. The other actions hide their target from the next request on, and work while onboarding or publishing is paused. Suspending and terminating a brand have the same effect.
+3. Only an operator can end an action, with a reason, on the same page. Each action stands alone, so something with a second active action stays hidden.
+4. The owner gets an email that there is news, and reads the actions on the home page of the brand portal. Staff see only that the product or storefront is hidden.
+
+ดูหน้าร้านที่เผยแพร่ on the brand's page shows the acknowledged storefront, also while it is hidden.
 
 ## Approve and pause activities
 
@@ -256,7 +265,7 @@ Every failure is an RFC 9457 problem with a stable `code` and a `traceId`. Retur
 
 An endpoint for a real activity also needs `RequireActivity`. If the brand is known only inside the handler, call `IActivityGate` there.
 
-Before showing or allowing anything that needs an approved brand, ask `IVerifiedBrands` each time. It gives the public facts, with the approved categories and roles, or nothing.
+Before showing or allowing anything that needs an approved brand, ask `IVerifiedBrands` each time. It gives the public facts, with the approved categories and roles, or nothing. A suspended or terminated brand gives nothing.
 
 ## Change the storefront content
 
@@ -268,7 +277,7 @@ The Content module keeps each saved version as JSONB, and `src/Modules/Content/D
 
 `@origin/storefront-view` renders a storefront for the live page of the editor. Keep it free of browser-only code, because the public storefront will use it on the server. Its palettes must match [DESIGN.md](DESIGN.md).
 
-The templates are in the brand portal, in `features/storefront/content-values.ts`. The API knows only their codes, which are permanent. The editor sends the page to `storefront-frame.html`, which reads nothing itself, so that the styles of the portal do not reach it. The sample photos in `public/samples` are stock photos. Replace them before launch.
+The templates are in the brand portal, in `features/storefront/content-values.ts`. The API knows only their codes, which are permanent. The editor sends the page to `storefront-frame.html`, which reads nothing itself, so that the styles of the portal do not reach it. The admin portal has a page with the same name for reading a published storefront. The sample photos in `public/samples` are stock photos. Replace them before launch.
 
 ## Store private files
 
@@ -328,4 +337,4 @@ This rewrites the pages in `site/`. Set `OUT` to write them to another directory
 | `site`, `tools` | Static demo and its generator, and `tools/verify.mjs` |
 | `docs` | Product, architecture and delivery documents |
 
-Package versions live in `Directory.Packages.props` and `src/Frontend/package-lock.json`. The current specifications are [R1-FS01](docs/specs/slice-r1-fs01.md) for the platform, [R1-FS02](docs/specs/slice-r1-fs02.md) for operator access and audit, [R1-FS03](docs/specs/slice-r1-fs03.md) for stage controls, background work and notices, [R1-FS04](docs/specs/slice-r1-fs04.md) for brand onboarding and team access, [R1-FS05](docs/specs/slice-r1-fs05.md) for brand verification and channels, [R1-FS06](docs/specs/slice-r1-fs06.md) for product terms and drafts, [R1-FS07](docs/specs/slice-r1-fs07.md) for product publishing and review, and [R1-FS08](docs/specs/slice-r1-fs08.md) for storefront editing.
+Package versions live in `Directory.Packages.props` and `src/Frontend/package-lock.json`. The current specifications are [R1-FS01](docs/specs/slice-r1-fs01.md) for the platform, [R1-FS02](docs/specs/slice-r1-fs02.md) for operator access and audit, [R1-FS03](docs/specs/slice-r1-fs03.md) for stage controls, background work and notices, [R1-FS04](docs/specs/slice-r1-fs04.md) for brand onboarding and team access, [R1-FS05](docs/specs/slice-r1-fs05.md) for brand verification and channels, [R1-FS06](docs/specs/slice-r1-fs06.md) for product terms and drafts, [R1-FS07](docs/specs/slice-r1-fs07.md) for product publishing and review, [R1-FS08](docs/specs/slice-r1-fs08.md) for storefront editing, and [R1-FS09](docs/specs/slice-r1-fs09.md) for hiding brands, products and storefronts, and for public images.

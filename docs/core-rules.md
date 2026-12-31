@@ -2,7 +2,7 @@
 
 ## Project context and terminology
 
-Coffee Collective is a Thai-first discovery and marketing platform for independent coffee, tea, matcha and craft chocolate brands. R1 is Discovery Foundation, R2 is the free Marketing Pilot, and R3 is the Paid Membership Pilot. The repository contains the platform foundation, with operator sign-in and its audit trail, stage controls, background work and operator notices, brand registration, invitations and team access, brand verification with private evidence and external channels, product terms, drafts, publishing and review, private storefront editing, and a static coffee demo with sample roasters, reviews and browser-local carts. Use [DESIGN.md](../DESIGN.md) for the visual system of both.
+Coffee Collective is a Thai-first discovery and marketing platform for independent coffee, tea, matcha and craft chocolate brands. R1 is Discovery Foundation, R2 is the free Marketing Pilot, and R3 is the Paid Membership Pilot. The repository contains the platform foundation, with operator sign-in and its audit trail, stage controls, background work and operator notices, brand registration, invitations and team access, brand verification with private evidence and external channels, product terms, drafts, publishing and review, private storefront editing, warnings and hiding by operators, and a static coffee demo with sample roasters, reviews and browser-local carts. Use [DESIGN.md](../DESIGN.md) for the visual system of both.
 
 ## Shared business rules
 
@@ -46,6 +46,8 @@ Coffee Collective is a Thai-first discovery and marketing platform for independe
 - Every change to a product draft or its images takes the draft lock, and so do publishing, unpublishing and reviewing. An image that any version uses is detached from the draft, and its bytes are never deleted by that.
 - Every storefront save records a new version. Read only recorded versions, by brand and ID, through `StorefrontVersion.Read()`, which checks the hash. Never delete a content field or block type: refuse it on save and keep reading it.
 - An acknowledged storefront version is a candidate, never permission to show it. A restriction does not clear it. The bytes behind a storefront image ID never change, and those of an image in a requested version are kept.
+- Only an operator lifts an enforcement action. Nothing that a brand does, and no review or approval, shows a hidden brand, product or storefront again. `IVerifiedBrands` leaves out a hidden brand, and `IPublishedProducts` a hidden product. Whatever shows a storefront also asks `IRestrictions` and stops while `HidesStorefront` is true. Ask on every request and never cache the answer. The owner never sees the evidence note or who acted.
+- Public images are served only by the routes under `/api/v1/public`, which check the gate, the brand, the restrictions and the exact public version before each file. Every refusal is the same 404, and no response may be cached or name the storage.
 - The content of submitted and published versions, decisions on a brand and agreement acceptances are never changed or deleted. A listing keeps its latest decision on the version, and the audit records keep that earlier ones happened. A released agreement text is never edited.
 - Only `Origin.BackgroundJobs` runs background work, with its own database login. Missing or invalid `Operations` settings stop all real activity and background work.
 - Logs, traces, metrics and console output never contain submitted values, secrets or database error messages.

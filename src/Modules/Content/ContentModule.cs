@@ -15,6 +15,7 @@ using Origin.BuildingBlocks.Stages;
 using Origin.Modules.Content.Features.EarlierStorefront;
 using Origin.Modules.Content.Features.GetStorefront;
 using Origin.Modules.Content.Features.PreviewStorefront;
+using Origin.Modules.Content.Features.PublishedStorefront;
 using Origin.Modules.Content.Features.PublishStorefront;
 using Origin.Modules.Content.Features.SaveStorefront;
 using Origin.Modules.Content.Features.Shared;
@@ -37,6 +38,7 @@ public sealed class ContentModule : IModule
         builder.Services.AddScoped<StorefrontAccess>();
         builder.Services.AddStorefrontImages(builder.Configuration);
         builder.Services.AddScoped<StorefrontReader>();
+        builder.Services.AddScoped<PublishedImages>();
         builder.Services.AddOutbox<ContentDbContext>()
             .AddEventHandler<ReservationExpired, ReservationExpiredHandler, ContentDbContext>("expire-storefront-image")
             .AddEventHandler<ImageRemoved, ImageRemovedHandler, ContentDbContext>("delete-storefront-image")
@@ -60,6 +62,13 @@ public sealed class ContentModule : IModule
         PreviewStorefrontEndpoint.MapEndpoint(storefront);
         StorefrontChoiceEndpoints.MapEndpoint(storefront);
         PublishStorefrontEndpoint.MapEndpoint(storefront);
+
+        var published = endpoints.MapGroup("/admin/brands/{id:guid}/storefront")
+            .RequirePermission(Permissions.EnforcementManage)
+            .ProducesProblems(StatusCodes.Status401Unauthorized, StatusCodes.Status403Forbidden);
+        GetPublishedStorefrontEndpoint.MapEndpoint(published);
+        OpenPublishedImageEndpoints.MapAdminEndpoint(published);
+        OpenPublishedImageEndpoints.MapPublicEndpoint(endpoints);
     }
 
     public Task MigrateAsync(string connectionString, CancellationToken cancellationToken) =>

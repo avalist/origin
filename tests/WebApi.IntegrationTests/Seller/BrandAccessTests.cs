@@ -14,6 +14,7 @@ using Origin.BuildingBlocks.Messaging;
 using Origin.BuildingBlocks.Modules;
 using Origin.BuildingBlocks.Security;
 using Origin.Modules.Audit;
+using Origin.Modules.Catalogue;
 using Origin.Modules.Identity;
 using Origin.Modules.Notification;
 using Origin.Modules.Operations;
@@ -307,7 +308,7 @@ public sealed class BrandAccessTests(DatabaseFixture database) : DatabaseTest(da
             IModule[] modules =
             [
                 new IdentityModule(), new AuditModule(), new OperationsModule(), new NotificationModule(), new SellerModule(),
-                new ReferenceTestModule()
+                new CatalogueModule(), new ReferenceTestModule()
             ];
             foreach (var module in modules)
                 module.Register(builder);

@@ -31,6 +31,9 @@ public static class ApiSecurityExtensions
 
     private const string BrandPath = ApiExtensions.BasePath + "/brand";
 
+    /// <summary>Anyone can ask here. An operator can hide what it answers with, so nothing of it may be cached.</summary>
+    private const string PublicPath = ApiExtensions.BasePath + "/public";
+
     /// <summary>Whether this request is in the brand area. Every other API request is in the admin area.</summary>
     public static bool IsBrandRequest(HttpRequest request)
     {
@@ -59,6 +62,16 @@ public static class ApiSecurityExtensions
                     var headers = context.Response.Headers;
                     if (headers.CacheControl != "private, no-store")
                         headers.CacheControl = "no-store";
+                    return Task.CompletedTask;
+                });
+            }
+            else if (context.Request.Path.StartsWithSegments(PublicPath, StringComparison.OrdinalIgnoreCase))
+            {
+                // A refusal too. A cache that kept it would hide what an operator shows again.
+                context.Response.OnStarting(() =>
+                {
+                    context.Response.Headers.CacheControl = "private, no-store";
+                    context.Response.Headers.XContentTypeOptions = "nosniff";
                     return Task.CompletedTask;
                 });
             }

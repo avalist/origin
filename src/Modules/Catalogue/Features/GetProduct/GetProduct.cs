@@ -29,7 +29,8 @@ internal sealed class GetProductHandler(CatalogueDbContext context, ProductAcces
             .ToListAsync(cancellationToken);
         var latest = await access.FindLatestAsync(draft.ProductId, cancellationToken);
         await snapshot.CommitAsync(cancellationToken);
-        return DraftResponse.From(draft, retired, latest);
+        return DraftResponse.From(
+            draft, retired, latest, await access.IsRestrictedAsync(draft.ProductId, cancellationToken));
     }
 }
 

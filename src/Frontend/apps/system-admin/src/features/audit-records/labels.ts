@@ -48,6 +48,8 @@ const actions: Record<string, string> = {
   'storefront.publish_requested': 'ขอเผยแพร่หน้าร้าน',
   'storefront.acknowledged': 'รับฉบับหน้าร้านที่ขอเผยแพร่',
   'storefront.publish_failed': 'คำขอเผยแพร่หน้าร้านไม่สำเร็จ',
+  'enforcement.recorded': 'บันทึกมาตรการ',
+  'enforcement.lifted': 'ยกเลิกมาตรการ',
   'stage.approved': 'อนุมัติกิจกรรม',
   'stage.paused': 'หยุดกิจกรรมชั่วคราว',
   'stage.reopened': 'เปิดกิจกรรมอีกครั้ง',
@@ -92,6 +94,7 @@ const things: Record<string, string> = {
   storefront: 'หน้าร้าน',
   storefront_image: 'ภาพในคลังของหน้าร้าน',
   storefront_publication: 'คำขอเผยแพร่หน้าร้าน',
+  enforcement_action: 'มาตรการ',
   activity: 'กิจกรรม',
   outbox_item: 'งานเบื้องหลัง',
   audit_records: 'บันทึกการตรวจสอบ',
@@ -112,6 +115,8 @@ const fields: Record<string, string> = {
   status: 'สถานะ',
   version: 'ฉบับที่',
   failureCode: 'รหัสสาเหตุ',
+  kind: 'ชนิดของมาตรการ',
+  target: 'ใช้กับ',
 }
 
 export const actionCodes = Object.keys(actions)
@@ -130,6 +135,7 @@ export const targetTypes = [
   'storefront',
   'storefront_image',
   'storefront_publication',
+  'enforcement_action',
   'activity',
   'outbox_item',
   'operator',

@@ -85,6 +85,8 @@ export function fakeApi(initial?: Stage) {
       return noContent()
     },
     'GET /api/v1/brand/access': () => signedIn(() => Response.json(access(null))),
+    // The home page of an owner reads this.
+    'GET /api/v1/brand/enforcement': () => signedIn(() => Response.json([])),
   }
 
   const fetchMock = vi.fn<typeof fetch>((input, init) => {

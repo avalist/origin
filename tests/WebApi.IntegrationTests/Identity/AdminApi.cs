@@ -1,6 +1,7 @@
 extern alias WebApi;
 
 using System.Net;
+using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.AspNetCore.Hosting;
@@ -105,6 +106,19 @@ internal sealed class AdminApi : IAsyncDisposable
         request.Headers.Add("Cookie", $"{SessionCookieOf(cookie ?? area)}={token}");
         using var response = await client.SendAsync(request, TestContext.Current.CancellationToken);
         return response.StatusCode;
+    }
+
+    /// <summary>A public request, without cookies.</summary>
+    public async Task<HttpResponseMessage> PublicGetAsync(string path, RangeHeaderValue? range = null)
+    {
+        using var client = _factory.CreateClient(new WebApplicationFactoryClientOptions
+        {
+            BaseAddress = new Uri("https://localhost"),
+            HandleCookies = false
+        });
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/api/v1/public/" + path);
+        request.Headers.Range = range;
+        return await client.SendAsync(request, TestContext.Current.CancellationToken);
     }
 
     public async Task<T> ManageAsync<T>(Func<IOperatorAdministration, Task<T>> command)

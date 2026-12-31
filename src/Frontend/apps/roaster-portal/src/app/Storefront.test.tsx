@@ -20,6 +20,7 @@ const empty: Draft = {
   templates: ['products', 'story', 'gallery'],
   publicationStatus: null,
   acknowledgedVersion: null,
+  isRestricted: false,
 }
 const block = (id: string, type: string, values: Partial<Schemas['StorefrontBlock']> = {}) => ({
   id,

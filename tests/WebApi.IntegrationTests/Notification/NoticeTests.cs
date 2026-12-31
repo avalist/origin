@@ -8,6 +8,7 @@ using OpenTelemetry.Trace;
 using Origin.BackgroundJobs;
 using Origin.BuildingBlocks.Results;
 using Origin.Modules.Audit;
+using Origin.Modules.Catalogue;
 using Origin.Modules.Identity;
 using Origin.Modules.Notification;
 using Origin.Modules.Notification.Domain;
@@ -341,7 +342,8 @@ public sealed class NoticeTests(DatabaseFixture database) : OutboxTest(database)
     private WebApplication Build(string[] arguments, Action<WebApplicationBuilder>? configure = null)
     {
         var builder = WorkerHost.CreateBuilder([.. new WorkerSettings().Arguments(Database.Worker), .. arguments],
-            [new IdentityModule(), new AuditModule(), new OperationsModule(), new NotificationModule(), new SellerModule()]);
+            [new IdentityModule(), new AuditModule(), new OperationsModule(), new NotificationModule(), new SellerModule(),
+                new CatalogueModule()]);
         configure?.Invoke(builder);
         return builder.BuildWorker();
     }

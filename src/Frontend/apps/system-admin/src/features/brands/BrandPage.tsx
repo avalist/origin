@@ -15,13 +15,15 @@ import { Pencil, ScrollText, UserPlus } from 'lucide-react'
 import { useRef, useState, type ReactNode } from 'react'
 import { Link, useParams } from 'react-router'
 import { useOpenForm } from '@origin/ui/use-open-form'
+import type { EnforcementPart } from '../../shared/form-part'
 import { BrandFacts, EditBrand } from './BrandDetails'
 import { InviteOwnerForm } from './InviteOwnerForm'
 import { categoryName, ownerStateName, ownerStateTone } from './labels'
 import { OwnerInvitations } from './OwnerInvitations'
 import { brandQuery, type BrandDetail } from './queries'
 
-type Part = 'general' | 'owner'
+/** Which form is open. The part with the actions of operators has forms of its own. */
+type Part = 'general' | 'owner' | { enforcement: string }
 
 /** Parts of the page that belong to other features, so the app passes them in. */
 interface OtherParts<Part> {
@@ -29,17 +31,33 @@ interface OtherParts<Part> {
   verification: Part
   /** What the brand may do. */
   activities: Part
+  /** What operators did about the brand. */
+  Enforcement: EnforcementPart
 }
 
 export function BrandPage({
   verification,
   activities,
+  Enforcement,
 }: OtherParts<(brandId: string) => ReactNode>) {
   const { id = '' } = useParams()
-  return <Brand key={id} id={id} verification={verification(id)} activities={activities(id)} />
+  return (
+    <Brand
+      key={id}
+      id={id}
+      verification={verification(id)}
+      activities={activities(id)}
+      Enforcement={Enforcement}
+    />
+  )
 }
 
-function Brand({ id, verification, activities }: { id: string } & OtherParts<ReactNode>) {
+function Brand({
+  id,
+  verification,
+  activities,
+  Enforcement,
+}: { id: string } & OtherParts<ReactNode>) {
   const brand = useQuery(brandQuery(id))
   const heading = useRef<HTMLHeadingElement>(null)
   const [notice, setNotice] = useState('')
@@ -91,6 +109,7 @@ function Brand({ id, verification, activities }: { id: string } & OtherParts<Rea
           brand={data}
           verification={verification}
           activities={activities}
+          Enforcement={Enforcement}
           onDone={done}
           onStart={() => setNotice('')}
           focusTop={focusTop}
@@ -105,6 +124,7 @@ function Parts({
   brand,
   verification,
   activities,
+  Enforcement,
   onDone,
   onStart,
   focusTop,
@@ -116,10 +136,17 @@ function Parts({
 } & OtherParts<ReactNode>) {
   const generalHeading = useRef<HTMLHeadingElement>(null)
   const ownerHeading = useRef<HTMLHeadingElement>(null)
+  const enforcementHeading = useRef<HTMLHeadingElement>(null)
   const focusPart = (part: Part) =>
-    (part === 'general' ? generalHeading : ownerHeading).current?.focus()
+    (part === 'general'
+      ? generalHeading
+      : part === 'owner'
+        ? ownerHeading
+        : enforcementHeading
+    ).current?.focus()
   const form = useOpenForm(focusPart)
   const { editing, isUnsaved, setIsUnsaved: onUnsaved } = form
+  const enforcement = typeof editing === 'object' ? editing.enforcement : undefined
   const open = (next?: Part) => {
     if (next) onStart()
     form.open(next)
@@ -144,6 +171,12 @@ function Parts({
     },
     { id: 'verification', name: 'การยืนยันแบรนด์', summary: 'ผลอนุมัติและช่องทาง' },
     { id: 'activities', name: 'กิจกรรมของแบรนด์', summary: 'สิ่งที่แบรนด์ทำได้ตอนนี้' },
+    {
+      id: 'enforcement',
+      name: 'มาตรการ',
+      summary: 'คำเตือนและการซ่อน',
+      isUnsaved: isUnsaved && !!enforcement,
+    },
   ]
   const hasOwner = brand.ownerState === 'active'
 
@@ -235,10 +268,29 @@ function Parts({
             {activities}
           </Panel>
         </div>
+
+        <div id="enforcement" className="scroll-mt-5">
+          <Enforcement
+            headingRef={enforcementHeading}
+            editing={enforcement}
+            onOpen={(next) => open({ enforcement: next })}
+            formProps={{
+              brandId: brand.id,
+              onUnsaved,
+              onSaved: saved,
+              onCancel: () => open(),
+              focusTop,
+            }}
+          />
+        </div>
       </div>
 
       <ConfirmDialog {...form.discard}>
-        <p>สิ่งที่กรอกใน{editing === 'owner' ? 'เจ้าของและคำเชิญ' : 'ข้อมูลทั่วไป'}จะหายไป</p>
+        <p>
+          สิ่งที่กรอกใน
+          {enforcement ? 'มาตรการ' : editing === 'owner' ? 'เจ้าของและคำเชิญ' : 'ข้อมูลทั่วไป'}
+          จะหายไป
+        </p>
       </ConfirmDialog>
     </div>
   )

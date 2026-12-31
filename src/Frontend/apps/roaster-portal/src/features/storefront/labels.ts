@@ -49,7 +49,7 @@ export const paletteName = (code: string) => paletteNames[code] ?? code
 
 export const storefrontErrors: Record<string, string> = {
   ...imageErrors,
-  storefront_scope_denied: 'จัดการหน้าร้านได้เมื่อแบรนด์ผ่านการยืนยันแล้ว และเฉพาะผู้ที่ได้รับสิทธิ์',
+  storefront_scope_denied: 'จัดการหน้าร้านได้เมื่อแบรนด์ผ่านการยืนยันแล้วและไม่ถูกระงับ และเฉพาะผู้ที่ได้รับสิทธิ์',
   activity_unavailable: 'ตอนนี้ยังจัดการหน้าร้านไม่ได้ สิ่งที่บันทึกไว้แล้วยังอยู่ กรุณาติดต่อผู้ดูแลระบบ',
   storefront_content_invalid: 'หน้าร้านที่เก็บไว้ไม่ตรงกับที่บันทึก จึงเปิดไม่ได้ กรุณาติดต่อผู้ดูแลระบบ',
   storefront_changed: 'มีการบันทึกหน้าร้านจากที่อื่นหลังจากที่เปิดหน้านี้ จึงยังไม่ได้บันทึก สิ่งที่กรอกไว้ยังอยู่',

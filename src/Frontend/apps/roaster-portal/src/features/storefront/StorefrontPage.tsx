@@ -8,6 +8,7 @@ import { LayoutTemplate, Monitor, Pencil, Smartphone, Store, Undo2 } from 'lucid
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useLostAccess } from '../../shared/access'
 import { api } from '../../shared/api'
+import { HiddenNotice } from '../../shared/HiddenNotice'
 import { SaveBar } from '../../shared/SaveBar'
 import {
   countLeftOut,
@@ -80,6 +81,7 @@ export function StorefrontPage() {
         loading="กำลังโหลดหน้าร้าน"
         texts={storefrontErrors}
       />
+      {draft?.isRestricted && <HiddenNotice name="หน้าร้าน" />}
       {draft &&
         (isKnown(draft.content) ? (
           <Editor draft={draft} focusTop={() => heading.current?.focus()} />

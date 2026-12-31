@@ -92,13 +92,13 @@ internal static class VerificationChanges
     public static AuditTarget ToAuditTarget(this EvidenceFile file) => new("evidence_file", file.Id.ToString());
 
     /// <summary>Can have several lines. PostgreSQL cannot store a null character.</summary>
-    public static bool IsReason(string? value) =>
-        value?.Trim().Length is >= VerificationLimits.ShortestReason and <= VerificationLimits.Reason
+    public static bool IsReason(string? value, int longest) =>
+        value is not null && value.Trim().Length >= VerificationLimits.ShortestReason && value.Trim().Length <= longest
         && !value.Any(character => char.IsControl(character) && character is not ('\r' or '\n'));
 
     /// <summary>A reason that an operator gives and the owner reads.</summary>
     public static void OwnerReason<T>(this IRuleBuilder<T, string?> rule) =>
-        rule.Must(IsReason)
+        rule.Must(value => IsReason(value, VerificationLimits.Reason))
             .WithErrorCode("reason_invalid")
             .WithMessage($"Give a reason of {VerificationLimits.ShortestReason} to {VerificationLimits.Reason} characters.");
 }

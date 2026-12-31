@@ -29,10 +29,10 @@ public sealed record VerifiedBrand(PublicBrandFacts Facts);
 
 /// <summary>
 /// Says whether a brand is approved, and for what. The Seller module implements it. Ask every time and never cache
-/// the answer, because an operator can withdraw an approval at any moment. It approves no product or campaign.
+/// the answer, because an operator can withdraw an approval or hide the brand at any moment. It approves no product or campaign.
 /// </summary>
 public interface IVerifiedBrands
 {
-    /// <summary>Null if the brand does not exist, or its approval is missing or withdrawn.</summary>
+    /// <summary>Null if the brand does not exist, its approval is missing or withdrawn, or an operator hides it.</summary>
     Task<VerifiedBrand?> FindAsync(Guid brandId, CancellationToken cancellationToken);
 }

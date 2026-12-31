@@ -4,6 +4,8 @@ import { useOpenForm } from '@origin/ui/use-open-form'
 import { useQuery } from '@tanstack/react-query'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router'
+import { enforcementQuery, isActive } from '../../shared/enforcement'
+import type { EnforcementPart } from '../../shared/form-part'
 import { categoryName, fieldName } from '../../shared/labels'
 import type { FormProps } from '../../shared/ReviewForm'
 import { formatTime } from '../../shared/time'
@@ -21,12 +23,19 @@ import {
 import { StartReviewForm } from './StartReviewForm'
 import { HistoryTable, OutcomeText } from './Versions'
 
-export function ListingPage() {
-  const { brandId = '', productId = '' } = useParams()
-  return <Review key={`${brandId} ${productId}`} id={{ brandId, productId }} />
+/** What operators did about the product belongs to another feature, so the app passes that part in. */
+interface OtherPart {
+  Enforcement: EnforcementPart
 }
 
-function Review({ id }: { id: ListingId }) {
+export function ListingPage({ Enforcement }: OtherPart) {
+  const { brandId = '', productId = '' } = useParams()
+  return (
+    <Review key={`${brandId} ${productId}`} id={{ brandId, productId }} Enforcement={Enforcement} />
+  )
+}
+
+function Review({ id, Enforcement }: { id: ListingId } & OtherPart) {
   const query = useQuery(listingQuery(id))
   const listing = isLost(query.error) ? undefined : query.data
   const heading = useRef<HTMLHeadingElement>(null)
@@ -57,6 +66,7 @@ function Review({ id }: { id: ListingId }) {
       {listing && (
         <Sections
           listing={listing}
+          Enforcement={Enforcement}
           onNotice={setNotice}
           focusTop={() => heading.current?.focus()}
         />
@@ -66,28 +76,33 @@ function Review({ id }: { id: ListingId }) {
 }
 
 /** A form keeps the version that the operator saw when opening it, also when that has changed since. */
-interface OpenForm {
-  kind: 'decide' | 'review'
-  revision: Revision
-}
+type OpenForm =
+  { kind: 'decide' | 'review'; revision: Revision } | { kind: 'enforcement'; form: string }
 
-/** Everything is for reading until the form is opened. Only the latest version has one. */
+/** Everything is for reading until a form is opened. Only the latest version can be decided. */
 function Sections({
   listing,
+  Enforcement,
   onNotice,
   focusTop,
 }: {
   listing: Listing
   onNotice: (message: string) => void
   focusTop: () => void
-}) {
+} & OtherPart) {
   const { brandId, revisions } = listing
   const [params, setParams] = useSearchParams()
   const versionHeading = useRef<HTMLHeadingElement>(null)
   const decisionHeading = useRef<HTMLHeadingElement>(null)
 
-  const form = useOpenForm<OpenForm>(() => decisionHeading.current?.focus())
+  const enforcementHeading = useRef<HTMLHeadingElement>(null)
+
+  const form = useOpenForm<OpenForm>(({ kind }) =>
+    (kind === 'enforcement' ? enforcementHeading : decisionHeading).current?.focus(),
+  )
   const { editing } = form
+  const isEnforcing = editing?.kind === 'enforcement'
+  const decided = isEnforcing ? undefined : editing
   const open = (next: OpenForm) => {
     onNotice('')
     form.open(next)
@@ -109,7 +124,7 @@ function Sections({
   // A form stays with its version, also when the brand publishes a newer one meanwhile.
   const shown =
     revisions.find(({ id, number }) =>
-      editing ? id === editing.revision.id : `${number}` === wanted,
+      decided ? id === decided.revision.id : `${number}` === wanted,
     ) ?? latest
   const show = (revision: Revision) =>
     form.leave(() => {
@@ -148,7 +163,13 @@ function Sections({
       id: 'decision',
       name: 'การตรวจสอบ',
       summary: `ฉบับที่ ${shown.number}`,
-      isUnsaved: form.isUnsaved,
+      isUnsaved: form.isUnsaved && !isEnforcing,
+    },
+    {
+      id: 'enforcement',
+      name: 'มาตรการ',
+      summary: 'คำเตือนและการซ่อน',
+      isUnsaved: form.isUnsaved && isEnforcing,
     },
     { id: 'history', name: 'ประวัติ', summary: `${revisions.length} ฉบับ` },
   ]
@@ -227,7 +248,7 @@ function Sections({
             headingRef={decisionHeading}
             aside={
               shown === latest &&
-              !editing &&
+              !decided &&
               (shown.status === 'review'
                 ? // Only what could be read can be decided. Hiding a product does not wait for that.
                   content.data && (
@@ -249,13 +270,23 @@ function Sections({
             <div className="px-4 pb-4 wrap-anywhere">
               <OutcomeText revision={shown} />
             </div>
-            {editing?.kind === 'decide' && (
-              <DecisionForm {...formProps} listing={listing} revision={editing.revision} />
+            {decided?.kind === 'decide' && (
+              <DecisionForm {...formProps} listing={listing} revision={decided.revision} />
             )}
-            {editing?.kind === 'review' && (
-              <StartReviewForm {...formProps} listing={listing} revision={editing.revision} />
+            {decided?.kind === 'review' && (
+              <StartReviewForm {...formProps} listing={listing} revision={decided.revision} />
             )}
           </Panel>
+        </Section>
+
+        <Section id="enforcement">
+          <Enforcement
+            headingRef={enforcementHeading}
+            editing={editing?.kind === 'enforcement' ? editing.form : undefined}
+            onOpen={(next) => open({ kind: 'enforcement', form: next })}
+            formProps={formProps}
+            productId={listing.productId}
+          />
         </Section>
 
         <Section id="history">
@@ -298,13 +329,17 @@ const BaseText = ({
 
 /** Where the product stands. The latest version alone decides, and only while the brand is approved. */
 function StatusFacts({
-  listing: { brandIsEligible, category },
+  listing: { brandId, productId, brandIsEligible, category },
   latest: { number, status, reviewCause, reviewAt },
 }: {
   listing: Listing
   latest: Revision
 }) {
   const state = revisionState(status)
+  // The part with the actions says so if they cannot be read.
+  const active = useQuery(enforcementQuery(brandId)).data?.filter(isActive) ?? []
+  const brandIsHidden = active.some(({ target }) => target === 'brand')
+  const isHidden = active.some((action) => action.productId === productId)
   const items: [string, ReactNode][] = [
     [
       'ฉบับล่าสุด',
@@ -325,9 +360,11 @@ function StatusFacts({
       'การแสดงผล',
       status !== 'published'
         ? 'ถูกซ่อน'
-        : brandIsEligible
-          ? 'ใช้ในหน้าร้านของแบรนด์ได้ แต่ยังไม่เปิดให้ผู้บริโภคเห็น'
-          : 'ถูกซ่อนจนกว่าแบรนด์จะมีผลอนุมัติสำหรับหมวดนี้',
+        : isHidden || brandIsHidden
+          ? `ถูกซ่อนด้วยมาตรการกับ${isHidden ? 'สินค้านี้' : 'แบรนด์'} จนกว่าผู้ดูแลจะยกเลิก`
+          : brandIsEligible
+            ? 'ใช้ในหน้าร้านของแบรนด์ได้ แต่ยังไม่เปิดให้ผู้บริโภคเห็น'
+            : 'ถูกซ่อนจนกว่าแบรนด์จะมีผลอนุมัติสำหรับหมวดนี้',
     ],
     [
       'แบรนด์',
@@ -335,7 +372,7 @@ function StatusFacts({
         `มีผลอนุมัติสำหรับหมวด${categoryName(category)}`
       ) : (
         <Status key="brand" tone="stop">
-          ไม่มีผลอนุมัติสำหรับหมวด{categoryName(category)}ในตอนนี้
+          {brandIsHidden ? 'ถูกระงับหรือยุติ' : `ไม่มีผลอนุมัติสำหรับหมวด${categoryName(category)}ในตอนนี้`}
         </Status>
       ),
     ],

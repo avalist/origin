@@ -74,3 +74,14 @@ The project developer decided this with the Founder's agreement ([Architecture ย
 - R1-FS14 (#25, #26, #31) loses the planned editorial CMS. Before its spec, plan screens for articles and collections in the admin portal, or decide on a CMS for editorial content only. Its estimate must be reviewed. The operator sign-in bridge to Payload is not needed.
 - TF-12 (#75) reads the acknowledged version from the `content` schema.
 - TSP-04 (#92), TSP-11 (#99), TSP-17 (#105), CSP-SEO and TF-18 (#81) no longer cover a CMS service, database or key. Review their scope before their specs.
+
+## R1-FS09 replan, 2026-12-31
+
+The project developer approved these changes and confirmed the founder's agreement. They replace the matching TF-12, TF-21, US-034, TSP-04 and CSP-SEO scope and prerequisites in slice plan 2.1. GitHub issues were left unchanged, so their text still names the earlier prerequisites.
+
+- Nothing that an operator can hide is cached. TF-12 (#75) therefore no longer waits for TSP-04 (#92), and TF-21 (#84) no longer waits for CSP-SEO (#88). Both are now at source revision 2.
+- TSP-04 now blocks the first public pages, US-024 (#24) and US-029 (#29) in R1-FS12. CSP-SEO now blocks TF-24 (#87) in R1-FS14 and keeps the cost and load measurements of media.
+- US-034 (#34) covers storefronts only and is now at source revision 2. R1-FS14 adds hiding articles to the same mechanism.
+- The Seller module holds every warning and restriction, which changes TDD ยง4.1.
+
+Next: `cp-implement-spec R1-FS09 C01`.
