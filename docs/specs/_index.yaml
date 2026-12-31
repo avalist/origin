@@ -1032,14 +1032,18 @@ issues:
     kind: technical
     story_ref: github:#79
     story_revision: 1
-    status: unrefined
-    spec: null
-    revision: null
+    status: ready
+    spec: issue-79.md
+    revision: 1
     depends_on:
     - '73'
     - '85'
     - '97'
     planned_slice: R1-FS11
+    dependency_revisions:
+      '73': 4
+      '85': 4
+      '97': 2
   "80":
     title: TF-17 — CI/CD, Automated Tests & Quality Gates
     kind: technical
@@ -1258,11 +1262,12 @@ issues:
     kind: spike
     story_ref: github:#97
     story_revision: 1
-    status: unrefined
-    spec: null
-    revision: null
+    status: ready
+    spec: issue-97.md
+    revision: 2
     depends_on:
     - '96'
+    dependency_revisions: {"96": 4}
   "98":
     title: TSP-10 — Email adapter, delivery, bounce/retry, notice privacy; 1 pd
     kind: spike
