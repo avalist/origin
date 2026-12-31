@@ -1,0 +1,168 @@
+import { availabilityName, categoryName, formatPrice } from '@origin/storefront-view'
+import { ClosedChannelAlert } from '../../shared/ClosedChannelAlert'
+import { SellerPanel } from '../../shared/SellerPanel'
+import { BuyPanel } from './BuyPanel'
+import { productImageUrl, type ProductAnswer } from './load-product'
+
+const attributeNames: Record<string, string> = {
+  origin: 'แหล่งปลูก',
+  process: 'กระบวนการแปรรูป',
+  roast: 'ระดับการคั่ว',
+  type: 'ประเภท',
+  processing: 'วิธีผลิต',
+  intended_use: 'การใช้งาน',
+  cacao_origin: 'แหล่งปลูกโกโก้',
+}
+
+/** @param isChannelClosed Whether the visitor comes back from a link out that is no longer allowed. */
+export function ProductPage({
+  answer,
+  isChannelClosed,
+}: {
+  answer: ProductAnswer
+  isChannelClosed: boolean
+}) {
+  const { product, seller, sizes } = answer
+  const otherImageIds = product.imageIds.filter((id) => id !== product.coverImageId)
+  return (
+    <main
+      id="content"
+      tabIndex={-1}
+      className="mx-auto max-w-[90rem] space-y-[clamp(2.5rem,6vw,5rem)] p-[clamp(0.5rem,1.2vw,1rem)] outline-none"
+    >
+      <article className="grid items-start min-[60rem]:grid-cols-[1.05fr_1fr]">
+        <Stage answer={answer} />
+        <div className="min-w-0 space-y-7 px-[clamp(0.75rem,4vw,5rem)] py-[clamp(1.75rem,3vw,2.5rem)]">
+          {isChannelClosed && <ClosedChannelAlert />}
+          <header className="space-y-3">
+            <h1 className="text-[clamp(2.2rem,4.2vw,3.6rem)]">{product.title}</h1>
+            <Words
+              words={[product.primaryTasteLabel, ...product.otherTastes, ...product.tags]}
+              className="text-[1.25rem] leading-[1.6] min-[60rem]:text-[1.5rem]"
+            />
+          </header>
+          <p className="max-w-[36rem] whitespace-pre-line">{product.description}</p>
+          <Sizes sizes={sizes} />
+          <BuyPanel answer={answer} />
+          <Facts answer={answer} />
+          <p>
+            ขายโดย{' '}
+            {answer.storefrontShown ? (
+              <a
+                href={`/${answer.slug}`}
+                className="font-medium underline underline-offset-4 hover:no-underline"
+              >
+                {seller.publicName}
+              </a>
+            ) : (
+              <span className="font-medium">{seller.publicName}</span>
+            )}{' '}
+            {seller.province}
+          </p>
+        </div>
+      </article>
+      {otherImageIds.length > 0 && (
+        <section aria-label="ภาพอื่นของสินค้า">
+          <ul className="grid grid-cols-2 gap-[clamp(0.5rem,1.2vw,1rem)] md:grid-cols-3">
+            {otherImageIds.map((imageId, index) => (
+              <li key={imageId}>
+                <img
+                  src={productImageUrl(answer, imageId)}
+                  alt={`${product.title} ภาพที่ ${index + 2}`}
+                  loading="lazy"
+                  className="aspect-square size-full rounded-plate bg-card object-contain"
+                />
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      <SellerPanel seller={seller} />
+    </main>
+  )
+}
+
+/** The cover in front of the colours of its main taste. It stays in view while the facts beside it scroll. */
+const Stage = ({ answer }: { answer: ProductAnswer }) => (
+  <div
+    data-taste={answer.product.primaryTaste}
+    className="taste-plate flex h-[26rem] flex-col gap-4 rounded-panel px-5 pt-4 pb-10 min-[60rem]:sticky min-[60rem]:top-[clamp(0.5rem,1.2vw,1rem)] min-[60rem]:h-[calc(100dvh-5.5rem)] min-[60rem]:max-h-[56rem] min-[60rem]:min-h-[30rem] min-[60rem]:px-[clamp(1.25rem,5vw,5rem)] min-[60rem]:pt-6 min-[60rem]:pb-20"
+  >
+    <p className="text-[1.75rem] leading-[1.4] font-medium text-(--word) min-[60rem]:text-[clamp(2.5rem,4vw,3.75rem)]">
+      {answer.product.primaryTasteLabel}
+    </p>
+    <div className="flex min-h-0 grow items-end justify-center">
+      <img
+        src={productImageUrl(answer, answer.product.coverImageId)}
+        alt={answer.product.title}
+        fetchPriority="high"
+        className="max-h-full max-w-full rounded-thumb object-contain"
+      />
+    </div>
+  </div>
+)
+
+/** Words that never break inside. */
+const Words = ({ words, className }: { words: string[]; className: string }) => (
+  <ul className={`flex flex-wrap gap-x-[0.9em] ${className}`}>
+    {words.map((word) => (
+      <li key={word}>{word}</li>
+    ))}
+  </ul>
+)
+
+/** Every size as it is now. Nothing is chosen here, because nothing is ordered here. */
+const Sizes = ({ sizes }: Pick<ProductAnswer, 'sizes'>) => (
+  <table className="w-full text-left">
+    <caption className="pb-2 text-left font-semibold">ขนาดและราคา</caption>
+    <thead className="sr-only">
+      <tr>
+        <th scope="col">ขนาด</th>
+        <th scope="col">ราคา</th>
+        <th scope="col">สถานะขาย</th>
+      </tr>
+    </thead>
+    <tbody className="divide-y border-y">
+      {sizes.map(({ id, grams, format, grind, priceThb, availability }) => (
+        <tr key={id} className="align-baseline">
+          <th scope="row" className="py-3 pr-4 font-normal">
+            <span className="font-medium">{grams.toLocaleString('en-US')} กรัม</span>{' '}
+            <span className="text-muted-foreground">
+              {[format, grind].filter(Boolean).join(' · ')}
+            </span>
+          </th>
+          <td className="py-3 pr-4 font-medium whitespace-nowrap">{formatPrice(priceThb)}</td>
+          <td className="py-3 text-right">{availabilityName(availability)}</td>
+        </tr>
+      ))}
+    </tbody>
+  </table>
+)
+
+type Fact = [name: string | undefined, value: string | null | undefined]
+
+/** The rest of what the brand wrote. What the brand claims is named as its own words. */
+function Facts({ answer: { product } }: { answer: ProductAnswer }) {
+  const facts: Fact[] = [
+    ['หมวดสินค้า', categoryName(product.category)],
+    ...product.attributes.map(({ field, label }): Fact => [attributeNames[field], label]),
+    ['โกโก้', product.cacaoPercentage === null ? null : `${product.cacaoPercentage}%`],
+    ['คำบอกรสเพิ่มเติม', product.notes],
+    ['คำกล่าวอ้างของร้าน', product.claims],
+  ]
+  return (
+    <dl className="grid grid-cols-2 gap-x-5 gap-y-4 border-b pb-5">
+      {facts
+        .filter(([name, value]) => name && value)
+        .map(([name, value]) => (
+          <div
+            key={name}
+            className={value === product.notes || value === product.claims ? 'col-span-2' : ''}
+          >
+            <dt className="text-muted-foreground">{name}</dt>
+            <dd className="whitespace-pre-line">{value}</dd>
+          </div>
+        ))}
+    </dl>
+  )
+}

@@ -4,6 +4,7 @@ const actions: Record<string, string> = {
   'brand.registered': 'ลงทะเบียนแบรนด์',
   'brand.changed': 'แก้ไขข้อมูลแบรนด์',
   'brand.activity_confirmed': 'ยืนยันว่าข้อมูลสินค้ายังเป็นปัจจุบัน',
+  'brand.address_chosen': 'เลือกที่อยู่ร้าน',
   'invitation.issued': 'ออกคำเชิญ',
   'invitation.resent': 'ส่งคำเชิญอีกครั้ง',
   'invitation.revoked': 'ยกเลิกคำเชิญ',

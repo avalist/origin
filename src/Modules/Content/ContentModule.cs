@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
+using Origin.BuildingBlocks.Brands;
 using Origin.BuildingBlocks.Files;
 using Origin.BuildingBlocks.Http;
 using Origin.BuildingBlocks.Modules;
@@ -15,6 +16,7 @@ using Origin.BuildingBlocks.Stages;
 using Origin.Modules.Content.Features.EarlierStorefront;
 using Origin.Modules.Content.Features.GetStorefront;
 using Origin.Modules.Content.Features.PreviewStorefront;
+using Origin.Modules.Content.Features.PublicShop;
 using Origin.Modules.Content.Features.PublishedStorefront;
 using Origin.Modules.Content.Features.PublishStorefront;
 using Origin.Modules.Content.Features.SaveStorefront;
@@ -39,6 +41,8 @@ public sealed class ContentModule : IModule
         builder.Services.AddStorefrontImages(builder.Configuration);
         builder.Services.AddScoped<StorefrontReader>();
         builder.Services.AddScoped<PublishedImages>();
+        builder.Services.AddScoped<PublicStorefronts>();
+        builder.Services.AddScoped<IPublicStorefronts>(services => services.GetRequiredService<PublicStorefronts>());
         builder.Services.AddOutbox<ContentDbContext>()
             .AddEventHandler<ReservationExpired, ReservationExpiredHandler, ContentDbContext>("expire-storefront-image")
             .AddEventHandler<ImageRemoved, ImageRemovedHandler, ContentDbContext>("delete-storefront-image")
@@ -69,6 +73,8 @@ public sealed class ContentModule : IModule
         GetPublishedStorefrontEndpoint.MapEndpoint(published);
         OpenPublishedImageEndpoints.MapAdminEndpoint(published);
         OpenPublishedImageEndpoints.MapPublicEndpoint(endpoints);
+        GetPublicShopEndpoint.MapEndpoint(endpoints);
+        VisitShopChannelEndpoint.MapEndpoint(endpoints);
     }
 
     public Task MigrateAsync(string connectionString, CancellationToken cancellationToken) =>

@@ -27,6 +27,7 @@ public static class AuditActions
     public const string BrandRegistered = "brand.registered";
     public const string BrandChanged = "brand.changed";
     public const string BrandActivityConfirmed = "brand.activity_confirmed";
+    public const string BrandAddressChosen = "brand.address_chosen";
     public const string InvitationIssued = "invitation.issued";
     public const string InvitationResent = "invitation.resent";
     public const string InvitationRevoked = "invitation.revoked";

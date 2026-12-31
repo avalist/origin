@@ -1,5 +1,5 @@
 import { Fragment, type ReactNode } from 'react'
-import { categoryName, channelTypeName, tasteName } from './labels'
+import { availabilityName, categoryName, channelTypeName, formatPrice, tasteName } from './labels'
 import type { StorefrontBlock, StorefrontChannel, StorefrontProduct, StorefrontView } from './view'
 
 /** Where the caller serves images from. */
@@ -18,6 +18,10 @@ interface StorefrontProps extends ImageAddresses {
    * nothing. Without it, the page has no extra elements.
    */
   wrapPart?: (partId: string, content: ReactNode) => ReactNode
+  /** What a visitor must know before following a link to a channel. */
+  channelNotice?: string
+  /** Comes after the brand's own parts. */
+  children?: ReactNode
 }
 
 /**
@@ -27,6 +31,8 @@ interface StorefrontProps extends ImageAddresses {
 export function Storefront({
   view,
   wrapPart = (_, content) => content,
+  channelNotice,
+  children,
   ...addresses
 }: StorefrontProps) {
   const { publicName, theme, blocks } = view
@@ -62,9 +68,13 @@ export function Storefront({
       <main className="space-y-[clamp(0.75rem,2vw,1.5rem)]">
         {blocks.map((block) => (
           <Fragment key={block.id}>
-            {wrapPart(block.id, <Block block={block} {...addresses} />)}
+            {wrapPart(
+              block.id,
+              <Block block={block} channelNotice={channelNotice} {...addresses} />,
+            )}
           </Fragment>
         ))}
+        {children}
       </main>
     </div>
   )
@@ -74,7 +84,8 @@ function Block({
   block: { type, heading, text, imageId, imageAlt, images, products, channels },
   imageUrl,
   coverUrl,
-}: { block: StorefrontBlock } & ImageAddresses) {
+  channelNotice,
+}: { block: StorefrontBlock } & ImageAddresses & Pick<StorefrontProps, 'channelNotice'>) {
   switch (type) {
     case 'hero':
       return (
@@ -138,6 +149,7 @@ function Block({
       return channels?.length ? (
         <section className="rounded-panel bg-(--surface) px-[clamp(1.25rem,5vw,5rem)] py-[clamp(2.5rem,6vw,5rem)] text-(--on)">
           <Heading>{heading ?? 'ช่องทางของร้าน'}</Heading>
+          {channelNotice && <Text className="mt-5 text-(--on-soft)">{channelNotice}</Text>}
           <ul className="mt-8 grid gap-x-10 gap-y-6 md:grid-cols-2">
             {channels.map((channel) => (
               <Channel key={channel.id} channel={channel} />
@@ -171,11 +183,14 @@ const Text = ({ className, children }: { className: string; children: ReactNode 
 )
 
 function Product({
-  product: { id, title, category, primaryTaste, hasCover },
+  product: { id, title, category, primaryTaste, hasCover, href, availability, price },
   coverUrl,
 }: { product: StorefrontProduct } & Pick<ImageAddresses, 'coverUrl'>) {
+  const offer = price
+    ? `${price.differs ? 'เริ่มต้น ' : ''}${formatPrice(price.lowestThb)}`
+    : availability && availabilityName(availability)
   return (
-    <li className="min-w-0">
+    <li className={href ? 'relative min-w-0' : 'min-w-0'}>
       <div
         data-taste={primaryTaste}
         className="taste-plate grid aspect-[4/5] place-items-center overflow-clip rounded-plate p-[10%]"
@@ -190,18 +205,45 @@ function Product({
           />
         )}
       </div>
-      <h3 className="mt-3 text-[1.0625rem] leading-[1.4] font-semibold md:text-title">{title}</h3>
+      <h3 className="mt-3 text-[1.0625rem] leading-[1.4] font-semibold md:text-title">
+        {href ? (
+          // The whole card can be pressed, and only the title names the link.
+          <a href={href} className="after:absolute after:inset-0 hover:underline">
+            {title}
+          </a>
+        ) : (
+          title
+        )}
+      </h3>
       <p className="text-soft-ink">
         {[tasteName(primaryTaste), categoryName(category)].filter(Boolean).join(' · ')}
       </p>
+      {offer && <p className="mt-1 font-medium">{offer}</p>}
     </li>
   )
 }
 
-/** The address is not a link yet. A link out needs a notice that the purchase happens elsewhere. */
-const Channel = ({ channel: { type, address } }: { channel: StorefrontChannel }) => (
+/** Without `href` the address is text only. */
+const Channel = ({ channel: { type, address, href } }: { channel: StorefrontChannel }) => (
   <li className="min-w-0">
-    <p className="font-semibold">{channelTypeName(type)}</p>
-    <p className="break-words">{address}</p>
+    {href ? (
+      <a
+        href={href}
+        target="_blank"
+        rel="noopener nofollow"
+        className="flex min-h-12 items-center justify-between gap-4 rounded-pill border border-current px-6 py-2 [--ring:var(--on)] hover:bg-(--floor)"
+      >
+        <span className="min-w-0 wrap-anywhere">
+          <span className="font-semibold">{channelTypeName(type)}</span> {address}
+          <span className="sr-only"> (เปิดแท็บใหม่)</span>
+        </span>
+        <span aria-hidden="true">↗</span>
+      </a>
+    ) : (
+      <>
+        <p className="font-semibold">{channelTypeName(type)}</p>
+        <p className="break-words">{address}</p>
+      </>
+    )}
   </li>
 )

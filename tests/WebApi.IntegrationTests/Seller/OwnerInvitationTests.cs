@@ -14,9 +14,11 @@ using Origin.BackgroundJobs;
 using Origin.BuildingBlocks.Invitations;
 using Origin.Modules.Audit;
 using Origin.Modules.Catalogue;
+using Origin.Modules.Content;
 using Origin.Modules.Identity;
 using Origin.Modules.Notification;
 using Origin.Modules.Operations;
+using Origin.Modules.Reporting;
 using Origin.Modules.Seller;
 using Origin.WebApi.IntegrationTests.Common;
 using Origin.WebApi.IntegrationTests.Identity;
@@ -358,7 +360,7 @@ public sealed class OwnerInvitationTests(DatabaseFixture database) : OutboxTest(
         var builder = WorkerHost.CreateBuilder(
             [.. new WorkerSettings().Arguments(Database.Worker), .. arguments, $"--Brand:Origin={brandOrigin}"],
             [new IdentityModule(), new AuditModule(), new OperationsModule(), new NotificationModule(), new SellerModule(),
-                new CatalogueModule()]);
+                new CatalogueModule(), new ContentModule(), new ReportingModule()]);
         await using var worker = builder.BuildWorker();
         await worker.StartAsync(CancellationToken);
         await UntilAsync(Done);

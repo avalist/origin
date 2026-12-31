@@ -35,6 +35,7 @@ public sealed class SellerModule : IModule
         services.AddScoped<IBrandDirectory, BrandDirectory>();
         services.AddScoped<IVerifiedBrands, VerifiedBrands>();
         services.AddScoped<IRestrictions, Restrictions>();
+        services.AddScoped<IShopAddresses, ShopAddresses>();
         services.AddScoped<IBrandOwners, BrandOwners>();
         services.AddOptions<BrandInactivity>().Bind(builder.Configuration.GetSection(BrandInactivity.Section))
             .Validate(limits => limits.IsValid,
@@ -44,8 +45,9 @@ public sealed class SellerModule : IModule
         services.AddScoped<BrandContext>();
         services.AddScoped<IBrandContext>(provider => provider.GetRequiredService<BrandContext>());
         services.AddScoped<IAuthorizationHandler, BrandAccessHandler>();
-        // Built now, so that a wrong portal address stops the host.
+        // Built now, so that a wrong portal or storefront address stops the host.
         services.AddSingleton(new BrandPortal(builder.Configuration, builder.Environment));
+        services.AddSingleton(new StorefrontSite(builder.Configuration, builder.Environment));
         services.AddSingleton(AgreementVersions.Released);
         services.AddSingleton<InvitationTokens>();
         services.AddScoped<IInvitationMail, InvitationMailSource>();

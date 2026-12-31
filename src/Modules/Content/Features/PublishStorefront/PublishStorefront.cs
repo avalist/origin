@@ -28,8 +28,8 @@ internal sealed record PublishStorefrontCommand([property: JsonRequired] int Ver
 internal sealed record StorefrontPublicationResponse(Guid Id, string Status);
 
 internal sealed class PublishStorefrontHandler(
-    ContentDbContext context, StorefrontAccess access, StorefrontReader reader, IPublishedProducts products, IActorContext actor,
-    RecoverySettings recovery, TimeProvider time)
+    ContentDbContext context, StorefrontAccess access, StorefrontReader reader, IPublishedProducts products, IShopAddresses addresses,
+    IActorContext actor, RecoverySettings recovery, TimeProvider time)
     : ICommandHandler<PublishStorefrontCommand, Result<StorefrontPublicationResponse>>
 {
     public async Task<Result<StorefrontPublicationResponse>> Handle(
@@ -39,8 +39,11 @@ internal sealed class PublishStorefrontHandler(
         if (!allowed.TryGetValue(out var brand))
             return allowed.Errors[0];
 
-        // Read before the lock, because a version never changes and saves should not wait for this.
         var brandId = access.BrandId;
+        if (await addresses.FindSlugAsync(brandId, cancellationToken) is null)
+            return ContentError.AddressRequired();
+
+        // Read before the lock, because a version never changes and saves should not wait for this.
         var read = await reader.ReadDraftAsync(brandId, cancellationToken);
         if (!read.TryGetValue(out var draft))
             return read.Errors[0];

@@ -18,6 +18,10 @@ public sealed class ApiAccessTests(DatabaseFixture database) : DatabaseTest(data
         "GET /api/v1/admin/auth/csrf", "GET /api/v1/brand/auth/csrf", "GET /api/v1/platform/status",
         "GET /api/v1/public/brands/{brandId:guid}/products/{productId:guid}/images/{imageId:guid}",
         "GET /api/v1/public/brands/{brandId:guid}/storefront/images/{imageId:guid}",
+        "GET /api/v1/public/shops/{slug}",
+        "GET /api/v1/public/shops/{slug}/channels/{channelId:guid}/visit",
+        "GET /api/v1/public/shops/{slug}/products/{productId:guid}",
+        "GET /api/v1/public/shops/{slug}/products/{productId:guid}/channels/{channelId:guid}/visit",
         "POST /api/v1/admin/auth/setup", "POST /api/v1/admin/auth/sign-in",
         "POST /api/v1/brand/auth/setup", "POST /api/v1/brand/auth/sign-in",
         "POST /api/v1/brand/invitations/open", "POST /api/v1/brand/invitations/start-setup"
@@ -37,7 +41,7 @@ public sealed class ApiAccessTests(DatabaseFixture database) : DatabaseTest(data
 
         Assert.Equal(Public, endpoints.Where(item => item.Open).Select(item => item.Name).Order(StringComparer.Ordinal));
         var closed = endpoints.Where(item => !item.Open).ToList();
-        Assert.Equal(105, closed.Count);
+        Assert.Equal(107, closed.Count);
         Assert.All(closed, item => Assert.True(item.Guarded, item.Name));
         foreach (var (name, _, _) in closed)
         {

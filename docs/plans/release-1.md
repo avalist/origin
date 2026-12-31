@@ -96,3 +96,15 @@ The project developer approved these changes and confirmed the founder's agreeme
 - Membership and prerequisites stay the same. Prices on storefront cards move to R1-FS12.
 
 Next: `cp-implement-spec R1-FS10 C01`.
+
+## R1-FS12 replan, 2026-12-31
+
+The project developer approved these changes. They replace the matching US-024, US-029 and TSP-04 prerequisites in slice plan 2.1 and in the R1-FS09 replan. GitHub issues were left unchanged.
+
+- The public shop and product pages cache nothing, which is the fallback of TSP-04 (#92). It therefore no longer blocks US-024 (#24) and US-029 (#29). Its evidence is still missing, and it must be resolved before any slice adds a cache.
+- TSP-04 still blocks CSP-SEO (#88), and through it TF-24 (#87) in R1-FS14. Review that link before planning R1-FS14.
+- US-023 (#23) also adds a permanent shop address. Changing it, product slugs and indexing stay with TF-24 (#87).
+- Not planned yet: a brand taking its own storefront down, and a rate limit for public routes. Both need a decision before real shops go live.
+- Membership stays the same.
+
+Next: `cp-implement-spec R1-FS12 C01`.

@@ -29,6 +29,7 @@ using Origin.Modules.Catalogue.Features.ListListings;
 using Origin.Modules.Catalogue.Features.ListProducts;
 using Origin.Modules.Catalogue.Features.ListRevisions;
 using Origin.Modules.Catalogue.Features.ListTaxonomy;
+using Origin.Modules.Catalogue.Features.PublicProduct;
 using Origin.Modules.Catalogue.Features.PublishListing;
 using Origin.Modules.Catalogue.Features.ReviewListing;
 using Origin.Modules.Catalogue.Features.UnpublishListing;
@@ -50,6 +51,7 @@ public sealed class CatalogueModule : IModule
         builder.Services.AddRecoverySettings();
         builder.Services.AddScoped<ProductAccess>();
         builder.Services.AddScoped<IPublishedProducts, PublishedProducts>();
+        builder.Services.AddScoped<PublicProducts>();
         builder.Services.AddProductImages(builder.Configuration);
         builder.Services.AddOutbox<CatalogueDbContext>()
             .AddEventHandler<ReservationExpired, ReservationExpiredHandler, CatalogueDbContext>("expire-product-image")
@@ -100,6 +102,8 @@ public sealed class CatalogueModule : IModule
         UpdateTaxonomyTermEndpoint.MapEndpoint(taxonomy);
 
         OpenPublicImageEndpoint.MapEndpoint(endpoints);
+        GetPublicProductEndpoint.MapEndpoint(endpoints);
+        VisitProductChannelEndpoint.MapEndpoint(endpoints);
     }
 
     public Task MigrateAsync(string connectionString, CancellationToken cancellationToken) =>

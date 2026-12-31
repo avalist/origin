@@ -24,10 +24,19 @@ export interface StorefrontProduct {
   category: string
   primaryTaste: string
   hasCover: boolean
+  /** The page of the product. Without it, the card is not a link. */
+  href?: string
+  /** The code. The card says it in words if there is no price. */
+  availability?: string
+  /** The lowest price of an available size, and whether another one costs more. */
+  price?: { lowestThb: string; differs: boolean } | null
 }
 
 export interface StorefrontChannel {
   id: string
   type: string
+  /** What the visitor reads about where the channel is: its address, or only the host. */
   address: string
+  /** Leads to the channel, in a new tab. Show `channelNotice` with it. */
+  href?: string
 }

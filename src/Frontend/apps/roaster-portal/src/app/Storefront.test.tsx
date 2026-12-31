@@ -19,6 +19,7 @@ const empty: Draft = {
   palettes: ['cream', 'forest'],
   templates: ['products', 'story', 'gallery'],
   publicationStatus: null,
+  publicationFailure: null,
   acknowledgedVersion: null,
   isRestricted: false,
 }
@@ -64,6 +65,12 @@ function open(draft: Draft) {
   const server = { draft, images: [] as Schemas['StorefrontImageResponse'][] }
   api.answer('GET /api/v1/brand/access', () => access('staff', ['storefront.manage']))
   api.answer(`GET ${base}/draft`, () => server.draft)
+  api.answer('GET /api/v1/brand/shop-address', () => ({
+    slug: null,
+    url: null,
+    origin: 'https://shop.example.test',
+    canChoose: false,
+  }))
   api.answer(`GET ${base}/images`, () => ({ images: server.images, limit: 30 }))
   api.answer(`GET ${base}/products?offset=0&limit=100`, () =>
     ['p1', 'p2'].map((id) => ({

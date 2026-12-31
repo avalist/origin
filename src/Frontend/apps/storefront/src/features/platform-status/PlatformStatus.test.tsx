@@ -9,6 +9,7 @@ const refresh = vi.fn()
 const fetchMock = vi.fn<typeof fetch>()
 
 vi.mock('server-only', () => ({}))
+vi.mock('next/headers', () => ({ headers: () => Promise.resolve(new Headers()) }))
 vi.mock('next/server', () => ({ connection: () => Promise.resolve() }))
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh }) }))
 
