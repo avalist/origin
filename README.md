@@ -33,7 +33,7 @@ This runs the checks that your change can affect and names each one that fails. 
 | Anything | Static demo and spec registry, which take seconds |
 | A web app or a package in `src/Frontend` | Lint, format and browser tests, and the types, unit tests and builds of that workspace and those that use it |
 | `@origin/api-client`, or shared files in `src/Frontend` | The checks above for the workspaces affected, and the API contract |
-| Catalogue, Content, Notification, Operations or Seller | Unit and architecture tests, the integration tests of that module, of the modules that use it and of rules that span modules, and the API contract |
+| Catalogue, Content, Notification, Operations, Reporting or Seller | Unit and architecture tests, the integration tests of that module, of the modules that use it and of rules that span modules, and the API contract |
 | Identity, Audit, `src/BuildingBlocks` or a .NET host | Every .NET test, the API contract and the browser tests |
 | `tools/verify.mjs`, package versions, or a file it does not recognise | Everything |
 
@@ -307,6 +307,21 @@ Never edit a released text. Add `agreement-<number>.txt` to `src/Modules/Seller/
 3. Implement `IEventHandler` and register it with `AddEventHandler` and a stable name. It can run more than once and in any order.
 
 `Notification` is a working example. After changing leases, retries or receipts, run the outbox tests with `--filter-namespace '*Outbox*'`.
+
+## Count what visitors do
+
+Call `IMarketingCounts` within the visitor's request, after every check for showing the brand or product. The `Reporting` module adds the facts up per brand and day, and remembers until 30 days after the month which signed-in consumers engaged with which brand. It counts only while the stage control `visitor_events` is approved, and it leaves out bots and prefetches, so forward the visitor's `User-Agent` and prefetch headers.
+
+A failure never reaches the visitor. The metric `origin.marketing.failures` counts it, with the label `step`:
+
+| Step | Meaning |
+| --- | --- |
+| `gate` | The stage control did not answer in time, so one fact was not counted |
+| `pair` | One fact was counted, but not which consumer engaged with the brand |
+| `save` | One attempt to save totals failed and will be repeated |
+| `lost` | The number of counts that were given up, also at shutdown |
+
+After restoring a database, replay the waiting `reporting.month_due.v1` events, or the pairs of those months stay. You can replay them at any time, because a month that is not due yet waits again.
 
 ## Add a migration
 
