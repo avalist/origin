@@ -1258,11 +1258,12 @@ issues:
     kind: spike
     story_ref: github:#97
     story_revision: 1
-    status: unrefined
-    spec: null
-    revision: null
+    status: ready
+    spec: issue-97.md
+    revision: 2
     depends_on:
     - '96'
+    dependency_revisions: {"96": 4}
   "98":
     title: TSP-10 — Email adapter, delivery, bounce/retry, notice privacy; 1 pd
     kind: spike
