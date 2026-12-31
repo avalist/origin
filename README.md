@@ -183,9 +183,9 @@ Use synthetic data and files only. Uploads work only in Development, because fil
 
 1. In the brand portal, the owner opens ยืนยันแบรนด์, accepts the seller agreement, fills in each part, uploads the documents and submits. The agreement is a placeholder and can be accepted only in Development.
 2. In the admin portal, open รายการรอตรวจสอบ from the menu, or the link in the notice. Approve the version, ask for corrections or reject it. The owner reads the reason and can submit a new version.
-3. The owner adds shops and profiles under ช่องทาง, gets a code, puts it on the page and asks for a check. The operator opens the address, enters the code found there and says where it was. The server never opens the address, so for local use read the code in the brand portal. Reserved host names such as `.test` are refused, so use `example.com`.
+3. The owner adds shops and profiles under ช่องทาง. They count at once, unless another brand uses the same address or an earlier review of it never passed. The operator passes or refuses those on the page of the brand, and can put any other channel into review with a reason. A channel in review is hidden. The server never opens an address, and nobody proves who owns the page. Reserved host names such as `.test` are refused, so use `example.com`.
 
-An approval lasts at most 12 months, and ends earlier when a required document expires or an operator withdraws it. Both portals preview what consumers may see.
+The approval of a brand lasts at most 12 months, and ends earlier when a required document expires or an operator withdraws it. Both portals preview what consumers may see.
 
 ## Prepare products
 
@@ -195,23 +195,26 @@ Product drafts work only in Development, with synthetic data. The brand must be 
 2. In the brand portal, the owner, or staff with the product right, opens สินค้า and creates a draft with a title and an approved category. The category cannot change later.
 3. Fill in the details, packs, tastes and images in any order. The page lists what is still missing. A retired term stays on the draft until it is replaced, and the draft is incomplete until then.
 
-## Review products
+## Publish and review products
 
-An approval makes one version a candidate for publishing. Nothing is public yet, and no product or claims document is checked.
+Publishing makes the current draft a numbered version that never changes. Nothing is public yet, and no product or claims document is checked. Only the latest version of a product counts.
 
-1. In the brand portal, open a complete draft and submit it. The submitted version never changes. The draft and its images are locked while it waits, and the brand can take the version back to edit them.
-2. In the admin portal, open สินค้าที่ส่งตรวจสอบ from the menu, or the link in the notice. Approve the version, ask for corrections or reject it. Approving needs a brand that is approved for the category, and no retired term in the version.
-3. The owner gets an email that there is a result. The product page shows the reason and every earlier version. The brand corrects the draft and submits it as the next version.
+1. In the brand portal, open a complete draft and publish it. The page says whether the version is published or must pass a review first, and why. The draft can always be edited, and changes nothing until it is published again.
+2. In the admin portal, open สินค้า from the menu, or the link in the notice. Pass or refuse a version that waits. Passing needs a brand that is approved for the category, and no retired term in the version.
+3. Under เผยแพร่แล้ว on the same page, find a published product and put it into review with a reason. It is hidden at once, and no earlier version takes its place.
+4. The owner gets an email that there is news. The product page shows the reasons and every earlier version. The brand corrects the draft and publishes it again.
 
-An approval lasts at most 12 months, and the operator can choose an earlier last day. It stops counting while the brand is not approved for the category. A newer approval does not end an earlier one, so withdraw a version that must not count any more. Withdrawing also works while onboarding is paused. The filter on the same page lists approvals that end within 30 days, and nobody is reminded of them.
+A version goes to review by itself while the brand has no product that ever passed, or when the product's previous version was in review or refused and never passed. Unpublishing does not clear this.
 
-An image that was removed from a draft is kept while a submitted version uses it. Do not run code from before R1-FS07 against a database that holds such images, because it cannot read their state. Delete the [local data](#local-data) first.
+Unpublishing and putting a product into review also work while onboarding is paused. The products page does not open then, so the brand needs the link of the product itself.
+
+An image that was removed from a draft is kept while a version uses it. The migration of R1-FS07 revision 2 cannot be undone. To run earlier code, delete the [local data](#local-data) first.
 
 ## Edit a storefront
 
 Storefront drafts work only in Development, with synthetic data. The brand must be approved, and onboarding must still be approved for it. No draft or version is public.
 
-1. In the brand portal, the owner, or staff with the storefront right, opens หน้าร้าน and chooses one of three templates. The brand's name, its first 12 approved products and first 8 verified channels are already filled in. Nothing is stored before the first save.
+1. In the brand portal, the owner, or staff with the storefront right, opens หน้าร้าน and chooses one of three templates. The brand's name, its first 12 published products and first 8 live channels are already filled in. Nothing is stored before the first save.
 2. Open a part in the list, or press it on the page beside the form, and change its text, pictures or choices. The page shows every change before it is saved, at desktop or phone width. A part can be hidden and keeps its content. A picture is uploaded only after the right to use it is confirmed.
 3. Save at any time. The list says what an unfinished part still needs, and customers will not see that part until it is finished. If someone else saved first, the save is refused and what you typed stays on the page.
 
@@ -325,4 +328,4 @@ This rewrites the pages in `site/`. Set `OUT` to write them to another directory
 | `site`, `tools` | Static demo and its generator, and `tools/verify.mjs` |
 | `docs` | Product, architecture and delivery documents |
 
-Package versions live in `Directory.Packages.props` and `src/Frontend/package-lock.json`. The current specifications are [R1-FS01](docs/specs/slice-r1-fs01.md) for the platform, [R1-FS02](docs/specs/slice-r1-fs02.md) for operator access and audit, [R1-FS03](docs/specs/slice-r1-fs03.md) for stage controls, background work and notices, [R1-FS04](docs/specs/slice-r1-fs04.md) for brand onboarding and team access, [R1-FS05](docs/specs/slice-r1-fs05.md) for brand verification and channels, [R1-FS06](docs/specs/slice-r1-fs06.md) for product terms and drafts, [R1-FS07](docs/specs/slice-r1-fs07.md) for product listing approval, and [R1-FS08](docs/specs/slice-r1-fs08.md) for storefront editing.
+Package versions live in `Directory.Packages.props` and `src/Frontend/package-lock.json`. The current specifications are [R1-FS01](docs/specs/slice-r1-fs01.md) for the platform, [R1-FS02](docs/specs/slice-r1-fs02.md) for operator access and audit, [R1-FS03](docs/specs/slice-r1-fs03.md) for stage controls, background work and notices, [R1-FS04](docs/specs/slice-r1-fs04.md) for brand onboarding and team access, [R1-FS05](docs/specs/slice-r1-fs05.md) for brand verification and channels, [R1-FS06](docs/specs/slice-r1-fs06.md) for product terms and drafts, [R1-FS07](docs/specs/slice-r1-fs07.md) for product publishing and review, and [R1-FS08](docs/specs/slice-r1-fs08.md) for storefront editing.
