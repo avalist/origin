@@ -3,11 +3,11 @@ import { Panel, Status, Table } from '@origin/ui'
 import type { UseQueryResult } from '@tanstack/react-query'
 import { Link } from 'react-router'
 import { formatTime } from '../../shared/labels'
-import { productErrors, reviewState } from './labels'
+import { listingState, productErrors } from './labels'
 import type { Revision } from './queries'
 import { revisionOutcome } from './revision-facts'
 
-/** Every version that was submitted. None of them changes, and each can be opened. */
+/** Every version that the brand published, also if it went to review. None of them changes, and each can be opened. */
 export function RevisionHistory({
   productId,
   query,
@@ -19,17 +19,17 @@ export function RevisionHistory({
 }) {
   const { data, error, isPending } = query
   return (
-    <Panel flush title="ประวัติการส่ง">
+    <Panel flush title="ประวัติการเผยแพร่">
       {(isPending || error) && (
         <div className="px-4 pb-4">
           <LoadState query={query} loading="กำลังโหลดประวัติ" texts={productErrors} />
         </div>
       )}
       {data && (
-        <Table label="ประวัติการส่ง" columns={['ฉบับ', 'สถานะ', 'ส่งเมื่อ', 'ผล']}>
+        <Table label="ประวัติการเผยแพร่" columns={['ฉบับ', 'สถานะ', 'ส่งเผยแพร่เมื่อ', 'ผล']}>
           <Table.Body>
             {data.map((revision) => {
-              const state = reviewState(revision.status, revision.approval)
+              const state = listingState(revision.status)
               return (
                 <Table.Row key={revision.id}>
                   <Table.Head>

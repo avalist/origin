@@ -396,10 +396,10 @@ function ProductFields(props: SectionProps) {
       name="productIds"
       noun="สินค้า"
       query={useQuery(productsQuery)}
-      intro="รายการนี้มีเฉพาะสินค้าที่ผ่านการตรวจแล้ว ถ้ายังไม่อยากแสดงตัวไหน ให้เอาเครื่องหมายออก"
+      intro="รายการนี้มีเฉพาะสินค้าที่เผยแพร่แล้ว ถ้ายังไม่อยากแสดงตัวไหน ให้เอาเครื่องหมายออก"
       none={
         <>
-          ยังไม่มีสินค้าที่ผ่านการตรวจ{' '}
+          ยังไม่มีสินค้าที่เผยแพร่{' '}
           {canManage && (
             <Link to="/products" className="underline underline-offset-4">
               ไปที่หน้าสินค้า
