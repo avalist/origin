@@ -50,15 +50,12 @@ function Shown({ facts }: { facts: PublicFacts }) {
           ['อีเมล', facts.publicEmail ?? 'ไม่แสดง'],
           ['โทรศัพท์', facts.publicPhone ?? 'ไม่แสดง'],
           [
-            'ช่องทางที่ตรวจแล้ว',
+            'ช่องทาง',
             channels.length > 0 ? (
               <ul key="channels" className="space-y-1">
                 {channels.map((channel) => (
                   <li key={`${channel.type} ${channel.address}`}>
                     {channelTypeName(channel.type)}: {channel.address}
-                    <span className="block text-sm text-muted-foreground">
-                      ตรวจเมื่อ {formatDay(channel.checkedAt)}
-                    </span>
                   </li>
                 ))}
               </ul>

@@ -15,7 +15,8 @@ const one = `/api/v1/admin/brands/${brandId}`
 const read = `GET ${one}/verification`
 const decide = `POST ${one}/verification/submissions/submission-2/decide`
 const withdraw = `POST ${one}/verification/withdraw`
-const check = `${one}/channels/channel-1/checks/check-1`
+const startReview = `POST ${one}/channels/channel-1/review`
+const decideChannel = `POST ${one}/channels/channel-1/decide`
 const accepted = { currentVersion: 1, acceptedAt: '2026-12-20T03:00:00Z' }
 const reason = 'ที่อยู่ไม่ตรงกับเอกสารที่แนบมา'
 const lastDay = '2099-12-27'
@@ -93,30 +94,32 @@ const approved = (values: Partial<Submission> = {}) =>
     ...values,
   })
 
+/** Nobody has ever put it into review. */
 const channel = (values: Partial<Channel> = {}): Channel => ({
   id: 'channel-1',
   type: 'website',
   address: 'https://doi.example.com/shop',
-  verification: null,
-  foundAt: null,
-  verifiedBy: null,
-  check: {
-    id: 'check-1',
-    status: 'waiting',
-    submittedAt: '2026-12-28T03:00:00Z',
-    decidedBy: null,
-    decidedAt: null,
-    refusalReason: null,
-  },
+  status: 'live',
+  version: 1,
+  reviewCause: null,
+  reviewReason: null,
+  reviewBy: null,
+  reviewAt: null,
+  decidedBy: null,
+  decidedAt: null,
+  decisionReason: null,
+  otherBrands: [],
   ...values,
 })
-const verified = {
-  status: 'verified',
-  verifiedAt: '2026-12-28T04:00:00Z',
-  validUntil: '2027-12-28T04:00:00Z',
-  withdrawnAt: null,
-  withdrawalReason: null,
-}
+const inReview = (values: Partial<Channel> = {}) =>
+  channel({
+    status: 'review',
+    version: 2,
+    reviewCause: 'duplicate_address',
+    reviewAt: '2026-12-28T03:00:00Z',
+    otherBrands: [{ id: 'brand-9', name: 'Slow Hill' }],
+    ...values,
+  })
 
 beforeEach(() => window.history.replaceState(null, '', `/brands/${brandId}/verification`))
 afterEach(() => vi.restoreAllMocks())
@@ -150,7 +153,7 @@ test('lists what waits, leads to the brand, and keeps a filter in the address', 
   window.history.replaceState(null, '', '/reviews')
   const api = fakeApi('active')
   api.answer('GET /api/v1/admin/reviews', () =>
-    page([review(), review({ id: 'check-1', kind: 'channel', brandName: 'Slow Hill' })]),
+    page([review(), review({ id: 'channel-1', kind: 'channel', brandName: 'Slow Hill' })]),
   )
   api.answer('GET /api/v1/admin/reviews?Filter=agreement_missing', () => page([]))
   render(<App />)
@@ -170,7 +173,7 @@ test('lists what waits, leads to the brand, and keeps a filter in the address', 
 
 test('the brand page shows the status and leads to the verification', async () => {
   window.history.replaceState(null, '', `/brands/${brandId}`)
-  open({ approvedNumber: 1, submissions: [waiting(), approved()], channels: [channel()] })
+  open({ approvedNumber: 1, submissions: [waiting(), approved()], channels: [inReview()] })
 
   const section = within(await part('การยืนยันแบรนด์'))
   expect(await section.findByText('ผลอนุมัติใช้ได้')).toBeVisible()
@@ -310,15 +313,13 @@ test('keeps what was typed when another operator decided first', async () => {
 })
 
 test('one form is open at a time, and the one opened instead takes focus', async () => {
-  const { user } = open({ submissions: [waiting()], channels: [channel()] })
+  const { user } = open({ submissions: [waiting()], channels: [inReview()] })
   await user.click(await button('บันทึกผลการตรวจสอบ'))
   await user.click(screen.getByRole('radio', { name: /^ให้แก้ไข/ }))
-  await user.click(await button(/^กรอกรหัส – เว็บไซต์/))
+  await user.click(await button(/^ไม่ให้ผ่าน – เว็บไซต์/))
   await user.click(await button('ทิ้งการแก้ไข'))
 
-  await waitFor(() =>
-    expect(screen.getByRole('heading', { name: /^กรอกรหัสของ เว็บไซต์/ })).toHaveFocus(),
-  )
+  await waitFor(() => expect(screen.getByRole('heading', { name: /^ไม่ให้ เว็บไซต์/ })).toHaveFocus())
   expect(screen.queryByRole('heading', { name: /^บันทึกผลของฉบับ/ })).not.toBeInTheDocument()
 })
 
@@ -413,53 +414,102 @@ test('downloads a document, and explains when files cannot be opened', async () 
   expect(screen.queryByRole('alert')).not.toBeInTheDocument()
 })
 
-test('verifies a channel only with the code that was found at its address', async () => {
-  const { api, saves, bodies, user } = open({ channels: [channel()] })
+test('puts a live channel into review with a reason, after a question', async () => {
+  const { saves, bodies, user } = open({ channels: [channel()] })
   const link = await screen.findByRole('link', { name: /doi\.example\.com/ })
   expect(link).toHaveAttribute('target', '_blank')
   expect(link).toHaveAttribute('rel', 'noopener noreferrer')
 
-  await user.click(await button(/^กรอกรหัส – เว็บไซต์/))
-  await user.type(screen.getByLabelText('รหัสที่พบ'), 'CC-WRONG')
-  await user.type(screen.getByLabelText('พบที่ส่วนใดของหน้า'), 'ท้ายหน้าแรก')
-  api.refuse(`POST ${check}/verify`, 400, 'channel_code_wrong')
-  await user.click(await button('ตรวจรหัส'))
-  expect(await screen.findByRole('alert')).toHaveTextContent('รหัสไม่ตรงกัน')
-  expect(await button('ตรวจรหัส')).toBeEnabled()
-
-  await user.clear(screen.getByLabelText('รหัสที่พบ'))
-  await user.type(screen.getByLabelText('รหัสที่พบ'), 'CC-RIGHT234')
-  saves(`POST ${check}/verify`, {
-    channels: [channel({ verification: verified, foundAt: 'ท้ายหน้าแรก', check: null })],
+  await user.click(await button(/^นำเข้าตรวจสอบ – เว็บไซต์/))
+  await user.type(reasonField(), reason)
+  await user.click(await button('นำเข้าตรวจสอบ'))
+  expect(bodies(startReview)).toEqual([])
+  saves(startReview, {
+    channels: [
+      inReview({
+        reviewCause: 'operator',
+        reviewReason: reason,
+        reviewBy: 'operator-7',
+        otherBrands: [],
+      }),
+    ],
   })
-  await user.click(await button('ตรวจรหัส'))
+  await user.click(await button('ยืนยันนำเข้าตรวจสอบ'))
 
-  expect(await screen.findByText(/^ตรวจ เว็บไซต์ .* แล้ว/)).toBeVisible()
-  expect(bodies(`POST ${check}/verify`).at(-1)).toEqual({
-    code: 'CC-RIGHT234',
-    foundAt: 'ท้ายหน้าแรก',
-  })
-  expect(within(await part('ช่องทาง')).getByText('พบรหัสที่: ท้ายหน้าแรก')).toBeVisible()
+  expect(await screen.findByText(/^นำ เว็บไซต์ .* เข้าตรวจสอบแล้ว/)).toBeVisible()
+  expect(bodies(startReview)).toEqual([{ version: 1, reason }])
+  const row = within(await part('ช่องทาง')).getByRole('row', { name: /เว็บไซต์/ })
+  expect(row).toHaveTextContent('รอการตรวจสอบ')
+  expect(row).toHaveTextContent(`เหตุผล: ${reason}`)
+  expect(row).toHaveTextContent('operator-7')
+  await waitFor(() => expect(screen.getByRole('heading', { level: 1 })).toHaveFocus())
 })
 
-test('refuses a check and withdraws a verification of the same channel', async () => {
-  const { saves, bodies, user } = open({ channels: [channel({ verification: verified })] })
-  await user.click(await button(/^ไม่ผ่าน – เว็บไซต์/))
+test('passes a channel after naming the other brands with its address', async () => {
+  const { saves, bodies, user } = open({ channels: [inReview()] })
+  expect(await screen.findByRole('link', { name: 'Slow Hill' })).toHaveAttribute(
+    'href',
+    '/brands/brand-9/verification',
+  )
+  await user.click(await button(/^ให้ผ่าน – เว็บไซต์/))
+  const form = within(await screen.findByRole('form', { name: /^ให้ เว็บไซต์ .* ผ่าน$/ }))
+  expect(form.getByText(/^แบรนด์อื่นใช้ที่อยู่นี้ด้วย: Slow Hill/)).toBeVisible()
+  saves(decideChannel, {
+    channels: [
+      inReview({
+        status: 'live',
+        version: 3,
+        decidedBy: 'operator-7',
+        decidedAt: '2026-12-29T03:00:00Z',
+        otherBrands: [],
+      }),
+    ],
+  })
+  await user.click(await button('บันทึกว่าผ่าน'))
+
+  expect(await screen.findByText(/^บันทึกว่า เว็บไซต์ .* ผ่านแล้ว/)).toBeVisible()
+  expect(bodies(decideChannel)).toEqual([{ version: 2, decision: 'passed', reason: null }])
+  expect(within(await part('ช่องทาง')).getByText('ใช้งานได้')).toBeVisible()
+  expect(await button(/^นำเข้าตรวจสอบ – เว็บไซต์/)).toBeVisible()
+})
+
+test('refuses a channel with a reason, which stays when another operator decided first', async () => {
+  const { api, server, saves, bodies, user } = open({ channels: [inReview()] })
+  await user.click(await button(/^ไม่ให้ผ่าน – เว็บไซต์/))
   await user.type(reasonField(), reason)
   await user.click(await button('บันทึกว่าไม่ผ่าน'))
-  saves(`POST ${check}/refuse`, { channels: [channel({ verification: verified, check: null })] })
+  api.refuse(decideChannel, 409, 'channel_changed')
+  // The other operator passed it, and someone put it into review again.
+  server.data = { ...server.data, channels: [inReview({ version: 4 })] }
   await user.click(await button('ยืนยันบันทึกว่าไม่ผ่าน'))
-  expect(await screen.findByText(/ไม่ผ่านการตรวจแล้ว$/)).toBeVisible()
-  expect(bodies(`POST ${check}/refuse`)).toEqual([{ reason }])
+  expect(await screen.findByRole('alert')).toHaveTextContent('ช่องทางนี้เปลี่ยนไปแล้ว')
+  expect(reasonField()).toHaveValue(reason)
+  expect(await button('บันทึกว่าไม่ผ่าน')).toBeDisabled()
 
-  const end = `POST ${one}/channels/channel-1/withdraw`
-  await user.click(await button(/^ยกเลิกผลตรวจ – เว็บไซต์/))
+  await user.click(await button('ยกเลิก'))
+  await user.click(await button('ทิ้งการแก้ไข'))
+  await user.click(await button(/^ไม่ให้ผ่าน – เว็บไซต์/))
   await user.type(reasonField(), reason)
-  await user.click(await button('ยกเลิกผลตรวจ'))
-  saves(end, { channels: [channel({ check: null })] })
-  await user.click(await button('ยืนยันยกเลิกผลตรวจ'))
-  expect(await screen.findByText(/^ยกเลิกผลตรวจของ เว็บไซต์ .* แล้ว$/)).toBeVisible()
-  expect(bodies(end)).toEqual([{ reason }])
+  await user.click(await button('บันทึกว่าไม่ผ่าน'))
+  saves(decideChannel, {
+    channels: [
+      inReview({
+        status: 'refused',
+        version: 5,
+        decidedBy: 'operator-8',
+        decidedAt: '2026-12-29T03:00:00Z',
+        decisionReason: reason,
+        otherBrands: [],
+      }),
+    ],
+  })
+  await user.click(await button('ยืนยันบันทึกว่าไม่ผ่าน'))
+
+  expect(await screen.findByText(/^บันทึกว่า เว็บไซต์ .* ไม่ผ่านแล้ว$/)).toBeVisible()
+  expect(bodies(decideChannel).at(-1)).toEqual({ version: 4, decision: 'refused', reason })
+  const row = within(await part('ช่องทาง')).getByRole('row', { name: /เว็บไซต์/ })
+  expect(row).toHaveTextContent('ไม่ผ่านการตรวจสอบ')
+  expect(row).toHaveTextContent(reason)
 })
 
 test('the preview shows public facts, and a badge that promises no more than was checked', async () => {
@@ -480,7 +530,6 @@ test('the preview shows public facts, and a badge that promises no more than was
         id: '01a2c688-7d9d-7c4f-9f54-d10e88bea421',
         type: 'website',
         address: 'https://doi.example.com/',
-        checkedAt: '2026-12-22T03:00:00Z',
       },
     ],
   }
@@ -490,6 +539,7 @@ test('the preview shows public facts, and a badge that promises no more than was
     'ไม่ใช่การรับประกันคุณภาพสินค้า การคืนเงิน',
   )
   expect(preview.getByText('เมือง เชียงใหม่')).toBeVisible()
+  expect(preview.getByText('เว็บไซต์: https://doi.example.com/')).toBeVisible()
 })
 
 test('without an approval the preview shows no facts and no badge', async () => {

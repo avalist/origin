@@ -1,6 +1,6 @@
 import type { StatusTone } from '@origin/ui'
 import { categoryName } from '../../shared/labels'
-import type { Channel, Details, ReviewFilter, Submission, Verification } from './queries'
+import type { Details, ReviewFilter, Submission, Verification } from './queries'
 
 interface State {
   name: string
@@ -26,25 +26,19 @@ export const approvalState = stateIn({
   replaced: { name: 'มีฉบับใหม่แทนแล้ว', tone: 'idle' },
 })
 
-const verificationState = stateIn({
-  verified: { name: 'ตรวจแล้ว', tone: 'ok' },
-  expired: { name: 'ผลตรวจหมดอายุ', tone: 'stop' },
-  withdrawn: { name: 'ผลตรวจถูกยกเลิก', tone: 'stop' },
-})
-const checkState = stateIn({
-  open: { name: 'เจ้าของยังไม่ได้ขอตรวจ', tone: 'idle' },
-  waiting: { name: 'รอการตรวจสอบ', tone: 'wait' },
-  refused: { name: 'ไม่ผ่านการตรวจ', tone: 'stop' },
+// The same names as in the brand portal.
+export const channelState = stateIn({
+  live: { name: 'ใช้งานได้', tone: 'ok' },
+  review: { name: 'รอการตรวจสอบ', tone: 'wait' },
+  refused: { name: 'ไม่ผ่านการตรวจสอบ', tone: 'stop' },
 })
 
-/** A channel can be verified and wait for a new check at once, so it can have two states. */
-export function channelStates({ verification, check }: Channel): State[] {
-  const states = [
-    ...(verification ? [verificationState(verification.status)] : []),
-    ...(check ? [checkState(check.status)] : []),
-  ]
-  return states.length > 0 ? states : [{ name: 'ยังไม่ได้ตรวจ', tone: 'idle' }]
-}
+/** Why a channel went to review. */
+export const reviewCauseName = nameIn({
+  open_review: 'ช่องทางหรือที่อยู่นี้เคยเข้าตรวจสอบและยังไม่ผ่าน',
+  duplicate_address: 'มีแบรนด์อื่นใช้ที่อยู่นี้ด้วย',
+  operator: 'ผู้ดูแลขอตรวจสอบ',
+})
 
 /** The approval that counts, or the last one if none does. */
 export const lastApproved = ({ approvedNumber, submissions }: Verification) =>
@@ -54,7 +48,7 @@ export const lastApproved = ({ approvedNumber, submissions }: Verification) =>
 /** How many submissions and channels wait for an operator. */
 export const waitingIn = ({ submissions, channels }: Verification) => ({
   submission: submissions.find(({ status }) => status === 'submitted'),
-  channels: channels.filter(({ check }) => check?.status === 'waiting').length,
+  channels: channels.filter(({ status }) => status === 'review').length,
 })
 
 export const filterNames: Record<ReviewFilter, string> = {
@@ -160,10 +154,9 @@ export const reviewErrors: Record<string, string> = {
   submission_changed: 'ฉบับนี้ถูกเปลี่ยนไปแล้ว ปิดแบบฟอร์ม ตรวจข้อมูลล่าสุด แล้วบันทึกผลอีกครั้ง',
   submission_unknown: 'ไม่พบฉบับนี้แล้ว',
   not_approved: 'แบรนด์ไม่มีผลอนุมัติที่ใช้ได้อยู่แล้ว',
-  channel_unknown: 'ไม่พบช่องทางนี้แล้ว เจ้าของอาจนำออกหรือเปลี่ยนที่อยู่',
-  check_changed: 'สถานะการตรวจของช่องทางนี้เปลี่ยนไปแล้ว ตรวจสอบสถานะล่าสุด',
-  channel_code_wrong: 'รหัสไม่ตรงกัน ช่องทางนี้ยังรอการตรวจสอบ ตรวจรหัสที่หน้านั้นอีกครั้ง',
-  channel_in_use: 'ที่อยู่นี้ผ่านการตรวจให้แบรนด์อื่นอยู่ จึงยืนยันให้แบรนด์นี้ไม่ได้',
+  channel_unknown: 'ไม่พบช่องทางนี้แล้ว เจ้าของอาจนำออกไปแล้ว',
+  channel_changed: 'ช่องทางนี้เปลี่ยนไปแล้ว อาจมีผู้ดูแลคนอื่นบันทึกก่อน หรือเจ้าของเปลี่ยนที่อยู่ จึงยังไม่ได้บันทึก',
+  channel_not_live: 'ช่องทางนี้ไม่ได้ใช้งานอยู่ จึงนำเข้าตรวจสอบไม่ได้',
   file_unknown: 'ไม่พบไฟล์นี้แล้ว',
   files_unavailable: 'ตอนนี้เปิดไฟล์ไม่ได้ ลองใหม่ภายหลัง',
 }

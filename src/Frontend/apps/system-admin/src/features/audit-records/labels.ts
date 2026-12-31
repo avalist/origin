@@ -19,6 +19,9 @@ const actions: Record<string, string> = {
   'channel.added': 'เพิ่มช่องทาง',
   'channel.changed': 'เปลี่ยนที่อยู่ช่องทาง',
   'channel.removed': 'นำช่องทางออก',
+  'channel.review_started': 'นำช่องทางเข้าตรวจสอบ',
+  'channel.decided': 'บันทึกผลการตรวจสอบช่องทาง',
+  // Only in records from before channels counted without a code.
   'channel.check_submitted': 'ขอให้ตรวจช่องทาง',
   'channel.verified': 'ตรวจรหัสของช่องทาง',
   'channel.refused': 'ไม่ผ่านการตรวจช่องทาง',
