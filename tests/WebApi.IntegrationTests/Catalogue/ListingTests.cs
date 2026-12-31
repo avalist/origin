@@ -43,9 +43,12 @@ public sealed class ListingTests(DatabaseFixture server)
 
         var draft = await owner.GetAsync(product.Path);
         var content = await owner.GetAsync($"{product.Path}/revisions/{id}");
-        foreach (var field in (string[])["category", "title", "description", "claims", "notes", "attributes", "variants",
+        foreach (var field in (string[])["category", "title", "description", "claims", "notes", "attributes",
                      "primaryTaste", "imageIds", "coverImageId"])
             Assert.True(JsonElement.DeepEquals(draft.GetProperty(field), content.GetProperty(field)), field);
+        var (drafted, pack) = (draft.GetProperty("variants")[0], Assert.Single(content.GetProperty("variants").EnumerateArray()));
+        foreach (var field in drafted.EnumerateObject())
+            Assert.True(JsonElement.DeepEquals(field.Value, pack.GetProperty(field.Name)), field.Name);
         Assert.Equal("Synthetic Coffee", content.Text("brandName"));
         var terms = content.GetProperty("terms").EnumerateArray().ToArray();
         Assert.Equal(product.Edit.Tastes.Order(), terms.Where(term => term.Text("field") == "taste")

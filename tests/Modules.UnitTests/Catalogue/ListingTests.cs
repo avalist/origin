@@ -90,4 +90,52 @@ public sealed class ListingTests
         Assert.True(revision.NeedsReview);
         Assert.Equal("listing_not_published", Assert.Single(revision.StartReview(4, "Synthetic reason", Person, Now).Errors).Code);
     }
+
+    private static Offer Offered(ProductVariant row, long satang, string availability = "available") =>
+        new(row.Id, satang, availability);
+
+    /// <summary>US-063-AC01 and AC04. Price and availability follow separately.</summary>
+    [Fact]
+    public void ADraftFollowsALiveChangeExceptWhereAValueWaits()
+    {
+        var draft = Draft();
+        draft.Variants.Add(new(draft.BrandId, draft.ProductId, Guid.NewGuid(), 100, Format.Id, null, 150000, "available"));
+        var revision = Publish(draft);
+        var (first, second) = (draft.Variants[0], draft.Variants[1]);
+
+        Assert.True(revision.ChangeOffers(1, [Offered(second, 150000), Offered(first, 60000)], draft, Now).TryGetValue(out var changes));
+        Assert.Equal([new OfferChange(Offered(first, 59000), Offered(first, 60000))], changes);
+        Assert.Equal((60000, 59000), (first.Satang, revision.Variants.Single(row => row.Id == first.Id).Satang));
+        Assert.Equal((draft.Version, 2, 1), (revision.DraftVersion, revision.OffersVersion, revision.Version));
+
+        // The person now prepares another price for the second pack.
+        draft.Variants[1] = second = new(draft.BrandId, draft.ProductId, second.Id, 100, Format.Id, null, 170000, "available");
+        draft.Advance(Now);
+        Assert.True(revision.ChangeOffers(2, [Offered(first, 61000), Offered(second, 155000, "sold_out")], draft, Now).IsSuccess);
+
+        Assert.Equal((61000, 170000, "sold_out"), (first.Satang, second.Satang, second.Availability));
+        Assert.NotEqual(draft.Version, revision.DraftVersion);
+    }
+
+    /// <summary>US-063-AC02 and AC03. A refused change and one without a difference leave everything as it was.</summary>
+    [Fact]
+    public void LiveValuesNeedEveryVariantOnceAndTheValuesThatThePersonSaw()
+    {
+        var draft = Draft();
+        draft.Variants.Add(new(draft.BrandId, draft.ProductId, Guid.NewGuid(), 100, Format.Id, null, 150000, "available"));
+        var revision = Publish(draft);
+        var (first, second) = (Offered(draft.Variants[0], 1), Offered(draft.Variants[1], 1));
+
+        foreach (var offers in (Offer[][])[[], [first], [first, first], [first, second, second], [first, second with { VariantId = Guid.NewGuid() }]])
+            Assert.Equal("offers_invalid", Assert.Single(revision.ChangeOffers(1, offers, draft, Now).Errors).Code);
+        Assert.Equal("listing_changed", Assert.Single(revision.ChangeOffers(2, [first, second], draft, Now).Errors).Code);
+        Assert.True(revision.ChangeOffers(1, [first with { Satang = 59000 }, second with { Satang = 150000 }], draft, Now)
+            .TryGetValue(out var none));
+
+        Assert.Empty(none);
+        Assert.Equal((1, 0), (revision.OffersVersion, draft.Version));
+        Assert.All(revision.Variants, row => Assert.Null(row.Offer));
+        Assert.True(revision.Unpublish(Person, Now).IsSuccess);
+        Assert.Equal("listing_not_published", Assert.Single(revision.ChangeOffers(1, [first, second], draft, Now).Errors).Code);
+    }
 }

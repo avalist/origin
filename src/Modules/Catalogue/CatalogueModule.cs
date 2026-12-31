@@ -15,6 +15,7 @@ using Origin.BuildingBlocks.Persistence;
 using Origin.BuildingBlocks.Results;
 using Origin.BuildingBlocks.Security;
 using Origin.BuildingBlocks.Stages;
+using Origin.Modules.Catalogue.Features.ChangeOffers;
 using Origin.Modules.Catalogue.Features.CreateProduct;
 using Origin.Modules.Catalogue.Features.CreateTaxonomyTerm;
 using Origin.Modules.Catalogue.Features.DecideListing;
@@ -72,6 +73,7 @@ public sealed class CatalogueModule : IModule
         ProductImageEndpoints.MapEndpoint(products);
         PublishListingEndpoint.MapEndpoint(products);
         UnpublishListingEndpoint.MapEndpoint(products);
+        ChangeOffersEndpoint.MapEndpoint(products);
         ListRevisionsEndpoint.MapEndpoint(products);
         GetRevisionEndpoint.MapEndpoint(products);
 

@@ -6663,6 +6663,116 @@
         }
       }
     },
+    "/api/v1/brand/products/{id}/revisions/{revisionId}/offers": {
+      "put": {
+        "tags": [
+          "Brand"
+        ],
+        "operationId": "ChangeListingOffers",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "revisionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OffersReplacement"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OffersResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/brand/products/{id}/revisions": {
       "get": {
         "tags": [
@@ -10863,7 +10973,8 @@
           "variants",
           "terms",
           "imageIds",
-          "coverImageId"
+          "coverImageId",
+          "offersVersion"
         ],
         "type": "object",
         "properties": {
@@ -10904,7 +11015,7 @@
           "variants": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/VariantResponse"
+              "$ref": "#/components/schemas/ListingVariantResponse"
             }
           },
           "terms": {
@@ -10923,6 +11034,10 @@
           "coverImageId": {
             "type": "string",
             "format": "uuid"
+          },
+          "offersVersion": {
+            "type": "integer",
+            "format": "int32"
           }
         }
       },
@@ -11233,6 +11348,52 @@
           }
         }
       },
+      "ListingVariantResponse": {
+        "required": [
+          "id",
+          "grams",
+          "format",
+          "grind",
+          "priceThb",
+          "availability",
+          "livePriceThb",
+          "liveAvailability"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "grams": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "format": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "grind": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "priceThb": {
+            "type": "string"
+          },
+          "availability": {
+            "type": "string"
+          },
+          "livePriceThb": {
+            "type": "string"
+          },
+          "liveAvailability": {
+            "type": "string"
+          }
+        }
+      },
       "NoticePage": {
         "required": [
           "items",
@@ -11300,6 +11461,86 @@
               "string"
             ],
             "format": "date-time"
+          }
+        }
+      },
+      "OfferInput": {
+        "required": [
+          "id",
+          "priceThb",
+          "availability"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "priceThb": {
+            "type": "string"
+          },
+          "availability": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "OfferResponse": {
+        "required": [
+          "id",
+          "priceThb",
+          "availability"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "priceThb": {
+            "type": "string"
+          },
+          "availability": {
+            "type": "string"
+          }
+        }
+      },
+      "OffersReplacement": {
+        "required": [
+          "offersVersion",
+          "variants"
+        ],
+        "type": "object",
+        "properties": {
+          "offersVersion": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "variants": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OfferInput"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "OffersResponse": {
+        "required": [
+          "offersVersion",
+          "variants"
+        ],
+        "type": "object",
+        "properties": {
+          "offersVersion": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "variants": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OfferResponse"
+            }
           }
         }
       },

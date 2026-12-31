@@ -16,7 +16,7 @@ partial class CatalogueDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261231061933_ListingPublishing";
+    public override string LastMigrationId => "20261231110622_LiveOffers";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -340,6 +340,10 @@ partial class CatalogueDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("integer")
                     .HasColumnName("number");
 
+                b.Property<int>("OffersVersion")
+                    .HasColumnType("integer")
+                    .HasColumnName("offers_version");
+
                 b.Property<DateTimeOffset?>("PassedAt")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("passed_at");
@@ -649,6 +653,44 @@ partial class CatalogueDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("revision_images", "catalogue");
             });
 
+        modelBuilder.Entity("Origin.Modules.Catalogue.Domain.RevisionOffer", b =>
+            {
+                b.Property<Guid>("BrandId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("brand_id");
+
+                b.Property<Guid>("ProductId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("product_id");
+
+                b.Property<Guid>("RevisionId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("revision_id");
+
+                b.Property<Guid>("VariantId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("variant_id");
+
+                b.Property<string>("Availability")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("availability");
+
+                b.Property<long>("Satang")
+                    .HasColumnType("bigint")
+                    .HasColumnName("satang");
+
+                b.HasKey("BrandId", "ProductId", "RevisionId", "VariantId")
+                    .HasName("pk_revision_offers");
+
+                b.ToTable("revision_offers", "catalogue", t =>
+                    {
+                        t.HasCheckConstraint("ck_revision_offers_availability", "availability IN ('available', 'coming_soon', 'sold_out', 'discontinued')");
+
+                        t.HasCheckConstraint("ck_revision_offers_positive", "satang > 0");
+                    });
+            });
+
         modelBuilder.Entity("Origin.Modules.Catalogue.Domain.RevisionTerm", b =>
             {
                 b.Property<Guid>("BrandId")
@@ -917,6 +959,16 @@ partial class CatalogueDbContextModelSnapshot : ModelSnapshot
                     .HasConstraintName("fk_revision_images_listing_revisions_brand_id_product_id_revis");
             });
 
+        modelBuilder.Entity("Origin.Modules.Catalogue.Domain.RevisionOffer", b =>
+            {
+                b.HasOne("Origin.Modules.Catalogue.Domain.RevisionVariant", null)
+                    .WithOne("Offer")
+                    .HasForeignKey("Origin.Modules.Catalogue.Domain.RevisionOffer", "BrandId", "ProductId", "RevisionId", "VariantId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_revision_offers_revision_variants_brand_id_product_id_revis");
+            });
+
         modelBuilder.Entity("Origin.Modules.Catalogue.Domain.RevisionTerm", b =>
             {
                 b.HasOne("Origin.Modules.Catalogue.Domain.TaxonomyTermRevision", null)
@@ -985,6 +1037,11 @@ partial class CatalogueDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Tastes");
 
                 b.Navigation("Variants");
+            });
+
+        modelBuilder.Entity("Origin.Modules.Catalogue.Domain.RevisionVariant", b =>
+            {
+                b.Navigation("Offer");
             });
 #pragma warning restore 612, 618
     }

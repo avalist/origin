@@ -12,7 +12,10 @@ using Origin.Modules.Catalogue.Infrastructure;
 
 namespace Origin.Modules.Catalogue.Features.ListProducts;
 
-/// <summary><c>Review</c> is the latest version, or null if the product was never published.</summary>
+/// <summary>
+/// <c>Review</c> is the latest version, or null if the product was never published. <c>Availability</c> is the live one
+/// while that version is published, and otherwise the one of the draft.
+/// </summary>
 internal sealed record ProductSummary(Guid Id, string Category, string Title, int Version, DateTimeOffset UpdatedAt,
     string? Availability, string[] Missing, ListingReviewResponse? Review);
 
@@ -61,10 +64,17 @@ internal sealed class ListProductsHandler(CatalogueDbContext context, ProductAcc
                     row.Id, row.Number, row.Status, row.ReviewCause, row.ReviewReason, row.DecisionReason)).First()
             })
             .ToDictionaryAsync(row => row.Key, row => row.Latest, cancellationToken);
+        var published = reviews.Values.Where(row => row.Status == RevisionStatus.Published).Select(row => row.Id).ToArray();
+        var live = (await context.Set<RevisionVariant>().AsNoTracking()
+                .Where(row => row.BrandId == access.BrandId && products.Contains(row.ProductId)
+                    && published.Contains(row.RevisionId))
+                .Include(row => row.Offer).ToListAsync(cancellationToken))
+            .ToLookup(row => row.ProductId, row => row.LiveAvailability);
         await snapshot.CommitAsync(cancellationToken);
 
         return drafts.Select(draft => new ProductSummary(draft.ProductId, draft.Attributes.Category, draft.Title,
-            draft.Version, draft.UpdatedAt, ProductVariant.DeriveAvailability(draft.Variants.Select(row => row.Availability)),
+            draft.Version, draft.UpdatedAt, ProductVariant.DeriveAvailability(
+                live.Contains(draft.ProductId) ? live[draft.ProductId] : draft.Variants.Select(row => row.Availability)),
             draft.Missing(draft.TermIds().Where(retired.ContainsKey).Select(id => retired[id])),
             reviews.GetValueOrDefault(draft.ProductId))).ToArray();
     }

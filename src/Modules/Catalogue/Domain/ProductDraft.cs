@@ -42,6 +42,20 @@ internal sealed class ProductDraft
         UpdatedAt = now;
     }
 
+    /// <summary>
+    /// Takes over live changes, so that the next publication does not bring an old value back. Values that were waiting
+    /// stay. Returns whether the draft changed, and then it has a new version.
+    /// </summary>
+    public bool Follow(IEnumerable<OfferChange> changes, DateTimeOffset now)
+    {
+        // Every variant follows, so this must not stop at the first one.
+        var followed = changes.Count(change => Variants.Find(row => row.Id == change.After.VariantId)?.Follow(change) == true);
+        if (followed == 0)
+            return false;
+        Advance(now);
+        return true;
+    }
+
     public IEnumerable<Guid> TermIds() =>
         Attributes.Values.Terms(Attributes.Category).Where(pair => pair.Id.HasValue).Select(pair => pair.Id!.Value)
             .Concat(Variants.SelectMany(row => row.TermIds()))
