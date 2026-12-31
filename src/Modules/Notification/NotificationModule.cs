@@ -45,6 +45,7 @@ public sealed class NotificationModule : IModule
             .AddEventHandler<VerificationDecided, ReviewDecidedHandler, NotificationDbContext>("owner-emails")
             .AddEventHandler<ChannelDecided, ReviewDecidedHandler, NotificationDbContext>("owner-emails")
             .AddEventHandler<ListingDecided, ReviewDecidedHandler, NotificationDbContext>("owner-emails")
+            .AddEventHandler<EnforcementChanged, ReviewDecidedHandler, NotificationDbContext>("owner-emails")
             .AddEventHandler<InvitationIssued, InvitationIssuedHandler, NotificationDbContext>("invitation-emails")
             .AddEventHandler<EmailRequested, EmailRequestedHandler, NotificationDbContext>("send-email");
         services.AddScoped<IInvitationEmailStatus, InvitationEmailStatus>();

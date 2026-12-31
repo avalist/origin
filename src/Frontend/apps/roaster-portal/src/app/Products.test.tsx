@@ -61,6 +61,7 @@ const draft = (values: Partial<Draft> = {}): Draft => ({
   retiredTerms: [],
   review: null,
   canPublish: false,
+  isRestricted: false,
   ...values,
 })
 const pack: Draft['variants'][number] = {

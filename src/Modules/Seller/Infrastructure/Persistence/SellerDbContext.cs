@@ -37,6 +37,8 @@ internal sealed class SellerDbContext(DbContextOptions<SellerDbContext> options)
 
     public DbSet<ChannelOpenReview> ChannelOpenReviews => Set<ChannelOpenReview>();
 
+    public DbSet<EnforcementAction> EnforcementActions => Set<EnforcementAction>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.HasDefaultSchema(Schema).MapOutbox().MapHandlerReceipts();
@@ -121,6 +123,33 @@ internal sealed class SellerDbContext(DbContextOptions<SellerDbContext> options)
         });
 
         modelBuilder.MapVerification();
+
+        modelBuilder.Entity<EnforcementAction>(action =>
+        {
+            action.ToTable("enforcement_actions", table =>
+            {
+                table.HasCheckConstraint("ck_enforcement_actions_kind", InList("kind", EnforcementKind.All));
+                table.HasCheckConstraint("ck_enforcement_actions_target", InList("target", EnforcementTarget.All));
+                table.HasCheckConstraint("ck_enforcement_actions_termination", "kind <> 'termination' OR target = 'brand'");
+                table.HasCheckConstraint("ck_enforcement_actions_product",
+                    "num_nonnulls(product_id, product_title) = CASE target WHEN 'product' THEN 2 ELSE 0 END");
+                table.HasCheckConstraint("ck_enforcement_actions_lifted",
+                    "num_nonnulls(lifted_by, lifted_at, lift_reason) IN (0, 3) AND (kind <> 'warning' OR lifted_at IS NULL)");
+            });
+            action.Property(row => row.Id).ValueGeneratedNever();
+            action.Property(row => row.Kind).HasMaxLength(16);
+            action.Property(row => row.Target).HasMaxLength(16);
+            action.Property(row => row.ProductTitle).HasMaxLength(EnforcementAction.ProductTitleLength);
+            action.Property(row => row.Reason).HasMaxLength(VerificationLimits.Reason);
+            action.Property(row => row.Note).HasMaxLength(EnforcementAction.NoteLength);
+            action.Property(row => row.LiftReason).HasMaxLength(VerificationLimits.Reason);
+            // Also serves the question that every surface asks: what is hidden now.
+            action.HasIndex(row => new { row.BrandId, row.Kind, row.Target, row.ProductId }, "ix_enforcement_actions_active")
+                .IsUnique().AreNullsDistinct(false)
+                .HasFilter("lifted_at IS NULL AND kind <> 'warning'")
+                .HasDatabaseName("ix_enforcement_actions_active");
+            action.HasOne<Brand>().WithMany().HasForeignKey(row => row.BrandId).OnDelete(DeleteBehavior.Restrict);
+        });
     }
 
     internal static string InList(string column, IEnumerable<string> values) => $"{column} IN ({Quoted(values)})";

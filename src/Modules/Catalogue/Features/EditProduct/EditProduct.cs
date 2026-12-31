@@ -181,7 +181,8 @@ internal sealed class EditProductHandler(CatalogueDbContext context, ProductAcce
             return Changed();
         }
 
-        return DraftResponse.From(draft, terms.Values, latest);
+        return DraftResponse.From(
+            draft, terms.Values, latest, await access.IsRestrictedAsync(draft.ProductId, cancellationToken));
     }
 
     private static Error Changed() => Error.Conflict("product_changed", "Reload the draft before editing again.");

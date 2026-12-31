@@ -9,11 +9,13 @@ internal sealed class VerifiedBrands(SellerDbContext context) : IVerifiedBrands
 {
     public async Task<VerifiedBrand?> FindAsync(Guid brandId, CancellationToken cancellationToken)
     {
+        var hidden = context.EnforcementActions.Where(EnforcementAction.IsActive)
+            .Where(row => row.BrandId == brandId && row.Target == EnforcementTarget.Brand);
         var found = await (
             from approval in context.Approvals.AsNoTracking().Where(Approval.Counts)
             join submission in context.Submissions.AsNoTracking()
                 on new { approval.BrandId, approval.SubmissionId } equals new { submission.BrandId, SubmissionId = submission.Id }
-            where approval.BrandId == brandId
+            where approval.BrandId == brandId && !hidden.Any()
             select new { approval, submission }).SingleOrDefaultAsync(cancellationToken);
         if (found is null)
             return null;

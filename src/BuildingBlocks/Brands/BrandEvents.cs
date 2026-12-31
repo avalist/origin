@@ -56,3 +56,11 @@ public sealed record ListingDecided(
 {
     public static string EventType => "catalogue.listing_decided.v1";
 }
+
+/// <summary>An operator warned a brand, hid something of it, or lifted such an action.</summary>
+/// <param name="AggregateId">The action.</param>
+/// <param name="AggregateVersion">1 for the action itself and 2 when it is lifted.</param>
+public sealed record EnforcementChanged(Guid AggregateId, int AggregateVersion, Guid BrandId) : IIntegrationEvent
+{
+    public static string EventType => "seller.enforcement_changed.v1";
+}

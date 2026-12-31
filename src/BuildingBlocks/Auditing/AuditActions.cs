@@ -44,4 +44,6 @@ public static class AuditActions
     public const string ChannelRemoved = "channel.removed";
     public const string ChannelReviewStarted = "channel.review_started";
     public const string ChannelDecided = "channel.decided";
+    public const string EnforcementRecorded = "enforcement.recorded";
+    public const string EnforcementLifted = "enforcement.lifted";
 }

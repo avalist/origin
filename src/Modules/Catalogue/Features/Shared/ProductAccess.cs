@@ -10,7 +10,7 @@ using Origin.Modules.Catalogue.Infrastructure;
 
 namespace Origin.Modules.Catalogue.Features.Shared;
 
-internal sealed class ProductAccess(IBrandContext caller, IVerifiedBrands brands, IActivityGate gate,
+internal sealed class ProductAccess(IBrandContext caller, IVerifiedBrands brands, IRestrictions restrictions, IActivityGate gate,
     CatalogueDbContext context, IActorContext actor, TimeProvider time)
 {
     public Guid BrandId => caller.BrandId;
@@ -65,6 +65,10 @@ internal sealed class ProductAccess(IBrandContext caller, IVerifiedBrands brands
     public Task<LatestRevision?> FindLatestAsync(Guid productId, CancellationToken cancellationToken) =>
         context.LatestOf(BrandId, productId).Select(LatestRevision.Of).FirstOrDefaultAsync(cancellationToken);
 
+    /// <summary>Whether an operator hides the product. The brand can still edit and publish it.</summary>
+    public async Task<bool> IsRestrictedAsync(Guid productId, CancellationToken cancellationToken) =>
+        (await restrictions.FindAsync(BrandId, cancellationToken)).HiddenProducts.Contains(productId);
+
     public async Task LoadSectionsAsync(ProductDraft draft, CancellationToken cancellationToken)
     {
         var entry = context.Entry(draft);
@@ -104,14 +108,16 @@ internal sealed record VariantResponse(Guid Id, int Grams, Guid Format, Guid? Gr
 /// <summary>
 /// <c>Review</c> is the latest version, or null if the product was never published. <c>CanPublish</c> says that nothing is
 /// missing, and that the draft differs from a latest version that is published or in review.
+/// <c>IsRestricted</c> says that an operator hides the product, which publishing does not change.
 /// </summary>
 internal sealed record DraftResponse(Guid Id, int Version, string Category, string Title, string? Description,
     string? Claims, AttributesV1 Attributes, VariantResponse[] Variants, string? Availability,
     Guid[] Tastes, Guid? PrimaryTaste, Guid[] Tags, string? Notes,
     Guid[] ImageIds, Guid? CoverImageId, string[] Missing, TaxonomyTermResponse[] RetiredTerms,
-    ListingReviewResponse? Review, bool CanPublish)
+    ListingReviewResponse? Review, bool CanPublish, bool IsRestricted)
 {
-    public static DraftResponse From(ProductDraft draft, IEnumerable<TaxonomyTerm> terms, LatestRevision? latest)
+    public static DraftResponse From(ProductDraft draft, IEnumerable<TaxonomyTerm> terms, LatestRevision? latest,
+        bool isRestricted)
     {
         var retired = terms.Where(term => term.Retired).ToArray();
         var missing = draft.Missing(retired);
@@ -123,6 +129,6 @@ internal sealed record DraftResponse(Guid Id, int Version, string Category, stri
             [.. draft.Tags.Select(row => row.TermId).Order()], draft.Notes,
             [.. draft.Images.OrderBy(row => row.Position).Select(row => row.Id)], draft.CoverImageId,
             missing, [.. retired.Select(TaxonomyTermResponse.From)], latest?.Review,
-            missing.Length == 0 && !isUnchanged);
+            missing.Length == 0 && !isUnchanged, isRestricted);
     }
 }

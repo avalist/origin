@@ -58,6 +58,7 @@ internal sealed class SaveStorefrontHandler(
         // Asked before the lock, so that a save does not wait for a second database connection while it holds one.
         var qualified = await QualifiedReferences.LoadAsync(products, brandId, brand, content, cancellationToken);
         var doubtful = content.References().Where(reference => !qualified.Contains(reference)).ToList();
+        var isRestricted = await access.IsRestrictedAsync(cancellationToken);
         await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
         var storefront = await context.LockStorefrontAsync(brandId, time.GetUtcNow(), cancellationToken);
         var repeated = await context.Versions.AsNoTracking()
@@ -65,7 +66,8 @@ internal sealed class SaveStorefrontHandler(
         if (repeated is not null)
         {
             return repeated.ContentHash == content.Fingerprint()
-                ? await StorefrontResponse.CreateAsync(context, brandId, brand, repeated.Number, content, cancellationToken)
+                ? await StorefrontResponse.CreateAsync(context, brandId, brand, repeated.Number, content, isRestricted,
+                    cancellationToken)
                 : ContentError.SaveIdReused();
         }
 
@@ -102,7 +104,8 @@ internal sealed class SaveStorefrontHandler(
                 version.Number.ToString(CultureInfo.InvariantCulture))
         }, time);
         await context.SaveChangesAsync(cancellationToken);
-        var response = await StorefrontResponse.CreateAsync(context, brandId, brand, version.Number, content, cancellationToken);
+        var response = await StorefrontResponse.CreateAsync(context, brandId, brand, version.Number, content, isRestricted,
+            cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return response;
     }

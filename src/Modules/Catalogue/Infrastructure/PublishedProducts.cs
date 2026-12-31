@@ -5,10 +5,11 @@ using Origin.BuildingBlocks.Files;
 using Origin.BuildingBlocks.Results;
 using Origin.Modules.Catalogue.Domain;
 using Origin.Modules.Catalogue.Features.ProductImages;
+using Origin.Modules.Catalogue.Features.Shared;
 
 namespace Origin.Modules.Catalogue.Infrastructure;
 
-internal sealed class PublishedProducts(CatalogueDbContext context, IVerifiedBrands brands,
+internal sealed class PublishedProducts(CatalogueDbContext context, IVerifiedBrands brands, IRestrictions restrictions,
     [FromKeyedServices(PrivateFileExtensions.ProductImages)] IPrivateFileStore files) : IPublishedProducts
 {
     public async Task<IReadOnlyList<PublishedProduct>> ListAsync(
@@ -26,6 +27,9 @@ internal sealed class PublishedProducts(CatalogueDbContext context, IVerifiedBra
         var published = await PublishedAsync(brandId, cancellationToken);
         return await Describe(published.Where(row => productIds.Contains(row.ProductId))).ToListAsync(cancellationToken);
     }
+
+    public Task<string?> FindTitleAsync(Guid brandId, Guid productId, CancellationToken cancellationToken) =>
+        context.LatestOf(brandId, productId).Select(row => (string?)row.Title).FirstOrDefaultAsync(cancellationToken);
 
     public async Task<Result<PublishedProductCover>> OpenCoverAsync(
         Guid brandId, Guid productId, CancellationToken cancellationToken)
@@ -48,8 +52,10 @@ internal sealed class PublishedProducts(CatalogueDbContext context, IVerifiedBra
     private async Task<IQueryable<ListingRevision>> PublishedAsync(Guid brandId, CancellationToken cancellationToken)
     {
         var categories = (await brands.FindAsync(brandId, cancellationToken))?.Facts.Categories ?? [];
+        var hidden = (await restrictions.FindAsync(brandId, cancellationToken)).HiddenProducts.ToArray();
         return context.ListingRevisions.AsNoTracking().Where(row => row.BrandId == brandId
-            && row.Status == RevisionStatus.Published && categories.Contains(row.Category));
+            && row.Status == RevisionStatus.Published && categories.Contains(row.Category)
+            && !hidden.Contains(row.ProductId));
     }
 
     private IQueryable<PublishedProduct> Describe(IQueryable<ListingRevision> revisions) =>

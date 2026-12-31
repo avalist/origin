@@ -16,7 +16,7 @@ partial class SellerDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261231081141_LeanVerification";
+    public override string LastMigrationId => "20261231092020_AddEnforcement";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -470,6 +470,94 @@ partial class SellerDbContextModelSnapshot : ModelSnapshot
                     .HasName("pk_channel_open_reviews");
 
                 b.ToTable("channel_open_reviews", "seller");
+            });
+
+        modelBuilder.Entity("Origin.Modules.Seller.Domain.EnforcementAction", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<Guid>("BrandId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("brand_id");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<Guid>("CreatedBy")
+                    .HasColumnType("uuid")
+                    .HasColumnName("created_by");
+
+                b.Property<string>("Kind")
+                    .IsRequired()
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)")
+                    .HasColumnName("kind");
+
+                b.Property<string>("LiftReason")
+                    .HasMaxLength(1000)
+                    .HasColumnType("character varying(1000)")
+                    .HasColumnName("lift_reason");
+
+                b.Property<DateTimeOffset?>("LiftedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("lifted_at");
+
+                b.Property<Guid?>("LiftedBy")
+                    .HasColumnType("uuid")
+                    .HasColumnName("lifted_by");
+
+                b.Property<string>("Note")
+                    .IsRequired()
+                    .HasMaxLength(2000)
+                    .HasColumnType("character varying(2000)")
+                    .HasColumnName("note");
+
+                b.Property<Guid?>("ProductId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("product_id");
+
+                b.Property<string>("ProductTitle")
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("product_title");
+
+                b.Property<string>("Reason")
+                    .IsRequired()
+                    .HasMaxLength(1000)
+                    .HasColumnType("character varying(1000)")
+                    .HasColumnName("reason");
+
+                b.Property<string>("Target")
+                    .IsRequired()
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)")
+                    .HasColumnName("target");
+
+                b.HasKey("Id")
+                    .HasName("pk_enforcement_actions");
+
+                var index = b.HasIndex(new[] { "BrandId", "Kind", "Target", "ProductId" }, "ix_enforcement_actions_active")
+                    .IsUnique()
+                    .HasDatabaseName("ix_enforcement_actions_active")
+                    .HasFilter("lifted_at IS NULL AND kind <> 'warning'");
+
+                NpgsqlIndexBuilderExtensions.AreNullsDistinct(index, false);
+
+                b.ToTable("enforcement_actions", "seller", t =>
+                    {
+                        t.HasCheckConstraint("ck_enforcement_actions_kind", "kind IN ('warning', 'restriction', 'termination')");
+
+                        t.HasCheckConstraint("ck_enforcement_actions_lifted", "num_nonnulls(lifted_by, lifted_at, lift_reason) IN (0, 3) AND (kind <> 'warning' OR lifted_at IS NULL)");
+
+                        t.HasCheckConstraint("ck_enforcement_actions_product", "num_nonnulls(product_id, product_title) = CASE target WHEN 'product' THEN 2 ELSE 0 END");
+
+                        t.HasCheckConstraint("ck_enforcement_actions_target", "target IN ('brand', 'product', 'storefront')");
+
+                        t.HasCheckConstraint("ck_enforcement_actions_termination", "kind <> 'termination' OR target = 'brand'");
+                    });
             });
 
         modelBuilder.Entity("Origin.Modules.Seller.Domain.EvidenceFile", b =>
@@ -1020,6 +1108,16 @@ partial class SellerDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.Restrict)
                     .IsRequired()
                     .HasConstraintName("fk_channel_open_reviews_brands_brand_id");
+            });
+
+        modelBuilder.Entity("Origin.Modules.Seller.Domain.EnforcementAction", b =>
+            {
+                b.HasOne("Origin.Modules.Seller.Domain.Brand", null)
+                    .WithMany()
+                    .HasForeignKey("BrandId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_enforcement_actions_brands_brand_id");
             });
 
         modelBuilder.Entity("Origin.Modules.Seller.Domain.EvidenceFile", b =>
