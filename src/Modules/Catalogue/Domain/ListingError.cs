@@ -14,11 +14,14 @@ internal static class ListingError
     /// <summary>The same for a version of another product or brand.</summary>
     public static Error Unknown() => Error.NotFound("listing_unknown", "This version was not found.");
 
-    /// <summary>The operator did not see the version as it is now, or it is no longer the latest.</summary>
+    /// <summary>The person did not see the version or its live values as they are now, or it is no longer the latest.</summary>
     public static Error Changed() => Error.Conflict("listing_changed", "The version has changed. Load it again.");
 
-    /// <summary>There is nothing to unpublish or to put into review.</summary>
+    /// <summary>There is nothing to unpublish, to put into review or to change live.</summary>
     public static Error NotPublished() => Error.Conflict("listing_not_published", "The product is not published.");
+
+    public static Error OffersInvalid() =>
+        Error.Validation("offers_invalid", "Send every variant of the version once.", "variants");
 
     public static Error BrandNotEligible() =>
         Error.Conflict("listing_brand_not_eligible", "The brand is not approved for this category now.");

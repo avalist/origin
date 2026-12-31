@@ -47,6 +47,20 @@ internal static class ListingMapping
             variant.HasOne<TaxonomyTerm>().WithMany().HasForeignKey(row => row.Grind).OnDelete(DeleteBehavior.Restrict);
         });
 
+        modelBuilder.Entity<RevisionOffer>(offer =>
+        {
+            offer.ToTable("revision_offers", table =>
+            {
+                table.HasCheckConstraint("ck_revision_offers_positive", "satang > 0");
+                table.HasCheckConstraint("ck_revision_offers_availability",
+                    "availability IN ('available', 'coming_soon', 'sold_out', 'discontinued')");
+            });
+            offer.HasKey(row => new { row.BrandId, row.ProductId, row.RevisionId, row.VariantId });
+            offer.HasOne<RevisionVariant>().WithOne(variant => variant.Offer)
+                .HasForeignKey<RevisionOffer>(row => new { row.BrandId, row.ProductId, row.RevisionId, row.VariantId })
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
         modelBuilder.Entity<RevisionTerm>(term =>
         {
             term.ToTable("revision_terms");

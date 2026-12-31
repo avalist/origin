@@ -8,7 +8,7 @@ export const rights = [
 ] as const
 
 const rightNames: Record<string, string> = {
-  'products.manage': 'แก้ร่างสินค้า ราคา สถานะพร้อมขาย และความสดใหม่',
+  'products.manage': 'แก้ร่างสินค้าและเผยแพร่ เปลี่ยนราคาและสถานะขาย และยืนยันว่าข้อมูลยังเป็นปัจจุบัน',
   'storefront.manage': 'แก้หน้าร้านและข่าวของแบรนด์',
   'complaints.reply': 'ตอบเรื่องร้องเรียนของแบรนด์',
   'reports.read': 'ดูยอดรวมของแบรนด์',

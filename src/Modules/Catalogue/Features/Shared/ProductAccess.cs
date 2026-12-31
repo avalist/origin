@@ -1,4 +1,3 @@
-using System.Globalization;
 using Microsoft.EntityFrameworkCore;
 using Origin.BuildingBlocks.Auditing;
 using Origin.BuildingBlocks.Brands;
@@ -97,12 +96,7 @@ internal sealed class ProductAccess(IBrandContext caller, IVerifiedBrands brands
 internal sealed record VariantResponse(Guid Id, int Grams, Guid Format, Guid? Grind, string PriceThb, string Availability)
 {
     public static VariantResponse From(ProductVariant row) =>
-        new(row.Id, row.Grams, row.Format, row.Grind, ToThb(row.Satang), row.Availability);
-
-    public static VariantResponse From(RevisionVariant row) =>
-        new(row.Id, row.Grams, row.Format, row.Grind, ToThb(row.Satang), row.Availability);
-
-    private static string ToThb(long satang) => (satang / 100m).ToString("F2", CultureInfo.InvariantCulture);
+        new(row.Id, row.Grams, row.Format, row.Grind, Thb.Format(row.Satang), row.Availability);
 }
 
 /// <summary>

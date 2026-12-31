@@ -258,15 +258,19 @@ issues:
     title: US-020 — Brand Publishes & Unpublishes Product
     kind: story
     story_ref: github:#20
-    story_revision: 2
-    status: unrefined
-    spec: null
-    revision: null
+    story_revision: 3
+    status: ready
+    spec: slice-r1-fs10.md
+    revision: 1
     depends_on:
     - '84'
     - '32'
     - '33'
     planned_slice: R1-FS10
+    dependency_revisions:
+      '84': 1
+      '32': 1
+      '33': 1
   "21":
     title: US-021 — Brand Customizes Storefront Theme
     kind: story
@@ -683,27 +687,31 @@ issues:
     dependency_revisions: {"52": 2}
     planned_slice: R1-FS07
   "54":
-    title: US-054 — Brand Confirms Current Listing Freshness & Bulk Confirms
+    title: US-054 — Brand Confirms & Shows Its Products Again
     kind: story
     story_ref: github:#54
-    story_revision: 1
-    status: unrefined
-    spec: null
-    revision: null
+    story_revision: 2
+    status: ready
+    spec: slice-r1-fs10.md
+    revision: 1
     depends_on:
     - '20'
     planned_slice: R1-FS10
+    dependency_revisions:
+      '20': 1
   "55":
-    title: US-055 — Brand Receives Freshness Reminders & Stale Listings Hide
+    title: US-055 — Products of Inactive Brands Are Hidden
     kind: story
     story_ref: github:#55
-    story_revision: 1
-    status: unrefined
-    spec: null
-    revision: null
+    story_revision: 2
+    status: ready
+    spec: slice-r1-fs10.md
+    revision: 1
     depends_on:
     - '54'
     planned_slice: R1-FS10
+    dependency_revisions:
+      '54': 1
   "56":
     title: US-056 — Consumer Discovers Related Products
     kind: story
@@ -796,13 +804,15 @@ issues:
     title: US-063 — Brand Updates Approved Listing Price & Availability
     kind: story
     story_ref: github:#63
-    story_revision: 1
-    status: unrefined
-    spec: null
-    revision: null
+    story_revision: 2
+    status: ready
+    spec: slice-r1-fs10.md
+    revision: 1
     depends_on:
     - '55'
     planned_slice: R1-FS10
+    dependency_revisions:
+      '55': 1
   "64":
     title: TF-01 — Monorepo, Project Structure & Engineering Conventions
     kind: technical

@@ -96,6 +96,10 @@ export const TastePanel = ({ content, passed }: { content: Content; passed?: Con
   </Panel>
 )
 
+/** What the brand changed at once after publishing this version. It counts while the version is published. */
+const Live = ({ now, published }: { now: string; published: string }) =>
+  now !== published && <span className="block font-medium">แบรนด์เปลี่ยนภายหลังเป็น: {now}</span>
+
 const variantTexts = (content: Content, variant: Content['variants'][number]) => ({
   grams: `${variant.grams.toLocaleString('en-US')} กรัม`,
   format: labelOf(content, variant.format),
@@ -135,6 +139,7 @@ export function VariantsPanel({ content, passed }: { content: Content; passed?: 
                 </Table.Cell>
                 <Table.Cell>
                   <Compared now={now.price} before={before?.price} />
+                  <Live now={`${variant.livePriceThb} บาท`} published={now.price} />
                 </Table.Cell>
                 <Table.Cell>
                   <Compared now={now.availability} before={before?.availability}>
@@ -142,6 +147,10 @@ export function VariantsPanel({ content, passed }: { content: Content; passed?: 
                       {now.availability}
                     </Status>
                   </Compared>
+                  <Live
+                    now={availabilityState(variant.liveAvailability).name}
+                    published={now.availability}
+                  />
                 </Table.Cell>
               </Table.Row>
             )

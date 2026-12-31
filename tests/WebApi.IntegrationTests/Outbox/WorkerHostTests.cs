@@ -81,6 +81,7 @@ public sealed class WorkerHostTests(DatabaseFixture database) : OutboxTest(datab
     [InlineData("normal", false, "processed 4, retried 1")]
     [InlineData("failed", true, "failed 1, processed 1")]
     [InlineData("waiting", true, "")]
+    [InlineData("delayed", false, "")]
     public async Task FailedOrOldWorkFiresTheAlert(string traffic, bool fires, string counted)
     {
         await PublishAsync(JobKind.Normal);
@@ -94,12 +95,15 @@ public sealed class WorkerHostTests(DatabaseFixture database) : OutboxTest(datab
             case "failed":
                 await PublishAsync(JobKind.FailForGood);
                 break;
+            case "delayed":
+                await ExecuteAsync("UPDATE jobs.outbox_messages SET occurred_at = now() - interval '16 minutes', next_attempt_at = now() + interval '1 day'");
+                break;
             default:
-                await ExecuteAsync("UPDATE jobs.outbox_messages SET occurred_at = now() - interval '16 minutes'");
+                await ExecuteAsync("UPDATE jobs.outbox_messages SET (occurred_at, next_attempt_at) = (now() - interval '16 minutes', now() - interval '16 minutes')");
                 break;
         }
 
-        var waits = traffic == "waiting";
+        var waits = traffic is "waiting" or "delayed";
         List<MetricSnapshot> metrics = [];
         await using (var worker = BuildWorker(new WorkerSettings { Hold = waits ? "on" : "off" }, builder =>
                          builder.Services.ConfigureOpenTelemetryMeterProvider(meters => meters.AddInMemoryExporter(

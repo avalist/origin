@@ -545,6 +545,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/brand/activity/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ConfirmBrandActivity"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/brands/{id}/channels/{channelId}/decide": {
         parameters: {
             query?: never;
@@ -1217,6 +1233,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/brand/products/{id}/revisions/{revisionId}/offers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["ChangeListingOffers"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/brand/products/{id}/revisions": {
         parameters: {
             query?: never;
@@ -1585,6 +1617,7 @@ export interface components {
             /** Format: uuid */
             id: string;
             name: string;
+            isInactive: boolean;
         };
         AccessResponse: {
             brand: null | components["schemas"]["AccessBrand"];
@@ -1747,6 +1780,9 @@ export interface components {
             createdAt: string;
             /** Format: int32 */
             version: number;
+            /** Format: date */
+            lastActiveOn: null | string;
+            isInactive: boolean;
             ownerInvitations: components["schemas"]["OwnerInvitationResponse"][];
         };
         BrandPage: {
@@ -1764,6 +1800,9 @@ export interface components {
             createdAt: string;
             /** Format: int32 */
             version: number;
+            /** Format: date */
+            lastActiveOn: null | string;
+            isInactive: boolean;
         };
         BrandVerificationResponse: {
             /** Format: int32 */
@@ -2058,11 +2097,13 @@ export interface components {
             attributes: components["schemas"]["AttributesV1"];
             /** Format: uuid */
             primaryTaste: string;
-            variants: components["schemas"]["VariantResponse"][];
+            variants: components["schemas"]["ListingVariantResponse"][];
             terms: components["schemas"]["ListingTermResponse"][];
             imageIds: string[];
             /** Format: uuid */
             coverImageId: string;
+            /** Format: int32 */
+            offersVersion: number;
         };
         ListingDecision: {
             /** Format: int32 */
@@ -2146,6 +2187,20 @@ export interface components {
             field: string;
             label: string;
         };
+        ListingVariantResponse: {
+            /** Format: uuid */
+            id: string;
+            /** Format: int32 */
+            grams: number;
+            /** Format: uuid */
+            format: string;
+            /** Format: uuid */
+            grind: null | string;
+            priceThb: string;
+            availability: string;
+            livePriceThb: string;
+            liveAvailability: string;
+        };
         NoticePage: {
             items: components["schemas"]["NoticeResponse"][];
             nextCursor: null | string;
@@ -2163,6 +2218,28 @@ export interface components {
             occurredAt: string;
             /** Format: date-time */
             readAt: null | string;
+        };
+        OfferInput: {
+            /** Format: uuid */
+            id: string;
+            priceThb: string;
+            availability: string;
+        };
+        OfferResponse: {
+            /** Format: uuid */
+            id: string;
+            priceThb: string;
+            availability: string;
+        };
+        OffersReplacement: {
+            /** Format: int32 */
+            offersVersion: number;
+            variants: components["schemas"]["OfferInput"][];
+        };
+        OffersResponse: {
+            /** Format: int32 */
+            offersVersion: number;
+            variants: components["schemas"]["OfferResponse"][];
         };
         OmittedReference: {
             /** Format: uuid */
@@ -5084,6 +5161,51 @@ export interface operations {
             };
             /** @description Conflict */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
+    ConfirmBrandActivity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -8164,6 +8286,87 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
+    ChangeListingOffers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                revisionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OffersReplacement"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OffersResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
             };
             /** @description Unauthorized */
             401: {

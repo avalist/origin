@@ -9,13 +9,13 @@ using Origin.Modules.Notification.Infrastructure.Persistence;
 namespace Origin.Modules.Notification.Features.CreateOwnerEmails;
 
 /// <summary>
-/// Adds an email that tells the owner of a brand about a result or an action of an operator, to be sent as separate work. While email is off
-/// nothing is kept, because the portal shows it.
+/// Adds an email that tells the owner of a brand about a result, an action of an operator or the brand's inactivity, to be
+/// sent as separate work. While email is off nothing is kept, because the portal shows it.
 /// </summary>
 internal sealed class ReviewDecidedHandler(
     NotificationDbContext context, EmailProvider email, RecoverySettings recovery, TimeProvider time)
     : IEventHandler<VerificationDecided>, IEventHandler<ChannelDecided>, IEventHandler<ListingDecided>,
-        IEventHandler<EnforcementChanged>
+        IEventHandler<EnforcementChanged>, IEventHandler<BrandInactive>
 {
     public Task HandleAsync(VerificationDecided integrationEvent, EventDelivery delivery, CancellationToken cancellationToken) =>
         AddAsync(OwnerTemplates.VerificationResult, integrationEvent.BrandId, delivery.EventId);
@@ -28,6 +28,9 @@ internal sealed class ReviewDecidedHandler(
 
     public Task HandleAsync(EnforcementChanged integrationEvent, EventDelivery delivery, CancellationToken cancellationToken) =>
         AddAsync(OwnerTemplates.EnforcementNews, integrationEvent.BrandId, delivery.EventId);
+
+    public Task HandleAsync(BrandInactive integrationEvent, EventDelivery delivery, CancellationToken cancellationToken) =>
+        AddAsync(OwnerTemplates.InactivityNews, integrationEvent.AggregateId, delivery.EventId);
 
     private Task AddAsync(string template, Guid brandId, Guid eventId)
     {

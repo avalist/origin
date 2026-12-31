@@ -9,6 +9,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useLostAccess } from '../../shared/access'
 import { api } from '../../shared/api'
 import { HiddenNotice } from '../../shared/HiddenNotice'
+import { InactiveNotice } from '../../shared/InactiveNotice'
 import { SaveBar } from '../../shared/SaveBar'
 import {
   countLeftOut,
@@ -76,6 +77,7 @@ export function StorefrontPage() {
     <div className="space-y-4">
       <title>หน้าร้าน | Coffee Collective</title>
       <PageHeader title="หน้าร้าน" headingRef={heading} description="ลูกค้ายังไม่เห็นหน้านี้ แก้ได้เต็มที่" />
+      <InactiveNotice also="ระหว่างนี้หน้าร้านที่มีสินค้าอยู่จะเผยแพร่ไม่ได้" />
       <LoadState
         query={{ ...storefront, data: draft }}
         loading="กำลังโหลดหน้าร้าน"

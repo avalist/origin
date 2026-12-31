@@ -67,7 +67,7 @@ All five are confirmed design choices, not approval of particular category schem
 | ID | Founder-confirmed review direction | Current trace |
 |---|---|---|
 | SR-PD01 | Approved Revision + Version-bound Commercial Facts | SR-PV01; FEAT-03; BR-R1-12; TDD §4.3 |
-| SR-PD02 | Freshness Confirmation bound to Current Approved Revision | SR-PV02; FEAT-03; BR-R1-13; TDD §4.3 |
+| SR-PD02 | Freshness of the whole brand by sign-in activity (changed 2026-12-31) | SR-PV02; FEAT-03; BR-R1-13; TDD §4.3 |
 | SR-PD03 | Fail-closed Recovery + Reconciliation + Operator Approval | SR-PV03; FEAT-14; BR-R1-08/10/19; TDD §9.3 |
 | SR-PD04 | Explicit Capability Matrix + Stage Approval Records | SR-PV04; BR-R1-10; BRD §10.1 / TDD §13.5 |
 | SR-PD05 | BRD 1.2 canonical R1 metric + Current Eligibility for Feed | SR-PV05/06; FEAT-11/16/17; BR-R1-16/17/18; TDD §5.5/8.1 |
@@ -214,6 +214,8 @@ UTC instants and opaque stable IDs, local Bangkok display; versioned business-da
 
 ### 4.3 Listing publishing, review and version consistency (TDD-PD02)
 **Changed 2026-12-31.** An approved brand publishes a listing without an operator, and only its latest version counts. A version in review is hidden until an operator passes it, and no earlier version takes its place. [R1-FS07 §3](specs/slice-r1-fs07.md) has the rules. In this document, "approved listing revision" and "current approved version" now mean the latest published version that is not in review. Text that requires approval before publishing, or keeps an earlier version visible during a review, no longer applies. Everything about exact versions, acknowledgement, freshness and restrictions still does.
+
+**Freshness changed 2026-12-31.** It belongs to the brand and no longer to each revision. Seller records the last day on which the brand signed in, and all its listings are hidden after 90 days until it confirms once. [R1-FS10 §3](specs/slice-r1-fs10.md) has the rules. The freshness text below and SR-PD02 no longer apply, except that the state is derived on read and never depends on a job or an email. Live price and availability follow SR-PD01, with the values and rules in the same spec.
 
 Immutable ApprovedListingRevision is Catalogue-owned exact approved compliance content/reference, distinct from mutable draft and separately governed commercial facts. Brand approval, listing review, acknowledgement, evidence validity, commercial availability, freshness and restriction are independent axes. Approval never follows a mutable pointer.
 - Draft edits validated and reviewed if new/sensitive; material field classification and required evidence version/validity under legal/operational matrix. Fail closed on unknown edit classification, no auto-publish. Approval command checks actor, current draft version, current brand/evidence and restriction; create immutable approved candidate with evidence refs and audit. Publication intent pins candidate plus exact CMS content/media version; prior public pointer remains until matching ack and current eligibility. Version conflict or stale ack rejected. Technical acknowledgement may establish current revision while freshness is still unconfirmed; it does not authorize serving.

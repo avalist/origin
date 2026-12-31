@@ -33,7 +33,8 @@ internal sealed class ListBrandsValidator : AbstractValidator<ListBrandsQuery>
     }
 }
 
-internal sealed class ListBrandsQueryHandler(SellerDbContext context, TimeProvider time)
+internal sealed class ListBrandsQueryHandler(
+    SellerDbContext context, BrandInactivity inactivity, TimeProvider time)
     : IQueryHandler<ListBrandsQuery, Result<BrandPage>>
 {
     private const int DefaultLimit = 50;
@@ -59,7 +60,7 @@ internal sealed class ListBrandsQueryHandler(SellerDbContext context, TimeProvid
             .ToDictionaryAsync(group => group.Category, group => group.Count, cancellationToken);
 
         return new BrandPage(
-            await context.ToResponsesAsync(page, time.GetUtcNow(), cancellationToken), next,
+            await context.ToResponsesAsync(page, inactivity, time.GetUtcNow(), cancellationToken), next,
             [.. BrandCategories.All.Select(category => new CategoryTotal(category, totals.GetValueOrDefault(category)))]);
     }
 }

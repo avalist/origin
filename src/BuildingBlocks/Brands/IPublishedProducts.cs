@@ -13,9 +13,9 @@ public sealed record PublishedProduct(
 public sealed record PublishedProductCover(Stream Content, string ContentType);
 
 /// <summary>
-/// The products of a brand that are published now, while the brand is approved for their category. A product in review, and
-/// one that an operator hides, is not one of them. The Catalogue module implements it. Ask every time and never cache the answer, because this can end at
-/// any moment. The caller checks who may ask. It is never permission to show a product in public.
+/// The products of a brand that are published now, while the brand is approved for their category. A product in review, one
+/// that an operator hides, and every product of an inactive brand is not one of them. The Catalogue module implements it.
+/// Ask every time and never cache the answer, because this can end at any moment. The caller checks who may ask. It is never permission to show a product in public.
 /// </summary>
 public interface IPublishedProducts
 {

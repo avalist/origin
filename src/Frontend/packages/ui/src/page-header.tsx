@@ -1,5 +1,6 @@
-import { ChevronLeft, CircleCheck } from 'lucide-react'
+import { ChevronLeft } from 'lucide-react'
 import type { ReactNode, Ref } from 'react'
+import { Notice } from './notice'
 
 /** The top of a portal page: its name, its main action and the result of the last change. */
 export function PageHeader({
@@ -35,17 +36,9 @@ export function PageHeader({
       {description && <div className="text-muted-foreground">{description}</div>}
       {/* Always present, so that screen readers announce a message put into it. */}
       {notice !== undefined && (
-        <p
-          role="status"
-          className="flex gap-2 rounded-thumb bg-status-ok-bg font-medium break-words text-status-ok not-empty:mt-3 not-empty:px-3 not-empty:py-2"
-        >
-          {notice && (
-            <>
-              <CircleCheck className="mt-[0.2em] size-4 shrink-0" />
-              <span className="min-w-0">{notice}</span>
-            </>
-          )}
-        </p>
+        <div className={notice && 'mt-3'}>
+          <Notice>{notice}</Notice>
+        </div>
       )}
     </div>
   )

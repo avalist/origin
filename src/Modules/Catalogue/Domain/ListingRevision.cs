@@ -36,7 +36,24 @@ internal static class ListingReviewCause
 }
 
 internal sealed record RevisionVariant(Guid BrandId, Guid ProductId, Guid RevisionId, Guid Id, int Grams, Guid Format,
-    Guid? Grind, long Satang, string Availability);
+    Guid? Grind, long Satang, string Availability)
+{
+    /// <summary>Null until the first live change.</summary>
+    public RevisionOffer? Offer { get; private set; }
+
+    public long LiveSatang => Offer?.Satang ?? Satang;
+    public string LiveAvailability => Offer?.Availability ?? Availability;
+
+    public void ChangeOffer(long satang, string availability)
+    {
+        Offer ??= new RevisionOffer
+        {
+            BrandId = BrandId, ProductId = ProductId, RevisionId = RevisionId, VariantId = Id, Availability = availability
+        };
+        Offer.Satang = satang;
+        Offer.Availability = availability;
+    }
+}
 
 /// <summary>A term at the version, and so with the label, that it had when the version was published.</summary>
 internal sealed record RevisionTerm(Guid BrandId, Guid ProductId, Guid RevisionId, Guid TermId, int TermVersion);
@@ -44,7 +61,8 @@ internal sealed record RevisionTerm(Guid BrandId, Guid ProductId, Guid RevisionI
 internal sealed record RevisionImage(Guid BrandId, Guid ProductId, Guid RevisionId, Guid ImageId, int Position);
 
 /// <summary>
-/// One numbered version of a product, exactly as it was published. Only what happens to it afterwards can change.
+/// One numbered version of a product, exactly as it was published. Only what happens to it afterwards can change, and the
+/// live price and availability beside it.
 /// </summary>
 internal sealed class ListingRevision
 {
@@ -62,8 +80,11 @@ internal sealed class ListingRevision
     /// <summary>Counts up from 1 within the product.</summary>
     public int Number { get; init; }
 
-    /// <summary>The version of the draft that was copied.</summary>
-    public int DraftVersion { get; init; }
+    /// <summary>
+    /// The version of the draft that was copied, or a later one that differs from it only by the live changes that the
+    /// draft followed.
+    /// </summary>
+    public int DraftVersion { get; private set; }
 
     /// <summary>The public name of the brand at that time.</summary>
     public required string BrandName { get; init; }
@@ -113,6 +134,12 @@ internal sealed class ListingRevision
     public DateTimeOffset? UnpublishedAt { get; private set; }
 
     public int Version { get; private set; } = 1;
+
+    /// <summary>
+    /// Goes up with each change of live values. Separate from <see cref="Version"/>, so that a new price never makes an
+    /// operator's decision fail.
+    /// </summary>
+    public int OffersVersion { get; private set; } = 1;
 
     /// <summary>Whether a version with this status is already on its way, so that the same draft needs no other one.</summary>
     public static bool IsUp(string status) => status is RevisionStatus.Published or RevisionStatus.Review;
@@ -174,6 +201,37 @@ internal sealed class ListingRevision
         UnpublishedAt = now;
         Version++;
         return Result.Success();
+    }
+
+    /// <summary>
+    /// Changes the live values of a published version that is the latest, and lets <paramref name="draft"/> follow.
+    /// <paramref name="offers"/> has every variant once. Returns the variants that changed, which can be none.
+    /// </summary>
+    public Result<OfferChange[]> ChangeOffers(
+        int seenOffersVersion, IReadOnlyCollection<Offer> offers, ProductDraft draft, DateTimeOffset now)
+    {
+        if (Status != RevisionStatus.Published)
+            return ListingError.NotPublished();
+        if (OffersVersion != seenOffersVersion)
+            return ListingError.Changed();
+        if (offers.Count != _variants.Count
+            || !_variants.Select(row => row.Id).ToHashSet().SetEquals(offers.Select(row => row.VariantId)))
+            return ListingError.OffersInvalid();
+
+        var changes = _variants.OrderBy(row => row.Id).Join(offers, row => row.Id, offer => offer.VariantId,
+                (row, offer) => new OfferChange(new Offer(row.Id, row.LiveSatang, row.LiveAvailability), offer))
+            .Where(change => change.Before != change.After).ToArray();
+        if (changes.Length == 0)
+            return changes;
+
+        foreach (var after in changes.Select(change => change.After))
+            _variants.Single(row => row.Id == after.VariantId).ChangeOffer(after.Satang, after.Availability);
+        OffersVersion++;
+
+        var heldDraft = DraftVersion == draft.Version;
+        if (draft.Follow(changes, now) && heldDraft)
+            DraftVersion = draft.Version;
+        return changes;
     }
 
     /// <summary>Hides the published version that the operator saw. The audit record keeps an earlier decision.</summary>

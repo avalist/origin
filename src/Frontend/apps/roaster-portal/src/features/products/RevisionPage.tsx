@@ -3,6 +3,7 @@ import { Facts, PageHeader, Panel, Status, Table } from '@origin/ui'
 import { useQuery } from '@tanstack/react-query'
 import { useEffect, useRef, type ReactNode } from 'react'
 import { Link, useParams } from 'react-router'
+import { InactiveNotice } from '../../shared/InactiveNotice'
 import { categoryName } from '../../shared/labels'
 import {
   attributesOf,
@@ -38,6 +39,7 @@ export function RevisionPage() {
         }
         description={content && `${categoryName(content.category)} · ข้อมูลตามที่ส่งเผยแพร่ แก้ไขไม่ได้`}
       />
+      <InactiveNotice />
       <LoadState query={{ ...query, data: content }} loading="กำลังโหลดฉบับนี้" texts={productErrors} />
       {content && <Content productId={id} content={content} />}
     </div>

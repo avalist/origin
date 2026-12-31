@@ -85,3 +85,14 @@ The project developer approved these changes and confirmed the founder's agreeme
 - The Seller module holds every warning and restriction, which changes TDD §4.1.
 
 Next: `cp-implement-spec R1-FS09 C01`.
+
+## R1-FS10 replan, 2026-12-31
+
+The project developer approved these changes and confirmed the founder's agreement. They replace the matching US-020, US-054, US-055 and US-063 text in slice plan 2.1. The four GitHub issues hold the new text.
+
+- A published product stays up until the brand takes it down. Confirming each product, bulk confirmation and the proposed 30 and 60 days are dropped.
+- US-055 (#55) hides all products of a brand after 90 days without a sign-in, and US-054 (#54) brings them back with one confirmation. Both are now at source revision 2.
+- US-020 (#20) is at source revision 3 and US-063 (#63) at 2, because both named the earlier freshness rule.
+- Membership and prerequisites stay the same. Prices on storefront cards move to R1-FS12.
+
+Next: `cp-implement-spec R1-FS10 C01`.

@@ -3,6 +3,7 @@ import type { StatusTone } from '@origin/ui'
 const actions: Record<string, string> = {
   'brand.registered': 'ลงทะเบียนแบรนด์',
   'brand.changed': 'แก้ไขข้อมูลแบรนด์',
+  'brand.activity_confirmed': 'ยืนยันว่าข้อมูลสินค้ายังเป็นปัจจุบัน',
   'invitation.issued': 'ออกคำเชิญ',
   'invitation.resent': 'ส่งคำเชิญอีกครั้ง',
   'invitation.revoked': 'ยกเลิกคำเชิญ',
@@ -36,6 +37,7 @@ const actions: Record<string, string> = {
   'product.image_removed': 'นำภาพสินค้าออก',
   'listing.published': 'ส่งเผยแพร่สินค้า',
   'listing.unpublished': 'เลิกเผยแพร่สินค้า',
+  'listing.offer_changed': 'เปลี่ยนราคาหรือสถานะขายที่แสดงอยู่',
   'listing.review_started': 'นำสินค้าเข้าตรวจสอบ',
   'listing.decided': 'บันทึกผลการตรวจสอบสินค้า',
   // Only in records from before brands published by themselves.
@@ -117,6 +119,9 @@ const fields: Record<string, string> = {
   failureCode: 'รหัสสาเหตุ',
   kind: 'ชนิดของมาตรการ',
   target: 'ใช้กับ',
+  variant: 'รหัสขนาด',
+  price: 'ราคา (บาท)',
+  availability: 'สถานะขาย',
 }
 
 export const actionCodes = Object.keys(actions)

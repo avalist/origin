@@ -76,12 +76,16 @@ internal sealed class OutboxStore(IServiceScopeFactory scopes, OutboxSource sour
             ) AS "Value"
             """, message.Id, message.LeaseId!).ToListAsync(cancellationToken))[0]);
 
-    /// <summary>How long ago the oldest unfinished item was published, in seconds. Quarantined items do not count.</summary>
+    /// <summary>
+    /// How long ago the oldest unfinished item was published, or became due if it was delayed, in seconds. An item that is
+    /// not due yet and quarantined items do not count.
+    /// </summary>
     public Task<long> OldestWaitingAsync() => UseAsync(async (context, table) =>
         (await context.Database.SqlQueryRaw<long>(
             $$"""
-            SELECT coalesce(extract(epoch FROM clock_timestamp() - min(occurred_at)), 0)::bigint AS "Value"
+            SELECT coalesce(extract(epoch FROM clock_timestamp() - min(CASE WHEN attempts = 0 THEN greatest(occurred_at, next_attempt_at) ELSE occurred_at END)), 0)::bigint AS "Value"
             FROM {{table}} WHERE processed_at IS NULL AND failed_at IS NULL AND recovery_period = {0}
+                AND (attempts > 0 OR next_attempt_at <= clock_timestamp())
             """, recoveryPeriod!).ToListAsync())[0]);
 
     public Task<int> DeleteOldAsync() => UseAsync((context, table) => context.Database.ExecuteSqlRawAsync(

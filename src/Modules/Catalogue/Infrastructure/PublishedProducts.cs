@@ -52,8 +52,9 @@ internal sealed class PublishedProducts(CatalogueDbContext context, IVerifiedBra
     private async Task<IQueryable<ListingRevision>> PublishedAsync(Guid brandId, CancellationToken cancellationToken)
     {
         var categories = (await brands.FindAsync(brandId, cancellationToken))?.Facts.Categories ?? [];
-        var hidden = (await restrictions.FindAsync(brandId, cancellationToken)).HiddenProducts.ToArray();
-        return context.ListingRevisions.AsNoTracking().Where(row => row.BrandId == brandId
+        var restricted = await restrictions.FindAsync(brandId, cancellationToken);
+        var (hidesAll, hidden) = (restricted.HidesAllProducts, restricted.HiddenProducts.ToArray());
+        return context.ListingRevisions.AsNoTracking().Where(row => !hidesAll && row.BrandId == brandId
             && row.Status == RevisionStatus.Published && categories.Contains(row.Category)
             && !hidden.Contains(row.ProductId));
     }

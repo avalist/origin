@@ -3,6 +3,7 @@ using System.Net;
 using System.Text.Json;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.Configuration;
+using Origin.WebApi.IntegrationTests.Catalogue;
 using Origin.WebApi.IntegrationTests.Common;
 using Origin.WebApi.IntegrationTests.Identity;
 using Origin.WebApi.IntegrationTests.Operations;
@@ -24,9 +25,11 @@ public sealed class ReviewNoticeTests(DatabaseFixture server) : OutboxTest(serve
     private const string ChannelResult = "มีข่าวเกี่ยวกับช่องทางของแบรนด์คุณ";
     private const string BrandNews = "มีข่าวเกี่ยวกับแบรนด์ของคุณ";
 
+    // A check for inactivity waits for months, unless a test makes it due.
     private const string Done = """
         SELECT 'done' WHERE NOT EXISTS (
-            SELECT 1 FROM seller.outbox_messages WHERE processed_at IS NULL AND failed_at IS NULL
+            SELECT 1 FROM seller.outbox_messages
+            WHERE processed_at IS NULL AND failed_at IS NULL AND (type <> 'seller.brand_inactivity_check.v1' OR next_attempt_at <= now())
             UNION ALL SELECT 1 FROM notification.outbox_messages WHERE processed_at IS NULL AND failed_at IS NULL)
         """;
 
@@ -117,7 +120,7 @@ public sealed class ReviewNoticeTests(DatabaseFixture server) : OutboxTest(serve
         AssertHoldsNone([.. details, "@example.test", "approved", "correction_required"], string.Join('\n', stored));
         Assert.Equal(["ChannelDecided 3", "ChannelSubmitted 1", "VerificationDecided 3", "VerificationSubmitted 2"], await QueryAsync("""
             SELECT concat(replace(initcap(replace(split_part(type, '.', 2), '_', ' ')), ' ', ''), ' ', count(*))
-            FROM seller.outbox_messages GROUP BY type ORDER BY 1
+            FROM seller.outbox_messages WHERE type <> 'seller.brand_inactivity_check.v1' GROUP BY type ORDER BY 1
             """));
     }
 
@@ -164,6 +167,50 @@ public sealed class ReviewNoticeTests(DatabaseFixture server) : OutboxTest(serve
         Assert.Empty(await SubjectsAsync(First));
         Assert.Equal(["1", "2"], await QueryAsync(
             $"SELECT aggregate_version::text FROM seller.outbox_messages WHERE aggregate_id = '{action}' ORDER BY 1"));
+    }
+
+    /// <summary>US-055-AC02 and AC03, with checks that are made due early.</summary>
+    [Fact]
+    public async Task TheOwnerOfAnUnusedBrandIsWarnedAndToldOnce()
+    {
+        // Without a published product there is nothing to say.
+        await _owner.GetAsync("access");
+        await RunChecksAsync();
+        Assert.Empty(await SubjectsAsync(Owner));
+
+        await SubmittedAsync();
+        await _operator.DecideAsync(_brand, "approved").ExpectAsync(HttpStatusCode.NoContent);
+        await _owner.PassedProductAsync(_operator, _brand);
+        await RunAsync();
+        var before = (await SubjectsAsync(Owner)).Count(subject => subject == BrandNews);
+        Assert.Equal(0, before);
+
+        await ExecuteAsync("UPDATE seller.brands SET last_active_on = last_active_on - 1");
+        await _owner.GetAsync("access");
+        await RunChecksAsync();
+        Assert.Equal([BrandNews], await NewsAsync());
+        await RunChecksAsync();
+        Assert.Equal([BrandNews, BrandNews], await NewsAsync());
+        await RunChecksAsync();
+        Assert.Equal([BrandNews, BrandNews], await NewsAsync());
+        Assert.Equal(["1", "2"], await QueryAsync(
+            "SELECT aggregate_version::text FROM seller.outbox_messages WHERE type = 'seller.brand_inactive.v1' ORDER BY 1"));
+
+        // A check of an earlier day finds newer activity and says nothing.
+        await ExecuteAsync("UPDATE seller.brands SET last_active_on = last_active_on - 1");
+        await _owner.GetAsync("access");
+        await ExecuteAsync("UPDATE seller.brands SET last_active_on = last_active_on + 1");
+        await RunChecksAsync();
+        Assert.Equal([BrandNews, BrandNews], await NewsAsync());
+
+        async Task<IEnumerable<string?>> NewsAsync() =>
+            (await SubjectsAsync(Owner, "Synthetic brand", "ชาตัวอย่าง", _brand.ToString())).Where(subject => subject == BrandNews);
+
+        async Task RunChecksAsync()
+        {
+            await ExecuteAsync("UPDATE seller.outbox_messages SET next_attempt_at = now() WHERE type = 'seller.brand_inactivity_check.v1'");
+            await RunAsync();
+        }
     }
 
     private async Task SubmittedAsync()

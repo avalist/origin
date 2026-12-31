@@ -8,7 +8,9 @@ import { useEffect, useRef, useState, type ReactNode, type Ref, type RefObject }
 import { useForm, type FieldPath } from 'react-hook-form'
 import { Link, useParams } from 'react-router'
 import { api } from '../../shared/api'
+import { useAccess } from '../../shared/access'
 import { HiddenNotice } from '../../shared/HiddenNotice'
+import { InactiveNotice } from '../../shared/InactiveNotice'
 import { categoryName } from '../../shared/labels'
 import { SaveBar } from '../../shared/SaveBar'
 import { DetailsFields } from './DetailsFields'
@@ -25,9 +27,11 @@ import {
   sectionNames,
   type Section,
 } from './labels'
+import { OffersPanel, type Offers } from './OffersPanel'
 import {
   draftQuery,
   optionsQuery,
+  revisionQuery,
   revisionsQuery,
   useLostProducts,
   type Draft,
@@ -93,6 +97,7 @@ function Product({ id }: { id: string }) {
         description={draft && `${categoryName(draft.category)} · แบบร่างที่เห็นเฉพาะแบรนด์ของคุณ`}
         notice={notice}
       />
+      <InactiveNotice />
       <LoadState
         query={{
           ...failing,
@@ -185,6 +190,8 @@ function Editor({
     shouldFocusError: false,
   })
   const { isDirty, submitCount } = form.formState
+  const [isOffersDirty, setIsOffersDirty] = useState(false)
+  const isInactive = !!useAccess().data?.brand?.isInactive
   const element = useRef<HTMLFormElement>(null)
   const focusInvalid = () =>
     element.current
@@ -194,22 +201,30 @@ function Editor({
   const guard = useOpenForm(focusTop)
   const { setIsUnsaved } = guard
   useEffect(() => {
-    setIsUnsaved(isDirty)
-    if (isDirty) onNotice('')
-  }, [setIsUnsaved, isDirty, onNotice])
+    setIsUnsaved(isDirty || isOffersDirty)
+    if (isDirty || isOffersDirty) onNotice('')
+  }, [setIsUnsaved, isDirty, isOffersDirty, onNotice])
   const headings = useRef<Partial<Record<Section, HTMLHeadingElement | null>>>({})
   const focusSection = (section: Section) => headings.current[section]?.focus()
   const missing = useRef<HTMLHeadingElement>(null)
+  const offersHeading = useRef<HTMLHeadingElement>(null)
 
   const adopt = (next: Draft) => {
     setBase(next)
     form.reset(toValues(next))
   }
-  /** An image changes the version and not what else was saved, so the form starts again from the new version. */
-  const changedImages = async (message: string) => {
-    await client.invalidateQueries({ queryKey })
+  /** Only while nothing in the form is unsaved. */
+  const adoptLatest = () => {
     const latest = client.getQueryData(queryKey)
     if (latest) adopt(latest)
+  }
+  /**
+   * For a change outside the form that gives the draft a new version, such as an image or a live price. Everything was
+   * saved before it, so the form starts again from the new version.
+   */
+  const changedDraft = async (message: string) => {
+    await client.invalidateQueries({ queryKey })
+    adoptLatest()
     onNotice(message)
   }
 
@@ -241,7 +256,7 @@ function Editor({
         path: { id },
         form: { file, rightsConfirmed: true, version },
       }),
-    onSuccess: () => changedImages('เพิ่มภาพแล้ว'),
+    onSuccess: () => changedDraft('เพิ่มภาพแล้ว'),
     onError: refresh,
     onSettled: () => {
       focusNext.current = () => focusSection('images')
@@ -253,7 +268,7 @@ function Editor({
         path: { id, imageId },
         query: { version },
       }),
-    onSuccess: () => changedImages('นำภาพออกแล้ว'),
+    onSuccess: () => changedDraft('นำภาพออกแล้ว'),
     onError: refresh,
   })
 
@@ -273,7 +288,51 @@ function Editor({
     },
   })
 
-  const isBusy = save.isPending || attach.isPending || detach.isPending || publish.isPending
+  const changeOffers = useMutation({
+    mutationFn: ({ revisionId, offers }: { revisionId: string; offers: Offers }) =>
+      api.put('/api/v1/brand/products/{id}/revisions/{revisionId}/offers', {
+        path: { id, revisionId },
+        body: offers,
+      }),
+    onMutate: () => onNotice(''),
+    onSuccess: async ({ offersVersion, variants }, { revisionId }) => {
+      const { queryKey } = revisionQuery(id, revisionId)
+      await client.cancelQueries({ queryKey })
+      const live = new Map(variants.map((variant) => [variant.id, variant]))
+      client.setQueryData(
+        queryKey,
+        (content) =>
+          content && {
+            ...content,
+            offersVersion,
+            variants: content.variants.map((variant) => ({
+              ...variant,
+              livePriceThb: live.get(variant.id)?.priceThb ?? variant.livePriceThb,
+              liveAvailability: live.get(variant.id)?.availability ?? variant.liveAvailability,
+            })),
+          },
+      )
+      await changedDraft('เปลี่ยนราคาและสถานะขายแล้ว')
+    },
+    onError: async (_, { revisionId }) => {
+      await Promise.all([
+        refresh(),
+        client.invalidateQueries({ queryKey: revisionQuery(id, revisionId).queryKey }),
+      ])
+      adoptLatest()
+    },
+    onSettled: () => {
+      // The version may no longer be published, and then its live values have left the page.
+      focusNext.current = () => (offersHeading.current ?? statusHeading.current)?.focus()
+    },
+  })
+
+  const isBusy =
+    save.isPending ||
+    attach.isPending ||
+    detach.isPending ||
+    publish.isPending ||
+    changeOffers.isPending
   const isStale = !isBusy && draft.version !== base.version
   /** Fields are disabled while something is saved, and a disabled field cannot take focus. */
   const focusNext = useRef<() => void>(undefined)
@@ -297,6 +356,7 @@ function Editor({
     attach.reset()
     detach.reset()
     publish.reset()
+    changeOffers.reset()
     unpublish.reset()
   }
   /** Gives the draft to work on, after saving what is unsaved. If that fails, `then` does not run. */
@@ -306,13 +366,17 @@ function Editor({
     if (!isDirty) then(draft)
     else void form.handleSubmit((values) => save.mutate(values, { onSuccess: then }))()
   }
-  const load = () =>
-    guard.leave(() => {
+  const load = () => {
+    const replace = () => {
       resetErrors()
       adopt(draft)
       onNotice('โหลดข้อมูลล่าสุดแล้ว')
       focusTop()
-    })
+    }
+    // This only replaces the draft, so live values that are not saved are no reason to ask.
+    if (isDirty) guard.leave(replace)
+    else replace()
+  }
 
   /** Only a complete draft can be published, and what was just saved may still lack something. */
   const saveAndPublish = () =>
@@ -375,11 +439,23 @@ function Editor({
     ),
   }
 
+  const published = draft.review?.status === 'published' ? draft.review : undefined
+
   return (
     <div className="grid items-start gap-4 xl:grid-cols-[13rem_minmax(0,60rem)]">
       <SectionNav
         parts={[
           { id: 'status', name: 'การเผยแพร่', summary: listingState(draft.review?.status).name },
+          ...(published
+            ? [
+                {
+                  id: 'offers',
+                  name: 'ราคาที่แสดงอยู่',
+                  summary: 'เปลี่ยนได้ทันที',
+                  isUnsaved: isOffersDirty,
+                },
+              ]
+            : []),
           ...sections.map((section) => ({
             id: section,
             name: sectionNames[section],
@@ -396,7 +472,8 @@ function Editor({
             draft={draft}
             revisions={revisions}
             headingRef={statusHeading}
-            error={publish.error ?? unpublish.error}
+            error={publish.error ?? unpublish.error ?? (published ? null : changeOffers.error)}
+            isHidden={draft.isRestricted || isInactive}
             canPublish={!isStale && (isDirty || draft.canPublish)}
             isDirty={isDirty}
             isBusy={isBusy}
@@ -407,6 +484,25 @@ function Editor({
             }}
           />
         </div>
+        {published && (
+          <div id="offers" className="scroll-mt-5">
+            <OffersPanel
+              productId={id}
+              revisionId={published.id}
+              headingRef={offersHeading}
+              error={changeOffers.error}
+              isBusy={isBusy}
+              isStale={isStale}
+              isDraftDirty={isDirty}
+              onDirty={setIsOffersDirty}
+              onSave={(offers, onDone) =>
+                afterSaving(() =>
+                  changeOffers.mutate({ revisionId: published.id, offers }, { onSuccess: onDone }),
+                )
+              }
+            />
+          </div>
+        )}
         <form
           ref={element}
           noValidate
@@ -461,7 +557,11 @@ function Editor({
         )}
       </div>
       <ConfirmDialog {...guard.discard} onClosed={focusTop}>
-        <p>สิ่งที่แก้ไขในแบบร่างนี้และยังไม่ได้บันทึกจะหายไป</p>
+        <p>
+          สิ่งที่แก้ไขใน
+          {!isOffersDirty ? 'แบบร่างนี้' : isDirty ? 'หน้านี้' : 'ราคาและสถานะขายที่แสดงอยู่'}
+          และยังไม่ได้บันทึกจะหายไป
+        </p>
       </ConfirmDialog>
     </div>
   )
