@@ -26,15 +26,12 @@ internal static class ReviewFilters
     /// </summary>
     public const string AgreementMissing = "agreement_missing";
 
-    /// <summary>Approvals that end within 30 days. <c>At</c> is when they end.</summary>
-    public const string ApprovalEnding = "approval_ending";
-
-    public static IReadOnlyList<string> All { get; } = [Waiting, AgreementMissing, ApprovalEnding];
+    public static IReadOnlyList<string> All { get; } = [Waiting, AgreementMissing];
 }
 
 /// <summary>
-/// <c>Kind</c> is <c>submission</c>, <c>channel</c>, <c>agreement</c> or <c>approval</c>. <c>At</c> depends on the filter: since when it
-/// waits, since when the owner is there, or when the approval ends.
+/// <c>Kind</c> is <c>submission</c>, <c>channel</c> or <c>agreement</c>. <c>At</c> depends on the filter: since when it
+/// waits, or since when the owner is there.
 /// </summary>
 internal sealed record ReviewResponse
 {
@@ -54,28 +51,22 @@ internal sealed class ListReviewsValidator : AbstractValidator<ListReviewsQuery>
     {
         RuleFor(query => query.Filter)
             .Must(value => value is null || ReviewFilters.All.Contains(value, StringComparer.Ordinal))
-            .WithErrorCode("filter_invalid").WithMessage("Choose waiting, agreement_missing or approval_ending.");
+            .WithErrorCode("filter_invalid").WithMessage("Choose waiting or agreement_missing.");
         RuleFor(query => query.Limit).InclusiveBetween(1, 100).WithMessage("Ask for 1 to 100 reviews.");
         RuleFor(query => query.Cursor).Must(cursor => cursor is null || PageCursor.TryRead(cursor, out _))
             .WithErrorCode("cursor_invalid").WithMessage("The cursor is not valid.");
     }
 }
 
-internal sealed class ListReviewsQueryHandler(SellerDbContext context, AgreementVersions agreements, TimeProvider time)
+internal sealed class ListReviewsQueryHandler(SellerDbContext context, AgreementVersions agreements)
     : IQueryHandler<ListReviewsQuery, Result<ReviewPage>>
 {
     private const int DefaultLimit = 50;
-    private const int EndingDays = 30;
 
     public async Task<Result<ReviewPage>> Handle(ListReviewsQuery request, CancellationToken cancellationToken)
     {
         var limit = request.Limit ?? DefaultLimit;
-        var reviews = request.Filter switch
-        {
-            ReviewFilters.AgreementMissing => AgreementMissing(),
-            ReviewFilters.ApprovalEnding => ApprovalEnding(),
-            _ => Waiting()
-        };
+        var reviews = request.Filter == ReviewFilters.AgreementMissing ? AgreementMissing() : Waiting();
         if (request.Cursor is { } value && PageCursor.TryRead(value, out var cursor))
         {
             reviews = reviews.Where(row => row.At > cursor.OccurredAt
@@ -117,20 +108,6 @@ internal sealed class ListReviewsQueryHandler(SellerDbContext context, Agreement
             select new ReviewResponse
             {
                 Id = brand.Id, Kind = "agreement", BrandId = brand.Id, BrandName = brand.Name, At = owner.StartedAt
-            };
-    }
-
-    private IQueryable<ReviewResponse> ApprovalEnding()
-    {
-        var now = time.GetUtcNow();
-        var soon = now.AddDays(EndingDays);
-        return
-            from approval in context.Approvals.Where(Approval.CountsAt(now))
-            join brand in context.Brands on approval.BrandId equals brand.Id
-            where approval.ValidUntil <= soon
-            select new ReviewResponse
-            {
-                Id = approval.Id, Kind = "approval", BrandId = brand.Id, BrandName = brand.Name, At = approval.ValidUntil
             };
     }
 }

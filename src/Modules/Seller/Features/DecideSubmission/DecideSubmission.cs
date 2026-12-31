@@ -20,12 +20,10 @@ using Origin.Modules.Seller.Infrastructure.Persistence;
 namespace Origin.Modules.Seller.Features.DecideSubmission;
 
 /// <summary>
-/// <c>Decision</c> is <c>approved</c>, <c>correction_required</c> or <c>rejected</c>. An approval can have
-/// <c>EndsOn</c>, its last day in Thailand, and lasts as long as possible without it. The other two need
+/// <c>Decision</c> is <c>approved</c>, <c>correction_required</c> or <c>rejected</c>. The last two need
 /// <c>Reason</c>, which the owner sees. <c>Version</c> is the one the operator saw.
 /// </summary>
-internal sealed record DecideSubmissionCommand(int Version, string Decision, string? Reason, DateOnly? EndsOn)
-    : ICommand<Result>
+internal sealed record DecideSubmissionCommand(int Version, string Decision, string? Reason) : ICommand<Result>
 {
     [JsonIgnore]
     public Guid BrandId { get; init; }
@@ -43,16 +41,11 @@ internal sealed class DecideSubmissionValidator : AbstractValidator<DecideSubmis
     {
         RuleFor(command => command.Decision).Must(value => Decisions.Contains(value, StringComparer.Ordinal))
             .WithErrorCode("decision_invalid").WithMessage("Choose approved, correction_required or rejected.");
-        // Refused rather than ignored, so that nobody believes that the owner saw the note or that the date counts.
+        // Refused rather than ignored, so that nobody believes that the owner saw the note.
         When(command => command.Decision == SubmissionStatus.Approved, () =>
                 RuleFor(command => command.Reason).Null()
                     .WithErrorCode("reason_invalid").WithMessage("An approval has no reason."))
-            .Otherwise(() =>
-            {
-                RuleFor(command => command.Reason).OwnerReason();
-                RuleFor(command => command.EndsOn).Null()
-                    .WithErrorCode("ends_on_invalid").WithMessage("Only an approval has a last day.");
-            });
+            .Otherwise(() => RuleFor(command => command.Reason).OwnerReason());
     }
 }
 
@@ -81,7 +74,7 @@ internal sealed class DecideSubmissionCommandHandler(
 
         if (request.Decision == SubmissionStatus.Approved)
         {
-            var approved = await ApproveAsync(submission, request.EndsOn, cancellationToken);
+            var approved = await ApproveAsync(submission, cancellationToken);
             if (approved.IsFailure)
                 return approved;
         }
@@ -100,21 +93,16 @@ internal sealed class DecideSubmissionCommandHandler(
         return Result.Success();
     }
 
-    private async Task<Result> ApproveAsync(Submission submission, DateOnly? endsOn, CancellationToken cancellationToken)
+    private async Task<Result> ApproveAsync(Submission submission, CancellationToken cancellationToken)
     {
         var accepted = await context.FindOwnerAcceptanceAsync(submission.BrandId, agreements.Current, cancellationToken);
         if (accepted is null)
             return SubmissionError.OwnerMustAcceptAgreement();
 
         var (operatorId, now) = (actor.AccountId!.Value, time.GetUtcNow());
-        var documents = await context.LoadDocumentsAsync(submission, cancellationToken);
-        var approved = submission.Approve(documents, endsOn, operatorId, now);
-        if (!approved.TryGetValue(out var approval))
-            return Result.Failure(approved.Errors);
-
-        // Also one that has expired, because a brand has at most one without an end.
-        var earlier = await context.Approvals.SingleOrDefaultAsync(
-            row => row.BrandId == submission.BrandId && row.EndedAt == null, cancellationToken);
+        var approval = submission.Approve(operatorId, now);
+        var earlier = await context.Approvals.Where(Approval.Counts)
+            .SingleOrDefaultAsync(row => row.BrandId == submission.BrandId, cancellationToken);
         if (earlier is not null)
         {
             earlier.Replace(operatorId, now);

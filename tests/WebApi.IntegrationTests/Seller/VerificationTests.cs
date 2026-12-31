@@ -54,7 +54,7 @@ public sealed class VerificationTests(DatabaseFixture server) : DatabaseTest(ser
         var submission = await _owner.InProgressAsync();
         Assert.Equal((1, "submitted"), (submission.GetProperty("number").GetInt32(), submission.Text("status")));
         Assert.Equal("Synthetic Coffee Co., Ltd.", submission.GetProperty("details").Text("legalName"));
-        Assert.Equal([$"submitted coffee,tea maker 1 1 {_account.Email}"], await QueryAsync("""
+        Assert.Equal([$"submitted coffee,tea maker 2 1 {_account.Email}"], await QueryAsync("""
             SELECT concat_ws(' ', status, array_to_string(categories, ','), array_to_string(roles, ','), checklist_version,
                 agreement_version, email)
             FROM seller.submissions JOIN seller.agreement_acceptances ON agreement_acceptances.id = acceptance_id
@@ -74,22 +74,33 @@ public sealed class VerificationTests(DatabaseFixture server) : DatabaseTest(ser
 
     /// <summary>US-009-AC02.</summary>
     [Fact]
-    public async Task AnIncompleteDraftIsRefusedAndEachDocumentToFixIsNamed()
+    public async Task ADraftWithoutDocumentsIsSubmitted()
+    {
+        await _owner.FillInDraftAsync();
+
+        await _owner.SubmitAsync().ExpectAsync(HttpStatusCode.NoContent);
+
+        var submission = await _owner.InProgressAsync();
+        Assert.Equal("submitted", submission.Text("status"));
+        Assert.Empty(submission.GetProperty("documents").EnumerateArray());
+    }
+
+    /// <summary>US-009-AC07.</summary>
+    [Fact]
+    public async Task AnIncompleteDraftIsRefusedAndEachPartToFixIsNamed()
     {
         await _owner.ExpectAsync(HttpStatusCode.NoContent, Draft);
         await _owner.SubmitAsync().ExpectAsync(HttpStatusCode.Conflict, "agreement_required");
         await _owner.AcceptAgreementAsync();
-        await _owner.SaveDetailsAsync(Details()).ExpectAsync(HttpStatusCode.NoContent);
-        await _owner.UploadedAsync("premises");
-        var yesterday = DateOnly.FromDateTime(_api.Clock.GetUtcNow().UtcDateTime).AddDays(-1);
-        await _owner.SaveDocumentsAsync(yesterday, noFoodPermitReason: null).ExpectAsync(HttpStatusCode.NoContent);
+        var details = Details();
+        details["legalName"] = null;
+        await _owner.SaveDetailsAsync(details).ExpectAsync(HttpStatusCode.NoContent);
 
         using var response = await _owner.SubmitAsync();
 
         var problem = await response.ExpectAsync(HttpStatusCode.BadRequest);
         Assert.Equal("submission_incomplete", problem.Text("code"));
-        Assert.Equal(
-            ["documents.food_permit document_missing", "documents.identity document_missing", "documents.premises document_expired"],
+        Assert.Equal(["details.legalName required", "documents.content_rights confirmation_required"],
             problem.GetProperty("errors").EnumerateObject()
                 .Select(field => $"{field.Name} {Assert.Single(field.Value.EnumerateArray()).Text("code")}")
                 .Order(StringComparer.Ordinal));
@@ -126,11 +137,6 @@ public sealed class VerificationTests(DatabaseFixture server) : DatabaseTest(ser
         await other.RawGetAsync($"verification/files/{Guid.CreateVersion7()}").ExpectAsync(HttpStatusCode.NotFound, "file_unknown");
         await other.ExpectAsync(HttpStatusCode.NoContent, Draft);
         await other.DeleteAsync($"{Draft}/files/{file}").ExpectAsync(HttpStatusCode.NotFound, "file_unknown");
-        await other.PutAsync($"{Draft}/documents", new
-        {
-            version = 1, documents = (object[])[new { fileId = file, expiresOn = (string?)null, neverExpires = true }],
-            noFoodPermitReason = (string?)null, contentRightsConfirmed = false
-        }).ExpectAsync(HttpStatusCode.Conflict, "submission_changed");
         Assert.Empty(await OpeningsAsync());
 
         using var download = await _owner.RawGetAsync(path);
@@ -220,7 +226,7 @@ public sealed class VerificationTests(DatabaseFixture server) : DatabaseTest(ser
         var draft = await _owner.InProgressAsync();
         Assert.Equal((2, "draft"), (draft.GetProperty("number").GetInt32(), draft.Text("status")));
         Assert.Equal("Synthetic Coffee", draft.GetProperty("details").Text("publicName"));
-        Assert.All(draft.GetProperty("documents").EnumerateArray(), item => Assert.True(item.GetProperty("neverExpires").GetBoolean()));
+        Assert.Equal(2, draft.GetProperty("documents").GetArrayLength());
 
         await _owner.DeleteAsync($"{Draft}/files/{file}").ExpectAsync(HttpStatusCode.NoContent);
 
@@ -282,7 +288,7 @@ public sealed class VerificationTests(DatabaseFixture server) : DatabaseTest(ser
         var removed = await owner.UploadedAsync("premises", "marker-secret-content");
         await owner.DeleteAsync($"{Draft}/files/{removed}").ExpectAsync(HttpStatusCode.NoContent);
         await owner.UploadedAsync("premises");
-        await owner.SaveDocumentsAsync(noFoodPermitReason: "marker-secret-reason").ExpectAsync(HttpStatusCode.NoContent);
+        await owner.SaveDocumentsAsync().ExpectAsync(HttpStatusCode.NoContent);
         var shown = await owner.GetAsync("verification");
         Assert.Equal(HttpStatusCode.OK, await owner.StatusAsync($"verification/files/{file}"));
         await owner.SubmitAsync().ExpectAsync(HttpStatusCode.NoContent);

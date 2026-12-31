@@ -42,13 +42,12 @@ internal sealed class WithdrawApprovalCommandHandler(
         if (!await context.LockBrandAsync(request.BrandId, cancellationToken))
             return BrandError.Unknown();
 
-        var now = time.GetUtcNow();
-        var approval = await context.Approvals.Where(Approval.CountsAt(now))
+        var approval = await context.Approvals.Where(Approval.Counts)
             .SingleOrDefaultAsync(row => row.BrandId == request.BrandId, cancellationToken);
         if (approval is null)
             return ApprovalError.NotApproved();
 
-        approval.Withdraw(request.Reason, actor.AccountId!.Value, now);
+        approval.Withdraw(request.Reason, actor.AccountId!.Value, time.GetUtcNow());
         context.AuditByOperator(
             AuditActions.VerificationWithdrawn, new AuditTarget("approval", approval.Id.ToString()), request.BrandId,
             actor, time);

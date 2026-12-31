@@ -43,7 +43,7 @@ public sealed class ReviewTests(DatabaseFixture server) : DatabaseTest(server), 
 
     /// <summary>US-011-AC01, AC06 and US-013-AC02.</summary>
     [Fact]
-    public async Task AnApprovalMakesTheSubmittedFactsAndScopeCountForTwelveMonths()
+    public async Task AnApprovalMakesTheSubmittedFactsAndScopeCount()
     {
         await SubmittedAsync();
         Assert.Null(await FactsAsync());
@@ -55,7 +55,6 @@ public sealed class ReviewTests(DatabaseFixture server) : DatabaseTest(server), 
         Assert.NotNull(verified);
         Assert.Equal(["coffee", "tea"], verified.Facts.Categories);
         Assert.Equal(["maker"], verified.Facts.Roles);
-        Assert.Equal(_api.Clock.GetUtcNow().AddMonths(12), verified.ValidUntil, TimeSpan.FromSeconds(1));
         var facts = await FactsAsync();
         Assert.Equal(("Synthetic Coffee", "District", "Province"),
             (facts!.Value.Text("publicName"), facts.Value.Text("district"), facts.Value.Text("province")));
@@ -119,28 +118,7 @@ public sealed class ReviewTests(DatabaseFixture server) : DatabaseTest(server), 
         Assert.Empty(await QueryAsync($"SELECT 'found' FROM audit.records r WHERE r::text LIKE '%{Reason}%'"));
     }
 
-    /// <summary>US-011-AC03, for a document.</summary>
-    [Fact]
-    public async Task AnApprovalEndsWithTheFirstRequiredDocumentAndIsRefusedOnceOneHasExpired()
-    {
-        var expiry = ThaiToday().AddDays(3);
-        await SubmittedAsync(expiry);
-        Assert.Equal(expiry.ToString("O"), (await _operator.LatestSubmissionAsync(_brand)).Text("latestEndsOn"));
-        await _operator.DecideAsync(_brand, "approved", endsOn: expiry.AddDays(1)).ExpectAsync(HttpStatusCode.BadRequest, "validation_failed");
-
-        _api.Clock.Advance(TimeSpan.FromDays(4));
-        await SignInAgainAsync();
-        Assert.Null((await _operator.LatestSubmissionAsync(_brand)).Text("latestEndsOn"));
-        using var refused = await _operator.DecideAsync(_brand, "approved");
-
-        var problem = await refused.ExpectAsync(HttpStatusCode.Conflict);
-        Assert.Equal("evidence_expired", problem.Text("code"));
-        Assert.Equal(["documents.identity", "documents.premises"],
-            problem.GetProperty("errors").EnumerateObject().Select(field => field.Name).Order(StringComparer.Ordinal));
-        Assert.Null(await VerifiedAsync());
-    }
-
-    /// <summary>US-010-AC04 and US-011-AC03, for the agreement.</summary>
+    /// <summary>US-010-AC04 and US-011-AC03.</summary>
     [Fact]
     public async Task ANewAgreementKeepsTheApprovalButIsNeededForTheNextSubmissionAndApproval()
     {
@@ -208,25 +186,21 @@ public sealed class ReviewTests(DatabaseFixture server) : DatabaseTest(server), 
             "SELECT concat_ws(' ', actor_type, target_type, scope_id) FROM audit.records WHERE action = 'verification.withdrawn'"));
     }
 
-    /// <summary>US-011-AC05, and an approval after one that ran out.</summary>
+    /// <summary>US-011-AC01 and AC05.</summary>
     [Fact]
-    public async Task AnApprovalEndsOnTheDayThatTheOperatorChose()
+    public async Task AnApprovalWithoutDocumentsLastsUntilItIsWithdrawn()
     {
-        await SubmittedAsync();
-        await _operator.DecideAsync(_brand, "approved", endsOn: ThaiToday().AddDays(10)).ExpectAsync(HttpStatusCode.NoContent);
-        Assert.Equal([_brand], await ReviewedBrandsAsync(_operator, "approval_ending"));
+        await _owner.FillInDraftAsync();
+        await _owner.SubmitAsync().ExpectAsync(HttpStatusCode.NoContent);
+        await _operator.DecideAsync(_brand, "approved").ExpectAsync(HttpStatusCode.NoContent);
 
-        _api.Clock.Advance(TimeSpan.FromDays(11));
+        _api.Clock.Advance(TimeSpan.FromDays(366));
         await SignInAgainAsync();
 
-        Assert.Null(await VerifiedAsync());
-        Assert.Equal("expired", (await _owner.GetAsync("verification")).GetProperty("approval").Text("status"));
-        Assert.Empty(await ReviewedBrandsAsync(_operator, "approval_ending"));
-
-        await ResubmitAsync(Details());
-        await _operator.DecideAsync(_brand, "approved").ExpectAsync(HttpStatusCode.NoContent);
         Assert.NotNull(await VerifiedAsync());
-        Assert.Empty(await ReviewedBrandsAsync(_operator, "approval_ending"));
+        Assert.Equal("valid", (await _owner.GetAsync("verification")).GetProperty("approval").Text("status"));
+        await _operator.ExpectAsync(HttpStatusCode.NoContent, $"{Verification}/withdraw", new { reason = Reason });
+        Assert.Null(await VerifiedAsync());
     }
 
     /// <summary>US-011-AC07 and US-012-AC04.</summary>
@@ -300,14 +274,12 @@ public sealed class ReviewTests(DatabaseFixture server) : DatabaseTest(server), 
         Assert.Equal(_brand, Assert.Single(first.GetProperty("items").EnumerateArray()).GetProperty("brandId").GetGuid());
         Assert.Equal(second, Assert.Single(next.GetProperty("items").EnumerateArray()).GetProperty("brandId").GetGuid());
         Assert.Null(next.Text("nextCursor"));
-        await _operator.RawGetAsync("reviews?filter=all").ExpectAsync(HttpStatusCode.BadRequest, "validation_failed");
+        await _operator.RawGetAsync("reviews?filter=approval_ending").ExpectAsync(HttpStatusCode.BadRequest, "validation_failed");
     }
 
-    private async Task SubmittedAsync(DateOnly? documentsExpireOn = null)
+    private async Task SubmittedAsync()
     {
         await _owner.CompleteDraftAsync();
-        if (documentsExpireOn is { } day)
-            await _owner.SaveDocumentsAsync(day).ExpectAsync(HttpStatusCode.NoContent);
         await _owner.SubmitAsync().ExpectAsync(HttpStatusCode.NoContent);
     }
 
@@ -328,8 +300,6 @@ public sealed class ReviewTests(DatabaseFixture server) : DatabaseTest(server), 
     /// <summary>Sessions end long before approvals do.</summary>
     private async Task SignInAgainAsync() =>
         (_operator, _owner) = (await _api.SignedInAsync(_operatorAccount), await _api.SignedInAsync(_ownerAccount));
-
-    private DateOnly ThaiToday() => DateOnly.FromDateTime(_api.Clock.GetUtcNow().UtcDateTime.AddHours(7));
 
     /// <summary>The answer that other modules get.</summary>
     private async Task<VerifiedBrand?> VerifiedAsync(AdminApi? api = null)

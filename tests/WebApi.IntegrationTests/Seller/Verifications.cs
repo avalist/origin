@@ -93,21 +93,10 @@ internal static class Verifications
         this AdminBrowser browser, IReadOnlyDictionary<string, object?> details, int? version = null) =>
         await browser.PutAsync(Draft, new { version = version ?? await browser.DraftVersionAsync(), details });
 
-    /// <summary>Gives every file of the draft this last valid day, or says that none expires.</summary>
-    public static async Task<HttpResponseMessage> SaveDocumentsAsync(
-        this AdminBrowser browser, DateOnly? expiresOn = null, string? noFoodPermitReason = "Sells whole beans only")
-    {
-        var draft = await browser.InProgressAsync();
-        return await browser.PutAsync($"{Draft}/documents", new
-        {
-            version = draft.GetProperty("version").GetInt32(),
-            documents = draft.GetProperty("documents").EnumerateArray().Select(document => new
-            {
-                fileId = document.GetProperty("fileId").GetGuid(), expiresOn, neverExpires = expiresOn is null
-            }),
-            noFoodPermitReason, contentRightsConfirmed = true
-        });
-    }
+    /// <summary>Confirms that the brand may use its name, logo and photos.</summary>
+    public static async Task<HttpResponseMessage> SaveDocumentsAsync(this AdminBrowser browser) =>
+        await browser.PutAsync($"{Draft}/documents",
+            new { version = await browser.DraftVersionAsync(), contentRightsConfirmed = true });
 
     public static async Task AcceptAgreementAsync(this AdminBrowser browser)
     {
@@ -116,15 +105,20 @@ internal static class Verifications
             new { version = shown.GetProperty("version").GetInt32(), fingerprint = shown.Text("fingerprint") });
     }
 
-    /// <summary>Accepts the agreement and fills in a draft that can be submitted. Returns its two files.</summary>
-    public static async Task<(Guid Identity, Guid Premises)> CompleteDraftAsync(this AdminBrowser browser)
+    /// <summary>Accepts the agreement and fills in a draft that can be submitted, without any document.</summary>
+    public static async Task FillInDraftAsync(this AdminBrowser browser)
     {
         await browser.AcceptAgreementAsync();
         await browser.ExpectAsync(HttpStatusCode.NoContent, Draft);
         await browser.SaveDetailsAsync(Details()).ExpectAsync(HttpStatusCode.NoContent);
-        var files = (await browser.UploadedAsync("identity"), await browser.UploadedAsync("premises"));
         await browser.SaveDocumentsAsync().ExpectAsync(HttpStatusCode.NoContent);
-        return files;
+    }
+
+    /// <summary>The same with two files, which it returns.</summary>
+    public static async Task<(Guid Identity, Guid Premises)> CompleteDraftAsync(this AdminBrowser browser)
+    {
+        await browser.FillInDraftAsync();
+        return (await browser.UploadedAsync("identity"), await browser.UploadedAsync("premises"));
     }
 
     public static async Task<HttpResponseMessage> SubmitAsync(this AdminBrowser browser) =>
@@ -157,10 +151,10 @@ internal static class Verifications
 
     /// <summary>Decides the newest submitted version, as the admin portal does it.</summary>
     public static async Task<HttpResponseMessage> DecideAsync(
-        this AdminBrowser administrator, Guid brand, string decision, string? reason = null, DateOnly? endsOn = null)
+        this AdminBrowser administrator, Guid brand, string decision, string? reason = null)
     {
         var submission = await administrator.LatestSubmissionAsync(brand);
         return await administrator.PostAsync($"brands/{brand}/verification/submissions/{submission.Text("id")}/decide",
-            new { version = submission.GetProperty("version").GetInt32(), decision, reason, endsOn });
+            new { version = submission.GetProperty("version").GetInt32(), decision, reason });
     }
 }

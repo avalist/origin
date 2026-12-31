@@ -1,8 +1,6 @@
-using FluentValidation;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
-using Microsoft.EntityFrameworkCore;
 using Origin.BuildingBlocks.Http;
 using Origin.BuildingBlocks.Messaging;
 using Origin.BuildingBlocks.Modules;
@@ -15,27 +13,8 @@ using Origin.Modules.Seller.Infrastructure.Persistence;
 
 namespace Origin.Modules.Seller.Features.SaveSubmissionDocuments;
 
-/// <summary><c>ExpiresOn</c> is the last valid day. With neither a date nor <c>NeverExpires</c>, the answer stays open.</summary>
-internal sealed record DocumentExpiry(Guid FileId, DateOnly? ExpiresOn, bool NeverExpires);
-
-/// <summary><c>Version</c> is the one the owner saw. Files that are not listed keep their dates.</summary>
-internal sealed record SaveSubmissionDocumentsCommand(
-    int Version, IReadOnlyList<DocumentExpiry> Documents, string? NoFoodPermitReason, bool ContentRightsConfirmed)
-    : ICommand<Result>;
-
-internal sealed class SaveSubmissionDocumentsValidator : AbstractValidator<SaveSubmissionDocumentsCommand>
-{
-    public SaveSubmissionDocumentsValidator()
-    {
-        RuleFor(command => command.Documents)
-            .Must(rows => rows is not null && rows.All(row => row is not null && !(row.NeverExpires && row.ExpiresOn is not null))
-                && rows.DistinctBy(row => row.FileId).Count() == rows.Count)
-            .WithErrorCode("documents_invalid").WithMessage("Give each file once, with a date or as never expiring.");
-        RuleFor(command => command.NoFoodPermitReason)
-            .Must(value => string.IsNullOrWhiteSpace(value) || VerificationChanges.IsReason(value))
-            .WithErrorCode("reason_invalid").WithMessage("Give a reason of 10 to 1,000 characters.");
-    }
-}
+/// <summary><c>Version</c> is the one the owner saw. Files are added and removed on their own.</summary>
+internal sealed record SaveSubmissionDocumentsCommand(int Version, bool ContentRightsConfirmed) : ICommand<Result>;
 
 internal sealed class SaveSubmissionDocumentsCommandHandler(
     SellerDbContext context, IActivityGate activities, IBrandContext caller)
@@ -54,18 +33,7 @@ internal sealed class SaveSubmissionDocumentsCommandHandler(
         if (draft.Version != request.Version)
             return SubmissionError.Changed();
 
-        var documents = await context.SubmissionDocuments
-            .Where(row => row.BrandId == caller.BrandId && row.SubmissionId == draft.Id)
-            .ToDictionaryAsync(row => row.FileId, cancellationToken);
-        foreach (var answer in request.Documents)
-        {
-            // Removed in the meantime, or never part of this draft.
-            if (!documents.TryGetValue(answer.FileId, out var document))
-                return SubmissionError.Changed();
-            document.SetExpiry(answer.ExpiresOn, answer.NeverExpires);
-        }
-
-        draft.Answer(request.NoFoodPermitReason, request.ContentRightsConfirmed);
+        draft.ConfirmContentRights(request.ContentRightsConfirmed);
         await context.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return Result.Success();

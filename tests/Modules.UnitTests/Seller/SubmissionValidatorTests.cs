@@ -1,6 +1,5 @@
 using Origin.Modules.Seller.Domain;
 using Origin.Modules.Seller.Features.SaveSubmissionDetails;
-using Origin.Modules.Seller.Features.SaveSubmissionDocuments;
 
 namespace Origin.Modules.UnitTests.Seller;
 
@@ -34,28 +33,6 @@ public sealed class SubmissionValidatorTests
         {
             var errors = new SaveSubmissionDetailsValidator().Validate(new SaveSubmissionDetailsCommand(1, details)).Errors;
             Assert.Equal(problem is null ? [] : [problem], errors.Select(error => $"{error.PropertyName} {error.ErrorCode}"));
-        }
-    }
-
-    [Fact]
-    public void ADocumentHasOneAnswerAndAReasonIsLongEnough()
-    {
-        var (file, day) = (Guid.NewGuid(), new DateOnly(2027, 1, 1));
-        (IReadOnlyList<DocumentExpiry> Documents, string? Reason, string? Problem)[] cases =
-        [
-            ([new(file, day, false), new(Guid.NewGuid(), null, true), new(Guid.NewGuid(), null, false)], null, null),
-            ([new(file, day, true)], null, "documents_invalid"),
-            ([new(file, day, false), new(file, null, true)], null, "documents_invalid"),
-            (null!, null, "documents_invalid"),
-            ([], "too short", "reason_invalid"),
-            ([], new string('r', 1001), "reason_invalid")
-        ];
-
-        foreach (var (documents, reason, problem) in cases)
-        {
-            var errors = new SaveSubmissionDocumentsValidator()
-                .Validate(new SaveSubmissionDocumentsCommand(1, documents, reason, false)).Errors;
-            Assert.Equal(problem is null ? [] : [problem], errors.Select(error => error.ErrorCode));
         }
     }
 }
