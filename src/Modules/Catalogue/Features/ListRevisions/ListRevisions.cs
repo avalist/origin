@@ -11,7 +11,7 @@ namespace Origin.Modules.Catalogue.Features.ListRevisions;
 
 internal sealed record ListRevisionsQuery(Guid ProductId) : IQuery<Result<ListingRevisionResponse[]>>;
 
-internal sealed class ListRevisionsHandler(ProductAccess access, TimeProvider time)
+internal sealed class ListRevisionsHandler(ProductAccess access)
     : IQueryHandler<ListRevisionsQuery, Result<ListingRevisionResponse[]>>
 {
     public async Task<Result<ListingRevisionResponse[]>> Handle(ListRevisionsQuery request, CancellationToken cancellationToken)
@@ -19,10 +19,8 @@ internal sealed class ListRevisionsHandler(ProductAccess access, TimeProvider ti
         var found = await access.FindAsync(request.ProductId, cancellationToken);
         if (found.IsFailure)
             return found.Errors[0];
-        var rows = await access.Revisions(request.ProductId).AsNoTracking()
-            .OrderByDescending(row => row.Number).Select(RevisionRow.Of).ToListAsync(cancellationToken);
-        var now = time.GetUtcNow();
-        return rows.Select(row => row.ToResponse(now, brandIsEligible: true)).ToArray();
+        return await access.Revisions(request.ProductId).OrderByDescending(row => row.Number)
+            .Select(ListingRevisionResponse.Of).ToArrayAsync(cancellationToken);
     }
 }
 

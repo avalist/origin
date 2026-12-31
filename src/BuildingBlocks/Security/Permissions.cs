@@ -16,7 +16,7 @@ public static class Permissions
 
     public const string TaxonomyManage = "taxonomy.manage";
 
-    /// <summary>Reads what brands submitted about their products. Never a draft.</summary>
+    /// <summary>Reads what brands published about their products, also what is hidden. Never a draft.</summary>
     public const string ListingRead = "listing.read";
     public const string ListingDecide = "listing.decide";
 

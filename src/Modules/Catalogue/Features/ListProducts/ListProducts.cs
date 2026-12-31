@@ -12,11 +12,9 @@ using Origin.Modules.Catalogue.Infrastructure;
 
 namespace Origin.Modules.Catalogue.Features.ListProducts;
 
-/// <summary>
-/// <c>ReviewStatus</c> is that of the latest submitted version. An earlier version can still have a valid approval.
-/// </summary>
+/// <summary><c>Review</c> is the latest version, or null if the product was never published.</summary>
 internal sealed record ProductSummary(Guid Id, string Category, string Title, int Version, DateTimeOffset UpdatedAt,
-    string? Availability, string[] Missing, string? ReviewStatus, bool HasValidApproval);
+    string? Availability, string[] Missing, ListingReviewResponse? Review);
 
 internal sealed record ListProductsQuery(int Offset, int Limit) : IQuery<Result<ProductSummary[]>>;
 
@@ -29,7 +27,7 @@ internal sealed class ListProductsValidator : AbstractValidator<ListProductsQuer
     }
 }
 
-internal sealed class ListProductsHandler(CatalogueDbContext context, ProductAccess access, TimeProvider time)
+internal sealed class ListProductsHandler(CatalogueDbContext context, ProductAccess access)
     : IQueryHandler<ListProductsQuery, Result<ProductSummary[]>>
 {
     public async Task<Result<ProductSummary[]>> Handle(ListProductsQuery request, CancellationToken cancellationToken)
@@ -52,26 +50,23 @@ internal sealed class ListProductsHandler(CatalogueDbContext context, ProductAcc
         var retired = await context.Terms.AsNoTracking().Where(term => ids.Contains(term.Id) && term.Retired)
             .ToDictionaryAsync(term => term.Id, cancellationToken);
         var products = drafts.Select(draft => draft.ProductId).ToArray();
-        var now = time.GetUtcNow();
-        // Every brand and category here is approved now, so only the approval of the version itself is left to check.
         var reviews = await context.ListingRevisions
-            .Where(row => row.BrandId == access.BrandId && products.Contains(row.ProductId))
+            .Where(row => row.BrandId == access.BrandId && products.Contains(row.ProductId)
+                && row.Status != RevisionStatus.Replaced)
             .GroupBy(row => row.ProductId)
             .Select(rows => new
             {
                 rows.Key,
-                rows.OrderByDescending(row => row.Number).First().Status,
-                HasValidApproval = rows.Any(row => row.Approval != null && row.Approval.EndedAt == null
-                    && row.Approval.ValidUntil > now)
+                Latest = rows.OrderByDescending(row => row.Number).Select(row => new ListingReviewResponse(
+                    row.Id, row.Number, row.Status, row.ReviewCause, row.ReviewReason, row.DecisionReason)).First()
             })
-            .ToDictionaryAsync(row => row.Key, cancellationToken);
+            .ToDictionaryAsync(row => row.Key, row => row.Latest, cancellationToken);
         await snapshot.CommitAsync(cancellationToken);
 
         return drafts.Select(draft => new ProductSummary(draft.ProductId, draft.Attributes.Category, draft.Title,
             draft.Version, draft.UpdatedAt, ProductVariant.DeriveAvailability(draft.Variants.Select(row => row.Availability)),
             draft.Missing(draft.TermIds().Where(retired.ContainsKey).Select(id => retired[id])),
-            reviews.GetValueOrDefault(draft.ProductId)?.Status,
-            reviews.GetValueOrDefault(draft.ProductId)?.HasValidApproval ?? false)).ToArray();
+            reviews.GetValueOrDefault(draft.ProductId))).ToArray();
     }
 }
 

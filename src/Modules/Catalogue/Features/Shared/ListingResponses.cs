@@ -3,40 +3,39 @@ using Origin.Modules.Catalogue.Domain;
 
 namespace Origin.Modules.Catalogue.Features.Shared;
 
-/// <summary>The latest version of a product. <c>Reason</c> is what the operator wrote for the brand.</summary>
-internal sealed record ListingReviewResponse(Guid Id, int Number, string Status, string? Reason);
-
 /// <summary>
-/// <c>State</c> is <c>valid</c>, <c>expired</c>, <c>withdrawn</c> or <c>brand_not_eligible</c>. A brand never sees the
-/// last one, because its access to the product ends too. <c>EndReason</c> says why it was withdrawn.
+/// The latest version of a product. <c>Status</c> is <c>published</c>, <c>review</c>, <c>refused</c> or
+/// <c>unpublished</c>. The other fields are those of <see cref="ListingRevisionResponse"/>.
 /// </summary>
-internal sealed record ListingApprovalResponse(
-    string State, DateTimeOffset StartedAt, DateTimeOffset ValidUntil, DateTimeOffset? EndedAt, string? EndReason);
+internal sealed record ListingReviewResponse(
+    Guid Id, int Number, string Status, string? ReviewCause, string? ReviewReason, string? DecisionReason);
+
+/// <summary>The latest version with the version of the draft that it holds.</summary>
+internal sealed record LatestRevision(ListingReviewResponse Review, int DraftVersion)
+{
+    public static Expression<Func<ListingRevision, LatestRevision>> Of { get; } = row => new LatestRevision(
+        new ListingReviewResponse(row.Id, row.Number, row.Status, row.ReviewCause, row.ReviewReason, row.DecisionReason),
+        row.DraftVersion);
+}
 
 /// <summary>
-/// <c>Status</c> is <c>submitted</c>, <c>recalled</c>, <c>correction_required</c>, <c>rejected</c> or <c>approved</c>.
+/// <c>Status</c> is <c>published</c>, <c>review</c>, <c>refused</c>, <c>unpublished</c> or <c>replaced</c>.
+/// <c>SubmittedAt</c> is when the brand published it. <c>ReviewAt</c> and <c>ReviewCause</c>, which is
+/// <c>first_product</c>, <c>open_review</c> or <c>operator</c>, are those of the latest review, also after it ended.
+/// <c>ReviewReason</c> is what the operator who started it wrote for the brand. <c>DecidedAt</c> and
+/// <c>DecisionReason</c> are those of the latest decision, and the reason is null if the version passed.
 /// </summary>
 internal sealed record ListingRevisionResponse(
-    Guid Id, int Number, string Status, DateTimeOffset SubmittedAt, DateTimeOffset? RecalledAt, DateTimeOffset? DecidedAt,
-    string? Reason, ListingApprovalResponse? Approval);
-
-/// <summary>The parts of a version that its summary needs, so that a history does not load the content.</summary>
-internal sealed record RevisionRow(
-    Guid Id, int Number, string Status, DateTimeOffset SubmittedAt, DateTimeOffset? RecalledAt, DateTimeOffset? DecidedAt,
-    string? Reason, ListingApproval? Approval)
+    Guid Id, int Number, string Status, DateTimeOffset SubmittedAt, string? ReviewCause, string? ReviewReason,
+    DateTimeOffset? ReviewAt, DateTimeOffset? DecidedAt, string? DecisionReason, DateTimeOffset? UnpublishedAt)
 {
-    public static Expression<Func<ListingRevision, RevisionRow>> Of { get; } = row => new RevisionRow(
-        row.Id, row.Number, row.Status, row.SubmittedAt, row.RecalledAt, row.DecidedAt, row.DecisionReason, row.Approval);
+    /// <summary>Reads only what the summary needs, so that a history does not load the content.</summary>
+    public static Expression<Func<ListingRevision, ListingRevisionResponse>> Of { get; } = row => new ListingRevisionResponse(
+        row.Id, row.Number, row.Status, row.SubmittedAt, row.ReviewCause, row.ReviewReason, row.ReviewAt, row.DecidedAt,
+        row.DecisionReason, row.UnpublishedAt);
 
-    /// <summary>For a version that is already loaded with its approval.</summary>
-    public static RevisionRow From(ListingRevision row) => new(
-        row.Id, row.Number, row.Status, row.SubmittedAt, row.RecalledAt, row.DecidedAt, row.DecisionReason, row.Approval);
-
-    /// <summary>
-    /// <paramref name="brandIsEligible"/> says whether the brand is approved for the category now. It is always true for
-    /// a request of the brand, because <see cref="ProductAccess"/> refuses it otherwise.
-    /// </summary>
-    public ListingRevisionResponse ToResponse(DateTimeOffset now, bool brandIsEligible) => new(
-        Id, Number, Status, SubmittedAt, RecalledAt, DecidedAt, Reason, Approval is null ? null
-            : new(Approval.StateAt(now, brandIsEligible), Approval.StartedAt, Approval.ValidUntil, Approval.EndedAt, Approval.EndReason));
+    /// <summary>For a version that is already loaded.</summary>
+    public static ListingRevisionResponse From(ListingRevision row) => new(
+        row.Id, row.Number, row.Status, row.SubmittedAt, row.ReviewCause, row.ReviewReason, row.ReviewAt, row.DecidedAt,
+        row.DecisionReason, row.UnpublishedAt);
 }

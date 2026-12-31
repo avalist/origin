@@ -1153,7 +1153,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/brand/products/{id}/submit": {
+    "/api/v1/brand/products/{id}/publish": {
         parameters: {
             query?: never;
             header?: never;
@@ -1162,14 +1162,14 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["SubmitListing"];
+        post: operations["PublishListing"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/v1/brand/products/{id}/revisions/{revisionId}/recall": {
+    "/api/v1/brand/products/{id}/unpublish": {
         parameters: {
             query?: never;
             header?: never;
@@ -1178,7 +1178,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["RecallListing"];
+        post: operations["UnpublishListing"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1297,7 +1297,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/admin/brands/{brandId}/listings/{productId}/revisions/{revisionId}/withdraw": {
+    "/api/v1/admin/brands/{brandId}/listings/{productId}/revisions/{revisionId}/review": {
         parameters: {
             query?: never;
             header?: never;
@@ -1306,7 +1306,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["WithdrawListing"];
+        post: operations["ReviewListing"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1586,16 +1586,6 @@ export interface components {
             /** Format: date-time */
             revokedAt: null | string;
         };
-        ApprovedProduct: {
-            /** Format: uuid */
-            id: string;
-            /** Format: uuid */
-            revisionId: string;
-            title: string;
-            category: string;
-            primaryTaste: string;
-            hasCover: boolean;
-        };
         ApproveStageCommand: {
             /** Format: uuid */
             brandId: null | string;
@@ -1854,8 +1844,7 @@ export interface components {
             missing: string[];
             retiredTerms: components["schemas"]["TaxonomyTermResponse"][];
             review: null | components["schemas"]["ListingReviewResponse"];
-            canEdit: boolean;
-            canSubmit: boolean;
+            canPublish: boolean;
         };
         EarlierBlock: {
             /** Format: uuid */
@@ -1984,16 +1973,6 @@ export interface components {
             expiresAt: string;
         };
         JsonElement: unknown;
-        ListingApprovalResponse: {
-            state: string;
-            /** Format: date-time */
-            startedAt: string;
-            /** Format: date-time */
-            validUntil: string;
-            /** Format: date-time */
-            endedAt: null | string;
-            endReason: null | string;
-        };
         ListingContentResponse: {
             revision: components["schemas"]["ListingRevisionResponse"];
             brandName: string;
@@ -2016,8 +1995,6 @@ export interface components {
             version: number;
             decision: string;
             reason: null | string;
-            /** Format: date */
-            endsOn: null | string;
         };
         ListingItemResponse: {
             /** Format: uuid */
@@ -2033,10 +2010,17 @@ export interface components {
             category: string;
             /** Format: date-time */
             at: string;
+            reviewCause: null | string;
+            /** Format: date-time */
+            reviewAt: null | string;
         };
         ListingPage: {
             items: components["schemas"]["ListingItemResponse"][];
             nextCursor: null | string;
+        };
+        ListingPublication: {
+            /** Format: int32 */
+            version: number;
         };
         ListingResponse: {
             /** Format: uuid */
@@ -2047,9 +2031,12 @@ export interface components {
             category: string;
             title: string;
             brandIsEligible: boolean;
-            /** Format: date */
-            latestEndsOn: string;
             revisions: components["schemas"]["ReviewedRevisionResponse"][];
+        };
+        ListingReview: {
+            /** Format: int32 */
+            version: number;
+            reason: string;
         };
         ListingReviewResponse: {
             /** Format: uuid */
@@ -2057,7 +2044,9 @@ export interface components {
             /** Format: int32 */
             number: number;
             status: string;
-            reason: null | string;
+            reviewCause: null | string;
+            reviewReason: null | string;
+            decisionReason: null | string;
         };
         ListingRevisionResponse: {
             /** Format: uuid */
@@ -2067,25 +2056,21 @@ export interface components {
             status: string;
             /** Format: date-time */
             submittedAt: string;
+            reviewCause: null | string;
+            reviewReason: null | string;
             /** Format: date-time */
-            recalledAt: null | string;
+            reviewAt: null | string;
             /** Format: date-time */
             decidedAt: null | string;
-            reason: null | string;
-            approval: null | components["schemas"]["ListingApprovalResponse"];
-        };
-        ListingSubmission: {
-            /** Format: int32 */
-            version: number;
+            decisionReason: null | string;
+            /** Format: date-time */
+            unpublishedAt: null | string;
         };
         ListingTermResponse: {
             /** Format: uuid */
             id: string;
             field: string;
             label: string;
-        };
-        ListingWithdrawal: {
-            reason: string;
         };
         NoticePage: {
             items: components["schemas"]["NoticeResponse"][];
@@ -2203,8 +2188,7 @@ export interface components {
             updatedAt: string;
             availability: null | string;
             missing: string[];
-            reviewStatus: null | string;
-            hasValidApproval: boolean;
+            review: null | components["schemas"]["ListingReviewResponse"];
         };
         PublicBrandAddress: {
             addressLine: string;
@@ -2236,6 +2220,16 @@ export interface components {
         PublicPreviewResponse: {
             facts: null | components["schemas"]["PublicBrandFacts"];
         };
+        PublishedProduct: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            revisionId: string;
+            title: string;
+            category: string;
+            primaryTaste: string;
+            hasCover: boolean;
+        };
         PublishStorefrontCommand: {
             /** Format: int32 */
             version: number;
@@ -2261,18 +2255,6 @@ export interface components {
         ReplayFailedWorkCommand: {
             reason: string;
         };
-        ReviewedApprovalResponse: {
-            state: string;
-            /** Format: date-time */
-            startedAt: string;
-            /** Format: date-time */
-            validUntil: string;
-            /** Format: date-time */
-            endedAt: null | string;
-            /** Format: uuid */
-            endedBy: null | string;
-            endReason: null | string;
-        };
         ReviewedContentResponse: {
             content: components["schemas"]["ListingContentResponse"];
             imageRights: components["schemas"]["ImageRightsResponse"][];
@@ -2289,16 +2271,23 @@ export interface components {
             submittedBy: string;
             /** Format: date-time */
             submittedAt: string;
+            reviewCause: null | string;
+            reviewReason: null | string;
             /** Format: uuid */
-            recalledBy: null | string;
+            reviewBy: null | string;
             /** Format: date-time */
-            recalledAt: null | string;
+            reviewAt: null | string;
             /** Format: uuid */
             decidedBy: null | string;
             /** Format: date-time */
             decidedAt: null | string;
-            reason: null | string;
-            approval: null | components["schemas"]["ReviewedApprovalResponse"];
+            decisionReason: null | string;
+            /** Format: date-time */
+            passedAt: null | string;
+            /** Format: uuid */
+            unpublishedBy: null | string;
+            /** Format: date-time */
+            unpublishedAt: null | string;
             retiredTerms: components["schemas"]["ListingTermResponse"][];
         };
         ReviewedSubmissionResponse: {
@@ -2471,7 +2460,7 @@ export interface components {
             imageId: null | string;
             imageAlt: null | string;
             images: null | components["schemas"]["GalleryImage"][];
-            products: null | components["schemas"]["ApprovedProduct"][];
+            products: null | components["schemas"]["PublishedProduct"][];
             channels: null | components["schemas"]["PublicBrandChannel"][];
         };
         StorefrontPreviewResponse: {
@@ -7832,7 +7821,7 @@ export interface operations {
             };
         };
     };
-    SubmitListing: {
+    PublishListing: {
         parameters: {
             query?: never;
             header?: never;
@@ -7843,7 +7832,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ListingSubmission"];
+                "application/json": components["schemas"]["ListingPublication"];
             };
         };
         responses: {
@@ -7912,13 +7901,12 @@ export interface operations {
             };
         };
     };
-    RecallListing: {
+    UnpublishListing: {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 id: string;
-                revisionId: string;
             };
             cookie?: never;
         };
@@ -8425,7 +8413,7 @@ export interface operations {
             };
         };
     };
-    WithdrawListing: {
+    ReviewListing: {
         parameters: {
             query?: never;
             header?: never;
@@ -8438,7 +8426,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ListingWithdrawal"];
+                "application/json": components["schemas"]["ListingReview"];
             };
         };
         responses: {
@@ -9405,7 +9393,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ApprovedProduct"][];
+                    "application/json": components["schemas"]["PublishedProduct"][];
                 };
             };
             /** @description Bad Request */

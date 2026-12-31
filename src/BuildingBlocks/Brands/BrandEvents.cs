@@ -37,15 +37,18 @@ public sealed record ChannelDecided(Guid AggregateId, int AggregateVersion, Guid
     public static string EventType => "seller.channel_decided.v1";
 }
 
-/// <summary>A brand submitted a version of a product listing, and an operator must decide.</summary>
-/// <param name="AggregateId">The submitted version.</param>
+/// <summary>
+/// A version of a product went to review when the brand published it, and an operator must decide. Not raised while the
+/// product was in review already.
+/// </summary>
+/// <param name="AggregateId">The version.</param>
 public sealed record ListingSubmitted(
     Guid AggregateId, int AggregateVersion, Guid BrandId, Guid ProductId, DateTimeOffset SubmittedAt) : IIntegrationEvent
 {
     public static string EventType => "catalogue.listing_submitted.v1";
 }
 
-/// <summary>An operator decided a version of a product listing, or withdrew its approval.</summary>
+/// <summary>An operator put a version of a product into review, passed it or refused it.</summary>
 /// <param name="AggregateId">The version.</param>
 public sealed record ListingDecided(
     Guid AggregateId, int AggregateVersion, Guid BrandId, Guid ProductId) : IIntegrationEvent

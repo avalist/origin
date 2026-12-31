@@ -25,14 +25,14 @@ internal sealed record StorefrontPreviewResponse(int Version, string PublicName,
 /// none of those in the block qualifies.
 /// </summary>
 internal sealed record StorefrontPreviewBlock(Guid Id, string Type, string? Heading, string? Text, Guid? ImageId,
-    string? ImageAlt, IReadOnlyList<GalleryImage>? Images, IReadOnlyList<ApprovedProduct>? Products,
+    string? ImageAlt, IReadOnlyList<GalleryImage>? Images, IReadOnlyList<PublishedProduct>? Products,
     IReadOnlyList<PublicBrandChannel>? Channels);
 
 /// <param name="Kind"><c>product</c> or <c>channel</c>.</param>
 internal sealed record OmittedReference(Guid BlockId, string Kind, Guid Id);
 
 internal sealed class PreviewStorefrontHandler(
-    StorefrontAccess access, StorefrontReader reader, IApprovedProducts products)
+    StorefrontAccess access, StorefrontReader reader, IPublishedProducts products)
     : IQueryHandler<PreviewStorefrontQuery, Result<StorefrontPreviewResponse>>
 {
     public async Task<Result<StorefrontPreviewResponse>> Handle(

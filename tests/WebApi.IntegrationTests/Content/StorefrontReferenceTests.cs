@@ -41,7 +41,7 @@ public sealed class StorefrontReferenceTests(DatabaseFixture server) : DatabaseT
     [Fact]
     public async Task ThePreviewShowsTheBlocksInOrderWithCurrentFacts()
     {
-        var (product, revision) = await ApprovedProductAsync(_owner, _brand);
+        var (product, revision) = await _owner.PassedProductAsync(_operator, _brand);
         var channel = await _owner.VerifiedChannelAsync(_operator, _brand);
         var offered = Assert.Single((await _owner.GetAsync("storefront/products")).EnumerateArray());
         Assert.Equal((IdOf(product), revision, "ชาตัวอย่าง", "tea", true), (offered.GetProperty("id").GetGuid(),
@@ -77,12 +77,12 @@ public sealed class StorefrontReferenceTests(DatabaseFixture server) : DatabaseT
     [Fact]
     public async Task WhatStopsQualifyingStaysInTheDraftUntilItIsRemoved()
     {
-        var (product, revision) = await ApprovedProductAsync(_owner, _brand);
+        var (product, revision) = await _owner.PassedProductAsync(_operator, _brand);
         var channel = await _owner.VerifiedChannelAsync(_operator, _brand);
         var (products, contact) = (Products(IdOf(product)), Contact(channel));
         await SaveAsync(_owner, 0, StorefrontTests.Content("cream", products, contact));
 
-        await WithdrawAsync(product, revision);
+        await ReviewAsync(product, revision, version: 2);
         await _operator.ExpectAsync(HttpStatusCode.NoContent, $"brands/{_brand}/channels/{channel}/withdraw", new { reason = Reason });
 
         var preview = await _owner.GetAsync(Preview);
@@ -125,13 +125,13 @@ public sealed class StorefrontReferenceTests(DatabaseFixture server) : DatabaseT
 
     /// <summary>US-022-AC03, for products and channels.</summary>
     [Fact]
-    public async Task ForeignUnknownAndUnapprovedReferencesGetTheSameAnswer()
+    public async Task ForeignUnknownAndUnpublishedReferencesGetTheSameAnswer()
     {
         var (otherBrand, _, stranger) = await _api.ApprovedSellerAsync(Database, _operator, "stranger@example.test");
-        var (foreign, _) = await ApprovedProductAsync(stranger, otherBrand);
+        var (foreign, _) = await stranger.PassedProductAsync(_operator, otherBrand);
         var foreignChannel = await stranger.VerifiedChannelAsync(_operator, otherBrand);
         var waiting = await _owner.CompleteProductAsync();
-        await _owner.SubmitListingAsync(waiting);
+        await _owner.PublishListingAsync(waiting);
         var unverified = (await _owner.ExpectAsync(HttpStatusCode.OK, "channels",
             new { type = "website", address = "https://unverified.example.com/" })).GetProperty("id").GetGuid();
 
@@ -149,27 +149,32 @@ public sealed class StorefrontReferenceTests(DatabaseFixture server) : DatabaseT
         Assert.Equal(0, (await _owner.GetAsync("storefront")).GetProperty("version").GetInt32());
     }
 
-    /// <summary>Two versions of a product can have an approval that counts.</summary>
+    /// <summary>US-051-AC03, US-052-AC03 and US-053-AC04 of R1-FS07, as a storefront sees them.</summary>
     [Fact]
-    public async Task TheNewestVersionThatCountsDescribesTheProduct()
+    public async Task OnlyThePublishedVersionDescribesTheProduct()
     {
-        var (product, first) = await ApprovedProductAsync(_owner, _brand);
+        var (product, first) = await _owner.PassedProductAsync(_operator, _brand);
         await _owner.PutAsync(product.Path, product.Edit with { Title = "ชื่อใหม่" }).ExpectAsync(HttpStatusCode.OK);
-        var second = await _owner.SubmitListingAsync(product with { Edit = product.Edit with { Version = product.Version + 1 } });
-        Assert.Equal((first, "ชาตัวอย่าง"), await OfferedAsync());
-        await _operator.DecideListingAsync(Listings.ReviewPath(_brand, product), second, "approved").ExpectAsync(HttpStatusCode.NoContent);
-        Assert.Equal((second, "ชื่อใหม่"), await OfferedAsync());
-
-        await WithdrawAsync(product, second);
-
-        Assert.Equal((first, "ชาตัวอย่าง"), await OfferedAsync());
+        Assert.Equal([(first, "ชาตัวอย่าง")], await OfferedAsync());
+        var second = await _owner.PublishListingAsync(product with { Edit = product.Edit with { Version = product.Version + 1 } });
+        Assert.Equal([(second, "ชื่อใหม่")], await OfferedAsync());
         Assert.Empty((await _owner.GetAsync("storefront/products?offset=1")).EnumerateArray());
 
-        async Task<(Guid, string?)> OfferedAsync()
-        {
-            var offered = Assert.Single((await _owner.GetAsync("storefront/products")).EnumerateArray());
-            return (offered.GetProperty("revisionId").GetGuid(), offered.Text("title"));
-        }
+        await ReviewAsync(product, second, version: 1);
+        Assert.Empty(await OfferedAsync());
+        await _operator.DecideListingAsync(Listings.ReviewPath(_brand, product), second, "passed", version: 2)
+            .ExpectAsync(HttpStatusCode.NoContent);
+        Assert.Equal([(second, "ชื่อใหม่")], await OfferedAsync());
+
+        // The brand loses the category of the product, and gets it back.
+        await SetCategoryAsync("tea", "matcha");
+        Assert.Empty(await OfferedAsync());
+        await SetCategoryAsync("matcha", "tea");
+        Assert.Equal([(second, "ชื่อใหม่")], await OfferedAsync());
+
+        async Task<IEnumerable<(Guid, string?)>> OfferedAsync() =>
+            (await _owner.GetAsync("storefront/products")).EnumerateArray()
+                .Select(row => (row.GetProperty("revisionId").GetGuid(), row.Text("title")));
     }
 
     /// <summary>US-021-AC06.</summary>
@@ -210,16 +215,11 @@ public sealed class StorefrontReferenceTests(DatabaseFixture server) : DatabaseT
         return await _api.SignedInAsync(account);
     }
 
-    private async Task<(CompleteProduct Product, Guid Revision)> ApprovedProductAsync(AdminBrowser owner, Guid brand)
-    {
-        var product = await owner.CompleteProductAsync();
-        var revision = await owner.SubmitListingAsync(product);
-        await _operator.DecideListingAsync(Listings.ReviewPath(brand, product), revision, "approved").ExpectAsync(HttpStatusCode.NoContent);
-        return (product, revision);
-    }
+    private Task ReviewAsync(CompleteProduct product, Guid revision, int version) => _operator
+        .ReviewListingAsync(Listings.ReviewPath(_brand, product), revision, version, Reason).ExpectAsync(HttpStatusCode.NoContent);
 
-    private Task<JsonElement> WithdrawAsync(CompleteProduct product, Guid revision) => _operator.ExpectAsync(HttpStatusCode.NoContent,
-        $"{Listings.ReviewPath(_brand, product)}/revisions/{revision}/withdraw", new { reason = Reason });
+    private Task SetCategoryAsync(string from, string to) => DatabaseFixture.ExecuteAsync(Database.App,
+        $"UPDATE seller.submissions SET categories = array_replace(categories, '{from}', '{to}') WHERE brand_id = '{_brand}'");
 
     private async Task RefusedAsync(JsonObject block, string field, string code, int version = 0)
     {

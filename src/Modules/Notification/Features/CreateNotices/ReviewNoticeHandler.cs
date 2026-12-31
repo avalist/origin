@@ -5,7 +5,7 @@ using Origin.Modules.Notification.Domain;
 
 namespace Origin.Modules.Notification.Features.CreateNotices;
 
-/// <summary>Tells operators that a brand, a channel or a listing waits for a decision. Only the notice's link says which.</summary>
+/// <summary>Tells operators that a brand, a channel or a product waits for a decision. Only the notice's link says which.</summary>
 internal sealed class ReviewNoticeHandler(OperatorNotices notices)
     : IEventHandler<VerificationSubmitted>, IEventHandler<ChannelSubmitted>, IEventHandler<ListingSubmitted>
 {

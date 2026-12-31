@@ -16,7 +16,7 @@ partial class CatalogueDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261230055242_ListingRevisions";
+    public override string LastMigrationId => "20261231061933_ListingPublishing";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -265,51 +265,6 @@ partial class CatalogueDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("draft_tastes", "catalogue");
             });
 
-        modelBuilder.Entity("Origin.Modules.Catalogue.Domain.ListingApproval", b =>
-            {
-                b.Property<Guid>("BrandId")
-                    .HasColumnType("uuid")
-                    .HasColumnName("brand_id");
-
-                b.Property<Guid>("ProductId")
-                    .HasColumnType("uuid")
-                    .HasColumnName("product_id");
-
-                b.Property<Guid>("RevisionId")
-                    .HasColumnType("uuid")
-                    .HasColumnName("revision_id");
-
-                b.Property<Guid>("ApprovedBy")
-                    .HasColumnType("uuid")
-                    .HasColumnName("approved_by");
-
-                b.Property<string>("EndReason")
-                    .HasMaxLength(1000)
-                    .HasColumnType("character varying(1000)")
-                    .HasColumnName("end_reason");
-
-                b.Property<DateTimeOffset?>("EndedAt")
-                    .HasColumnType("timestamp with time zone")
-                    .HasColumnName("ended_at");
-
-                b.Property<Guid?>("EndedBy")
-                    .HasColumnType("uuid")
-                    .HasColumnName("ended_by");
-
-                b.Property<DateTimeOffset>("StartedAt")
-                    .HasColumnType("timestamp with time zone")
-                    .HasColumnName("started_at");
-
-                b.Property<DateTimeOffset>("ValidUntil")
-                    .HasColumnType("timestamp with time zone")
-                    .HasColumnName("valid_until");
-
-                b.HasKey("BrandId", "ProductId", "RevisionId")
-                    .HasName("pk_listing_approvals");
-
-                b.ToTable("listing_approvals", "catalogue");
-            });
-
         modelBuilder.Entity("Origin.Modules.Catalogue.Domain.ListingRevision", b =>
             {
                 b.Property<Guid>("BrandId")
@@ -372,6 +327,10 @@ partial class CatalogueDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("integer")
                     .HasColumnName("draft_version");
 
+                b.Property<bool>("NeedsReview")
+                    .HasColumnType("boolean")
+                    .HasColumnName("needs_review");
+
                 b.Property<string>("Notes")
                     .HasMaxLength(1000)
                     .HasColumnType("character varying(1000)")
@@ -381,17 +340,31 @@ partial class CatalogueDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("integer")
                     .HasColumnName("number");
 
+                b.Property<DateTimeOffset?>("PassedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("passed_at");
+
                 b.Property<Guid>("PrimaryTaste")
                     .HasColumnType("uuid")
                     .HasColumnName("primary_taste");
 
-                b.Property<DateTimeOffset?>("RecalledAt")
+                b.Property<DateTimeOffset?>("ReviewAt")
                     .HasColumnType("timestamp with time zone")
-                    .HasColumnName("recalled_at");
+                    .HasColumnName("review_at");
 
-                b.Property<Guid?>("RecalledBy")
+                b.Property<Guid?>("ReviewBy")
                     .HasColumnType("uuid")
-                    .HasColumnName("recalled_by");
+                    .HasColumnName("review_by");
+
+                b.Property<string>("ReviewCause")
+                    .HasMaxLength(40)
+                    .HasColumnType("character varying(40)")
+                    .HasColumnName("review_cause");
+
+                b.Property<string>("ReviewReason")
+                    .HasMaxLength(1000)
+                    .HasColumnType("character varying(1000)")
+                    .HasColumnName("review_reason");
 
                 b.Property<string>("Status")
                     .IsRequired()
@@ -413,6 +386,14 @@ partial class CatalogueDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character varying(200)")
                     .HasColumnName("title");
 
+                b.Property<DateTimeOffset?>("UnpublishedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("unpublished_at");
+
+                b.Property<Guid?>("UnpublishedBy")
+                    .HasColumnType("uuid")
+                    .HasColumnName("unpublished_by");
+
                 b.Property<int>("Version")
                     .IsConcurrencyToken()
                     .HasColumnType("integer")
@@ -421,22 +402,24 @@ partial class CatalogueDbContextModelSnapshot : ModelSnapshot
                 b.HasKey("BrandId", "ProductId", "Id")
                     .HasName("pk_listing_revisions");
 
+                b.HasIndex("BrandId", "ProductId")
+                    .IsUnique()
+                    .HasDatabaseName("ix_listing_revisions_brand_id_product_id")
+                    .HasFilter("status IN ('published', 'review')");
+
+                b.HasIndex("SubmittedAt", "Id")
+                    .HasDatabaseName("ix_listing_revisions_submitted_at_id")
+                    .HasFilter("status = 'review'");
+
                 b.HasIndex("BrandId", "ProductId", "Number")
                     .IsUnique()
                     .HasDatabaseName("ix_listing_revisions_brand_id_product_id_number");
 
-                b.HasIndex(new[] { "SubmittedAt", "Id" }, "ix_listing_revisions_queue")
-                    .HasDatabaseName("ix_listing_revisions_submitted_at_id")
-                    .HasFilter("status = 'submitted'");
-
-                b.HasIndex(new[] { "BrandId", "ProductId" }, "ix_listing_revisions_waiting")
-                    .IsUnique()
-                    .HasDatabaseName("ix_listing_revisions_brand_id_product_id")
-                    .HasFilter("status = 'submitted'");
-
                 b.ToTable("listing_revisions", "catalogue", t =>
                     {
-                        t.HasCheckConstraint("ck_listing_revisions_status", "status IN ('submitted', 'recalled', 'correction_required', 'rejected', 'approved')");
+                        t.HasCheckConstraint("ck_listing_revisions_review_cause", "review_cause IN ('first_product', 'open_review', 'operator')");
+
+                        t.HasCheckConstraint("ck_listing_revisions_status", "status IN ('published', 'review', 'refused', 'unpublished', 'replaced')");
                     });
             });
 
@@ -864,16 +847,6 @@ partial class CatalogueDbContextModelSnapshot : ModelSnapshot
                     .HasConstraintName("fk_draft_tastes_drafts_brand_id_product_id");
             });
 
-        modelBuilder.Entity("Origin.Modules.Catalogue.Domain.ListingApproval", b =>
-            {
-                b.HasOne("Origin.Modules.Catalogue.Domain.ListingRevision", null)
-                    .WithOne("Approval")
-                    .HasForeignKey("Origin.Modules.Catalogue.Domain.ListingApproval", "BrandId", "ProductId", "RevisionId")
-                    .OnDelete(DeleteBehavior.Restrict)
-                    .IsRequired()
-                    .HasConstraintName("fk_listing_approvals_listing_revisions_brand_id_product_id_rev");
-            });
-
         modelBuilder.Entity("Origin.Modules.Catalogue.Domain.ListingRevision", b =>
             {
                 b.HasOne("Origin.Modules.Catalogue.Domain.Product", null)
@@ -996,8 +969,6 @@ partial class CatalogueDbContextModelSnapshot : ModelSnapshot
 
         modelBuilder.Entity("Origin.Modules.Catalogue.Domain.ListingRevision", b =>
             {
-                b.Navigation("Approval");
-
                 b.Navigation("Images");
 
                 b.Navigation("Terms");

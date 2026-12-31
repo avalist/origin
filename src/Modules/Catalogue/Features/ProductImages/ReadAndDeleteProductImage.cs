@@ -18,7 +18,7 @@ internal static class ImageErrors
     public static readonly Error Limit = Error.Validation("image_limit", "A draft can have up to ten images.", "file");
 }
 
-/// <summary>Opens an image of the draft, or of one submitted version.</summary>
+/// <summary>Opens an image of the draft, or of one version.</summary>
 internal sealed record OpenImage(Guid Id, Guid ImageId, Guid? RevisionId = null) : IQuery<Result<ImageContent>>;
 internal sealed record ImageContent(Stream Content, string ContentType);
 
@@ -32,7 +32,7 @@ internal sealed class OpenImageHandler(CatalogueDbContext context, ProductAccess
         if (found.IsFailure)
             return found.Errors[0];
         var images = request.RevisionId is { } revisionId
-            ? context.SubmittedImagesOf(access.BrandId, request.Id, revisionId)
+            ? context.ImagesOf(access.BrandId, request.Id, revisionId)
             : context.Images.Where(row => row.BrandId == access.BrandId && row.ProductId == request.Id
                 && row.State == ImageState.Active);
         var image = await images.AsNoTracking().SingleOrDefaultAsync(row => row.Id == request.ImageId, cancellationToken);
@@ -62,16 +62,16 @@ internal sealed class DeleteImageHandler(CatalogueDbContext context, ProductAcce
         if (draft.Version != request.Version)
             return ImageErrors.Changed;
         // The file of an image that a version uses must stay, so its removal publishes nothing.
-        var isSubmitted = await context.Set<RevisionImage>().AnyAsync(row => row.BrandId == image.BrandId
+        var isPublished = await context.Set<RevisionImage>().AnyAsync(row => row.BrandId == image.BrandId
             && row.ProductId == image.ProductId && row.ImageId == image.Id, cancellationToken);
-        image.State = isSubmitted ? ImageState.Detached : ImageState.Removed;
+        image.State = isPublished ? ImageState.Detached : ImageState.Removed;
         images.Remove(image);
         for (var i = 0; i < images.Count; i++)
             images[i].Position = i;
         if (draft.CoverImageId == image.Id)
             draft.CoverImageId = images.FirstOrDefault()?.Id;
         access.Record(draft, "product.image_removed");
-        if (!isSubmitted)
+        if (!isPublished)
             context.AppendEvent(new ImageRemoved(image.Id), recovery, time);
         await context.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);

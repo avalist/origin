@@ -44,7 +44,7 @@ internal sealed class SaveStorefrontValidator : AbstractValidator<SaveStorefront
 }
 
 internal sealed class SaveStorefrontHandler(
-    ContentDbContext context, StorefrontAccess access, StorefrontReader reader, IApprovedProducts products,
+    ContentDbContext context, StorefrontAccess access, StorefrontReader reader, IPublishedProducts products,
     IActorContext actor, TimeProvider time)
     : ICommandHandler<SaveStorefrontCommand, Result<StorefrontResponse>>
 {

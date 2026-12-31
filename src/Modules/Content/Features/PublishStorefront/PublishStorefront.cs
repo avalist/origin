@@ -28,7 +28,7 @@ internal sealed record PublishStorefrontCommand([property: JsonRequired] int Ver
 internal sealed record StorefrontPublicationResponse(Guid Id, string Status);
 
 internal sealed class PublishStorefrontHandler(
-    ContentDbContext context, StorefrontAccess access, StorefrontReader reader, IApprovedProducts products, IActorContext actor,
+    ContentDbContext context, StorefrontAccess access, StorefrontReader reader, IPublishedProducts products, IActorContext actor,
     RecoverySettings recovery, TimeProvider time)
     : ICommandHandler<PublishStorefrontCommand, Result<StorefrontPublicationResponse>>
 {

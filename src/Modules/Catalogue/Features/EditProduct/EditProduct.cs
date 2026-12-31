@@ -164,7 +164,7 @@ internal sealed class EditProductHandler(CatalogueDbContext context, ProductAcce
         draft.Claims = input.Claims;
         draft.Attributes = previous with { Values = input.Attributes };
         access.Record(draft, "product.edited");
-        var review = await access.FindLatestReviewAsync(draft.ProductId, cancellationToken);
+        var latest = await access.FindLatestAsync(draft.ProductId, cancellationToken);
         try
         {
             // Clear changed combinations first so two stable IDs can exchange packs atomically.
@@ -181,7 +181,7 @@ internal sealed class EditProductHandler(CatalogueDbContext context, ProductAcce
             return Changed();
         }
 
-        return DraftResponse.From(draft, terms.Values, review);
+        return DraftResponse.From(draft, terms.Values, latest);
     }
 
     private static Error Changed() => Error.Conflict("product_changed", "Reload the draft before editing again.");
