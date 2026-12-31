@@ -486,7 +486,7 @@ test('the preview shows public facts, and a badge that promises no more than was
   }
   const preview = within(await part('ตัวอย่างข้อมูลสาธารณะ'))
   expect(await preview.findByText('ตรวจสอบผู้ขายแล้วเมื่อ 21 ธ.ค. 2569')).toBeVisible()
-  expect(preview.getByText(/ตรวจตัวตน ที่ตั้ง และช่องทาง/)).toHaveTextContent(
+  expect(preview.getByText(/ตรวจตัวตนและที่ตั้งของผู้ขาย/)).toHaveTextContent(
     'ไม่ใช่การรับประกันคุณภาพสินค้า การคืนเงิน',
   )
   expect(preview.getByText('เมือง เชียงใหม่')).toBeVisible()

@@ -26,7 +26,3 @@ const channelTypeNames: Record<string, string> = {
 export const tasteName = (code: string) => tasteNames[code]
 export const categoryName = (code: string) => categoryNames[code]
 export const channelTypeName = (code: string) => channelTypeNames[code] ?? 'ช่องทางอื่น'
-
-const day = new Intl.DateTimeFormat('th-TH', { dateStyle: 'medium', timeZone: 'Asia/Bangkok' })
-
-export const formatDay = (value: string) => day.format(new Date(value))

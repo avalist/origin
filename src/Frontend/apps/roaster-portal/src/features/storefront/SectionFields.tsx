@@ -432,10 +432,10 @@ const ChannelFields = (props: SectionProps) => (
     name="channelIds"
     noun="ช่องทาง"
     query={useQuery(channelsQuery)}
-    intro="แสดงเฉพาะช่องทางที่ตรวจแล้ว"
+    intro="รายการนี้มีเฉพาะช่องทางที่ใช้งานได้ ช่องทางที่รอการตรวจสอบหรือไม่ผ่านจะไม่แสดง"
     none={
       <>
-        ยังไม่มีช่องทางที่ตรวจแล้ว <OwnerLink to="/channels">เจ้าของร้านเพิ่มได้ที่หน้าช่องทาง</OwnerLink>
+        ยังไม่มีช่องทางที่ใช้งานได้ <OwnerLink to="/channels">เจ้าของร้านเพิ่มได้ที่หน้าช่องทาง</OwnerLink>
       </>
     }
     describe={({ type, address }) => ({ title: channelTypeName(type), note: address })}

@@ -437,7 +437,6 @@ test('previews only public facts, and says what the badge does not promise', asy
         id: '01a2c688-7d9d-7c4f-9f54-d10e88bea421',
         type: 'website',
         address: 'https://doi.example.com/',
-        checkedAt: '2026-12-29T03:00:00Z',
       },
     ],
   }
@@ -446,6 +445,8 @@ test('previews only public facts, and says what the badge does not promise', asy
   const preview = await part('ตัวอย่างข้อมูลสาธารณะ')
   expect(preview).toHaveTextContent('ไม่ใช่การรับประกันคุณภาพสินค้า การคืนเงิน')
   expect(preview).toHaveTextContent('https://doi.example.com/')
+  // Nobody checks whose page a channel is, so nothing may say so.
+  expect(preview).toHaveTextContent('ตรวจตัวตนและที่ตั้งของผู้ขาย')
 })
 
 test('shows what the server answers when the page is not for this person', async () => {

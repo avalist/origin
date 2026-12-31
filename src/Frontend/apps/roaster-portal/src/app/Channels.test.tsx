@@ -1,5 +1,5 @@
 import type { components } from '@origin/api-client'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, expect, test } from 'vitest'
 import { App } from './App'
@@ -16,19 +16,12 @@ const channel = (values: Partial<Channel> = {}): Channel => ({
   id: 'channel-1',
   type: 'instagram',
   address,
-  verification: null,
-  check: null,
+  status: 'live',
+  reviewCause: null,
+  reviewReason: null,
+  decisionReason: null,
   ...values,
 })
-const check = (status: string, values: Partial<NonNullable<Channel['check']>> = {}) => ({
-  status,
-  code: 'CC-ABCD2345',
-  submittedAt: null,
-  decidedAt: null,
-  refusalReason: null,
-  ...values,
-})
-
 beforeEach(() => window.history.replaceState(null, '', '/channels'))
 
 function open(...channels: Channel[]) {
@@ -56,93 +49,67 @@ test('adds a channel, and explains an address that the server refuses', async ()
 
   api.respond(`POST ${base}`, () => {
     server.channels = [channel()]
-    return Response.json({ id: 'channel-1' })
+    return Response.json({ id: 'channel-1', status: 'live' })
   })
   await user.clear(input)
   await user.type(input, `${address}{Enter}`)
 
-  expect(await screen.findByText('เพิ่ม Instagram แล้ว ขั้นตอนต่อไปคือขอรหัส')).toBeVisible()
-  expect(await screen.findByRole('row', { name: /ยังไม่ได้ตรวจ/ })).toHaveTextContent(address)
+  expect(await screen.findByText('เพิ่ม Instagram แล้ว ใช้งานได้ทันที')).toBeVisible()
+  expect(await screen.findByRole('row', { name: /ใช้งานได้/ })).toHaveTextContent(address)
   expect(api.bodies(`POST ${base}`)[1]).toEqual({ type: 'instagram', address })
 })
 
-test('gets a code, shows what to do with it and asks for the check', async () => {
-  const { api, server, user } = open(channel())
-  api.refuse(`POST ${one}/checks`, 403, 'activity_unavailable')
-  await user.click(await button(`ขอรหัส – ${row}`))
-  expect(await screen.findByRole('alert')).toHaveTextContent('ข้อมูลเดิมยังอยู่')
-
-  api.respond(`POST ${one}/checks`, () => {
-    server.channels = [channel({ check: check('open') })]
-    return Response.json({ code: 'CC-ABCD2345' })
+test('says that an added channel must pass a review first, and why', async () => {
+  const { api, server, user } = open()
+  await user.click(await button('เพิ่มช่องทาง'))
+  await user.selectOptions(screen.getByLabelText('ประเภท'), 'instagram')
+  api.respond(`POST ${base}`, () => {
+    server.channels = [channel({ status: 'review', reviewCause: 'duplicate_address' })]
+    return Response.json({ id: 'channel-1', status: 'review' })
   })
-  await user.click(await button(`ขอรหัส – ${row}`))
-  expect(await screen.findByText('CC-ABCD2345')).toBeVisible()
-  expect(screen.getByRole('heading', { name: 'รหัสของ Instagram' })).toHaveFocus()
+  await user.type(screen.getByLabelText('ที่อยู่หน้าร้านหรือโปรไฟล์'), `${address}{Enter}`)
 
-  api.respond(`POST ${one}/checks/submit`, () => {
-    server.channels = [channel({ check: check('waiting') })]
-    return noContent()
-  })
-  await user.click(await button('วางรหัสแล้ว ขอให้ตรวจ'))
-
-  expect(await screen.findByText('ขอให้ตรวจ Instagram แล้ว')).toBeVisible()
-  expect(await screen.findByText('รอผู้ดูแลระบบตรวจ')).toBeVisible()
+  expect(await screen.findByText(/^เพิ่ม Instagram แล้ว ช่องทางนี้ต้องผ่านการตรวจสอบก่อน/)).toBeVisible()
+  const shown = await screen.findByRole('row', { name: /รอการตรวจสอบ/ })
+  expect(shown).toHaveTextContent('มีแบรนด์อื่นใช้ที่อยู่นี้ด้วย')
+  expect(shown).toHaveTextContent('ช่องทางนี้ถูกซ่อนจนกว่าจะผ่าน')
 })
 
-test('shows why a check was refused beside a verification that still holds', async () => {
+test('shows both reasons of the operator while a channel is hidden, and none once it passed', async () => {
+  const reasons = {
+    reviewCause: 'operator',
+    reviewReason: 'หน้าร้านเปลี่ยนเจ้าของแล้ว',
+  }
   open(
-    channel({
-      verification: {
-        status: 'verified',
-        verifiedAt: '2026-03-01T03:00:00Z',
-        validUntil: '2027-03-01T03:00:00Z',
-        withdrawnAt: null,
-        withdrawalReason: null,
-      },
-      check: check('refused', { code: null, refusalReason: 'ไม่พบรหัสในหน้านี้' }),
-    }),
+    channel({ ...reasons, status: 'refused', decisionReason: 'หน้านี้เป็นของร้านอื่น' }),
+    channel({ ...reasons, id: 'channel-2', type: 'line', address: 'https://line.me/doi' }),
   )
 
-  const table = await screen.findByRole('table', { name: 'ช่องทางของแบรนด์' })
-  expect(within(table).getByText('ตรวจแล้ว')).toBeVisible()
-  expect(within(table).getByText('ไม่ผ่านการตรวจ')).toBeVisible()
-  expect(within(table).getByText(/ไม่พบรหัสในหน้านี้/)).toBeVisible()
-  expect(within(table).getByRole('button', { name: `ขอรหัส – ${row}` })).toBeVisible()
+  const refused = await screen.findByRole('row', { name: /ไม่ผ่านการตรวจสอบ/ })
+  expect(refused).toHaveTextContent('เหตุผลจากผู้ดูแลระบบ: หน้าร้านเปลี่ยนเจ้าของแล้ว')
+  expect(refused).toHaveTextContent('เหตุผลที่ไม่ผ่าน: หน้านี้เป็นของร้านอื่น')
+  expect(screen.getByRole('row', { name: /LINE/ })).not.toHaveTextContent('เหตุผล')
 })
 
-test('shows both reasons when a check was refused and the verification withdrawn', async () => {
-  open(
-    channel({
-      verification: {
-        status: 'withdrawn',
-        verifiedAt: '2026-03-01T03:00:00Z',
-        validUntil: '2027-03-01T03:00:00Z',
-        withdrawnAt: '2026-12-01T03:00:00Z',
-        withdrawalReason: 'หน้าร้านเปลี่ยนเจ้าของแล้ว',
-      },
-      check: check('refused', { code: null, refusalReason: 'ไม่พบรหัสในหน้านี้' }),
-    }),
-  )
-
-  expect(await screen.findByText('เหตุผลที่ยกเลิก: หน้าร้านเปลี่ยนเจ้าของแล้ว')).toBeVisible()
-  expect(screen.getByText('เหตุผลที่ไม่ผ่าน: ไม่พบรหัสในหน้านี้')).toBeVisible()
-})
-
-test('warns that another address needs a new check, and removes only after a question', async () => {
-  const { api, server, user } = open(channel({ check: check('waiting') }))
+test('warns that a hidden channel stays in review, and removes only after a question', async () => {
+  const { api, server, user } = open(channel({ status: 'review', reviewCause: 'open_review' }))
   await user.click(await button(`เปลี่ยน – ${row}`))
-  expect(screen.getByText(/ผลตรวจและรหัสเดิมจะใช้ไม่ได้/)).toBeVisible()
+  expect(screen.getByText(/ที่อยู่ใหม่ต้องผ่านการตรวจสอบก่อน/)).toBeVisible()
+  const input = screen.getByLabelText('ที่อยู่หน้าร้านหรือโปรไฟล์')
+  api.refuse(`PUT ${one}`, 403, 'activity_unavailable')
+  await user.type(input, '2{Enter}')
+  expect(await screen.findByRole('alert')).toHaveTextContent('ข้อมูลเดิมยังอยู่')
   api.succeed(`PUT ${one}`)
-  await user.type(screen.getByLabelText('ที่อยู่หน้าร้านหรือโปรไฟล์'), '2{Enter}')
+  await user.type(input, '{Enter}')
   expect(await screen.findByText('บันทึกที่อยู่ของ Instagram แล้ว')).toBeVisible()
-  expect(api.bodies(`PUT ${one}`)).toEqual([{ address: `${address}2` }])
+  expect(api.bodies(`PUT ${one}`).at(-1)).toEqual({ address: `${address}2` })
 
   api.respond(`DELETE ${one}`, () => {
     server.channels = []
     return noContent()
   })
   await user.click(await button(`นำออก – ${row}`))
+  expect(screen.getByText(/หากเพิ่มที่อยู่เดิมใหม่/)).toBeVisible()
   expect(api.calls(`DELETE ${one}`)).toHaveLength(0)
   await user.click(await button('ยืนยันนำออก'))
 
