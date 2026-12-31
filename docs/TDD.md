@@ -165,7 +165,7 @@ Modules remain code/data boundaries, not separate services. Shared schema per mo
 | Module | Owns | Current contract / trace |
 |---|---|---|
 | Identity | Identity account, platform role, security state and host-scoped session/MFA | Authenticated actor context and revocation; Foundation, BR-R1-02/04 |
-| Seller (Brand) | Invitation, membership/staff delegation, verified identity and channel, agreement/evidence validity, pilot eligibility, brand restriction | Current eligible brand/profile/evidence/channel and grants; FEAT-01/14 |
+| Seller (Brand) | Invitation, membership/staff delegation, reviewed business details and external channels, optional documents without expiry (changed 2026-12-31), agreement validity, pilot eligibility, brand restriction | Current eligible brand/profile/evidence/channel and grants; FEAT-01/14 |
 | Catalogue | Product common fields, typed category/taxonomy, variants, immutable approved listing version/draft, commercial price/availability, freshness, listing evidence and restrictions/recall | Current eligible listing candidate and exact approved version, category projection, validity; FEAT-03/04/14 |
 | Content Integration | Versioned content as JSONB, .NET publication intent/ack and content suppression, storefront/editorial and brand-update publishing references | Exact approved CMS version/asset binding, publication and safe content facts; FEAT-02/17 |
 | Discovery | Read orchestration and eligible search/filter, related, new release, sitemap/meta/redirect projections | Candidate IDs only until authoritative eligibility, organic rank; FEAT-04/17 |
@@ -195,7 +195,7 @@ UTC instants and opaque stable IDs, local Bangkok display; versioned business-da
 | Owner | Logical records | Integrity |
 |---|---|---|
 | Identity | User, platform role, auth/MFA/session/security state | Unique normalized login, protected keys, revocation |
-| Seller | Brand, Invitation, StaffMembership, VerificationReview/Evidence, VerifiedChannel, AgreementAcceptance, Restriction, PilotParticipation | Active membership, entity/role/category evidence scope/expiry, exact agreement and channel versions |
+| Seller | Brand, Invitation, StaffMembership, VerificationReview/Evidence, VerifiedChannel, AgreementAcceptance, Restriction, PilotParticipation | Active membership, approved role/category scope without an end date (changed 2026-12-31), exact agreement and channel versions |
 | Catalogue | Product, CategorySchemaVersion, TaxonomyTerm/Version, ListingDraft, ApprovedListingRevision, ListingReview, ListingEvidenceRef, Variant/CommercialFacts, FreshnessConfirmation, ProductRestriction/Recall | SellerId consistency, append immutable approved compliance version; draft concurrency; typed JSONB and verified projections; current validity independent |
 | Content Integration | ContentBinding, PublicationIntent/Ack, ApprovedCmsVersionRef, GovernedAssetBinding, ContentRestriction, BrandUpdate publication refs | Unique current intent/version generation; exact immutable CMS reference or validated fallback |
 | Discovery | Eligible read projections, normalized fields, slug/redirect references | Derived only; never authorization; stale projection suppressed |
@@ -535,7 +535,7 @@ Current Product/Architecture tables carry feature and journey IDs across release
 
 | ID | Active product capability/disposition | Journey | Release | Product trace | Architecture |
 | --- | --- | --- | --- | --- | --- |
-| FEAT-01 | Brand verification, agreement, applicable food evidence; payee deferred | JRN-01 | R1 | PD-02,11,22; D03; LG-D07 | §3/4/8 |
+| FEAT-01 | Brand verification, agreement, optional supporting documents (changed 2026-12-31); payee deferred | JRN-01 | R1 | PD-02,11,22; D03; LG-D07 | §3/4/8 |
 | FEAT-02 | Shareable brand storefront; limited profile on expiry | JRN-02 | R1 | PD-06,13,17,25 | §4/5 |
 | FEAT-03 | Multi-category catalogue, attributes, availability, listing compliance and recall | JRN-02/05 | R1 | PD-02,22; LG-D07/10 | §4 |
 | FEAT-04 | Search, category/taste discovery, related products, external links | JRN-03 | R1 | PD-04,06,13 | §4/5 |
@@ -557,7 +557,7 @@ Current Product/Architecture tables carry feature and journey IDs across release
 
 | ID | Product journey | Outcome | Trace | Architecture |
 | --- | --- | --- | --- | --- |
-| JRN-01 | Invite brand → L2 → identity, agreement, applicable food evidence → approve brand | Verified brand; listing approval separate | D03; PD-02,11,22; LG-D07/08 | §4/8/10 |
+| JRN-01 | Invite brand → L2 → business details, agreement, optional documents (changed 2026-12-31) → approve brand | Verified brand that can publish its own listings; some listings are reviewed | D03; PD-02,11,22; LG-D07/08 | §4/8/10 |
 | JRN-02 | Create category-specific listing/storefront → compliance checks → publish eligible content → share | Discoverable accurate product; take down if required | PD-02,13,22; LG-D07/10 | §4/5 |
 | JRN-03 | Discover → view eligible listing → verified external purchase link with off-platform disclosure | Outbound intent only; historical internal order deferred | PD-04,06,13; D01 deferred | §5/7 |
 | JRN-04 | Historical internal fulfilment journey retained but deferred; external seller handles delivery | No platform order/tracking state | D11–13; PD-04 | Deferred §1/10 |
@@ -625,7 +625,7 @@ R1 technical map: FEAT-01 Seller + Identity §§3/4/7; FEAT-02 Content Integrati
 | BRD-D03 | Verified sellers self-publish; post-moderation | 01/02 | Revise: self-publish eligible content; new/sensitive listing review independent. |
 | BRD-D04 | Taste-first and coffee filters | 04 | Extend four categories and contextual related products. |
 | BRD-D05 | Verified external purchase channels and disclaimer | 02/04 | Retain external verified link, no transaction management. |
-| BRD-D06 | Operator invitation; seller submits evidence | 01 | Retain invite-only, category-specific evidence. |
+| BRD-D06 | Operator invitation; seller submits evidence | 01 | Retain invite-only. Documents are optional (changed 2026-12-31). |
 | BRD-D07 | Owner/staff basic delegated rights | Foundation/01 | Retain, privileged MFA by capability. |
 | BRD-D08 | Theme, colors, logo, banner, ordered predefined blocks | 02 | Retain predefined theme/blocks and review policy. |
 | BRD-D09 | Product variants weight/grind/price | 03 | Extend category variants; no quantity. |
