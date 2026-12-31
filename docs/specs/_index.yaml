@@ -318,6 +318,7 @@ issues:
     - '84'
     - '13'
     - '23'
+    - '92'
     planned_slice: R1-FS12
   "25":
     title: US-025 — Operator Publishes Editorial Articles
@@ -378,6 +379,7 @@ issues:
     depends_on:
     - '79'
     - '55'
+    - '92'
     planned_slice: R1-FS12
   "30":
     title: US-030 — Consumer Visits Verified External Purchase Channel
@@ -407,45 +409,53 @@ issues:
     kind: story
     story_ref: github:#32
     story_revision: 1
-    status: unrefined
-    spec: null
-    revision: null
+    status: ready
+    spec: slice-r1-fs09.md
+    revision: 1
     depends_on:
     - '75'
     planned_slice: R1-FS09
+    dependency_revisions:
+      '75': 1
   "33":
     title: US-033 — Operator Suspends Product
     kind: story
     story_ref: github:#33
     story_revision: 1
-    status: unrefined
-    spec: null
-    revision: null
+    status: ready
+    spec: slice-r1-fs09.md
+    revision: 1
     depends_on:
     - '75'
     planned_slice: R1-FS09
+    dependency_revisions:
+      '75': 1
   "34":
     title: US-034 — Operator Suppresses Storefront or Editorial Content
     kind: story
     story_ref: github:#34
-    story_revision: 1
-    status: unrefined
-    spec: null
-    revision: null
+    story_revision: 2
+    status: ready
+    spec: slice-r1-fs09.md
+    revision: 1
     depends_on:
     - '75'
     planned_slice: R1-FS09
+    dependency_revisions:
+      '75': 1
   "35":
     title: US-035 — Operator Issues Warning & Records Enforcement History
     kind: story
     story_ref: github:#35
     story_revision: 1
-    status: unrefined
-    spec: null
-    revision: null
+    status: ready
+    spec: slice-r1-fs09.md
+    revision: 1
     depends_on:
     - '11'
     planned_slice: R1-FS09
+    dependency_revisions:
+      '11': 4
   "36":
     title: US-036 — Brand Submits Enforcement Appeal
     kind: story
@@ -953,15 +963,17 @@ issues:
     title: TF-12 — Authoritative Visibility & Cache Enforcement
     kind: technical
     story_ref: github:#75
-    story_revision: 1
-    status: unrefined
-    spec: null
-    revision: null
+    story_revision: 2
+    status: ready
+    spec: slice-r1-fs09.md
+    revision: 1
     depends_on:
     - '74'
-    - '92'
     - '52'
     planned_slice: R1-FS09
+    dependency_revisions:
+      '74': 3
+      '52': 2
   "76":
     title: TF-13 — Notification & Email Provider Foundation
     kind: technical
@@ -1070,14 +1082,15 @@ issues:
     title: TF-21 — Authoritative Governed Media Delivery
     kind: technical
     story_ref: github:#84
-    story_revision: 1
-    status: unrefined
-    spec: null
-    revision: null
+    story_revision: 2
+    status: ready
+    spec: slice-r1-fs09.md
+    revision: 1
     depends_on:
-    - '88'
     - '75'
     planned_slice: R1-FS09
+    dependency_revisions:
+      '75': 1
   "85":
     title: TF-22 — Stage Capability & Approval Record Foundation
     kind: technical
@@ -1118,6 +1131,7 @@ issues:
     depends_on:
     - '29'
     - '31'
+    - '88'
     planned_slice: R1-FS14
   "88":
     title: CSP-SEO — Governed SEO/media prototype; 1–2 pd proposed
