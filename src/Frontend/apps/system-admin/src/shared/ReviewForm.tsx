@@ -29,6 +29,7 @@ export function ReviewForm<Values extends FieldValues>({
   decision,
   texts,
   isOver,
+  overText = 'รายการนี้ไม่รอผลแล้ว',
   confirm,
   onUnsaved,
   onCancel,
@@ -44,6 +45,8 @@ export function ReviewForm<Values extends FieldValues>({
   texts: Record<string, string>
   /** What the form is about no longer waits for it. What was typed stays, so that it can be copied. */
   isOver: boolean
+  /** Says that it is over. */
+  overText?: string
   /** Nothing if these values need no question. */
   confirm?: (values: Values) => Question | undefined
   children: ReactNode
@@ -79,7 +82,7 @@ export function ReviewForm<Values extends FieldValues>({
           {description}
           <ErrorAlert error={decision.error} texts={texts} />
           {children}
-          {isOver && <p className="font-medium">รายการนี้ไม่รอผลแล้ว ปิดแบบฟอร์มเพื่อดูข้อมูลล่าสุด</p>}
+          {isOver && <p className="font-medium">{overText} ปิดแบบฟอร์มเพื่อดูข้อมูลล่าสุด</p>}
         </div>
         <FormActions note={isDirty ? 'ยังไม่ได้บันทึก' : ''}>
           <Button variant="quiet" onClick={onCancel}>

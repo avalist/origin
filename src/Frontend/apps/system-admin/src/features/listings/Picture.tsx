@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useCallback } from 'react'
 import { imageQuery, type ListingId } from './queries'
 
-/** A private image of a submitted version. */
+/** A private image of a version. */
 export function Picture({
   listing,
   revisionId,

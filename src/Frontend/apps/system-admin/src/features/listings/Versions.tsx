@@ -1,95 +1,49 @@
 import { Button, Status, Table } from '@origin/ui'
 import { formatTime } from '../../shared/time'
-import { approvalState, canWithdraw, lastDay, revisionState } from './labels'
-import type { Approval, Revision } from './queries'
+import { reviewCauseName, revisionState } from './labels'
+import type { Revision } from './queries'
 
-/** Until when an approval counts, or why it does not. */
-function ApprovalText({ approval }: { approval: Approval }) {
-  const { name, tone } = approvalState(approval.state)
-  return (
-    <>
-      <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <Status tone={tone}>{name}</Status>
-        <span>
-          {approval.endedAt
-            ? `ยกเลิกเมื่อ ${formatTime(approval.endedAt)}`
-            : `วันสุดท้าย ${lastDay(approval.validUntil)}`}
-        </span>
-      </span>
-      {approval.state === 'brand_not_eligible' && (
-        <span className="block">แบรนด์ไม่มีผลอนุมัติสำหรับหมวดนี้ในตอนนี้ ฉบับนี้จะนับอีกครั้งเมื่อแบรนด์ได้รับอนุมัติ</span>
-      )}
-      {approval.endReason && (
-        <span className="block whitespace-pre-line">เหตุผลที่ยกเลิก: {approval.endReason}</span>
-      )}
-      {approval.endedBy && (
-        <span className="block text-muted-foreground">ยกเลิกโดยผู้ดูแล {approval.endedBy}</span>
-      )}
-    </>
-  )
-}
-
-/** What became of a version. People are known here only by an ID, as in the audit records. */
-export function OutcomeText({ revision }: { revision: Revision }) {
-  const { recalledAt, recalledBy, decidedAt, decidedBy, reason, approval } = revision
-  if (recalledAt)
-    return (
-      <>
-        แบรนด์ดึงกลับเมื่อ {formatTime(recalledAt)} โดยบัญชี {recalledBy}
-      </>
-    )
-  if (!decidedAt) return 'ยังไม่มีผล'
-  return (
-    <>
-      {reason && <span className="block whitespace-pre-line">เหตุผล: {reason}</span>}
-      {approval && <ApprovalText approval={approval} />}
-      <span className="block text-muted-foreground">
-        บันทึกผลเมื่อ {formatTime(decidedAt)} โดยผู้ดูแล {decidedBy}
-      </span>
-    </>
-  )
-}
-
-/** Each approval stands on its own, so more than one can count. */
-export const ApprovalsTable = ({
-  revisions,
-  onWithdraw,
-}: {
-  revisions: Revision[]
-  onWithdraw: (revision: Revision) => void
-}) => (
-  <Table label="ฉบับที่เคยอนุมัติ" columns={['ฉบับ', 'ผลอนุมัติ', '']}>
-    <Table.Body>
-      {revisions.map((revision) => {
-        const { id, number, approval } = revision
-        return (
-          approval && (
-            <Table.Row key={id}>
-              <Table.Head>ฉบับที่ {number}</Table.Head>
-              <Table.Cell wide className="wrap-anywhere">
-                <ApprovalText approval={approval} />
-              </Table.Cell>
-              <Table.Cell className="text-right">
-                {canWithdraw(approval) && (
-                  <Button
-                    variant="quiet"
-                    size="small"
-                    aria-label={`ยกเลิกผลอนุมัติ – ฉบับที่ ${number}`}
-                    onClick={() => onWithdraw(revision)}
-                  >
-                    ยกเลิกผลอนุมัติ
-                  </Button>
-                )}
-              </Table.Cell>
-            </Table.Row>
-          )
-        )
-      })}
-    </Table.Body>
-  </Table>
+const Reason = ({ children }: { children: string }) => (
+  <span className="block whitespace-pre-line">เหตุผล: {children}</span>
 )
 
-/** Every submitted version with its outcome, newest first. Nothing here can be changed. */
+/** What happened to a version after it was published. People are known here only by an ID, as in the audit records. */
+export function OutcomeText({ revision }: { revision: Revision }) {
+  const { reviewCause, reviewReason, reviewBy, reviewAt } = revision
+  const { decidedAt, decidedBy, decisionReason, passedAt, unpublishedAt, unpublishedBy } = revision
+  if (!reviewCause && !decidedAt && !passedAt && !unpublishedAt) return 'ไม่เคยเข้าตรวจสอบ'
+  return (
+    <span className="block space-y-2">
+      {/* A new review clears the decision before it, but not the time of the first pass. */}
+      {passedAt && passedAt !== decidedAt && (
+        <span className="block">ผ่านการตรวจสอบครั้งแรกเมื่อ {formatTime(passedAt)}</span>
+      )}
+      {reviewCause && (
+        <span className="block">
+          เข้าตรวจสอบ{reviewAt && `เมื่อ ${formatTime(reviewAt)}`}: {reviewCauseName(reviewCause)}
+          {reviewReason && <Reason>{reviewReason}</Reason>}
+          {reviewBy && <span className="block text-muted-foreground">โดยผู้ดูแล {reviewBy}</span>}
+        </span>
+      )}
+      {decidedAt && (
+        <span className="block">
+          {/* Only a refusal has a reason. */}
+          {decisionReason ? 'ไม่ผ่าน' : 'ผ่าน'}เมื่อ {formatTime(decidedAt)}
+          {decisionReason && <Reason>{decisionReason}</Reason>}
+          <span className="block text-muted-foreground">โดยผู้ดูแล {decidedBy}</span>
+        </span>
+      )}
+      {unpublishedAt && (
+        <span className="block">
+          แบรนด์เลิกเผยแพร่เมื่อ {formatTime(unpublishedAt)}
+          <span className="block text-muted-foreground">โดยบัญชี {unpublishedBy}</span>
+        </span>
+      )}
+    </span>
+  )
+}
+
+/** Every version with what became of it, newest first. Nothing here can be changed. */
 export const HistoryTable = ({
   revisions,
   shown,
@@ -99,7 +53,7 @@ export const HistoryTable = ({
   shown: Revision
   onShow: (revision: Revision) => void
 }) => (
-  <Table label="ประวัติการส่งและผล" columns={['ฉบับ', 'สถานะ', 'ผลและเหตุผล', '']}>
+  <Table label="ประวัติฉบับและผล" columns={['ฉบับ', 'สถานะ', 'การตรวจสอบและเหตุผล', '']}>
     <Table.Body>
       {revisions.map((revision) => {
         const { id, number, status, submittedAt } = revision
@@ -110,7 +64,7 @@ export const HistoryTable = ({
             <Table.Head>
               ฉบับที่ {number}
               <span className="block text-sm font-normal text-muted-foreground">
-                ส่งเมื่อ {formatTime(submittedAt)}
+                ส่งเผยแพร่เมื่อ {formatTime(submittedAt)}
               </span>
             </Table.Head>
             <Table.Cell>

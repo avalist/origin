@@ -34,7 +34,7 @@ function useWork() {
   const brands = useBrands()
   const notices = useNotices()
   const reviews = useReviews('waiting')
-  const listings = useListings('waiting')
+  const listings = useListings('review')
 
   const paused = controls.data?.activities.flatMap((control) => [
     ...(control.pause ? [activityName(control.activity)] : []),
