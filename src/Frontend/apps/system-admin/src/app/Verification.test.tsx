@@ -534,8 +534,8 @@ test('the preview shows public facts, and a badge that promises no more than was
     ],
   }
   const preview = within(await part('ตัวอย่างข้อมูลสาธารณะ'))
-  expect(await preview.findByText('ตรวจสอบผู้ขายแล้วเมื่อ 21 ธ.ค. 2569')).toBeVisible()
-  expect(preview.getByText(/ตรวจตัวตนและที่ตั้งของผู้ขาย/)).toHaveTextContent(
+  expect(await preview.findByText('ตรวจทานข้อมูลแบรนด์เมื่อ 21 ธ.ค. 2569')).toBeVisible()
+  expect(preview.getByText(/ไม่ได้ยืนยันตัวตนหรือที่ตั้งของผู้ขาย/)).toHaveTextContent(
     'ไม่ใช่การรับประกันคุณภาพสินค้า การคืนเงิน',
   )
   expect(preview.getByText('เมือง เชียงใหม่')).toBeVisible()
@@ -546,5 +546,5 @@ test('without an approval the preview shows no facts and no badge', async () => 
   open()
   const preview = within(await part('ตัวอย่างข้อมูลสาธารณะ'))
   expect(await preview.findByText(/^ยังไม่มีข้อมูลสาธารณะ/)).toBeVisible()
-  expect(preview.queryByText(/ตรวจสอบผู้ขายแล้ว/)).not.toBeInTheDocument()
+  expect(preview.queryByText(/ตรวจทานข้อมูลแบรนด์/)).not.toBeInTheDocument()
 })

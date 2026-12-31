@@ -1,5 +1,4 @@
 import type { StatusTone } from '@origin/ui'
-import { today } from '../../shared/labels'
 import type { Details, Submission, Verification } from './queries'
 
 export type Part = 'business' | 'premises' | 'documents'
@@ -66,16 +65,13 @@ export const documentName = (type: string) => documentNames[type] ?? type
 export const documentHints: Record<string, string> = {
   identity: 'หนังสือรับรองบริษัท หรือบัตรประชาชนของเจ้าของ หากใช้บัตรประชาชน ให้ปิดศาสนาและหมู่เลือดก่อนอัปโหลด',
   premises: 'หลักฐานที่อยู่ หรือสิทธิ์ใช้สถานที่ เช่น สัญญาเช่า',
-  food_permit: 'หากไม่ต้องมีใบอนุญาต ให้บอกเหตุผลแทน',
+  food_permit: 'ใบอนุญาตที่เกี่ยวกับอาหารของแบรนด์ หากมี',
   content_rights: 'ต้องยืนยันสิทธิ์ใช้ชื่อ โลโก้ และภาพ จะแนบไฟล์ด้วยหรือไม่ก็ได้',
 }
 
 const problemNames: Record<string, string> = {
   required: 'ยังไม่ได้กรอก',
-  document_missing: 'ยังไม่มีไฟล์',
   document_unfinished: 'มีไฟล์ที่อัปโหลดไม่เสร็จ',
-  expiry_missing: 'ยังไม่ได้ระบุวันหมดอายุ',
-  document_expired: 'เอกสารหมดอายุแล้ว',
   confirmation_required: 'ยังไม่ได้ยืนยันสิทธิ์',
 }
 
@@ -83,22 +79,15 @@ type Requirement = Verification['checklist']['items'][number]
 
 /** What one kind of document still needs, or nothing. Mirrors the server, which decides when the owner submits. */
 export function documentProblem({ type, rule }: Requirement, submission: Submission) {
-  const files = submission.documents.filter((document) => document.type === type)
-  const isFileNeeded =
-    rule === 'required' || (rule === 'required_or_reason' && !submission.noFoodPermitReason)
+  const isUnfinished = submission.documents.some(
+    (document) => document.type === type && document.state !== 'stored',
+  )
   const code =
     rule === 'confirmation' && !submission.contentRightsConfirmed
       ? 'confirmation_required'
-      : isFileNeeded && files.length === 0
-        ? 'document_missing'
-        : files.some(({ state }) => state !== 'stored')
-          ? 'document_unfinished'
-          : files.some(({ expiresOn, neverExpires }) => !expiresOn && !neverExpires)
-            ? 'expiry_missing'
-            : rule !== 'confirmation' &&
-                files.some(({ expiresOn }) => expiresOn && expiresOn < today())
-              ? 'document_expired'
-              : undefined
+      : isUnfinished
+        ? 'document_unfinished'
+        : undefined
   return code && problemNames[code]
 }
 
@@ -138,11 +127,6 @@ interface State {
 
 const approvalStates: Record<string, State> = {
   valid: { name: 'อนุมัติแล้ว', tone: 'ok', next: 'หากข้อมูลเปลี่ยน ให้ส่งฉบับใหม่มาตรวจสอบ' },
-  expired: {
-    name: 'ผลอนุมัติหมดอายุ',
-    tone: 'stop',
-    next: 'ส่งฉบับใหม่มาตรวจสอบเพื่อให้แบรนด์ผ่านการยืนยันอีกครั้ง',
-  },
   withdrawn: {
     name: 'ผลอนุมัติถูกยกเลิก',
     tone: 'stop',
@@ -168,7 +152,7 @@ export function verificationState({ approval, inProgress, latestDecision }: Veri
   return {
     name: 'ยังไม่ได้ส่งข้อมูล',
     tone: 'idle',
-    next: 'ยอมรับข้อตกลง กรอกข้อมูล แนบเอกสาร แล้วส่งให้ตรวจสอบ',
+    next: 'ยอมรับข้อตกลง กรอกข้อมูล ยืนยันสิทธิ์ในเนื้อหา แล้วส่งให้ตรวจสอบ',
   }
 }
 
