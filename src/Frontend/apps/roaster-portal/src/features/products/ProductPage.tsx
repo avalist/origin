@@ -4,7 +4,7 @@ import { ProblemDetailsError } from '@origin/api-client'
 import { Button, ConfirmDialog, PageHeader, Panel, SectionNav, Status } from '@origin/ui'
 import { useOpenForm } from '@origin/ui/use-open-form'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useEffect, useRef, useState, type ReactNode, type Ref } from 'react'
+import { useEffect, useRef, useState, type ReactNode, type Ref, type RefObject } from 'react'
 import { useForm, type FieldPath } from 'react-hook-form'
 import { Link, useParams } from 'react-router'
 import { api } from '../../shared/api'
@@ -17,8 +17,10 @@ import {
   attributesOf,
   availabilityState,
   fieldErrors,
+  listingState,
   missingItem,
   productErrors,
+  reviewCause,
   sectionNames,
   type Section,
 } from './labels'
@@ -30,8 +32,8 @@ import {
   type Draft,
   type Term,
 } from './queries'
-import { ReviewPanel, useReviewActions } from './ReviewPanel'
 import { RevisionHistory } from './RevisionHistory'
+import { StatusPanel, UnpublishPanel } from './StatusPanel'
 import { TasteFields } from './TasteFields'
 import { Terms } from './terms'
 import { VariantFields } from './VariantFields'
@@ -42,7 +44,9 @@ export function ProductPage() {
 }
 
 function Product({ id }: { id: string }) {
+  const client = useQueryClient()
   const heading = useRef<HTMLHeadingElement>(null)
+  const statusHeading = useRef<HTMLHeadingElement>(null)
   const focusTop = () => heading.current?.focus()
   useEffect(() => heading.current?.focus(), [])
   const [notice, setNotice] = useState('')
@@ -53,6 +57,26 @@ function Product({ id }: { id: string }) {
   const isReady = !!draft && !!options.data
   const failing = product.error || !options.error ? product : options
   const title = draft?.title ?? 'แบบร่างสินค้า'
+
+  /** Someone else may have changed the draft or a term, or a change was applied although no answer arrived. */
+  const refresh = () =>
+    Promise.all(
+      [draftQuery(id), optionsQuery, revisionsQuery(id)].map(({ queryKey }) =>
+        client.invalidateQueries({ queryKey }),
+      ),
+    )
+  // Here and not in the editor, because a product can be taken down after it can no longer be read.
+  const [asked, setAsked] = useState<{ status?: string }>()
+  const unpublish = useMutation({
+    mutationFn: () => api.post('/api/v1/brand/products/{id}/unpublish', { path: { id } }),
+    onMutate: () => setNotice(''),
+    onSuccess: () => setNotice('เลิกเผยแพร่สินค้านี้แล้ว'),
+    // Also after a failure, because someone else may have been first or no answer arrived.
+    onSettled: refresh,
+  })
+  const lostCode =
+    isLost && failing.error instanceof ProblemDetailsError ? failing.error.code : undefined
+  const isOutOfScope = lostCode === 'activity_unavailable' || lostCode === 'product_scope_denied'
 
   return (
     <div className="space-y-4">
@@ -82,9 +106,40 @@ function Product({ id }: { id: string }) {
           draft={draft}
           activeTerms={options.data.terms}
           onNotice={setNotice}
+          refresh={refresh}
+          statusHeading={statusHeading}
+          unpublish={unpublish}
+          askUnpublish={(status) => setAsked({ status })}
           focusTop={focusTop}
         />
       )}
+      {isOutOfScope && !unpublish.isSuccess && (
+        <UnpublishPanel
+          headingRef={statusHeading}
+          error={unpublish.error}
+          onUnpublish={() => {
+            unpublish.reset()
+            setAsked({})
+          }}
+        />
+      )}
+      <ConfirmDialog
+        open={!!asked}
+        title="เลิกเผยแพร่สินค้านี้ใช่ไหม"
+        action="ยืนยันเลิกเผยแพร่"
+        cancel="กลับ"
+        loading={unpublish.isPending}
+        onCancel={() => setAsked(undefined)}
+        onConfirm={() => unpublish.mutate(undefined, { onSettled: () => setAsked(undefined) })}
+        // The part that asked may have left the page.
+        onClosed={() => (statusHeading.current ?? heading.current)?.focus()}
+      >
+        <p>
+          {asked?.status === 'review' || asked?.status === 'refused'
+            ? 'ฉบับนี้จะไม่ถูกตรวจสอบต่อ แบบร่างและประวัติยังอยู่ หากเผยแพร่อีกครั้ง ฉบับใหม่ต้องผ่านการตรวจสอบก่อน'
+            : 'สินค้านี้จะถูกซ่อนทันที และไม่มีฉบับก่อนหน้ามาแสดงแทน แบบร่างและประวัติยังอยู่'}
+        </p>
+      </ConfirmDialog>
     </div>
   )
 }
@@ -99,11 +154,19 @@ function Editor({
   draft,
   activeTerms,
   onNotice,
+  refresh,
+  statusHeading,
+  unpublish,
+  askUnpublish,
   focusTop,
 }: {
   draft: Draft
   activeTerms: Term[]
   onNotice: (message: string) => void
+  refresh: () => Promise<unknown>
+  statusHeading: RefObject<HTMLHeadingElement | null>
+  unpublish: { error: Error | null; reset: () => void }
+  askUnpublish: (status?: string) => void
   focusTop: () => void
 }) {
   const client = useQueryClient()
@@ -140,13 +203,6 @@ function Editor({
     setBase(next)
     form.reset(toValues(next))
   }
-  /** Someone else may have changed the draft or a term, or a change was applied although no answer arrived. */
-  const refresh = () =>
-    Promise.all([
-      client.invalidateQueries({ queryKey }),
-      client.invalidateQueries({ queryKey: optionsQuery.queryKey }),
-      client.invalidateQueries({ queryKey: revisionsQuery(id).queryKey }),
-    ])
   /** An image changes the version and not what else was saved, so the form starts again from the new version. */
   const changedImages = async (message: string) => {
     await client.invalidateQueries({ queryKey })
@@ -155,11 +211,10 @@ function Editor({
     onNotice(message)
   }
 
-  // A product that was never submitted has no history to ask for.
+  // A product that was never published has no history to ask for.
   const history = useQuery({ ...revisionsQuery(id), enabled: draft.review !== null })
   const isHistoryLost = useLostProducts(history.error)
   const revisions = isHistoryLost ? undefined : history.data
-  const review = useReviewActions(id, { refresh, onNotice })
 
   const save = useMutation({
     mutationFn: (values: DraftValues) =>
@@ -200,11 +255,24 @@ function Editor({
     onError: refresh,
   })
 
-  const isBusy = save.isPending || attach.isPending || detach.isPending
+  const publish = useMutation({
+    mutationFn: (version: number) =>
+      api.post('/api/v1/brand/products/{id}/publish', { path: { id }, body: { version } }),
+    onMutate: () => onNotice(''),
+    onSuccess: ({ number, status, reviewCause: cause }) =>
+      onNotice(
+        status === 'review'
+          ? `ฉบับที่ ${number} ต้องผ่านการตรวจสอบก่อน${cause ? ` เพราะ${reviewCause(cause)}` : ''}`
+          : `เผยแพร่ฉบับที่ ${number} แล้ว`,
+      ),
+    onSettled: () => {
+      focusNext.current = () => statusHeading.current?.focus()
+      return refresh()
+    },
+  })
+
+  const isBusy = save.isPending || attach.isPending || detach.isPending || publish.isPending
   const isStale = !isBusy && draft.version !== base.version
-  // Someone else may have submitted a newer draft than the one in the form.
-  const isWaiting = !draft.canEdit
-  const isLocked = isBusy || isWaiting
   /** Fields are disabled while something is saved, and a disabled field cannot take focus. */
   const focusNext = useRef<() => void>(undefined)
   useEffect(() => {
@@ -226,7 +294,8 @@ function Editor({
     save.reset()
     attach.reset()
     detach.reset()
-    review.reset()
+    publish.reset()
+    unpublish.reset()
   }
   /** Gives the draft to work on, after saving what is unsaved. If that fails, `then` does not run. */
   const afterSaving = (then: (latest: Draft) => void) => {
@@ -243,19 +312,19 @@ function Editor({
       focusTop()
     })
 
-  /** Only a complete draft can be submitted, and what was just saved may still lack something. */
-  const beforeSubmit = (then: (version: number) => void) =>
-    afterSaving(({ version, canSubmit }) => {
-      if (canSubmit) then(version)
+  /** Only a complete draft can be published, and what was just saved may still lack something. */
+  const saveAndPublish = () =>
+    afterSaving(({ version, canPublish }) => {
+      if (canPublish) publish.mutate(version)
       else {
-        onNotice('บันทึกแบบร่างแล้ว แต่ยังส่งไม่ได้เพราะข้อมูลยังไม่ครบ')
+        onNotice('บันทึกแบบร่างแล้ว แต่ยังเผยแพร่ไม่ได้เพราะข้อมูลยังไม่ครบ')
         missing.current?.focus()
       }
     })
 
   const show = (code: string) => {
     // A disabled field cannot take focus.
-    if (isLocked) {
+    if (isBusy) {
       focusSection(missingItem(code).section)
       return
     }
@@ -308,29 +377,32 @@ function Editor({
     <div className="grid items-start gap-4 xl:grid-cols-[13rem_minmax(0,60rem)]">
       <SectionNav
         parts={[
-          { id: 'review', name: 'การตรวจสอบ', summary: isWaiting ? 'รอผล' : 'สถานะและการส่ง' },
+          { id: 'status', name: 'การเผยแพร่', summary: listingState(draft.review?.status).name },
           ...sections.map((section) => ({
             id: section,
             name: sectionNames[section],
             summary: summary(section),
           })),
           ...(draft.review
-            ? [{ id: 'history', name: 'ประวัติการส่ง', summary: `${draft.review.number} ฉบับ` }]
+            ? [{ id: 'history', name: 'ประวัติการเผยแพร่', summary: `${draft.review.number} ฉบับ` }]
             : []),
         ]}
       />
       <div className="min-w-0 space-y-4">
-        <div id="review" className="scroll-mt-5">
-          <ReviewPanel
+        <div id="status" className="scroll-mt-5">
+          <StatusPanel
             draft={draft}
             revisions={revisions}
-            actions={review}
-            canSubmit={!isStale && (isDirty || draft.canSubmit)}
+            headingRef={statusHeading}
+            error={publish.error ?? unpublish.error}
+            canPublish={!isStale && (isDirty || draft.canPublish)}
             isDirty={isDirty}
             isBusy={isBusy}
-            beforeSubmit={beforeSubmit}
-            beforeRecall={resetErrors}
-            focusTop={focusTop}
+            onPublish={saveAndPublish}
+            onUnpublish={() => {
+              resetErrors()
+              askUnpublish(draft.review?.status)
+            }}
           />
         </div>
         <form
@@ -340,11 +412,11 @@ function Editor({
           className="min-w-0 space-y-4"
           onSubmit={(event) => {
             event.preventDefault()
-            if (!isLocked && isDirty) afterSaving(() => {})
+            if (!isBusy && isDirty) afterSaving(() => {})
           }}
         >
           <MissingPanel draft={saved} headingRef={missing} onShow={show} />
-          <fieldset disabled={isLocked} className="min-w-0 space-y-4">
+          <fieldset disabled={isBusy} className="min-w-0 space-y-4">
             {sections.map((section) => (
               <div key={section} id={section} className="scroll-mt-5">
                 <Panel
@@ -364,26 +436,20 @@ function Editor({
             error={save.error}
             texts={productErrors}
             note={
-              isWaiting
-                ? isDirty
-                  ? 'มีการแก้ไขที่ยังไม่ได้บันทึก และบันทึกไม่ได้ระหว่างรอผลการตรวจสอบ'
-                  : 'แก้ไขไม่ได้ระหว่างรอผลการตรวจสอบ'
-                : save.isPending
-                  ? 'กำลังบันทึก'
-                  : isDirty
-                    ? 'มีการแก้ไขที่ยังไม่ได้บันทึก'
-                    : 'บันทึกครบแล้ว ยังไม่มีการแก้ไขใหม่'
+              save.isPending
+                ? 'กำลังบันทึก'
+                : isDirty
+                  ? 'มีการแก้ไขที่ยังไม่ได้บันทึก'
+                  : 'บันทึกครบแล้ว ยังไม่มีการแก้ไขใหม่'
             }
           >
-            {!isWaiting && (
-              <Button
-                type="submit"
-                loading={save.isPending}
-                disabled={isStale || attach.isPending || detach.isPending}
-              >
-                บันทึกแบบร่าง
-              </Button>
-            )}
+            <Button
+              type="submit"
+              loading={save.isPending}
+              disabled={isStale || (isBusy && !save.isPending)}
+            >
+              บันทึกแบบร่าง
+            </Button>
           </SaveBar>
         </form>
         {draft.review && (
@@ -406,7 +472,7 @@ const isField = (name: string) =>
 /** The server writes `variants[0].grams`, and the form `variants.0.grams`. */
 const toPath = (name: string) => name.replace(/\[(\d+)\]/, '.$1') as FieldPath<DraftValues>
 
-/** What the server says about the saved draft. It is never an approval. */
+/** What the server says about the saved draft. It says nothing about a review. */
 function MissingPanel({
   draft,
   headingRef,
@@ -425,7 +491,7 @@ function MissingPanel({
       aside={<Status tone={state.tone}>{state.name}</Status>}
     >
       {draft.missing.length === 0 ? (
-        <p>ข้อมูลครบตามรายการแล้ว ยังไม่ใช่การอนุมัติ และผู้บริโภคยังไม่เห็นสินค้านี้</p>
+        <p>ข้อมูลครบตามรายการแล้ว</p>
       ) : (
         <>
           <p>จากข้อมูลที่บันทึกล่าสุด ยังขาด</p>

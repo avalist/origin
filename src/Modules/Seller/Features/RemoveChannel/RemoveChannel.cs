@@ -12,7 +12,7 @@ using Origin.Modules.Seller.Infrastructure.Persistence;
 
 namespace Origin.Modules.Seller.Features.RemoveChannel;
 
-/// <summary>The channel stops counting at once. Works while onboarding is paused.</summary>
+/// <summary>The channel disappears at once, but an open review of its address stays. Works while onboarding is paused.</summary>
 internal sealed record RemoveChannelCommand(Guid ChannelId) : ICommand<Result>;
 
 internal sealed class RemoveChannelCommandHandler(
@@ -26,7 +26,6 @@ internal sealed class RemoveChannelCommandHandler(
         if (!locked.TryGetValue(out var channel))
             return Result.Failure(locked.Errors);
 
-        (await context.FindCheckInProgressAsync(channel, cancellationToken))?.Cancel();
         channel.Remove(time.GetUtcNow());
         context.AuditByOwner(AuditActions.ChannelRemoved, channel.ToAuditTarget(), caller, actor, time);
         await context.SaveChangesAsync(cancellationToken);

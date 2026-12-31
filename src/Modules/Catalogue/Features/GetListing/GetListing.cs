@@ -14,33 +14,28 @@ using Origin.Modules.Catalogue.Infrastructure;
 namespace Origin.Modules.Catalogue.Features.GetListing;
 
 /// <summary>
-/// <c>State</c> is <c>valid</c>, <c>expired</c>, <c>withdrawn</c> or <c>brand_not_eligible</c>. Only a valid one counts.
-/// </summary>
-internal sealed record ReviewedApprovalResponse(
-    string State, DateTimeOffset StartedAt, DateTimeOffset ValidUntil, DateTimeOffset? EndedAt, Guid? EndedBy,
-    string? EndReason);
-
-/// <summary>
-/// <c>Version</c> is sent back with the decision. <c>RetiredTerms</c> are the terms of this version that are retired now,
-/// with their label at submission. A version that has one cannot be approved, but an approval goes on.
+/// The version as the brand sees it, and who acted. <c>Version</c> is sent back with an action. <c>PassedAt</c> is the
+/// first time that it passed a review. <c>RetiredTerms</c> are the terms of this version that are retired now, with
+/// their label at that time. A version that has one cannot pass, but a published one stays published.
 /// </summary>
 internal sealed record ReviewedRevisionResponse(
-    Guid Id, int Number, string Status, int Version, Guid SubmittedBy, DateTimeOffset SubmittedAt, Guid? RecalledBy,
-    DateTimeOffset? RecalledAt, Guid? DecidedBy, DateTimeOffset? DecidedAt, string? Reason,
-    ReviewedApprovalResponse? Approval, ListingTermResponse[] RetiredTerms);
+    Guid Id, int Number, string Status, int Version, Guid SubmittedBy, DateTimeOffset SubmittedAt, string? ReviewCause,
+    string? ReviewReason, Guid? ReviewBy, DateTimeOffset? ReviewAt, Guid? DecidedBy, DateTimeOffset? DecidedAt,
+    string? DecisionReason, DateTimeOffset? PassedAt, Guid? UnpublishedBy, DateTimeOffset? UnpublishedAt,
+    ListingTermResponse[] RetiredTerms);
 
 /// <summary>
 /// <c>BrandName</c> and <c>Title</c> are those of the latest version. <c>BrandIsEligible</c> says whether the brand is
-/// approved for the category now. <c>LatestEndsOn</c> is the latest day that an operator can choose as the last one of
-/// an approval. <c>Revisions</c> are all versions, newest first.
+/// approved for the category now. A published product is not shown while it is false. <c>Revisions</c> are all versions,
+/// newest first.
 /// </summary>
 internal sealed record ListingResponse(
     Guid ProductId, Guid BrandId, string BrandName, string Category, string Title, bool BrandIsEligible,
-    DateOnly LatestEndsOn, ReviewedRevisionResponse[] Revisions);
+    ReviewedRevisionResponse[] Revisions);
 
 internal sealed record GetListingQuery(Guid BrandId, Guid ProductId) : IQuery<Result<ListingResponse>>;
 
-internal sealed class GetListingHandler(CatalogueDbContext context, IVerifiedBrands brands, TimeProvider time)
+internal sealed class GetListingHandler(CatalogueDbContext context, IVerifiedBrands brands)
     : IQueryHandler<GetListingQuery, Result<ListingResponse>>
 {
     public async Task<Result<ListingResponse>> Handle(GetListingQuery request, CancellationToken cancellationToken)
@@ -50,29 +45,24 @@ internal sealed class GetListingHandler(CatalogueDbContext context, IVerifiedBra
             .Select(row => new
             {
                 row.Id, row.Number, row.Status, row.Version, row.BrandName, row.Category, row.Title, row.SubmittedBy,
-                row.SubmittedAt, row.RecalledBy, row.RecalledAt, row.DecidedBy, row.DecidedAt, row.DecisionReason, row.Approval
+                row.SubmittedAt, row.ReviewCause, row.ReviewReason, row.ReviewBy, row.ReviewAt, row.DecidedBy, row.DecidedAt,
+                row.DecisionReason, row.PassedAt, row.UnpublishedBy, row.UnpublishedAt
             })
             .ToListAsync(cancellationToken);
-        // The same answer for a product that was never submitted, because operators do not see drafts.
+        // The same answer for a product that was never published, because operators do not see drafts.
         if (rows.Count == 0)
             return ListingError.Unknown();
 
-        var retired = (await context.SubmittedTermsOf(request.BrandId, request.ProductId).Where(row => row.Retired)
+        var retired = (await context.TermsOf(request.BrandId, request.ProductId).Where(row => row.Retired)
             .ToListAsync(cancellationToken)).ToLookup(row => row.RevisionId, row => row.Term);
-        var latest = rows[0];
+        var latest = rows.First(row => row.Status != RevisionStatus.Replaced);
         var isEligible = await brands.CoversAsync(request.BrandId, latest.Category, cancellationToken);
-        var now = time.GetUtcNow();
         return new ListingResponse(
             request.ProductId, request.BrandId, latest.BrandName, latest.Category, latest.Title, isEligible,
-            ListingApproval.LatestEndsOn(now),
             [.. rows.Select(row => new ReviewedRevisionResponse(
-                row.Id, row.Number, row.Status, row.Version, row.SubmittedBy, row.SubmittedAt, row.RecalledBy, row.RecalledAt,
-                row.DecidedBy, row.DecidedAt, row.DecisionReason,
-                row.Approval is { } approval
-                    ? new(approval.StateAt(now, isEligible), approval.StartedAt, approval.ValidUntil, approval.EndedAt,
-                        approval.EndedBy, approval.EndReason)
-                    : null,
-                [.. retired[row.Id]]))]);
+                row.Id, row.Number, row.Status, row.Version, row.SubmittedBy, row.SubmittedAt, row.ReviewCause,
+                row.ReviewReason, row.ReviewBy, row.ReviewAt, row.DecidedBy, row.DecidedAt, row.DecisionReason, row.PassedAt,
+                row.UnpublishedBy, row.UnpublishedAt, [.. retired[row.Id]]))]);
     }
 }
 

@@ -5,13 +5,18 @@ namespace Origin.Modules.Catalogue.Infrastructure;
 
 internal static class ListingMapping
 {
-    /// <summary>Submitted versions and their approvals. The migration also takes away the right to change content.</summary>
+    /// <summary>Published versions. The migrations also take away the right to change content.</summary>
     public static void MapListings(this ModelBuilder modelBuilder)
     {
         modelBuilder.Entity<ListingRevision>(revision =>
         {
-            revision.ToTable("listing_revisions", table => table.HasCheckConstraint("ck_listing_revisions_status",
-                "status IN ('submitted', 'recalled', 'correction_required', 'rejected', 'approved')"));
+            revision.ToTable("listing_revisions", table =>
+            {
+                table.HasCheckConstraint("ck_listing_revisions_status",
+                    "status IN ('published', 'review', 'refused', 'unpublished', 'replaced')");
+                table.HasCheckConstraint("ck_listing_revisions_review_cause",
+                    "review_cause IN ('first_product', 'open_review', 'operator')");
+            });
             revision.HasKey(row => new { row.BrandId, row.ProductId, row.Id });
             revision.HasOne<Product>().WithMany().HasForeignKey(row => new { row.BrandId, row.ProductId })
                 .OnDelete(DeleteBehavior.Restrict);
@@ -22,11 +27,14 @@ internal static class ListingMapping
             revision.Property(row => row.Description).HasMaxLength(ProductDraft.DescriptionLength);
             revision.Property(row => row.Claims).HasMaxLength(ProductDraft.ClaimsLength);
             revision.Property(row => row.Notes).HasMaxLength(ProductDraft.NotesLength);
+            revision.Property(row => row.ReviewCause).HasMaxLength(TaxonomySchema.CodeLength);
+            revision.Property(row => row.ReviewReason).HasMaxLength(ListingRevision.ReasonLength);
             revision.Property(row => row.DecisionReason).HasMaxLength(ListingRevision.ReasonLength);
             revision.Property(row => row.Attributes).HasAttributeConversion();
             revision.HasIndex(row => new { row.BrandId, row.ProductId, row.Number }).IsUnique();
-            revision.HasIndex(row => new { row.BrandId, row.ProductId }).IsUnique().HasFilter("status = 'submitted'");
-            revision.HasIndex(row => new { row.SubmittedAt, row.Id }).HasFilter("status = 'submitted'");
+            revision.HasIndex(row => new { row.BrandId, row.ProductId }).IsUnique()
+                .HasFilter("status IN ('published', 'review')");
+            revision.HasIndex(row => new { row.SubmittedAt, row.Id }).HasFilter("status = 'review'");
         });
 
         modelBuilder.Entity<RevisionVariant>(variant =>
@@ -57,16 +65,6 @@ internal static class ListingMapping
                 .HasForeignKey(row => new { row.BrandId, row.ProductId, row.RevisionId }).OnDelete(DeleteBehavior.Restrict);
             image.HasOne<ProductImage>().WithMany()
                 .HasForeignKey(row => new { row.BrandId, row.ProductId, row.ImageId }).OnDelete(DeleteBehavior.Restrict);
-        });
-
-        modelBuilder.Entity<ListingApproval>(approval =>
-        {
-            approval.ToTable("listing_approvals");
-            approval.HasKey(row => new { row.BrandId, row.ProductId, row.RevisionId });
-            approval.HasOne<ListingRevision>().WithOne(revision => revision.Approval)
-                .HasForeignKey<ListingApproval>(row => new { row.BrandId, row.ProductId, row.RevisionId })
-                .OnDelete(DeleteBehavior.Restrict);
-            approval.Property(row => row.EndReason).HasMaxLength(ListingRevision.ReasonLength);
         });
     }
 }

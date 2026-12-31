@@ -12,26 +12,26 @@ using Origin.Modules.Catalogue.Infrastructure;
 
 namespace Origin.Modules.Catalogue.Features.ListListings;
 
-/// <summary><c>Filter</c> is one of <see cref="ListingFilters"/>, or null for what waits for a decision.</summary>
+/// <summary><c>Filter</c> is one of <see cref="ListingFilters"/>, or null for what is in review.</summary>
 internal sealed record ListListingsQuery(string? Filter, string? Cursor, int? Limit) : IQuery<Result<ListingPage>>;
 
 internal static class ListingFilters
 {
-    /// <summary>What waits for a decision. <c>At</c> is when it was submitted.</summary>
-    public const string Waiting = "waiting";
+    /// <summary>What an operator must decide. Oldest first.</summary>
+    public const string Review = RevisionStatus.Review;
 
     /// <summary>
-    /// Approvals that end within 30 days. <c>At</c> is when they end. Also those of a brand that is not approved now,
-    /// because only the Seller module knows that.
+    /// What an operator can put into review. Newest first. Also products of a brand that is not approved now, because
+    /// only the Seller module knows that.
     /// </summary>
-    public const string Ending = "ending";
+    public const string Published = RevisionStatus.Published;
 
-    public static IReadOnlyList<string> All { get; } = [Waiting, Ending];
+    public static IReadOnlyList<string> All { get; } = [Review, Published];
 }
 
 /// <summary>
-/// One version. <c>BrandName</c> is the one at submission. <c>At</c> depends on the filter: since when it waits, or when
-/// its approval ends.
+/// One version. <c>BrandName</c> is the one at that time. <c>At</c> is when the brand published it, which orders
+/// the list. <c>ReviewAt</c> and <c>ReviewCause</c> are those of its latest review.
 /// </summary>
 internal sealed record ListingItemResponse
 {
@@ -43,9 +43,10 @@ internal sealed record ListingItemResponse
     public required string Title { get; init; }
     public required string Category { get; init; }
     public required DateTimeOffset At { get; init; }
+    public required string? ReviewCause { get; init; }
+    public required DateTimeOffset? ReviewAt { get; init; }
 }
 
-/// <summary>Oldest first.</summary>
 internal sealed record ListingPage(IReadOnlyList<ListingItemResponse> Items, string? NextCursor);
 
 internal sealed class ListListingsValidator : AbstractValidator<ListListingsQuery>
@@ -54,7 +55,7 @@ internal sealed class ListListingsValidator : AbstractValidator<ListListingsQuer
     {
         RuleFor(query => query.Filter)
             .Must(value => value is null || ListingFilters.All.Contains(value, StringComparer.Ordinal))
-            .WithErrorCode("filter_invalid").WithMessage("Choose waiting or ending.");
+            .WithErrorCode("filter_invalid").WithMessage("Choose review or published.");
         RuleFor(query => query.Limit).InclusiveBetween(1, 100)
             .WithErrorCode("limit_invalid").WithMessage("Ask for 1 to 100 listings.");
         RuleFor(query => query.Cursor).Must(cursor => cursor is null || PageCursor.TryRead(cursor, out _))
@@ -62,50 +63,49 @@ internal sealed class ListListingsValidator : AbstractValidator<ListListingsQuer
     }
 }
 
-internal sealed class ListListingsHandler(CatalogueDbContext context, TimeProvider time)
+internal sealed class ListListingsHandler(CatalogueDbContext context)
     : IQueryHandler<ListListingsQuery, Result<ListingPage>>
 {
     private const int DefaultLimit = 50;
-    private const int EndingDays = 30;
 
     public async Task<Result<ListingPage>> Handle(ListListingsQuery request, CancellationToken cancellationToken)
     {
         var limit = request.Limit ?? DefaultLimit;
-        var listings = request.Filter == ListingFilters.Ending ? Ending() : Waiting();
-        if (request.Cursor is { } value && PageCursor.TryRead(value, out var cursor))
-        {
-            listings = listings.Where(row => row.At > cursor.OccurredAt
-                || (row.At == cursor.OccurredAt && row.Id.CompareTo(cursor.Id) > 0));
-        }
+        var status = request.Filter ?? ListingFilters.Review;
+        var listings = context.ListingRevisions.Where(row => row.Status == status);
+        PageCursor? after = request.Cursor is { } value && PageCursor.TryRead(value, out var cursor) ? cursor : null;
+        listings = status == ListingFilters.Review ? OldestFirst(listings, after) : NewestFirst(listings, after);
 
         // One more than asked for shows whether another page exists.
-        var found = await listings.OrderBy(row => row.At).ThenBy(row => row.Id).Take(limit + 1).ToListAsync(cancellationToken);
+        var found = await listings.Take(limit + 1).Select(row => new ListingItemResponse
+        {
+            Id = row.Id, BrandId = row.BrandId, ProductId = row.ProductId, Number = row.Number, BrandName = row.BrandName,
+            Title = row.Title, Category = row.Category, At = row.SubmittedAt, ReviewCause = row.ReviewCause,
+            ReviewAt = row.ReviewAt
+        }).ToListAsync(cancellationToken);
         var page = found.Take(limit).ToList();
-        return new ListingPage(page, found.Count > limit ? new PageCursor(page[^1].At, page[^1].Id).Write() : null);
+        return new ListingPage(
+            page, found.Count > limit ? new PageCursor(page[^1].At, page[^1].Id).Write() : null);
     }
 
-    private IQueryable<ListingItemResponse> Waiting() =>
-        from revision in context.ListingRevisions
-        where revision.Status == RevisionStatus.Submitted
-        select new ListingItemResponse
-        {
-            Id = revision.Id, BrandId = revision.BrandId, ProductId = revision.ProductId, Number = revision.Number,
-            BrandName = revision.BrandName, Title = revision.Title, Category = revision.Category, At = revision.SubmittedAt
-        };
-
-    private IQueryable<ListingItemResponse> Ending()
+    private static IQueryable<ListingRevision> OldestFirst(IQueryable<ListingRevision> listings, PageCursor? after)
     {
-        var now = time.GetUtcNow();
-        var soon = now.AddDays(EndingDays);
-        return
-            from revision in context.ListingRevisions
-            let approval = revision.Approval
-            where approval != null && approval.EndedAt == null && approval.ValidUntil > now && approval.ValidUntil <= soon
-            select new ListingItemResponse
-            {
-                Id = revision.Id, BrandId = revision.BrandId, ProductId = revision.ProductId, Number = revision.Number,
-                BrandName = revision.BrandName, Title = revision.Title, Category = revision.Category, At = approval.ValidUntil
-            };
+        if (after is { } cursor)
+        {
+            listings = listings.Where(row => row.SubmittedAt > cursor.OccurredAt
+                || (row.SubmittedAt == cursor.OccurredAt && row.Id.CompareTo(cursor.Id) > 0));
+        }
+        return listings.OrderBy(row => row.SubmittedAt).ThenBy(row => row.Id);
+    }
+
+    private static IQueryable<ListingRevision> NewestFirst(IQueryable<ListingRevision> listings, PageCursor? after)
+    {
+        if (after is { } cursor)
+        {
+            listings = listings.Where(row => row.SubmittedAt < cursor.OccurredAt
+                || (row.SubmittedAt == cursor.OccurredAt && row.Id.CompareTo(cursor.Id) < 0));
+        }
+        return listings.OrderByDescending(row => row.SubmittedAt).ThenByDescending(row => row.Id);
     }
 }
 

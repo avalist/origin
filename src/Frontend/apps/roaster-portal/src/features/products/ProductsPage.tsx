@@ -11,7 +11,7 @@ import { z } from 'zod'
 import { api } from '../../shared/api'
 import { categoryName, formatTime } from '../../shared/labels'
 import { titleField } from './draft-values'
-import { availabilityState, fieldErrors, missingItem, productErrors, reviewSummary } from './labels'
+import { availabilityState, fieldErrors, listingState, missingItem, productErrors } from './labels'
 import {
   draftQuery,
   optionsQuery,
@@ -42,7 +42,7 @@ export function ProductsPage() {
       <PageHeader
         title="สินค้า"
         headingRef={heading}
-        description="แบบร่างที่เห็นเฉพาะแบรนด์ของคุณ"
+        description="แบบร่างและสถานะการเผยแพร่ของสินค้าในแบรนด์ของคุณ"
         actions={
           categories.length > 0 &&
           !isCreating && (
@@ -102,13 +102,13 @@ function ProductsTable({ items }: { items: ProductSummary[] }) {
       ) : (
         <Table
           label="สินค้า"
-          columns={['ชื่อสินค้า', 'หมวด', 'การตรวจสอบ', 'สถานะขาย', 'ข้อมูล', 'แก้ไขล่าสุด']}
+          columns={['ชื่อสินค้า', 'หมวด', 'การเผยแพร่', 'สถานะขาย', 'ข้อมูล', 'แก้ไขล่าสุด']}
         >
           <Table.Body>
             {items.map((product) => {
-              const { id, title, category, availability, missing, updatedAt } = product
+              const { id, title, category, availability, missing, updatedAt, review } = product
               const state = availabilityState(availability)
-              const review = reviewSummary(product)
+              const listing = listingState(review?.status)
               return (
                 <Table.Row key={id}>
                   <Table.Head>
@@ -121,10 +121,7 @@ function ProductsTable({ items }: { items: ProductSummary[] }) {
                   </Table.Head>
                   <Table.Cell>{categoryName(category)}</Table.Cell>
                   <Table.Cell>
-                    <Status tone={review.tone}>{review.name}</Status>
-                    {review.note && (
-                      <span className="block text-sm text-muted-foreground">{review.note}</span>
-                    )}
+                    <Status tone={listing.tone}>{listing.name}</Status>
                   </Table.Cell>
                   <Table.Cell>
                     <Status tone={state.tone}>{state.name}</Status>

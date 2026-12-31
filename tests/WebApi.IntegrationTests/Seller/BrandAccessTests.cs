@@ -217,15 +217,14 @@ public sealed class BrandAccessTests(DatabaseFixture database) : DatabaseTest(da
         Assert.Equal(
             [
                 "/api/v1/brand/channels/{id:guid}", "/api/v1/brand/channels/{id:guid}",
-                "/api/v1/brand/channels/{id:guid}/checks", "/api/v1/brand/channels/{id:guid}/checks/submit",
                 "/api/v1/brand/products/{id:guid}", "/api/v1/brand/products/{id:guid}",
                 "/api/v1/brand/products/{id:guid}/images",
                 "/api/v1/brand/products/{id:guid}/images/{imageId:guid}",
                 "/api/v1/brand/products/{id:guid}/images/{imageId:guid}",
+                "/api/v1/brand/products/{id:guid}/publish",
                 "/api/v1/brand/products/{id:guid}/revisions", "/api/v1/brand/products/{id:guid}/revisions/{revisionId:guid}",
                 "/api/v1/brand/products/{id:guid}/revisions/{revisionId:guid}/images/{imageId:guid}",
-                "/api/v1/brand/products/{id:guid}/revisions/{revisionId:guid}/recall",
-                "/api/v1/brand/products/{id:guid}/submit",
+                "/api/v1/brand/products/{id:guid}/unpublish",
                 "/api/v1/brand/reference/notes/{id:guid}", "/api/v1/brand/storefront/images/{imageId:guid}",
                 "/api/v1/brand/storefront/images/{imageId:guid}",
                 "/api/v1/brand/storefront/products/{productId:guid}/cover", "/api/v1/brand/team/invitations/{id:guid}/resend",

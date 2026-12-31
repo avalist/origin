@@ -9,14 +9,7 @@ import type { FormProps } from '../../shared/ReviewForm'
 import { formatTime } from '../../shared/time'
 import { DetailFacts, ImagesPanel, TastePanel, VariantsPanel } from './ContentPanels'
 import { DecisionForm } from './DecisionForm'
-import {
-  approvalState,
-  comparedWith,
-  countingIn,
-  lastDay,
-  listingErrors,
-  revisionState,
-} from './labels'
+import { comparedWith, latestOf, listingErrors, reviewCauseName, revisionState } from './labels'
 import {
   contentQuery,
   isLost,
@@ -25,8 +18,8 @@ import {
   type ListingId,
   type Revision,
 } from './queries'
-import { ApprovalsTable, HistoryTable, OutcomeText } from './Versions'
-import { WithdrawForm } from './WithdrawForm'
+import { StartReviewForm } from './StartReviewForm'
+import { HistoryTable, OutcomeText } from './Versions'
 
 export function ListingPage() {
   const { brandId = '', productId = '' } = useParams()
@@ -51,7 +44,7 @@ function Review({ id }: { id: ListingId }) {
         description={listing && `${listing.brandName} · ${categoryName(listing.category)}`}
         back={
           <Link to="/listings" className="underline underline-offset-4">
-            สินค้าที่ส่งตรวจสอบ
+            สินค้า
           </Link>
         }
         actions={
@@ -74,11 +67,11 @@ function Review({ id }: { id: ListingId }) {
 
 /** A form keeps the version that the operator saw when opening it, also when that has changed since. */
 interface OpenForm {
-  kind: 'decide' | 'withdraw'
+  kind: 'decide' | 'review'
   revision: Revision
 }
 
-/** Everything is for reading until a decision is opened, and one form is open at a time. */
+/** Everything is for reading until the form is opened. Only the latest version has one. */
 function Sections({
   listing,
   onNotice,
@@ -92,14 +85,9 @@ function Sections({
   const [params, setParams] = useSearchParams()
   const versionHeading = useRef<HTMLHeadingElement>(null)
   const decisionHeading = useRef<HTMLHeadingElement>(null)
-  const approvalsHeading = useRef<HTMLHeadingElement>(null)
 
-  const form = useOpenForm<OpenForm>(({ kind }) =>
-    (kind === 'decide' ? decisionHeading : approvalsHeading).current?.focus(),
-  )
+  const form = useOpenForm<OpenForm>(() => decisionHeading.current?.focus())
   const { editing } = form
-  const deciding = editing?.kind === 'decide' ? editing.revision : undefined
-  const withdrawing = editing?.kind === 'withdraw' ? editing.revision : undefined
   const open = (next: OpenForm) => {
     onNotice('')
     form.open(next)
@@ -116,12 +104,13 @@ function Sections({
     focusTop,
   }
 
-  const latest = revisions[0]
+  const latest = latestOf(listing)
   const wanted = params.get('version')
-  // A form for a decision stays with its version, also when the brand submits a newer one meanwhile.
+  // A form stays with its version, also when the brand publishes a newer one meanwhile.
   const shown =
-    revisions.find(({ id, number }) => (deciding ? id === deciding.id : `${number}` === wanted)) ??
-    latest
+    revisions.find(({ id, number }) =>
+      editing ? id === editing.revision.id : `${number}` === wanted,
+    ) ?? latest
   const show = (revision: Revision) =>
     form.leave(() => {
       onNotice('')
@@ -133,19 +122,13 @@ function Sections({
   const content = useQuery({ ...contentQuery(listing, shown?.id ?? ''), enabled: !!shown })
   const baseContent = useQuery({ ...contentQuery(listing, base?.id ?? ''), enabled: !!base })
   // The server answers with at least one version.
-  if (!shown) return null
+  if (!shown || !latest) return null
 
-  const approved = base && baseContent.data?.content
-  const everApproved = revisions.filter(({ approval }) => approval)
-  const counting = countingIn(listing)
+  const passed = base && baseContent.data?.content
   const state = revisionState(shown.status)
   const nav = [
-    {
-      id: 'status',
-      name: 'สถานะ',
-      summary: counting.length > 0 ? 'มีฉบับที่ใช้ได้' : 'ไม่มีฉบับที่ใช้ได้',
-    },
-    { id: 'version', name: 'ข้อมูลที่ส่ง', summary: `ฉบับที่ ${shown.number}` },
+    { id: 'status', name: 'สถานะ', summary: revisionState(latest.status).name },
+    { id: 'version', name: 'ข้อมูลสินค้า', summary: `ฉบับที่ ${shown.number}` },
     ...(content.data
       ? [
           {
@@ -163,15 +146,9 @@ function Sections({
       : []),
     {
       id: 'decision',
-      name: 'ผลการตรวจสอบ',
-      summary: state.name,
-      isUnsaved: form.isUnsaved && !!deciding,
-    },
-    {
-      id: 'approvals',
-      name: 'ฉบับที่เคยอนุมัติ',
-      summary: `${everApproved.length} ฉบับ`,
-      isUnsaved: form.isUnsaved && !!withdrawing,
+      name: 'การตรวจสอบ',
+      summary: `ฉบับที่ ${shown.number}`,
+      isUnsaved: form.isUnsaved,
     },
     { id: 'history', name: 'ประวัติ', summary: `${revisions.length} ฉบับ` },
   ]
@@ -182,20 +159,20 @@ function Sections({
       <div className="min-w-0 space-y-4">
         <Section id="status">
           <Panel flush title="สถานะ">
-            <StatusFacts listing={listing} />
+            <StatusFacts listing={listing} latest={latest} />
           </Panel>
         </Section>
 
         <Section id="version">
           <Panel
             flush
-            title={`ข้อมูลที่ส่ง ฉบับที่ ${shown.number}`}
+            title={`ข้อมูลสินค้า ฉบับที่ ${shown.number}`}
             headingRef={versionHeading}
             aside={<Status tone={state.tone}>{state.name}</Status>}
           >
             <div className="space-y-2 px-4 pb-3">
               <p className="text-sm wrap-anywhere text-muted-foreground">
-                ส่งเมื่อ {formatTime(shown.submittedAt)} โดยบัญชี {shown.submittedBy}
+                ส่งเผยแพร่เมื่อ {formatTime(shown.submittedAt)} โดยบัญชี {shown.submittedBy}
               </p>
               {shown.retiredTerms.length > 0 && (
                 <p className="wrap-anywhere">
@@ -206,7 +183,7 @@ function Sections({
                 </p>
               )}
               {base && (
-                <BaseText base={base} isReady={!!approved}>
+                <BaseText base={base} isReady={!!passed}>
                   <LoadState
                     query={baseContent}
                     loading="กำลังโหลดฉบับที่ใช้เทียบ"
@@ -214,30 +191,30 @@ function Sections({
                   />
                 </BaseText>
               )}
-              {latest && shown !== latest && (
+              {shown !== latest && (
                 <Button variant="quiet" size="small" onClick={() => show(latest)}>
                   กลับไปฉบับล่าสุด (ฉบับที่ {latest.number})
                 </Button>
               )}
-              <LoadState query={content} loading="กำลังโหลดข้อมูลที่ส่ง" texts={listingErrors} />
+              <LoadState query={content} loading="กำลังโหลดข้อมูลสินค้า" texts={listingErrors} />
             </div>
-            {content.data && <DetailFacts content={content.data.content} approved={approved} />}
+            {content.data && <DetailFacts content={content.data.content} passed={passed} />}
           </Panel>
         </Section>
         {content.data && (
           <>
             <Section id="variants">
-              <VariantsPanel content={content.data.content} approved={approved} />
+              <VariantsPanel content={content.data.content} passed={passed} />
             </Section>
             <Section id="taste">
-              <TastePanel content={content.data.content} approved={approved} />
+              <TastePanel content={content.data.content} passed={passed} />
             </Section>
             <Section id="images">
               <ImagesPanel
                 key={shown.id}
                 listing={listing}
                 reviewed={content.data}
-                approved={approved}
+                passed={passed}
               />
             </Section>
           </>
@@ -246,50 +223,37 @@ function Sections({
         <Section id="decision">
           <Panel
             flush
-            title="ผลการตรวจสอบ"
+            title={`การตรวจสอบ ฉบับที่ ${shown.number}`}
             headingRef={decisionHeading}
             aside={
-              // Only what could be read can be decided.
-              shown.status === 'submitted' &&
-              content.data &&
-              !deciding && (
-                <Button size="small" onClick={() => open({ kind: 'decide', revision: shown })}>
-                  บันทึกผลการตรวจสอบ
-                </Button>
-              )
+              shown === latest &&
+              !editing &&
+              (shown.status === 'review'
+                ? // Only what could be read can be decided. Hiding a product does not wait for that.
+                  content.data && (
+                    <Button size="small" onClick={() => open({ kind: 'decide', revision: shown })}>
+                      บันทึกผลการตรวจสอบ
+                    </Button>
+                  )
+                : shown.status === 'published' && (
+                    <Button
+                      variant="quiet"
+                      size="small"
+                      onClick={() => open({ kind: 'review', revision: shown })}
+                    >
+                      นำเข้าตรวจสอบ
+                    </Button>
+                  ))
             }
           >
             <div className="px-4 pb-4 wrap-anywhere">
               <OutcomeText revision={shown} />
             </div>
-            {deciding && (
-              <DecisionForm
-                key={deciding.id}
-                {...formProps}
-                listing={listing}
-                revision={deciding}
-              />
+            {editing?.kind === 'decide' && (
+              <DecisionForm {...formProps} listing={listing} revision={editing.revision} />
             )}
-          </Panel>
-        </Section>
-
-        <Section id="approvals">
-          <Panel flush title="ฉบับที่เคยอนุมัติ" headingRef={approvalsHeading}>
-            {everApproved.length > 0 ? (
-              <ApprovalsTable
-                revisions={everApproved}
-                onWithdraw={(revision) => open({ kind: 'withdraw', revision })}
-              />
-            ) : (
-              <p className="px-4 pb-4">ยังไม่เคยอนุมัติ</p>
-            )}
-            {withdrawing && (
-              <WithdrawForm
-                key={withdrawing.id}
-                {...formProps}
-                listing={listing}
-                revision={withdrawing}
-              />
+            {editing?.kind === 'review' && (
+              <StartReviewForm {...formProps} listing={listing} revision={editing.revision} />
             )}
           </Panel>
         </Section>
@@ -315,7 +279,7 @@ const Section = ({ id, children }: { id: string; children: ReactNode }) => (
 
 /** Which version the marks refer to. Without that version nothing is marked, and this says so. */
 const BaseText = ({
-  base: { number, approval },
+  base: { number },
   isReady,
   children,
 }: {
@@ -325,34 +289,46 @@ const BaseText = ({
 }) => (
   <>
     <p>
-      {isReady ? 'เทียบกับ' : 'ยังไม่ได้เทียบกับ'}ฉบับที่ {number} ที่อนุมัติไว้
-      {approval && ` (${approvalState(approval.state).name})`}
+      {isReady ? 'เทียบกับ' : 'ยังไม่ได้เทียบกับ'}ฉบับที่ {number} ซึ่งเป็นฉบับล่าสุดก่อนหน้านี้ที่ผ่านการตรวจสอบ
       {isReady && ' สิ่งที่ต่างกันมีป้ายกำกับ'}
     </p>
     {children}
   </>
 )
 
-/** Where the product stands: what waits, what counts and what an approval would rest on. */
-function StatusFacts({ listing }: { listing: Listing }) {
-  const { revisions, brandIsEligible, category } = listing
-  const waiting = revisions.find(({ status }) => status === 'submitted')
-  const counting = countingIn(listing).flatMap(({ number, approval }) =>
-    approval ? `ฉบับที่ ${number} ถึง ${lastDay(approval.validUntil)}` : [],
-  )
+/** Where the product stands. The latest version alone decides, and only while the brand is approved. */
+function StatusFacts({
+  listing: { brandIsEligible, category },
+  latest: { number, status, reviewCause, reviewAt },
+}: {
+  listing: Listing
+  latest: Revision
+}) {
+  const state = revisionState(status)
   const items: [string, ReactNode][] = [
     [
-      'รอการตรวจสอบ',
-      waiting ? (
-        <span key="waiting" className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <Status tone="wait">ฉบับที่ {waiting.number}</Status>
-          <span>ตั้งแต่ {formatTime(waiting.submittedAt)}</span>
-        </span>
-      ) : (
-        'ไม่มีฉบับที่รอ'
-      ),
+      'ฉบับล่าสุด',
+      <span key="latest" className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <Status tone={state.tone}>{state.name}</Status>
+        <span>ฉบับที่ {number}</span>
+      </span>,
     ],
-    ['ฉบับที่ใช้ได้', counting.length > 0 ? counting.join(' · ') : 'ไม่มี'],
+    ...(status === 'review' && reviewCause
+      ? [
+          [
+            'สาเหตุที่ตรวจสอบ',
+            `${reviewCauseName(reviewCause)}${reviewAt ? ` ตั้งแต่ ${formatTime(reviewAt)}` : ''}`,
+          ] satisfies [string, ReactNode],
+        ]
+      : []),
+    [
+      'การแสดงผล',
+      status !== 'published'
+        ? 'ถูกซ่อน'
+        : brandIsEligible
+          ? 'ใช้ในหน้าร้านของแบรนด์ได้ แต่ยังไม่เปิดให้ผู้บริโภคเห็น'
+          : 'ถูกซ่อนจนกว่าแบรนด์จะมีผลอนุมัติสำหรับหมวดนี้',
+    ],
     [
       'แบรนด์',
       brandIsEligible ? (

@@ -13,7 +13,7 @@ using Origin.Modules.Catalogue.Infrastructure;
 
 namespace Origin.Modules.Catalogue.Features.ProductImages;
 
-/// <summary>Opens an image of a submitted version for an operator.</summary>
+/// <summary>Opens an image of a version for an operator.</summary>
 internal sealed record OpenReviewedImage(Guid BrandId, Guid ProductId, Guid RevisionId, Guid ImageId)
     : IQuery<Result<ImageContent>>;
 
@@ -23,7 +23,7 @@ internal sealed class OpenReviewedImageHandler(CatalogueDbContext context,
 {
     public async Task<Result<ImageContent>> Handle(OpenReviewedImage request, CancellationToken cancellationToken)
     {
-        var image = await context.SubmittedImagesOf(request.BrandId, request.ProductId, request.RevisionId).AsNoTracking()
+        var image = await context.ImagesOf(request.BrandId, request.ProductId, request.RevisionId).AsNoTracking()
             .SingleOrDefaultAsync(row => row.Id == request.ImageId, cancellationToken);
         if (image is null)
             return ImageErrors.Unknown;

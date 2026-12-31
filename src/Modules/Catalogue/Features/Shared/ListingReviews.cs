@@ -2,6 +2,7 @@ using FluentValidation;
 using Microsoft.EntityFrameworkCore;
 using Origin.BuildingBlocks.Auditing;
 using Origin.BuildingBlocks.Brands;
+using Origin.BuildingBlocks.Results;
 using Origin.BuildingBlocks.Security;
 using Origin.Modules.Catalogue.Domain;
 using Origin.Modules.Catalogue.Infrastructure;
@@ -22,15 +23,19 @@ internal static class ListingReviews
         await brands.FindAsync(brandId, cancellationToken) is { } brand && brand.Facts.Categories.Contains(category);
 
     /// <summary>
-    /// Locks the draft first, as every change to a version does, so that only one of several decisions, withdrawals and
-    /// recalls goes through. Needs a transaction. Null if the product has no such version.
+    /// Locks the draft first, as every change to a version does, so that only the first of several actions counts. Needs
+    /// a transaction. Fails if the version is unknown or no longer the latest.
     /// </summary>
-    public static async Task<ListingRevision?> LockRevisionAsync(this CatalogueDbContext context, Guid brandId,
+    public static async Task<Result<ListingRevision>> LockLatestAsync(this CatalogueDbContext context, Guid brandId,
         Guid productId, Guid revisionId, CancellationToken cancellationToken)
     {
         await context.LockDraftAsync(brandId, productId, cancellationToken);
-        return await context.RevisionsOf(brandId, productId).Include(row => row.Approval)
-            .SingleOrDefaultAsync(row => row.Id == revisionId, cancellationToken);
+        var latest = await context.FindLatestAsync(brandId, productId, cancellationToken);
+        if (latest?.Id == revisionId)
+            return latest;
+        return await context.RevisionsOf(brandId, productId).AnyAsync(row => row.Id == revisionId, cancellationToken)
+            ? ListingError.Changed()
+            : ListingError.Unknown();
     }
 
     public static Task<ProductDraft?> LockDraftAsync(

@@ -5,7 +5,6 @@ import { api } from '../../shared/api'
 type Schemas = components['schemas']
 export type Listing = Schemas['ListingResponse']
 export type Revision = Schemas['ReviewedRevisionResponse']
-export type Approval = Schemas['ReviewedApprovalResponse']
 export type Reviewed = Schemas['ReviewedContentResponse']
 export type Content = Reviewed['content']
 
@@ -15,7 +14,7 @@ export interface ListingId {
   productId: string
 }
 
-export const listingFilters = ['waiting', 'ending'] as const
+export const listingFilters = ['review', 'published'] as const
 export type ListingFilter = (typeof listingFilters)[number]
 
 const listingsKey = ['listings'] as const
@@ -25,8 +24,8 @@ export const useListings = (filter: ListingFilter) =>
     queryKey: [...listingsKey, filter],
     queryFn: ({ signal, pageParam }) =>
       api.get('/api/v1/admin/listings', {
-        // What waits is what the server lists without a filter.
-        query: { Filter: filter === 'waiting' ? undefined : filter, Cursor: pageParam },
+        // What is in review is what the server lists without a filter.
+        query: { Filter: filter === 'review' ? undefined : filter, Cursor: pageParam },
         signal,
       }),
     initialPageParam: undefined as string | undefined,
@@ -34,7 +33,7 @@ export const useListings = (filter: ListingFilter) =>
     refetchInterval: 60_000,
   })
 
-/** Every version with its status. What was submitted in them is asked for one version at a time. */
+/** Every version with its status. The content of each is asked for one version at a time. */
 export const listingQuery = ({ brandId, productId }: ListingId) =>
   queryOptions({
     queryKey: ['listing', brandId, productId],
@@ -45,7 +44,7 @@ export const listingQuery = ({ brandId, productId }: ListingId) =>
       }),
   })
 
-/** What was submitted never changes. The status in this answer does, so read that from the listing. */
+/** The content never changes. The status in this answer does, so read that from the listing. */
 export const contentQuery = ({ brandId, productId }: ListingId, revisionId: string) =>
   queryOptions({
     queryKey: ['listing-content', brandId, productId, revisionId],
@@ -80,7 +79,7 @@ export const imageQuery = (
 export const isLost = (error: Error | null) =>
   error instanceof ProblemDetailsError && (error.status === 403 || error.status === 404)
 
-/** Records a decision about a version. `onSaved` runs once the page shows the result. */
+/** Records a decision about a version, or puts it into review. `onSaved` runs once the page shows the result. */
 export function useListingDecision<Values>(
   id: ListingId,
   send: (values: Values) => Promise<unknown>,

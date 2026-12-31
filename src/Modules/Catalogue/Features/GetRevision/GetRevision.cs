@@ -12,7 +12,7 @@ namespace Origin.Modules.Catalogue.Features.GetRevision;
 
 internal sealed record GetRevisionQuery(Guid ProductId, Guid RevisionId) : IQuery<Result<ListingContentResponse>>;
 
-internal sealed class GetRevisionHandler(CatalogueDbContext context, ProductAccess access, TimeProvider time)
+internal sealed class GetRevisionHandler(CatalogueDbContext context, ProductAccess access)
     : IQueryHandler<GetRevisionQuery, Result<ListingContentResponse>>
 {
     public async Task<Result<ListingContentResponse>> Handle(GetRevisionQuery request, CancellationToken cancellationToken)
@@ -20,8 +20,8 @@ internal sealed class GetRevisionHandler(CatalogueDbContext context, ProductAcce
         var found = await access.FindAsync(request.ProductId, cancellationToken);
         if (found.IsFailure)
             return found.Errors[0];
-        var content = await context.FindContentAsync(access.BrandId, request.ProductId, request.RevisionId,
-            brandIsEligible: true, time.GetUtcNow(), cancellationToken);
+        var content = await context.FindContentAsync(
+            access.BrandId, request.ProductId, request.RevisionId, cancellationToken);
         return content is null ? ListingError.Unknown() : content;
     }
 }

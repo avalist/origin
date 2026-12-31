@@ -1,12 +1,13 @@
 import { Button, Status, Table } from '@origin/ui'
 import { ExternalLink } from 'lucide-react'
-import { formatDay, formatTime } from '../../shared/time'
-import { channelStates, channelTypeName } from './labels'
+import { Link } from 'react-router'
+import { formatTime } from '../../shared/time'
+import { channelState, channelTypeName, reviewCauseName } from './labels'
 import type { Channel } from './queries'
 
 export const channelName = ({ type, address }: Channel) => `${channelTypeName(type)} ${address}`
 
-export type ChannelAction = 'verify' | 'refuse' | 'withdraw_channel'
+export type ChannelAction = 'review' | 'pass' | 'refuse'
 
 export const ChannelsTable = ({
   channels,
@@ -18,7 +19,7 @@ export const ChannelsTable = ({
   channels.length === 0 ? (
     <p className="px-4 pb-4">แบรนด์ยังไม่มีช่องทาง</p>
   ) : (
-    <Table label="ช่องทางของแบรนด์" columns={['ช่องทาง', 'สถานะ', 'รายละเอียด', '']}>
+    <Table label="ช่องทางของแบรนด์" columns={['ช่องทาง', 'สถานะ', 'การตรวจสอบและเหตุผล', '']}>
       <Table.Body>
         {channels.map((channel) => (
           <ChannelRow key={channel.id} channel={channel} onAct={onAct} />
@@ -34,19 +35,9 @@ function ChannelRow({
   channel: Channel
   onAct: (action: ChannelAction, channel: Channel) => void
 }) {
-  const { type, verification, foundAt, check } = channel
+  const { type, address, status } = channel
   const name = channelName(channel)
-  const lines = [
-    verification?.status === 'withdrawn'
-      ? `เหตุผลที่ยกเลิก: ${verification.withdrawalReason}`
-      : verification &&
-        `ตรวจเมื่อ ${formatDay(verification.verifiedAt)} ใช้ได้ถึง ${formatDay(verification.validUntil)}`,
-    verification && foundAt && `พบรหัสที่: ${foundAt}`,
-    check?.status === 'waiting' &&
-      check.submittedAt &&
-      `ขอตรวจเมื่อ ${formatTime(check.submittedAt)}`,
-    check?.refusalReason && `เหตุผลที่ไม่ผ่าน: ${check.refusalReason}`,
-  ].filter((line): line is string => !!line)
+  const state = channelState(status)
   const button = (action: ChannelAction, label: string) => (
     <Button
       variant="quiet"
@@ -61,36 +52,66 @@ function ChannelRow({
     <Table.Row>
       <Table.Head>
         {channelTypeName(type)}
-        <Address address={channel.address} />
+        <Address address={address} />
       </Table.Head>
       <Table.Cell>
-        <span className="flex flex-wrap gap-1.5">
-          {channelStates(channel).map((state) => (
-            <Status key={state.name} tone={state.tone}>
-              {state.name}
-            </Status>
-          ))}
-        </span>
+        <Status tone={state.tone}>{state.name}</Status>
       </Table.Cell>
-      <Table.Cell wide className="text-sm wrap-anywhere whitespace-pre-line">
-        {lines.map((line) => (
-          <span key={line} className="block">
-            {line}
-          </span>
-        ))}
+      <Table.Cell wide className="text-sm wrap-anywhere">
+        <ReviewText channel={channel} />
       </Table.Cell>
       <Table.Cell>
         <div className="flex flex-wrap gap-2 md:justify-end">
-          {check?.status === 'waiting' && (
+          {status === 'live' && button('review', 'นำเข้าตรวจสอบ')}
+          {status === 'review' && (
             <>
-              {button('verify', 'กรอกรหัส')}
-              {button('refuse', 'ไม่ผ่าน')}
+              {button('pass', 'ให้ผ่าน')}
+              {button('refuse', 'ไม่ให้ผ่าน')}
             </>
           )}
-          {verification?.status === 'verified' && button('withdraw_channel', 'ยกเลิกผลตรวจ')}
         </div>
       </Table.Cell>
     </Table.Row>
+  )
+}
+
+/** The latest review of the current address. Operators are known here only by an ID, as in the audit records. */
+function ReviewText({ channel }: { channel: Channel }) {
+  const { reviewCause, reviewReason, reviewBy, reviewAt, otherBrands } = channel
+  const { decidedAt, decidedBy, decisionReason } = channel
+  if (!reviewCause) return 'ไม่มีรายการตรวจสอบของที่อยู่นี้'
+  return (
+    <span className="block space-y-2">
+      <span className="block">
+        เข้าตรวจสอบ{reviewAt && `เมื่อ ${formatTime(reviewAt)}`}: {reviewCauseName(reviewCause)}
+        {reviewReason && <span className="block whitespace-pre-line">เหตุผล: {reviewReason}</span>}
+        {reviewBy && <span className="block text-muted-foreground">โดยผู้ดูแล {reviewBy}</span>}
+      </span>
+      {otherBrands.length > 0 && (
+        <span className="block">
+          แบรนด์อื่นที่ใช้ที่อยู่นี้:
+          {otherBrands.map(({ id, name }) => (
+            <Link
+              key={id}
+              to={`/brands/${id}/verification`}
+              className="block w-fit underline decoration-input underline-offset-4"
+            >
+              {name}
+            </Link>
+          ))}
+        </span>
+      )}
+      {decidedAt && (
+        <span className="block">
+          {/* Only a refusal has a reason. */}
+          {decisionReason ? 'ไม่ผ่าน' : 'ผ่าน'}เมื่อ {formatTime(decidedAt)}
+          {decisionReason && (
+            <span className="block whitespace-pre-line">เหตุผล: {decisionReason}</span>
+          )}
+          <span className="block text-muted-foreground">โดยผู้ดูแล {decidedBy}</span>
+        </span>
+      )}
+    </span>
   )
 }
 

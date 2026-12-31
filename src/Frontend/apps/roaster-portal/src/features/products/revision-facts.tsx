@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { formatTime } from '../../shared/labels'
-import { lastDay } from './labels'
+import { reviewCause } from './labels'
 import type { Revision } from './queries'
 
 /** Keeps the lines that an operator wrote. */
@@ -8,25 +8,28 @@ export const Reason = ({ text }: { text: string }) => (
   <span className="whitespace-pre-line">{text}</span>
 )
 
-/** What became of a version after it was submitted. */
+/** What became of a version after the brand published it. A review stays here after it ended. */
 export function revisionOutcome({
-  recalledAt,
+  reviewCause: cause,
+  reviewReason,
+  reviewAt,
   decidedAt,
-  reason,
-  approval,
+  decisionReason,
+  unpublishedAt,
 }: Revision): [string, ReactNode][] {
   const facts: [string, ReactNode][] = []
-  if (recalledAt) facts.push(['ดึงกลับเมื่อ', formatTime(recalledAt)])
-  if (decidedAt) facts.push(['ตรวจสอบเมื่อ', formatTime(decidedAt)])
-  if (reason) facts.push(['เหตุผลจากผู้ตรวจ', <Reason key="reason" text={reason} />])
-  if (approval?.endedAt) facts.push(['ยกเลิกเมื่อ', formatTime(approval.endedAt)])
-  else if (approval) facts.push(['วันสุดท้ายที่ใช้ได้', lastDay(approval.validUntil)])
-  if (approval?.endReason)
-    facts.push(['เหตุผลที่ยกเลิก', <Reason key="end" text={approval.endReason} />])
+  if (cause) facts.push(['สาเหตุที่ตรวจสอบ', reviewCause(cause)])
+  if (reviewReason) facts.push(['เหตุผลจากผู้ดูแลระบบ', <Reason key="review" text={reviewReason} />])
+  if (reviewAt) facts.push(['เข้าตรวจสอบเมื่อ', formatTime(reviewAt)])
+  // Only a refusal has a reason.
+  if (decidedAt)
+    facts.push([decisionReason ? 'ไม่ผ่านเมื่อ' : 'ผ่านการตรวจสอบเมื่อ', formatTime(decidedAt)])
+  if (decisionReason) facts.push(['เหตุผลที่ไม่ผ่าน', <Reason key="decision" text={decisionReason} />])
+  if (unpublishedAt) facts.push(['เลิกเผยแพร่เมื่อ', formatTime(unpublishedAt)])
   return facts
 }
 
 export const revisionFacts = (revision: Revision): [string, ReactNode][] => [
-  ['ฉบับ', `ฉบับที่ ${revision.number} ส่งเมื่อ ${formatTime(revision.submittedAt)}`],
+  ['ฉบับ', `ฉบับที่ ${revision.number} ส่งเผยแพร่เมื่อ ${formatTime(revision.submittedAt)}`],
   ...revisionOutcome(revision),
 ]

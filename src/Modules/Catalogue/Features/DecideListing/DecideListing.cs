@@ -19,37 +19,30 @@ using Origin.Modules.Catalogue.Infrastructure;
 namespace Origin.Modules.Catalogue.Features.DecideListing;
 
 /// <summary>
-/// <c>Decision</c> is <c>approved</c>, <c>correction_required</c> or <c>rejected</c>. An approval can have
-/// <c>EndsOn</c>, its last day in Thailand, and lasts 12 months without it. The other two need <c>Reason</c>, which the
-/// brand sees. <c>Version</c> is the one the operator saw.
+/// <c>Decision</c> is <c>passed</c> or <c>refused</c>. Refusing needs <c>Reason</c>, which the brand sees. <c>Version</c>
+/// is the one that the operator saw.
 /// </summary>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 [JsonNumberHandling(JsonNumberHandling.Strict)]
-internal sealed record ListingDecision(int Version, string Decision, string? Reason, DateOnly? EndsOn);
+internal sealed record ListingDecision(int Version, string Decision, string? Reason);
 
 internal sealed record DecideListingCommand(
-    Guid BrandId, Guid ProductId, Guid RevisionId, int Version, string Decision, string? Reason, DateOnly? EndsOn)
-    : ICommand<Result>;
+    Guid BrandId, Guid ProductId, Guid RevisionId, int Version, string Decision, string? Reason) : ICommand<Result>;
 
 internal sealed class DecideListingValidator : AbstractValidator<DecideListingCommand>
 {
-    private static readonly string[] Decisions =
-        [RevisionStatus.Approved, RevisionStatus.CorrectionRequired, RevisionStatus.Rejected];
+    public const string Passed = "passed";
+    public const string Refused = "refused";
 
     public DecideListingValidator()
     {
-        RuleFor(command => command.Decision).Must(value => Decisions.Contains(value, StringComparer.Ordinal))
-            .WithErrorCode("decision_invalid").WithMessage("Choose approved, correction_required or rejected.");
-        // Refused rather than ignored, so that nobody believes that the brand saw the note or that the date counts.
-        When(command => command.Decision == RevisionStatus.Approved, () =>
+        RuleFor(command => command.Decision).Must(value => value is Passed or Refused)
+            .WithErrorCode("decision_invalid").WithMessage("Choose passed or refused.");
+        // Refused rather than ignored, so that nobody believes that the brand saw the note.
+        When(command => command.Decision == Passed, () =>
                 RuleFor(command => command.Reason).Null()
-                    .WithErrorCode("reason_invalid").WithMessage("An approval has no reason."))
-            .Otherwise(() =>
-            {
-                RuleFor(command => command.Reason).BrandReason();
-                RuleFor(command => command.EndsOn).Null()
-                    .WithErrorCode("ends_on_invalid").WithMessage("Only an approval has a last day.");
-            });
+                    .WithErrorCode("reason_invalid").WithMessage("Passing has no reason."))
+            .Otherwise(() => RuleFor(command => command.Reason).BrandReason());
     }
 }
 
@@ -63,15 +56,15 @@ internal sealed class DecideListingHandler(CatalogueDbContext context, IVerified
             return allowed;
 
         await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
-        var revision = await context.LockRevisionAsync(
+        var found = await context.LockLatestAsync(
             request.BrandId, request.ProductId, request.RevisionId, cancellationToken);
-        if (revision is null)
-            return ListingError.Unknown();
+        if (!found.TryGetValue(out var revision))
+            return found.Errors[0];
 
         var before = revision.Status;
-        var decided = request.Decision == RevisionStatus.Approved
-            ? await ApproveAsync(revision, request, cancellationToken)
-            : revision.Decline(request.Version, request.Decision, request.Reason!, actor.AccountId!.Value, time.GetUtcNow());
+        var decided = request.Decision == DecideListingValidator.Passed
+            ? await PassAsync(revision, request, cancellationToken)
+            : revision.Refuse(request.Version, request.Reason!, actor.AccountId!.Value, time.GetUtcNow());
         if (decided.IsFailure)
             return decided;
 
@@ -84,7 +77,7 @@ internal sealed class DecideListingHandler(CatalogueDbContext context, IVerified
         return Result.Success();
     }
 
-    private async Task<Result> ApproveAsync(
+    private async Task<Result> PassAsync(
         ListingRevision revision, DecideListingCommand request, CancellationToken cancellationToken)
     {
         var ids = await context.Set<RevisionTerm>().Where(row => row.BrandId == revision.BrandId
@@ -94,8 +87,7 @@ internal sealed class DecideListingHandler(CatalogueDbContext context, IVerified
         var terms = await context.Terms.FromSql(
             $"SELECT * FROM catalogue.terms WHERE id = ANY({ids}) ORDER BY id FOR SHARE").ToListAsync(cancellationToken);
         var isEligible = await brands.CoversAsync(revision.BrandId, revision.Category, cancellationToken);
-        return revision.Approve(
-            request.Version, request.EndsOn, isEligible, terms, actor.AccountId!.Value, time.GetUtcNow());
+        return revision.Pass(request.Version, isEligible, terms, actor.AccountId!.Value, time.GetUtcNow());
     }
 }
 
@@ -106,7 +98,7 @@ internal static class DecideListingEndpoint
                 async (Guid brandId, Guid productId, Guid revisionId, ListingDecision body, ISender sender,
                         CancellationToken cancellationToken) =>
                     (await sender.Send(new DecideListingCommand(brandId, productId, revisionId, body.Version, body.Decision,
-                        body.Reason, body.EndsOn), cancellationToken)).ToHttpResult(() => TypedResults.NoContent()))
+                        body.Reason), cancellationToken)).ToHttpResult(() => TypedResults.NoContent()))
             .RequirePermission(Permissions.ListingDecide)
             .Produces(StatusCodes.Status204NoContent)
             .ProducesProblems(StatusCodes.Status400BadRequest, StatusCodes.Status404NotFound, StatusCodes.Status409Conflict)

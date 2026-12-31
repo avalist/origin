@@ -27,9 +27,9 @@ internal sealed class GetProductHandler(CatalogueDbContext context, ProductAcces
         var ids = draft.TermIds().ToArray();
         var retired = await context.Terms.AsNoTracking().Where(term => ids.Contains(term.Id) && term.Retired)
             .ToListAsync(cancellationToken);
-        var review = await access.FindLatestReviewAsync(draft.ProductId, cancellationToken);
+        var latest = await access.FindLatestAsync(draft.ProductId, cancellationToken);
         await snapshot.CommitAsync(cancellationToken);
-        return DraftResponse.From(draft, retired, review);
+        return DraftResponse.From(draft, retired, latest);
     }
 }
 

@@ -1,7 +1,7 @@
 namespace Origin.Modules.Notification.Domain;
 
 /// <summary>
-/// The text of emails to the owner of a brand. It says only that there is a result, never which one, and names no
+/// The text of emails to the owner of a brand. It says only that there is news, never what it is, and names no
 /// brand or product. Add a version instead of editing one that has been released.
 /// </summary>
 internal static class OwnerTemplates
@@ -18,11 +18,11 @@ internal static class OwnerTemplates
             "มีผลใหม่เกี่ยวกับการตรวจสอบแบรนด์ของคุณ",
             ["มีผลใหม่เกี่ยวกับการตรวจสอบแบรนด์ของคุณบน Coffee Collective", SignInV1]),
         ChannelResult => new NoticeText(
-            "มีผลใหม่เกี่ยวกับการตรวจสอบช่องทางของแบรนด์คุณ",
-            ["มีผลใหม่เกี่ยวกับการตรวจสอบช่องทางของแบรนด์คุณบน Coffee Collective", SignInV1]),
+            "มีข่าวเกี่ยวกับช่องทางของแบรนด์คุณ",
+            ["มีข่าวเกี่ยวกับช่องทางของแบรนด์คุณบน Coffee Collective", SignInV1]),
         ListingResult => new NoticeText(
-            "มีผลใหม่เกี่ยวกับการตรวจสอบสินค้าของแบรนด์คุณ",
-            ["มีผลใหม่เกี่ยวกับการตรวจสอบสินค้าของแบรนด์คุณบน Coffee Collective", SignInV1]),
+            "มีข่าวเกี่ยวกับสินค้าของแบรนด์คุณ",
+            ["มีข่าวเกี่ยวกับสินค้าของแบรนด์คุณบน Coffee Collective", SignInV1]),
         _ => throw new ArgumentException("There is no such template.", nameof(key))
     };
 }

@@ -1,6 +1,4 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { ProblemDetailsError } from '@origin/api-client'
-import { Field, Input } from '@origin/ui'
 import { useForm, useWatch } from 'react-hook-form'
 import { z } from 'zod'
 import { api } from '../../shared/api'
@@ -11,45 +9,22 @@ import {
   ReviewForm,
   type FormProps,
 } from '../../shared/ReviewForm'
-import { formatDate, today } from '../../shared/time'
-import { countingIn, listingErrors } from './labels'
+import { isUnchanged, listingErrors } from './labels'
 import { useListingDecision, type Listing, type Revision } from './queries'
 
-const options = [
-  {
-    value: 'approved',
-    name: 'อนุมัติ',
-    description:
-      'ผลนี้ไม่เผยแพร่สินค้า และไม่ได้หมายความว่าตรวจเอกสารสินค้าหรือเอกสารคำกล่าวอ้างแล้ว ฉบับก่อนหน้าที่อนุมัติไว้ยังใช้ได้ต่อ จนกว่าจะหมดอายุหรือถูกยกเลิก',
-  },
-  {
-    value: 'correction_required',
-    name: 'ให้แก้ไข',
-    description: 'แบรนด์เห็นเหตุผล แล้วแก้แบบร่างและส่งฉบับใหม่ได้',
-  },
-  {
-    value: 'rejected',
-    name: 'ไม่ผ่าน',
-    description: 'สินค้าไม่เข้าเงื่อนไข แบรนด์เห็นเหตุผล และยังส่งฉบับใหม่ได้',
-  },
-]
+const names: Record<string, string> = { passed: 'ผ่าน', refused: 'ไม่ผ่าน' }
 
-const dayInvalid = 'เลือกตั้งแต่วันนี้ จนถึงวันสุดท้ายที่อนุมัติได้'
-
-const schemaFor = (latest: string, canApprove: boolean) =>
+const schemaFor = (canPass: boolean) =>
   z
     .object({
       decision: z.string({ error: 'เลือกผลการตรวจสอบ' }).min(1, 'เลือกผลการตรวจสอบ'),
-      endsOn: z.string().optional(),
       reason: z.string().trim().optional(),
     })
-    .superRefine(({ decision, endsOn = '', reason = '' }, context) => {
-      if (decision === 'approved') {
+    .superRefine(({ decision, reason = '' }, context) => {
+      if (decision === 'passed') {
         // The form keeps a choice that became impossible after it was made.
-        if (!canApprove)
+        if (!canPass)
           context.addIssue({ code: 'custom', path: ['decision'], message: 'เลือกผลการตรวจสอบ' })
-        else if (endsOn < today() || endsOn > latest)
-          context.addIssue({ code: 'custom', path: ['endsOn'], message: dayInvalid })
         return
       }
       const problem = reasonSchema.safeParse(reason).error?.issues[0]
@@ -58,7 +33,7 @@ const schemaFor = (latest: string, canApprove: boolean) =>
     })
 type Values = z.infer<ReturnType<typeof schemaFor>>
 
-/** Decides one submitted version. The server checks again whether it can be approved. */
+/** Decides one version in review. The server checks again whether it can pass. */
 export function DecisionForm({
   listing,
   revision,
@@ -69,49 +44,41 @@ export function DecisionForm({
   /** The version that the operator read when opening the form. */
   revision: Revision
 } & FormProps) {
-  const { brandId, productId, brandIsEligible, latestEndsOn, revisions } = listing
-  const { id: revisionId, number, version } = revision
-  const current = revisions.find(({ id }) => id === revisionId)
-  const isOver = current?.status !== 'submitted'
-  const retired = current?.retiredTerms.map(({ label }) => label) ?? []
+  const { brandId, productId, brandIsEligible, revisions } = listing
+  const { id: revisionId, number, version, reviewCause } = revision
+  const isOver = !isUnchanged(revision, listing)
+  const retired =
+    revisions.find(({ id }) => id === revisionId)?.retiredTerms.map(({ label }) => label) ?? []
   const obstacles = isOver
     ? []
     : [
         ...(brandIsEligible ? [] : ['แบรนด์ไม่มีผลอนุมัติสำหรับหมวดนี้ในตอนนี้']),
         ...(retired.length > 0 ? [`มีคำที่เลิกใช้แล้ว (${retired.join(', ')})`] : []),
       ]
-  const counting = countingIn(listing).map((other) => `ฉบับที่ ${other.number}`)
 
   const form = useForm<Values>({
-    resolver: zodResolver(schemaFor(latestEndsOn, obstacles.length === 0)),
-    defaultValues: { decision: '', endsOn: latestEndsOn, reason: '' },
+    resolver: zodResolver(schemaFor(obstacles.length === 0)),
+    defaultValues: { decision: '', reason: '' },
   })
   const { errors } = form.formState
   const decision = useWatch({ control: form.control, name: 'decision' })
   const save = useListingDecision(
     { brandId, productId },
-    (values: Values) => {
-      const isApproval = values.decision === 'approved'
-      return api.post(
+    (values: Values) =>
+      api.post(
         '/api/v1/admin/brands/{brandId}/listings/{productId}/revisions/{revisionId}/decide',
         {
           path: { brandId, productId, revisionId },
           body: {
             version,
             decision: values.decision,
-            reason: isApproval ? null : (values.reason ?? null),
-            endsOn: isApproval ? (values.endsOn ?? null) : null,
+            // Text that was typed before choosing to pass is not sent.
+            reason: values.decision === 'refused' ? (values.reason ?? null) : null,
           },
         },
-      )
-    },
-    (values) =>
-      onSaved(
-        `บันทึกผลของฉบับที่ ${number} แล้ว: ${options.find(({ value }) => value === values.decision)?.name}`,
       ),
+    (values) => onSaved(`บันทึกผลของฉบับที่ ${number} แล้ว: ${names[values.decision]}`),
   )
-  // The last possible day can have changed since the page was loaded.
-  const isDayRefused = save.error instanceof ProblemDetailsError && !!save.error.fieldErrors.endsOn
 
   return (
     <ReviewForm
@@ -123,47 +90,37 @@ export function DecisionForm({
       texts={listingErrors}
       isOver={isOver}
       confirm={(values) =>
-        values.decision === 'rejected'
+        values.decision === 'refused'
           ? {
               title: `ไม่ให้ฉบับที่ ${number} ผ่านใช่ไหม`,
-              text: 'แบรนด์จะเห็นเหตุผล และเจ้าของจะได้รับแจ้ง ผลที่บันทึกแล้วแก้ไขไม่ได้ แต่แบรนด์ส่งฉบับใหม่ได้',
+              text: 'สินค้านี้จะยังถูกซ่อน แบรนด์จะเห็นเหตุผล และเจ้าของจะได้รับแจ้ง ผลที่บันทึกแล้วแก้ไขไม่ได้ แต่แบรนด์เผยแพร่ฉบับใหม่ให้ตรวจสอบได้',
               action: 'ยืนยันไม่ผ่าน',
             }
           : undefined
       }
     >
       <DecisionChoices
-        choices={options.map((option) =>
-          option.value === 'approved' && obstacles.length > 0
-            ? { ...option, obstacle: `ยังอนุมัติไม่ได้: ${obstacles.join(' และ')}` }
-            : option,
-        )}
+        choices={[
+          {
+            value: 'passed',
+            name: 'ผ่าน',
+            description: [
+              'สินค้าเผยแพร่ทันที และฉบับต่อไปของสินค้านี้เผยแพร่ได้โดยไม่ต้องรอตรวจสอบ',
+              ...(reviewCause === 'first_product' ? ['สินค้าใหม่ของแบรนด์นี้ก็ไม่ต้องรอตรวจสอบเช่นกัน'] : []),
+              'ผลนี้ไม่ได้หมายความว่าตรวจเอกสารสินค้าหรือเอกสารคำกล่าวอ้างแล้ว',
+            ].join(' '),
+            obstacle: obstacles.length > 0 ? `ยังให้ผ่านไม่ได้: ${obstacles.join(' และ')}` : undefined,
+          },
+          {
+            value: 'refused',
+            name: 'ไม่ผ่าน',
+            description: 'สินค้ายังถูกซ่อน แบรนด์เห็นเหตุผล แก้แบบร่าง แล้วเผยแพร่ฉบับใหม่ให้ตรวจสอบได้',
+          },
+        ]}
         error={errors.decision?.message}
         field={form.register('decision')}
       />
-      {decision === 'approved' && obstacles.length === 0 && (
-        <>
-          {counting.length > 0 && (
-            <p>{counting.join(' และ')} ยังใช้ได้อยู่ หากไม่ควรใช้ต่อ ให้ยกเลิกผลอนุมัติแยกต่างหาก</p>
-          )}
-          <Field
-            label={`วันสุดท้ายที่ผลอนุมัติใช้ได้ (ไม่เกิน ${formatDate(latestEndsOn)})`}
-            error={errors.endsOn?.message ?? (isDayRefused ? dayInvalid : undefined)}
-          >
-            {(control) => (
-              <Input
-                {...control}
-                {...form.register('endsOn')}
-                type="date"
-                min={today()}
-                max={latestEndsOn}
-                className="sm:w-48"
-              />
-            )}
-          </Field>
-        </>
-      )}
-      {!!decision && decision !== 'approved' && (
+      {decision === 'refused' && (
         <ReasonField
           reader="แบรนด์"
           error={errors.reason?.message}

@@ -3,16 +3,15 @@ import { ProblemDetailsError } from '@origin/api-client'
 import { Button, ConfirmDialog, PageHeader, Panel, Status, Table } from '@origin/ui'
 import { useOpenForm } from '@origin/ui/use-open-form'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { KeyRound, Pencil, Plus, Trash2 } from 'lucide-react'
+import { Pencil, Plus, Trash2 } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { api } from '../../shared/api'
-import { channelTypeName, formatDay } from '../../shared/labels'
-import { ChannelCode } from './ChannelCode'
+import { channelTypeName } from '../../shared/labels'
 import { ChannelForm } from './ChannelForm'
-import { channelErrors, channelStates } from './labels'
+import { channelErrors, channelState, reviewCause } from './labels'
 import { channelsQuery, type Channel } from './queries'
 
-type Side = { kind: 'add' } | { kind: 'change' | 'code'; id: string }
+type Side = { kind: 'add' } | { kind: 'change'; id: string }
 
 export function ChannelsPage() {
   const query = useQuery(channelsQuery)
@@ -27,16 +26,6 @@ export function ChannelsPage() {
   const { editing } = form
   const refresh = () => client.invalidateQueries({ queryKey: channelsQuery.queryKey })
 
-  const start = useMutation({
-    mutationFn: ({ id }: Channel) =>
-      api.post('/api/v1/brand/channels/{id}/checks', { path: { id } }),
-    // The code is shown from the list, which holds it as long as it can be used.
-    onError: refresh,
-    onSuccess: async (_, { id }) => {
-      await refresh()
-      form.open({ kind: 'code', id })
-    },
-  })
   const remove = useMutation({
     mutationFn: ({ id }: Channel) => api.delete('/api/v1/brand/channels/{id}', { path: { id } }),
     onSettled: refresh,
@@ -53,7 +42,6 @@ export function ChannelsPage() {
   const clear = () => {
     setNotice('')
     setGone(undefined)
-    start.reset()
   }
   const failed = (error: Error) => {
     if (!(error instanceof ProblemDetailsError && error.code === 'channel_unknown')) return
@@ -69,11 +57,6 @@ export function ChannelsPage() {
     setNotice(message)
     focusTop()
   }
-  const askCode = (channel: Channel) => {
-    clear()
-    if (channel.check?.code) form.open({ kind: 'code', id: channel.id })
-    else form.leave(() => start.mutate(channel))
-  }
 
   return (
     <div className="space-y-4">
@@ -82,7 +65,7 @@ export function ChannelsPage() {
         title="ช่องทาง"
         headingRef={heading}
         notice={notice}
-        description="หน้าร้านและโปรไฟล์ภายนอกของแบรนด์ ผู้ดูแลระบบตรวจด้วยรหัสที่คุณวางไว้ในหน้านั้น"
+        description="หน้าร้านและโปรไฟล์ภายนอกของแบรนด์ เพิ่มแล้วใช้งานได้ทันที ยกเว้นบางรายการที่ผู้ดูแลระบบต้องตรวจสอบก่อน"
         actions={
           channels &&
           editing?.kind !== 'add' && (
@@ -94,7 +77,7 @@ export function ChannelsPage() {
         }
       />
       <LoadState query={query} loading="กำลังโหลดช่องทาง" />
-      <ErrorAlert error={start.error ?? gone ?? null} texts={channelErrors} />
+      <ErrorAlert error={gone ?? null} texts={channelErrors} />
       {channels && (
         <div
           className={
@@ -120,28 +103,16 @@ export function ChannelsPage() {
               onCancel={() => form.open()}
             />
           )}
-          {editing?.kind === 'code' && chosen && (
-            <ChannelCode
-              key={chosen.id}
-              channel={chosen}
-              onSubmitted={saved}
-              onFailed={failed}
-              onClose={() => form.open()}
-            />
-          )}
           <Panel flush title="ช่องทางของแบรนด์" className="xl:order-first">
             {channels.length === 0 ? (
               <p className="px-4 pb-4">ยังไม่มีช่องทาง เพิ่มเว็บไซต์หรือโปรไฟล์ที่แบรนด์ใช้ขาย</p>
             ) : (
-              <Table label="ช่องทางของแบรนด์" columns={['ช่องทาง', 'สถานะ', 'ใช้ได้ถึง', '']}>
+              <Table label="ช่องทางของแบรนด์" columns={['ช่องทาง', 'สถานะ', '']}>
                 <Table.Body>
                   {channels.map((channel) => (
                     <ChannelRow
                       key={channel.id}
                       channel={channel}
-                      isStarting={start.isPending && start.variables.id === channel.id}
-                      isBusy={start.isPending}
-                      onCode={() => askCode(channel)}
                       onChange={() => open({ kind: 'change', id: channel.id })}
                       onRemove={() => {
                         clear()
@@ -173,7 +144,10 @@ export function ChannelsPage() {
       >
         <ErrorAlert error={remove.error} texts={channelErrors} />
         <p className="wrap-anywhere">{removing?.address}</p>
-        <p>ผลตรวจและรหัสของช่องทางนี้จะใช้ไม่ได้อีก หากเพิ่มใหม่ต้องตรวจใหม่</p>
+        <p>
+          หน้าร้านจะไม่แสดงช่องทางนี้อีก
+          {removing && removing.status !== 'live' && ' หากเพิ่มที่อยู่เดิมใหม่ ยังต้องผ่านการตรวจสอบก่อน'}
+        </p>
       </ConfirmDialog>
       <ConfirmDialog {...form.discard}>
         <p>ที่อยู่ที่กรอกไว้จะหายไป</p>
@@ -183,28 +157,26 @@ export function ChannelsPage() {
 }
 
 function ChannelRow({
-  channel,
-  isStarting,
-  isBusy,
-  onCode,
+  channel: { type, address, status, reviewCause: cause, reviewReason, decisionReason },
   onChange,
   onRemove,
 }: {
   channel: Channel
-  isStarting: boolean
-  isBusy: boolean
-  onCode: () => void
   onChange: () => void
   onRemove: () => void
 }) {
-  const { type, address, verification, check } = channel
   const name = `${channelTypeName(type)} ${address}`
-  // A channel can be refused and withdrawn at once, and each has a reason of its own.
-  const reasons = [
-    verification?.withdrawalReason && `เหตุผลที่ยกเลิก: ${verification.withdrawalReason}`,
-    check?.refusalReason && `เหตุผลที่ไม่ผ่าน: ${check.refusalReason}`,
-  ].filter((reason): reason is string => !!reason)
-  const codeAction = !check?.code ? 'ขอรหัส' : check.status === 'open' ? 'ดูรหัสและขอให้ตรวจ' : 'ดูรหัส'
+  const state = channelState(status)
+  // The cause and the reasons stay after a channel has passed, when they say nothing about it any more.
+  const details =
+    status === 'live'
+      ? []
+      : [
+          cause && `สาเหตุที่ตรวจสอบ: ${reviewCause(cause)}`,
+          reviewReason && `เหตุผลจากผู้ดูแลระบบ: ${reviewReason}`,
+          decisionReason && `เหตุผลที่ไม่ผ่าน: ${decisionReason}`,
+          state.next,
+        ].filter((text) => !!text)
   return (
     <Table.Row>
       <Table.Head>
@@ -212,43 +184,15 @@ function ChannelRow({
         <span className="block min-w-44 font-normal wrap-anywhere">{address}</span>
       </Table.Head>
       <Table.Cell>
-        <div className="flex flex-wrap gap-1.5">
-          {channelStates(channel).map((state) => (
-            <Status key={state.name} tone={state.tone}>
-              {state.name}
-            </Status>
-          ))}
-        </div>
-        {reasons.map((reason) => (
-          <span key={reason} className="mt-1 block text-sm wrap-anywhere whitespace-pre-line">
-            {reason}
+        <Status tone={state.tone}>{state.name}</Status>
+        {details.map((text) => (
+          <span key={text} className="mt-1 block text-sm wrap-anywhere whitespace-pre-line">
+            {text}
           </span>
         ))}
       </Table.Cell>
       <Table.Cell>
-        {verification && verification.status !== 'withdrawn' ? (
-          <>
-            {/* A narrow table hides its column names. */}
-            <span className="text-muted-foreground @min-[34rem]:hidden">ใช้ได้ถึง </span>
-            {formatDay(verification.validUntil)}
-          </>
-        ) : (
-          <span className="text-muted-foreground">ยังไม่มีผลตรวจ</span>
-        )}
-      </Table.Cell>
-      <Table.Cell>
         <div className="flex flex-wrap gap-2 md:justify-end">
-          <Button
-            variant="quiet"
-            size="small"
-            aria-label={`${codeAction} – ${name}`}
-            loading={isStarting}
-            disabled={isBusy && !isStarting}
-            onClick={onCode}
-          >
-            <KeyRound />
-            {codeAction}
-          </Button>
           <Button variant="quiet" size="small" aria-label={`เปลี่ยน – ${name}`} onClick={onChange}>
             <Pencil />
             เปลี่ยน

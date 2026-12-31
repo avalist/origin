@@ -8,22 +8,22 @@ import {
   attributesOf,
   availabilityState,
   hasCacaoPercentage,
+  listingState,
   productErrors,
-  reviewState,
   sectionNames,
 } from './labels'
 import { Picture } from './Picture'
 import { revisionQuery, useLostProducts, type RevisionContent } from './queries'
 import { revisionFacts } from './revision-facts'
 
-/** One submitted version, for reading. It stays as it was, whatever happens to the draft. */
+/** One version, for reading. It stays as it was, whatever happens to the draft. */
 export function RevisionPage() {
   const { id = '', revisionId = '' } = useParams()
   const heading = useRef<HTMLHeadingElement>(null)
   useEffect(() => heading.current?.focus(), [id, revisionId])
   const query = useQuery(revisionQuery(id, revisionId))
   const content = useLostProducts(query.error) ? undefined : query.data
-  const title = content ? `${content.title} – ฉบับที่ ${content.revision.number}` : 'ฉบับที่ส่ง'
+  const title = content ? `${content.title} – ฉบับที่ ${content.revision.number}` : 'ฉบับของสินค้า'
 
   return (
     <div className="space-y-4">
@@ -36,13 +36,9 @@ export function RevisionPage() {
             แบบร่างสินค้า
           </Link>
         }
-        description={content && `${categoryName(content.category)} · ข้อมูลตามที่ส่งให้ตรวจสอบ แก้ไขไม่ได้`}
+        description={content && `${categoryName(content.category)} · ข้อมูลตามที่ส่งเผยแพร่ แก้ไขไม่ได้`}
       />
-      <LoadState
-        query={{ ...query, data: content }}
-        loading="กำลังโหลดฉบับที่ส่ง"
-        texts={productErrors}
-      />
+      <LoadState query={{ ...query, data: content }} loading="กำลังโหลดฉบับนี้" texts={productErrors} />
       {content && <Content productId={id} content={content} />}
     </div>
   )
@@ -50,7 +46,7 @@ export function RevisionPage() {
 
 function Content({ productId, content }: { productId: string; content: RevisionContent }) {
   const { revision, category, attributes, terms, variants } = content
-  const state = reviewState(revision.status, revision.approval)
+  const state = listingState(revision.status)
   const labels = new Map(terms.map((term) => [term.id, term.label]))
   const label = (id: string | null | undefined) => (id && labels.get(id)) || '–'
   const labelsOf = (field: string) =>
@@ -74,7 +70,7 @@ function Content({ productId, content }: { productId: string; content: RevisionC
 
   return (
     <div className="max-w-[60rem] space-y-4">
-      <Panel flush title="ผลการตรวจสอบ" aside={<Status tone={state.tone}>{state.name}</Status>}>
+      <Panel flush title="สถานะของฉบับนี้" aside={<Status tone={state.tone}>{state.name}</Status>}>
         <Facts items={revisionFacts(revision)} />
       </Panel>
       <Panel flush title={sectionNames.details}>

@@ -3,9 +3,7 @@ using FluentValidation;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
-using Microsoft.EntityFrameworkCore;
 using Origin.BuildingBlocks.Auditing;
-using Origin.BuildingBlocks.Brands;
 using Origin.BuildingBlocks.Http;
 using Origin.BuildingBlocks.Messaging;
 using Origin.BuildingBlocks.Modules;
@@ -17,10 +15,13 @@ using Origin.Modules.Seller.Domain;
 using Origin.Modules.Seller.Features.Shared;
 using Origin.Modules.Seller.Infrastructure.Persistence;
 
-namespace Origin.Modules.Seller.Features.WithdrawChannel;
+namespace Origin.Modules.Seller.Features.ReviewChannel;
 
-/// <summary>Ends the verification at once. The owner sees the reason. A check in progress is not affected.</summary>
-internal sealed record WithdrawChannelCommand(string Reason) : ICommand<Result>
+/// <summary>
+/// Hides a live channel until an operator passes it. The owner sees <c>Reason</c>. <c>Version</c> is the one that the
+/// operator saw.
+/// </summary>
+internal sealed record ReviewChannelCommand(int Version, string Reason) : ICommand<Result>
 {
     [JsonIgnore]
     public Guid BrandId { get; init; }
@@ -29,49 +30,44 @@ internal sealed record WithdrawChannelCommand(string Reason) : ICommand<Result>
     public Guid ChannelId { get; init; }
 }
 
-internal sealed class WithdrawChannelValidator : AbstractValidator<WithdrawChannelCommand>
+internal sealed class ReviewChannelValidator : AbstractValidator<ReviewChannelCommand>
 {
-    public WithdrawChannelValidator() => RuleFor(command => command.Reason).OwnerReason();
+    public ReviewChannelValidator() => RuleFor(command => command.Reason).OwnerReason();
 }
 
-/// <summary>Does not ask whether onboarding is allowed, so that a pause never keeps a verification in force.</summary>
-internal sealed class WithdrawChannelCommandHandler(
+/// <summary>Does not ask whether onboarding is allowed, so that a pause never keeps a channel up.</summary>
+internal sealed class ReviewChannelCommandHandler(
     SellerDbContext context, IActorContext actor, RecoverySettings recovery, TimeProvider time)
-    : ICommandHandler<WithdrawChannelCommand, Result>
+    : ICommandHandler<ReviewChannelCommand, Result>
 {
-    public async Task<Result> Handle(WithdrawChannelCommand request, CancellationToken cancellationToken)
+    public async Task<Result> Handle(ReviewChannelCommand request, CancellationToken cancellationToken)
     {
         await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
         await context.LockBrandAsync(request.BrandId, cancellationToken);
         var channel = await context.FindChannelAsync(request.BrandId, request.ChannelId, cancellationToken);
         if (channel is null)
             return ChannelError.Unknown();
+        var started = channel.StartReview(request.Version, request.Reason, actor.AccountId!.Value, time.GetUtcNow());
+        if (started.IsFailure)
+            return started;
 
-        // All that count, or an earlier verification would take the place of the one that ends.
-        var now = time.GetUtcNow();
-        var checks = await context.VerifiedChannels(now)
-            .Where(row => row.Channel.BrandId == request.BrandId && row.Channel.Id == request.ChannelId)
-            .Select(row => row.Check).ToListAsync(cancellationToken);
-        if (checks.Count == 0)
-            return ChannelError.CheckChanged();
-
-        foreach (var check in checks)
-            check.Withdraw(request.Reason, actor.AccountId!.Value, now);
+        // Another channel of the brand with the same address can have opened one already.
+        if (!await context.HasOpenReviewAsync(channel.BrandId, channel.Address, cancellationToken))
+            context.Add(new ChannelOpenReview(channel.BrandId, channel.Address));
         context.AuditByOperator(
-            AuditActions.ChannelWithdrawn, channel.ToAuditTarget(), request.BrandId, actor, time);
-        // One event, however many verifications ended.
-        context.AppendEvent(new ChannelDecided(channel.Id, channel.AddressVersion, channel.BrandId), recovery, time);
+            AuditActions.ChannelReviewStarted, channel.ToAuditTarget(), request.BrandId, actor, time);
+        context.AppendEvent(channel.ToDecided(), recovery, time);
         await context.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return Result.Success();
     }
 }
 
-internal sealed class WithdrawChannelEndpoint : IEndpoint
+internal sealed class ReviewChannelEndpoint : IEndpoint
 {
     public static void MapEndpoint(IEndpointRouteBuilder endpoints) =>
-        endpoints.MapPost($"{ChannelChanges.AdminPath}/withdraw",
-                async (Guid id, Guid channelId, WithdrawChannelCommand command, ISender sender,
+        endpoints.MapPost($"{ChannelChanges.AdminPath}/review",
+                async (Guid id, Guid channelId, ReviewChannelCommand command, ISender sender,
                         CancellationToken cancellationToken) =>
                     (await sender.Send(command with { BrandId = id, ChannelId = channelId }, cancellationToken))
                         .ToHttpResult(() => TypedResults.NoContent()))
@@ -80,6 +76,6 @@ internal sealed class WithdrawChannelEndpoint : IEndpoint
             .ProducesProblems(
                 StatusCodes.Status400BadRequest, StatusCodes.Status401Unauthorized,
                 StatusCodes.Status403Forbidden, StatusCodes.Status404NotFound, StatusCodes.Status409Conflict)
-            .WithName("WithdrawChannel")
+            .WithName("ReviewChannel")
             .WithTags("Admin");
 }

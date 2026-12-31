@@ -1,4 +1,3 @@
-using System.Globalization;
 using Origin.Modules.Catalogue.Domain;
 
 namespace Origin.Modules.UnitTests.Catalogue;
@@ -28,7 +27,7 @@ public sealed class ListingTests
     }
 
     [Fact]
-    public void OnlyACompleteDraftWithActiveTermsCanBeSubmitted()
+    public void OnlyACompleteDraftWithActiveTermsCanBePublished()
     {
         var retired = Term("tag");
         retired.Revise(retired.Label, retired: true);
@@ -37,70 +36,58 @@ public sealed class ListingTests
         draft.Description = " ";
         draft.Variants.Clear();
 
-        var refused = ListingRevision.Submit(draft, [Origin, Use, Taste, retired], "Brand", 1, Person, Now);
+        var refused = ListingRevision.Publish(draft, [Origin, Use, Taste, retired], "Brand", 1, null, true, Person, Now);
 
         Assert.Equal(["listing_incomplete", "required", "required", "required"], refused.Errors.Select(error => error.Code));
         Assert.Equal([null, "description", "variants", "tag"], refused.Errors.Select(error => error.Field));
     }
 
-    [Fact]
-    public void AWaitingVersionCanBeRecalledOnce()
+    private static ListingRevision Publish(ProductDraft draft, ListingRevision? previous = null, bool brandHasPassed = true)
     {
-        Assert.True(ListingRevision.Submit(Draft(), [Origin, Use, Format, Taste], "Brand", 1, Person, Now)
-            .TryGetValue(out var revision));
-
-        Assert.True(revision.Recall(Person, Now).IsSuccess);
-        Assert.Equal("recalled", revision.Status);
-        Assert.Equal("listing_not_waiting", Assert.Single(revision.Recall(Person, Now).Errors).Code);
-    }
-
-    private static ListingRevision Waiting()
-    {
-        Assert.True(ListingRevision.Submit(Draft(), [Origin, Use, Format, Taste], "Brand", 1, Person, Now)
-            .TryGetValue(out var revision));
+        Assert.True(ListingRevision.Publish(draft, [Origin, Use, Format, Taste], "Brand", (previous?.Number ?? 0) + 1,
+            previous, brandHasPassed, Person, Now).TryGetValue(out var revision));
+        previous?.Replace();
         return revision;
     }
 
-    /// <summary>US-052-AC01. It is 10:00 on 30 December in Thailand, so 12 months end during 30 December 2027.</summary>
-    [Theory]
-    [InlineData(null, "2027-12-30T03:00:00Z")]
-    [InlineData("2026-12-30", "2026-12-30T17:00:00Z")]
-    [InlineData("2027-12-29", "2027-12-29T17:00:00Z")]
-    [InlineData("2026-12-29", null)]
-    [InlineData("2027-12-30", null)]
-    public void AnApprovalLastsUntilTheEndOfItsLastDayAndAtMostTwelveMonths(string? endsOn, string? validUntil)
+    /// <summary>US-051-AC01 and AC06, US-053-AC01 to AC03.</summary>
+    [Fact]
+    public void AVersionIsReviewedForAFirstProductOrWhileTheReviewOfThePreviousOneIsOpen()
     {
-        var revision = Waiting();
-        DateOnly? day = endsOn is null ? null : DateOnly.Parse(endsOn, CultureInfo.InvariantCulture);
+        var draft = Draft();
+        var first = Publish(draft, brandHasPassed: false);
+        Assert.Equal(("review", "first_product"), (first.Status, first.ReviewCause));
+        Assert.True(first.Refuse(1, "Synthetic reason", Person, Now).IsSuccess);
+        Assert.True(first.Unpublish(Person, Now).IsSuccess);
 
-        var approved = revision.Approve(1, day, brandIsEligible: true, [Origin, Taste], Person, Now);
+        var second = Publish(draft, first);
+        Assert.Equal(("review", "open_review"), (second.Status, second.ReviewCause));
+        Assert.Equal("unpublished", first.Status);
+        draft.Advance(Now);
+        var third = Publish(draft, second);
+        Assert.Equal(("review", "open_review", "replaced"), (third.Status, third.ReviewCause, second.Status));
 
-        Assert.Equal(new DateOnly(2027, 12, 29), ListingApproval.LatestEndsOn(Now));
-        if (validUntil is null)
-        {
-            Assert.Equal("ends_on_invalid", Assert.Single(approved.Errors).Code);
-            Assert.Equal("submitted", revision.Status);
-            return;
-        }
-        var end = DateTimeOffset.Parse(validUntil, CultureInfo.InvariantCulture);
-        Assert.Equal(("approved", end), (revision.Status, revision.Approval!.ValidUntil));
-        Assert.Equal("valid", revision.Approval.StateAt(end.AddTicks(-1), brandIsEligible: true));
-        Assert.Equal("brand_not_eligible", revision.Approval.StateAt(end.AddTicks(-1), brandIsEligible: false));
-        Assert.Equal("expired", revision.Approval.StateAt(end, brandIsEligible: true));
+        Assert.True(third.Pass(1, brandIsEligible: true, [Origin], Person, Now).IsSuccess);
+        draft.Advance(Now);
+        var fourth = Publish(draft, third);
+        Assert.Equal(("published", null), (fourth.Status, fourth.ReviewCause));
     }
 
-    /// <summary>US-052-AC05.</summary>
+    /// <summary>US-052-AC02 and AC03.</summary>
     [Fact]
-    public void OnlyAnApprovalThatCountsCanBeWithdrawn()
+    public void ANewReviewClearsTheDecisionButNotThatTheVersionPassedOnce()
     {
-        var revision = Waiting();
-        Assert.Equal("listing_not_approved", Assert.Single(revision.Withdraw("Synthetic reason", Person, Now).Errors).Code);
-        Assert.True(revision.Approve(1, null, brandIsEligible: true, [], Person, Now).IsSuccess);
+        var revision = Publish(Draft(), brandHasPassed: false);
+        Assert.True(revision.Pass(1, brandIsEligible: true, [], Person, Now).IsSuccess);
+        Assert.Equal("listing_changed", Assert.Single(revision.StartReview(1, "Synthetic reason", Person, Now).Errors).Code);
 
-        Assert.True(revision.Withdraw(" Synthetic reason ", Person, Now).IsSuccess);
+        Assert.True(revision.StartReview(2, " Synthetic reason ", Person, Now.AddDays(1)).IsSuccess);
 
-        Assert.Equal("withdrawn", revision.Approval!.StateAt(Now, brandIsEligible: true));
-        Assert.Equal("Synthetic reason", revision.Approval.EndReason);
-        Assert.Equal("listing_not_approved", Assert.Single(revision.Withdraw("Synthetic reason", Person, Now).Errors).Code);
+        Assert.Equal(("review", "operator", "Synthetic reason"), (revision.Status, revision.ReviewCause, revision.ReviewReason));
+        Assert.Null(revision.DecidedAt);
+        Assert.True(revision.Refuse(3, " Synthetic answer ", Person, Now.AddDays(2)).IsSuccess);
+        Assert.Equal(("refused", "Synthetic answer", Now), (revision.Status, revision.DecisionReason, revision.PassedAt));
+        Assert.True(revision.NeedsReview);
+        Assert.Equal("listing_not_published", Assert.Single(revision.StartReview(4, "Synthetic reason", Person, Now).Errors).Code);
     }
 }

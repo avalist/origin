@@ -35,7 +35,7 @@ export const draftQuery = (id: string) =>
     queryFn: ({ signal }) => api.get('/api/v1/brand/products/{id}', { path: { id }, signal }),
   })
 
-/** Every submitted version of a product, newest first. */
+/** Every version of a product, newest first. */
 export const revisionsQuery = (id: string) =>
   queryOptions({
     queryKey: [...productsKey, 'revisions', id],
@@ -54,7 +54,7 @@ export const revisionQuery = (id: string, revisionId: string) =>
   })
 
 /**
- * An image never changes. It is private, so it is forgotten once it is no longer on the screen. A submitted version
+ * An image never changes. It is private, so it is forgotten once it is no longer on the screen. A version
  * keeps its images after they leave the draft, and only gives them out with its own ID.
  */
 export const imageQuery = (id: string, imageId: string, revisionId?: string) =>

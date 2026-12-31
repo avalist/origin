@@ -7,16 +7,14 @@ public sealed class DecideListingValidatorTests
     private const string Reason = "0123456789";
 
     [Theory]
-    [InlineData("approved", null, true, null)]
-    [InlineData("rejected", "01234\n56789", false, null)]
-    [InlineData("recalled", Reason, false, "decision_invalid")]
-    [InlineData("correction_required", "  012345678  ", false, "reason_invalid")]
-    [InlineData("approved", Reason, false, "reason_invalid")]
-    [InlineData("rejected", Reason, true, "ends_on_invalid")]
-    public void ADecisionTakesOnlyWhatBelongsToIt(string decision, string? reason, bool hasLastDay, string? problem)
+    [InlineData("passed", null, null)]
+    [InlineData("refused", "01234\n56789", null)]
+    [InlineData("published", Reason, "decision_invalid")]
+    [InlineData("refused", "  012345678  ", "reason_invalid")]
+    [InlineData("passed", Reason, "reason_invalid")]
+    public void ADecisionTakesOnlyWhatBelongsToIt(string decision, string? reason, string? problem)
     {
-        var command = new DecideListingCommand(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), 1, decision, reason,
-            hasLastDay ? new DateOnly(2027, 7, 1) : null);
+        var command = new DecideListingCommand(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), 1, decision, reason);
 
         var result = new DecideListingValidator().Validate(command);
 

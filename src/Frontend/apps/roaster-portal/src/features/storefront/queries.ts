@@ -6,7 +6,7 @@ type Schemas = components['schemas']
 export type StorefrontDraft = Schemas['StorefrontResponse']
 export type Content = Schemas['StorefrontContent']
 export type LibraryImage = Schemas['StorefrontImageResponse']
-export type Product = Schemas['ApprovedProduct']
+export type Product = Schemas['PublishedProduct']
 export type Channel = Schemas['PublicBrandChannel']
 
 /** The first part of every key here, so that all of it can be dropped together. */

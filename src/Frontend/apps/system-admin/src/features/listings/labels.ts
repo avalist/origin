@@ -1,7 +1,6 @@
 import type { StatusTone } from '@origin/ui'
 import { fieldName, fieldsOf } from '../../shared/labels'
-import { formatDay } from '../../shared/time'
-import type { Approval, Listing, ListingFilter, Revision } from './queries'
+import type { Listing, ListingFilter, Revision } from './queries'
 
 interface State {
   name: string
@@ -13,19 +12,20 @@ const stateIn = (states: Record<string, State>) => (code: string) =>
   states[code] ?? { name: code, tone: 'idle' as const }
 
 export const revisionState = stateIn({
-  submitted: { name: 'รอการตรวจสอบ', tone: 'wait' },
-  recalled: { name: 'แบรนด์ดึงกลับ', tone: 'idle' },
-  approved: { name: 'อนุมัติแล้ว', tone: 'ok' },
-  correction_required: { name: 'ต้องแก้ไข', tone: 'stop' },
-  rejected: { name: 'ไม่ผ่านการตรวจสอบ', tone: 'stop' },
+  published: { name: 'เผยแพร่แล้ว', tone: 'ok' },
+  review: { name: 'รอการตรวจสอบ', tone: 'wait' },
+  refused: { name: 'ไม่ผ่านการตรวจสอบ', tone: 'stop' },
+  unpublished: { name: 'แบรนด์เลิกเผยแพร่', tone: 'idle' },
+  replaced: { name: 'มีฉบับใหม่แทนแล้ว', tone: 'idle' },
 })
 
-export const approvalState = stateIn({
-  valid: { name: 'ผลอนุมัติใช้ได้', tone: 'ok' },
-  expired: { name: 'ผลอนุมัติหมดอายุ', tone: 'stop' },
-  withdrawn: { name: 'ผลอนุมัติถูกยกเลิก', tone: 'stop' },
-  brand_not_eligible: { name: 'ยังไม่นับ', tone: 'stop' },
-})
+const reviewCauses: Record<string, string> = {
+  first_product: 'แบรนด์ยังไม่มีสินค้าที่เคยผ่านการตรวจสอบ',
+  open_review: 'ฉบับก่อนหน้ายังไม่ผ่านการตรวจสอบ',
+  operator: 'ผู้ดูแลขอตรวจสอบ',
+}
+/** Why a version went to review. */
+export const reviewCauseName = (code: string) => reviewCauses[code] ?? code
 
 export const availabilityState = stateIn({
   available: { name: 'พร้อมขาย', tone: 'ok' },
@@ -35,18 +35,9 @@ export const availabilityState = stateIn({
 })
 
 export const filterNames: Record<ListingFilter, string> = {
-  waiting: 'รอการตรวจสอบ',
-  ending: 'ผลอนุมัติสิ้นสุดใน 30 วัน',
+  review: 'รอการตรวจสอบ',
+  published: 'เผยแพร่แล้ว',
 }
-/** What the time of a row means depends on the filter. */
-export const filterTimes: Record<ListingFilter, string> = {
-  waiting: 'รอตั้งแต่',
-  ending: 'วันสุดท้ายที่ใช้ได้',
-}
-
-/** The end is the first moment after the last day, so the day is that of the moment before it. */
-export const lastDay = (validUntil: string) =>
-  formatDay(new Date(Date.parse(validUntil) - 1).toISOString())
 
 /** The fields that describe the product itself. The others belong to its sizes and tastes. */
 export const attributesOf = (category: string) =>
@@ -54,25 +45,28 @@ export const attributesOf = (category: string) =>
     .filter((field) => !['format', 'grind', 'taste', 'tag'].includes(field))
     .map((field) => ({ field, name: fieldName(field) }))
 
-/** Also while the brand is not approved, because the approval would count again once it is. */
-export const canWithdraw = (approval: Approval | null | undefined) =>
-  approval?.state === 'valid' || approval?.state === 'brand_not_eligible'
+/** The version that decides for the product: the newest that no later one replaced. */
+export const latestOf = ({ revisions }: Listing) =>
+  revisions.find(({ status }) => status !== 'replaced') ?? revisions[0]
 
-export const countingIn = ({ revisions }: Listing) =>
-  revisions.filter(({ approval }) => approval?.state === 'valid')
+/** Whether the version that the operator saw still decides, and nobody has acted on it since. */
+export const isUnchanged = ({ id, version }: Revision, listing: Listing) => {
+  const latest = latestOf(listing)
+  return latest?.id === id && latest.version === version
+}
 
-/** The last version that was approved before this one, also if that approval has ended since. */
+/** The last version before this one that ever passed a review. */
 export const comparedWith = ({ number }: Revision, { revisions }: Listing) =>
-  revisions.find((other) => other.number < number && other.approval)
+  revisions.find((other) => other.number < number && other.passedAt)
 
 export const listingErrors: Record<string, string> = {
   activity_unavailable:
     'ตอนนี้บันทึกผลไม่ได้ เพราะกิจกรรมการรับแบรนด์เข้าร่วมไม่ได้เปิดให้แบรนด์นี้ ตรวจสอบได้ที่หน้าควบคุมกิจกรรม',
   listing_unknown: 'ไม่พบสินค้าหรือฉบับนี้',
-  listing_decided: 'มีผู้ดูแลคนอื่นบันทึกผลของฉบับนี้ไปแล้ว ผลที่บันทึกก่อนมีผล',
-  listing_not_waiting: 'แบรนด์ดึงฉบับนี้กลับไปแล้ว จึงบันทึกผลไม่ได้',
-  listing_changed: 'ฉบับนี้ถูกเปลี่ยนไปแล้ว ปิดแบบฟอร์ม ตรวจข้อมูลล่าสุด แล้วบันทึกผลอีกครั้ง',
-  listing_brand_not_eligible: 'อนุมัติไม่ได้ เพราะแบรนด์ไม่มีผลอนุมัติสำหรับหมวดนี้ในตอนนี้',
-  listing_term_retired: 'อนุมัติไม่ได้ เพราะมีคำที่เลิกใช้หลังจากแบรนด์ส่งฉบับนี้ ให้แบรนด์แก้ไขแทน',
-  listing_not_approved: 'ฉบับนี้ไม่มีผลอนุมัติที่ใช้ได้อยู่แล้ว',
+  listing_changed:
+    'สินค้านี้เปลี่ยนไปแล้ว อาจมีผู้ดูแลคนอื่นบันทึกก่อน หรือแบรนด์เผยแพร่ฉบับใหม่หรือเลิกเผยแพร่ จึงยังไม่ได้บันทึก',
+  listing_not_published: 'ฉบับนี้ไม่ได้เผยแพร่อยู่ จึงนำเข้าตรวจสอบไม่ได้',
+  listing_brand_not_eligible: 'ให้ผ่านไม่ได้ เพราะแบรนด์ไม่มีผลอนุมัติสำหรับหมวดนี้ในตอนนี้',
+  listing_term_retired:
+    'ให้ผ่านไม่ได้ เพราะมีคำที่เลิกใช้หลังจากแบรนด์เผยแพร่ฉบับนี้ บันทึกว่าไม่ผ่านเพื่อให้แบรนด์แก้ไขแทน',
 }

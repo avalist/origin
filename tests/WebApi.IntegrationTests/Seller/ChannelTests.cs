@@ -11,13 +11,12 @@ namespace Origin.WebApi.IntegrationTests.Seller;
 public sealed class ChannelTests(DatabaseFixture server) : DatabaseTest(server), IAsyncLifetime
 {
     private const string Reason = "Synthetic reason for the owner";
-    private const string Address = "https://shop.example.com/";
+    private const string Address = ChannelAddress;
+    private const string Second = "https://second.example.com/";
 
     private readonly DatabaseFixture _server = server;
     private AdminApi _api = null!;
-    private Operator _operatorAccount = null!;
     private AdminBrowser _operator = null!;
-    private Operator _ownerAccount = null!;
     private AdminBrowser _owner = null!;
     private Guid _brand;
 
@@ -25,9 +24,8 @@ public sealed class ChannelTests(DatabaseFixture server) : DatabaseTest(server),
     {
         await InitializeAsync();
         _api = Database.ApiWithFiles(_server);
-        _operatorAccount = await _api.EnrolledAsync();
-        _operator = await _api.SignedInAsync(_operatorAccount);
-        (_brand, _ownerAccount, _owner) = await _api.BrandWithOwnerAsync(Database, _operator, "owner@example.test");
+        _operator = await _api.SignedInAsync(await _api.EnrolledAsync());
+        (_brand, _, _owner) = await _api.BrandWithOwnerAsync(Database, _operator, "owner@example.test");
     }
 
     async ValueTask IAsyncDisposable.DisposeAsync()
@@ -36,149 +34,100 @@ public sealed class ChannelTests(DatabaseFixture server) : DatabaseTest(server),
         await DisposeAsync();
     }
 
-    /// <summary>US-014-AC01 and AC02.</summary>
+    /// <summary>US-014-AC01.</summary>
     [Fact]
-    public async Task OnlyTheCodeOfTheCheckVerifiesAChannelForTwelveMonths()
+    public async Task AnAddedChannelIsLiveWithoutAnOperator()
     {
-        var channel = await AddedAsync(_owner, "https://Shop.example.com#top");
-        var code = await CodeAsync(_owner, channel);
-        Assert.Equal(code, await CodeAsync(_owner, channel));
-        Assert.Matches("^CC-[A-Z0-9]{8}$", code);
+        await ApprovedAsync();
+
+        var added = await _owner.ExpectAsync(HttpStatusCode.OK, "channels", new { type = "website", address = "https://Shop.example.com#top" });
+
+        Assert.Equal("live", added.Text("status"));
+        Assert.Equal((Address, "live", null), Facts(await ChannelAsync(_owner)));
+        Assert.Equal([Address], await PublicAsync());
         Assert.Empty(await WaitingAsync());
-        await _owner.ExpectAsync(HttpStatusCode.NoContent, $"channels/{channel}/checks/submit");
-        await _owner.RefusedAsync(HttpStatusCode.Conflict, "check_changed", $"channels/{channel}/checks/submit");
-        Assert.Equal([$"channel {_brand}"], await WaitingAsync());
+        Assert.Equal(["brand_user channel.added success"], await AuditAsync(added.GetProperty("id").GetGuid()));
+        Assert.Empty(await EventsAsync());
+    }
 
-        // Operators must find the code themselves.
-        var shown = await _operator.GetAsync($"brands/{_brand}/verification");
-        Assert.DoesNotContain(code, shown.GetRawText(), StringComparison.Ordinal);
-        Assert.Equal(Address, Assert.Single(shown.GetProperty("channels").EnumerateArray()).Text("address"));
+    /// <summary>US-014-AC02. An operator can pass it all the same.</summary>
+    [Fact]
+    public async Task TheAddressOfAnotherBrandGoesToReview()
+    {
+        await ApprovedAsync();
+        await _owner.AddChannelAsync();
+        var (other, _, stranger) = await OtherBrandAsync();
 
-        await VerifyAsync(_brand, channel, "CC-WRONG222").ExpectAsync(HttpStatusCode.BadRequest, "channel_code_wrong");
-        var waiting = await ChannelAsync(_owner);
-        Assert.Equal(("waiting", code), (waiting.GetProperty("check").Text("status"), waiting.GetProperty("check").Text("code")));
-        Assert.Equal(JsonValueKind.Null, waiting.GetProperty("verification").ValueKind);
+        var channel = await stranger.AddChannelAsync();
 
-        await VerifyAsync(_brand, channel, $" {code.ToLowerInvariant()} ").ExpectAsync(HttpStatusCode.NoContent);
+        Assert.Equal((Address, "review", "duplicate_address"), Facts(await ChannelAsync(stranger)));
+        Assert.Equal([Address], await PublicAsync());
+        Assert.Equal([$"channel {other}"], await WaitingAsync());
+        Assert.Equal(["channel_submitted"], await EventsAsync());
+        var shown = await _operator.ChannelAsync(other, channel);
+        Assert.Equal(_brand, Assert.Single(shown.GetProperty("otherBrands").EnumerateArray()).GetProperty("id").GetGuid());
 
-        var verified = await ChannelAsync(_owner);
-        Assert.Equal(JsonValueKind.Null, verified.GetProperty("check").ValueKind);
-        Assert.Equal("verified", verified.GetProperty("verification").Text("status"));
-        Assert.Equal(_api.Clock.GetUtcNow().AddMonths(12),
-            verified.GetProperty("verification").GetProperty("validUntil").GetDateTimeOffset(), TimeSpan.FromSeconds(1));
+        await _operator.DecideChannelAsync(other, channel, "passed").ExpectAsync(HttpStatusCode.NoContent);
+
+        Assert.Equal("live", (await ChannelAsync(stranger)).Text("status"));
+        Assert.Equal([Address], await PublicAsync());
         Assert.Empty(await WaitingAsync());
+    }
+
+    /// <summary>US-014-AC03. Saving the same address changes nothing.</summary>
+    [Fact]
+    public async Task AnotherAddressIsLiveAtOnceUnderTheSameId()
+    {
+        await ApprovedAsync();
+        var channel = await _owner.AddChannelAsync();
+        await ChangedAsync(channel, "https://SHOP.example.com");
+        Assert.Equal(1, (await _operator.ChannelAsync(_brand, channel)).GetProperty("version").GetInt32());
+
+        await ChangedAsync(channel, Second);
+
+        Assert.Equal((Second, "live", null), Facts(await ChannelAsync(_owner)));
+        Assert.Equal(channel, (await ChannelAsync(_owner)).GetProperty("id").GetGuid());
+        Assert.Equal([Second], await PublicAsync());
+
+        var (_, _, stranger) = await OtherBrandAsync();
+        await stranger.AddChannelAsync("https://taken.example.com/");
+        await ChangedAsync(channel, "https://taken.example.com/");
+        Assert.Equal("duplicate_address", (await ChannelAsync(_owner)).Text("reviewCause"));
+        Assert.Empty(await PublicAsync());
+    }
+
+    /// <summary>US-014-AC04.</summary>
+    [Fact]
+    public async Task AChannelInReviewIsHiddenUntilItPassesAndTheOwnerSeesTheReasons()
+    {
+        await ApprovedAsync();
+        var channel = await _owner.AddChannelAsync();
+        await _operator.ReviewChannelAsync(_brand, channel, "short").ExpectAsync(HttpStatusCode.BadRequest, "validation_failed");
+        await _operator.ReviewChannelAsync(_brand, channel, Reason).ExpectAsync(HttpStatusCode.NoContent);
+        Assert.Empty(await PublicAsync());
+        var reviewed = await ChannelAsync(_owner);
+        Assert.Equal((Address, "review", "operator"), Facts(reviewed));
+        Assert.Equal(Reason, reviewed.Text("reviewReason"));
+        await _operator.ReviewChannelAsync(_brand, channel, Reason).ExpectAsync(HttpStatusCode.Conflict, "channel_not_live");
+
+        await _operator.DecideChannelAsync(_brand, channel, "refused", "Synthetic refusal").ExpectAsync(HttpStatusCode.NoContent);
+        Assert.Empty(await PublicAsync());
+        Assert.Empty(await WaitingAsync());
+        var refused = await ChannelAsync(_owner);
+        Assert.Equal(("refused", "Synthetic refusal"), (refused.Text("status"), refused.Text("decisionReason")));
+
+        await ChangedAsync(channel, Second);
+        await _operator.DecideChannelAsync(_brand, channel, "passed", Reason).ExpectAsync(HttpStatusCode.BadRequest, "validation_failed");
+        await _operator.DecideChannelAsync(_brand, channel, "passed").ExpectAsync(HttpStatusCode.NoContent);
+
+        Assert.Equal([Second], await PublicAsync());
         Assert.Equal(
             [
-                "brand_user channel.added success", "brand_user channel.check_submitted success",
-                "operator channel.verified failed", "operator channel.verified success"
+                "brand_user channel.added success", "brand_user channel.changed success", "operator channel.decided success",
+                "operator channel.decided success", "operator channel.review_started success"
             ],
-            await QueryAsync($"""
-                SELECT concat_ws(' ', actor_type, action, outcome) FROM audit.records
-                WHERE target_type = 'channel' AND target_id = '{channel}' AND scope_id = '{_brand}' ORDER BY 1
-                """));
-        Assert.Empty(await QueryAsync(
-            $"SELECT 'found' FROM audit.records r WHERE r::text ~ '{code}|WRONG222|shop.example.com'"));
-    }
-
-    /// <summary>US-014-AC03.</summary>
-    [Fact]
-    public async Task AnotherAddressNeedsANewCheckWithANewCode()
-    {
-        await ApprovedAsync();
-        var channel = await AddedAsync(_owner);
-        await VerifiedAsync(_brand, _owner, channel);
-        await _owner.PutAsync($"channels/{channel}", new { address = "https://SHOP.example.com" }).ExpectAsync(HttpStatusCode.NoContent);
-        Assert.Equal([Address], await PublicAsync());
-        var old = await WaitingCodeAsync(_owner, channel);
-        var oldCheck = await CheckIdAsync(_brand, channel);
-
-        await _owner.PutAsync($"channels/{channel}", new { address = "https://new.example.com/" }).ExpectAsync(HttpStatusCode.NoContent);
-
-        Assert.Empty(await PublicAsync());
-        var changed = await ChannelAsync(_owner);
-        Assert.Equal((JsonValueKind.Null, JsonValueKind.Null),
-            (changed.GetProperty("verification").ValueKind, changed.GetProperty("check").ValueKind));
-        await _operator.RefusedAsync(HttpStatusCode.Conflict, "check_changed",
-            $"brands/{_brand}/channels/{channel}/checks/{oldCheck}/verify", new { code = old, foundAt = "Footer" });
-        var code = await WaitingCodeAsync(_owner, channel);
-        Assert.NotEqual(old, code);
-        await VerifyAsync(_brand, channel, old).ExpectAsync(HttpStatusCode.BadRequest, "channel_code_wrong");
-        await VerifyAsync(_brand, channel, code).ExpectAsync(HttpStatusCode.NoContent);
-        Assert.Equal(["https://new.example.com/"], await PublicAsync());
-    }
-
-    /// <summary>US-014-AC04, for time and withdrawal. A pause does not keep a verification in force.</summary>
-    [Fact]
-    public async Task AVerificationEndsWithTimeOrAtOnceWhenItIsWithdrawn()
-    {
-        await ApprovedAsync();
-        var channel = await AddedAsync(_owner);
-        await VerifiedAsync(_brand, _owner, channel);
-        _api.Clock.Advance(TimeSpan.FromDays(200));
-        await SignInAgainAsync();
-        // A new check changes nothing until it is decided, and a refused one ends nothing.
-        await WaitingCodeAsync(_owner, channel);
-        await _operator.PostAsync($"brands/{_brand}/channels/{channel}/checks/{await CheckIdAsync(_brand, channel)}/refuse",
-            new { reason = Reason }).ExpectAsync(HttpStatusCode.NoContent);
-        var refused = await ChannelAsync(_owner);
-        Assert.Equal(("refused", Reason, "verified"),
-            (refused.GetProperty("check").Text("status"), refused.GetProperty("check").Text("refusalReason"),
-                refused.GetProperty("verification").Text("status")));
-        Assert.Equal([Address], await PublicAsync());
-
-        // Now two verifications count, and both must end.
-        await VerifiedAsync(_brand, _owner, channel);
-        Assert.Equal([Address], await PublicAsync());
-        await _operator.PauseAsync("brand_onboarding", _brand);
-        await _operator.ExpectAsync(HttpStatusCode.NoContent, $"brands/{_brand}/channels/{channel}/withdraw", new { reason = Reason });
-
-        Assert.Empty(await PublicAsync());
-        var withdrawn = (await ChannelAsync(_owner)).GetProperty("verification");
-        Assert.Equal(("withdrawn", Reason), (withdrawn.Text("status"), withdrawn.Text("withdrawalReason")));
-        await _operator.RefusedAsync(HttpStatusCode.Conflict, "check_changed",
-            $"brands/{_brand}/channels/{channel}/withdraw", new { reason = Reason });
-    }
-
-    /// <summary>US-014-AC04, for the end of the twelve months.</summary>
-    [Fact]
-    public async Task AVerificationRunsOutAfterTwelveMonths()
-    {
-        var channel = await AddedAsync(_owner);
-        await VerifiedAsync(_brand, _owner, channel);
-
-        _api.Clock.Advance(TimeSpan.FromDays(367));
-        await SignInAgainAsync();
-        // Approved only now, so that the approval is not what ends.
-        await ApprovedAsync();
-
-        Assert.Empty(await PublicAsync());
-        Assert.Equal("expired", (await ChannelAsync(_owner)).GetProperty("verification").Text("status"));
-    }
-
-    /// <summary>US-014-AC04, for removal, and what a pause of onboarding stops.</summary>
-    [Fact]
-    public async Task APauseStopsChangesAndDecisionsButNotRemoval()
-    {
-        await ApprovedAsync();
-        var channel = await AddedAsync(_owner);
-        await VerifiedAsync(_brand, _owner, channel);
-        var code = await WaitingCodeAsync(_owner, channel);
-        await _operator.PauseAsync("brand_onboarding", _brand);
-
-        await _owner.RefusedAsync(HttpStatusCode.Forbidden, "activity_unavailable", "channels", new { type = "website", address = Address });
-        await _owner.PutAsync($"channels/{channel}", new { address = "https://new.example.com/" })
-            .ExpectAsync(HttpStatusCode.Forbidden, "activity_unavailable");
-        await _owner.RefusedAsync(HttpStatusCode.Forbidden, "activity_unavailable", $"channels/{channel}/checks");
-        await _owner.RefusedAsync(HttpStatusCode.Forbidden, "activity_unavailable", $"channels/{channel}/checks/submit");
-        await VerifyAsync(_brand, channel, code).ExpectAsync(HttpStatusCode.Forbidden, "activity_unavailable");
-        Assert.Equal([Address], await PublicAsync());
-
-        await _owner.DeleteAsync($"channels/{channel}").ExpectAsync(HttpStatusCode.NoContent);
-
-        Assert.Empty(await PublicAsync());
-        Assert.Empty(await WaitingAsync());
-        Assert.Empty((await _owner.GetAsync("channels")).EnumerateArray());
-        await _owner.DeleteAsync($"channels/{channel}").ExpectAsync(HttpStatusCode.NotFound, "channel_unknown");
+            await AuditAsync(channel));
+        Assert.Empty(await QueryAsync("SELECT 'found' FROM audit.records r WHERE r::text ~ 'Synthetic re|example.com'"));
     }
 
     /// <summary>US-014-AC05, and the limit of ten.</summary>
@@ -187,80 +136,118 @@ public sealed class ChannelTests(DatabaseFixture server) : DatabaseTest(server),
     {
         foreach (var (type, address) in new[] { ("website", "http://shop.example.com/"), ("facebook", Address), ("shop", Address) })
             await _owner.RefusedAsync(HttpStatusCode.BadRequest, "validation_failed", "channels", new { type, address });
-        var channel = await AddedAsync(_owner);
+        var channel = await _owner.AddChannelAsync();
         await _owner.PutAsync($"channels/{channel}", new { address = "https://203.0.113.7/" })
             .ExpectAsync(HttpStatusCode.BadRequest, "validation_failed");
         for (var number = 2; number <= 10; number++)
-            await AddedAsync(_owner, $"{Address}{number}");
+            await _owner.AddChannelAsync($"{Address}{number}");
 
         await _owner.RefusedAsync(HttpStatusCode.Conflict, "channel_limit", "channels", new { type = "website", address = Address });
 
         await _owner.DeleteAsync($"channels/{channel}").ExpectAsync(HttpStatusCode.NoContent);
-        await AddedAsync(_owner);
+        await _owner.AddChannelAsync();
     }
 
-    /// <summary>US-014-AC06.</summary>
+    /// <summary>US-014-AC06. Passing an address clears its review.</summary>
     [Fact]
-    public async Task OnlyOneBrandCanHaveAnAddressVerified()
+    public async Task AReviewCannotBeAvoidedWithAnotherAddressOrANewChannel()
     {
-        var (other, _, stranger) = await _api.BrandWithOwnerAsync(Database, _operator, "other@example.test");
-        var (own, theirs) = (await AddedAsync(_owner), await AddedAsync(stranger));
-        var (code, theirCode) = (await WaitingCodeAsync(_owner, own), await WaitingCodeAsync(stranger, theirs));
+        var channel = await _owner.AddChannelAsync();
+        await _operator.ReviewChannelAsync(_brand, channel, Reason).ExpectAsync(HttpStatusCode.NoContent);
+        await ChangedAsync(channel, Second);
+        Assert.Equal((Second, "review", "open_review"), Facts(await ChannelAsync(_owner)));
+        await _operator.DecideChannelAsync(_brand, channel, "refused", Reason).ExpectAsync(HttpStatusCode.NoContent);
+
+        // Both addresses need a review now, and neither passed.
+        foreach (var address in (string[])[Address, Second])
+        {
+            await _owner.DeleteAsync($"channels/{channel}").ExpectAsync(HttpStatusCode.NoContent);
+            Assert.Empty(await WaitingAsync());
+            channel = await _owner.AddChannelAsync(address);
+            Assert.Equal((address, "review", "open_review"), Facts(await ChannelAsync(_owner)));
+        }
+
+        await _operator.DecideChannelAsync(_brand, channel, "passed").ExpectAsync(HttpStatusCode.NoContent);
+        await _owner.DeleteAsync($"channels/{channel}").ExpectAsync(HttpStatusCode.NoContent);
+        await _owner.AddChannelAsync(Second);
+        Assert.Equal("live", (await ChannelAsync(_owner)).Text("status"));
+    }
+
+    /// <summary>US-014-AC07.</summary>
+    [Fact]
+    public async Task OnlyOneOfTwoBrandsGetsAnAddressAtOnceAndOnlyTheFirstDecisionCounts()
+    {
+        var (other, _, stranger) = await OtherBrandAsync();
         var second = await _api.SignedInAsync(await _api.EnrolledAsync("second@example.test"));
 
+        var added = await Task.WhenAll(_owner.AddChannelAsync(), stranger.AddChannelAsync());
+
+        var channels = new[] { await ChannelAsync(_owner), await ChannelAsync(stranger) };
+        Assert.Equal(["live", "review"], channels.Select(item => item.Text("status")).Order());
+        var (brand, channel) = channels[0].Text("status") == "review" ? (_brand, added[0]) : (other, added[1]);
+
         var answers = await Task.WhenAll(
-            VerifyAsync(_brand, own, code), VerifyAsync(other, theirs, theirCode, second));
+            _operator.DecideChannelAsync(brand, channel, "passed"),
+            // The version that both saw.
+            second.PostAsync($"brands/{brand}/channels/{channel}/decide", new { version = 1, decision = "refused", reason = Reason }));
 
         Assert.Equal([HttpStatusCode.NoContent, HttpStatusCode.Conflict], answers.Select(answer => answer.StatusCode).Order());
-        var refused = answers[0].StatusCode == HttpStatusCode.Conflict ? 0 : 1;
-        Assert.Equal("channel_in_use", (await answers[refused].ExpectAsync(HttpStatusCode.Conflict)).Text("code"));
-        foreach (var answer in answers)
-            answer.Dispose();
+        await Task.FromResult(answers.Single(answer => answer.StatusCode == HttpStatusCode.Conflict)).ExpectAsync(HttpStatusCode.Conflict, "channel_changed");
+        answers.Single(answer => answer.StatusCode != HttpStatusCode.Conflict).Dispose();
+    }
 
-        // The refused check still waits, and passes once the address is free.
-        var first = refused == 0 ? (other, theirs) : (_brand, own);
-        await _operator.ExpectAsync(HttpStatusCode.NoContent, $"brands/{first.Item1}/channels/{first.Item2}/withdraw", new { reason = Reason });
-        await (refused == 0 ? VerifyAsync(_brand, own, code) : VerifyAsync(other, theirs, theirCode))
-            .ExpectAsync(HttpStatusCode.NoContent);
+    [Fact]
+    public async Task APauseStopsChangesAndDecisionsButNotReviewsAndRemoval()
+    {
+        await ApprovedAsync();
+        var channel = await _owner.AddChannelAsync();
+        await _operator.PauseAsync("brand_onboarding", _brand);
+
+        await _owner.RefusedAsync(HttpStatusCode.Forbidden, "activity_unavailable", "channels", new { type = "website", address = Second });
+        await _owner.PutAsync($"channels/{channel}", new { address = Second }).ExpectAsync(HttpStatusCode.Forbidden, "activity_unavailable");
+        Assert.Equal([Address], await PublicAsync());
+        await _operator.ReviewChannelAsync(_brand, channel, Reason).ExpectAsync(HttpStatusCode.NoContent);
+        Assert.Empty(await PublicAsync());
+        await _operator.DecideChannelAsync(_brand, channel, "passed").ExpectAsync(HttpStatusCode.Forbidden, "activity_unavailable");
+
+        await _owner.DeleteAsync($"channels/{channel}").ExpectAsync(HttpStatusCode.NoContent);
+
+        Assert.Empty(await WaitingAsync());
+        Assert.Empty((await _owner.GetAsync("channels")).EnumerateArray());
+        await _owner.DeleteAsync($"channels/{channel}").ExpectAsync(HttpStatusCode.NotFound, "channel_unknown");
     }
 
     [Fact]
     public async Task AChannelOfAnotherBrandDoesNotExist()
     {
-        var (other, _, stranger) = await _api.BrandWithOwnerAsync(Database, _operator, "other@example.test");
-        var channel = await AddedAsync(_owner);
-        var code = await WaitingCodeAsync(_owner, channel);
-        var check = await CheckIdAsync(_brand, channel);
+        var (other, _, stranger) = await OtherBrandAsync();
+        var channel = await _owner.AddChannelAsync();
 
         Assert.Empty((await stranger.GetAsync("channels")).EnumerateArray());
-        await stranger.PutAsync($"channels/{channel}", new { address = Address }).ExpectAsync(HttpStatusCode.NotFound, "channel_unknown");
+        await stranger.PutAsync($"channels/{channel}", new { address = Second }).ExpectAsync(HttpStatusCode.NotFound, "channel_unknown");
         await stranger.DeleteAsync($"channels/{channel}").ExpectAsync(HttpStatusCode.NotFound, "channel_unknown");
-        await stranger.RefusedAsync(HttpStatusCode.NotFound, "channel_unknown", $"channels/{channel}/checks");
-        await stranger.RefusedAsync(HttpStatusCode.NotFound, "channel_unknown", $"channels/{channel}/checks/submit");
         var foreign = $"brands/{other}/channels/{channel}";
-        await _operator.RefusedAsync(HttpStatusCode.NotFound, "channel_unknown", $"{foreign}/checks/{check}/verify", new { code, foundAt = "Footer" });
-        await _operator.RefusedAsync(HttpStatusCode.NotFound, "channel_unknown", $"{foreign}/checks/{check}/refuse", new { reason = Reason });
-        await _operator.RefusedAsync(HttpStatusCode.NotFound, "channel_unknown", $"{foreign}/withdraw", new { reason = Reason });
-        Assert.Equal("waiting", (await ChannelAsync(_owner)).GetProperty("check").Text("status"));
+        await _operator.RefusedAsync(HttpStatusCode.NotFound, "channel_unknown", $"{foreign}/review", new { version = 1, reason = Reason });
+        await _operator.RefusedAsync(HttpStatusCode.NotFound, "channel_unknown", $"{foreign}/decide", new { version = 1, decision = "passed" });
+        Assert.Equal((Address, "live", null), Facts(await ChannelAsync(_owner)));
     }
 
     /// <summary>US-013-AC01, AC02 and AC03. Channels and the approval do not need each other.</summary>
     [Fact]
-    public async Task ThePreviewShowsOnlyVerifiedChannelsOfAnApprovedBrand()
+    public async Task ThePreviewShowsOnlyLiveChannelsOfAnApprovedBrand()
     {
-        var channel = await AddedAsync(_owner);
-        await VerifiedAsync(_brand, _owner, channel);
+        var channel = await _owner.AddChannelAsync();
         Assert.Equal(JsonValueKind.Null, (await _owner.GetAsync("verification/public-preview")).GetProperty("facts").ValueKind);
         await ApprovedAsync();
         await _owner.ExpectAsync(HttpStatusCode.NoContent, Draft);
         var draft = Details();
         draft["publicName"] = "Unapproved name";
         await _owner.SaveDetailsAsync(draft).ExpectAsync(HttpStatusCode.NoContent);
-        var refused = await AddedAsync(_owner, "https://refused.example.com/");
-        await WaitingCodeAsync(_owner, refused);
-        await _operator.ExpectAsync(HttpStatusCode.NoContent,
-            $"brands/{_brand}/channels/{refused}/checks/{await CheckIdAsync(_brand, refused)}/refuse", new { reason = Reason });
-        await WaitingCodeAsync(_owner, await AddedAsync(_owner, "https://waiting.example.com/"));
+        foreach (var address in (string[])["https://refused.example.com/", "https://waiting.example.com/"])
+            await _operator.ReviewChannelAsync(_brand, await _owner.AddChannelAsync(address), Reason).ExpectAsync(HttpStatusCode.NoContent);
+        var refused = (await _owner.GetAsync("channels")).EnumerateArray()
+            .Single(item => item.Text("address") == "https://refused.example.com/").GetProperty("id").GetGuid();
+        await _operator.DecideChannelAsync(_brand, refused, "refused", Reason).ExpectAsync(HttpStatusCode.NoContent);
 
         foreach (var preview in new[]
                  {
@@ -271,16 +258,14 @@ public sealed class ChannelTests(DatabaseFixture server) : DatabaseTest(server),
             Assert.Equal("Synthetic Coffee", facts.Text("publicName"));
             Assert.Equal(JsonValueKind.Null, facts.GetProperty("address").ValueKind);
             var shown = Assert.Single(facts.GetProperty("channels").EnumerateArray());
-            Assert.Equal(["id", "type", "address", "checkedAt"], shown.EnumerateObject().Select(field => field.Name));
+            Assert.Equal(["id", "type", "address"], shown.EnumerateObject().Select(field => field.Name));
             Assert.Equal(channel, shown.GetProperty("id").GetGuid());
             Assert.Equal(("website", Address), (shown.Text("type"), shown.Text("address")));
         }
 
         await _operator.ExpectAsync(HttpStatusCode.NoContent, $"brands/{_brand}/verification/withdraw", new { reason = Reason });
         Assert.Equal(JsonValueKind.Null, (await _owner.GetAsync("verification/public-preview")).GetProperty("facts").ValueKind);
-        Assert.Equal("verified",
-            (await _owner.GetAsync("channels")).EnumerateArray()
-                .Single(item => item.GetProperty("id").GetGuid() == channel).GetProperty("verification").Text("status"));
+        Assert.Equal("live", (await _operator.ChannelAsync(_brand, channel)).Text("status"));
     }
 
     private async Task ApprovedAsync()
@@ -290,33 +275,17 @@ public sealed class ChannelTests(DatabaseFixture server) : DatabaseTest(server),
         await _operator.DecideAsync(_brand, "approved").ExpectAsync(HttpStatusCode.NoContent);
     }
 
-    private static async Task<Guid> AddedAsync(AdminBrowser owner, string address = Address) =>
-        (await owner.ExpectAsync(HttpStatusCode.OK, "channels", new { type = "website", address })).GetProperty("id").GetGuid();
+    private Task<(Guid Brand, Operator Account, AdminBrowser Owner)> OtherBrandAsync() =>
+        _api.BrandWithOwnerAsync(Database, _operator, "other@example.test");
 
-    private static async Task<string> CodeAsync(AdminBrowser owner, Guid channel) =>
-        (await owner.ExpectAsync(HttpStatusCode.OK, $"channels/{channel}/checks")).Text("code")!;
-
-    /// <summary>Gets a code and asks for the check.</summary>
-    private static async Task<string> WaitingCodeAsync(AdminBrowser owner, Guid channel)
-    {
-        var code = await CodeAsync(owner, channel);
-        await owner.ExpectAsync(HttpStatusCode.NoContent, $"channels/{channel}/checks/submit");
-        return code;
-    }
-
-    private async Task VerifiedAsync(Guid brand, AdminBrowser owner, Guid channel) =>
-        await VerifyAsync(brand, channel, await WaitingCodeAsync(owner, channel)).ExpectAsync(HttpStatusCode.NoContent);
-
-    private async Task<HttpResponseMessage> VerifyAsync(Guid brand, Guid channel, string code, AdminBrowser? administrator = null) =>
-        await (administrator ?? _operator).PostAsync(
-            $"brands/{brand}/channels/{channel}/checks/{await CheckIdAsync(brand, channel)}/verify", new { code, foundAt = "Footer" });
-
-    private async Task<Guid> CheckIdAsync(Guid brand, Guid channel) =>
-        (await _operator.GetAsync($"brands/{brand}/verification")).GetProperty("channels").EnumerateArray()
-            .Single(item => item.GetProperty("id").GetGuid() == channel).GetProperty("check").GetProperty("id").GetGuid();
+    private async Task ChangedAsync(Guid channel, string address) =>
+        await _owner.PutAsync($"channels/{channel}", new { address }).ExpectAsync(HttpStatusCode.NoContent);
 
     private static async Task<JsonElement> ChannelAsync(AdminBrowser owner) =>
         Assert.Single((await owner.GetAsync("channels")).EnumerateArray());
+
+    private static (string? Address, string? Status, string? Cause) Facts(JsonElement channel) =>
+        (channel.Text("address"), channel.Text("status"), channel.Text("reviewCause"));
 
     private async Task<IEnumerable<string>> WaitingAsync() =>
         (await _operator.GetAsync("reviews")).GetProperty("items").EnumerateArray()
@@ -326,9 +295,14 @@ public sealed class ChannelTests(DatabaseFixture server) : DatabaseTest(server),
         (await _owner.GetAsync("verification/public-preview")).GetProperty("facts").GetProperty("channels").EnumerateArray()
             .Select(item => item.Text("address"));
 
-    /// <summary>Sessions end long before verifications do.</summary>
-    private async Task SignInAgainAsync() =>
-        (_operator, _owner) = (await _api.SignedInAsync(_operatorAccount), await _api.SignedInAsync(_ownerAccount));
+    private Task<IReadOnlyList<string>> AuditAsync(Guid channel) => QueryAsync($"""
+        SELECT concat_ws(' ', actor_type, action, outcome) FROM audit.records
+        WHERE target_type = 'channel' AND target_id = '{channel}' AND scope_id = '{_brand}' ORDER BY 1
+        """);
+
+    /// <summary>The events about channels.</summary>
+    private Task<IReadOnlyList<string>> EventsAsync() => QueryAsync(
+        "SELECT split_part(type, '.', 2) FROM seller.outbox_messages WHERE type LIKE 'seller.channel%' ORDER BY 1");
 
     private Task<IReadOnlyList<string>> QueryAsync(string sql) => DatabaseFixture.QueryAsync(Database.App, sql);
 }

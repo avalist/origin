@@ -2,7 +2,6 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
-using Origin.BuildingBlocks.Brands;
 using Origin.BuildingBlocks.Http;
 using Origin.BuildingBlocks.Messaging;
 using Origin.BuildingBlocks.Results;
@@ -22,23 +21,17 @@ internal sealed record ReviewedContentResponse(ListingContentResponse Content, I
 internal sealed record GetReviewedRevisionQuery(Guid BrandId, Guid ProductId, Guid RevisionId)
     : IQuery<Result<ReviewedContentResponse>>;
 
-internal sealed class GetReviewedRevisionHandler(CatalogueDbContext context, IVerifiedBrands brands, TimeProvider time)
+internal sealed class GetReviewedRevisionHandler(CatalogueDbContext context)
     : IQueryHandler<GetReviewedRevisionQuery, Result<ReviewedContentResponse>>
 {
     public async Task<Result<ReviewedContentResponse>> Handle(
         GetReviewedRevisionQuery request, CancellationToken cancellationToken)
     {
         var (brandId, productId, revisionId) = request;
-        var category = await context.RevisionsOf(brandId, productId).Where(row => row.Id == revisionId)
-            .Select(row => row.Category).SingleOrDefaultAsync(cancellationToken);
-        if (category is null)
-            return ListingError.Unknown();
-        var isEligible = await brands.CoversAsync(brandId, category, cancellationToken);
-        var content = await context.FindContentAsync(
-            brandId, productId, revisionId, isEligible, time.GetUtcNow(), cancellationToken);
+        var content = await context.FindContentAsync(brandId, productId, revisionId, cancellationToken);
         if (content is null)
             return ListingError.Unknown();
-        var rights = await context.SubmittedImagesOf(brandId, productId, revisionId)
+        var rights = await context.ImagesOf(brandId, productId, revisionId)
             .Select(row => new ImageRightsResponse(row.Id, row.RightsConfirmedBy, row.RightsConfirmedAt))
             .ToArrayAsync(cancellationToken);
         return new ReviewedContentResponse(content, rights);

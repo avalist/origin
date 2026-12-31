@@ -74,9 +74,7 @@ function open(draft: Draft) {
       hasCover: false,
     })),
   )
-  api.answer(`GET ${base}/channels`, () => [
-    { id: 'c1', type: 'line', address: 'line.me/doi', checkedAt: '2026-12-01T00:00:00Z' },
-  ])
+  api.answer(`GET ${base}/channels`, () => [{ id: 'c1', type: 'line', address: 'line.me/doi' }])
   api.answer(save, () => {
     const { version, content } = api.bodies(save).at(-1) as Schemas['SaveStorefrontRequest']
     server.draft = { ...server.draft, version: version + 1, content }

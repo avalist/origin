@@ -7,6 +7,7 @@ using Origin.BuildingBlocks.Auditing;
 using Origin.BuildingBlocks.Http;
 using Origin.BuildingBlocks.Messaging;
 using Origin.BuildingBlocks.Modules;
+using Origin.BuildingBlocks.Outbox;
 using Origin.BuildingBlocks.Results;
 using Origin.BuildingBlocks.Security;
 using Origin.BuildingBlocks.Stages;
@@ -19,7 +20,8 @@ namespace Origin.Modules.Seller.Features.AddChannel;
 /// <summary><c>Type</c> is one of <see cref="ChannelTypes.All"/>.</summary>
 internal sealed record AddChannelCommand(string Type, string Address) : ICommand<Result<AddedChannelResponse>>;
 
-internal sealed record AddedChannelResponse(Guid Id);
+/// <summary><c>Status</c> is <c>live</c>, or <c>review</c> if an operator must look first.</summary>
+internal sealed record AddedChannelResponse(Guid Id, string Status);
 
 internal sealed class AddChannelValidator : AbstractValidator<AddChannelCommand>
 {
@@ -30,7 +32,8 @@ internal sealed class AddChannelValidator : AbstractValidator<AddChannelCommand>
 }
 
 internal sealed class AddChannelCommandHandler(
-    SellerDbContext context, IActivityGate activities, IBrandContext caller, IActorContext actor, TimeProvider time)
+    SellerDbContext context, IActivityGate activities, IBrandContext caller, IActorContext actor,
+    RecoverySettings recovery, TimeProvider time)
     : ICommandHandler<AddChannelCommand, Result<AddedChannelResponse>>
 {
     public async Task<Result<AddedChannelResponse>> Handle(AddChannelCommand request, CancellationToken cancellationToken)
@@ -50,12 +53,19 @@ internal sealed class AddChannelCommandHandler(
                 row => row.BrandId == caller.BrandId && row.RemovedAt == null, cancellationToken) >= Channel.Limit)
             return ChannelError.Limit();
 
-        var channel = Channel.Add(caller.BrandId, request.Type, address, time.GetUtcNow());
+        var use = await context.LockAddressUseAsync(caller.BrandId, address, cancellationToken);
+        var channel = Channel.Add(caller.BrandId, request.Type, address, use, time.GetUtcNow());
         context.Add(channel);
+        if (channel.Status == ChannelStatus.Review)
+        {
+            context.KeepOpenReview(channel, use);
+            context.AppendEvent(channel.ToSubmitted(), recovery, time);
+        }
+
         context.AuditByOwner(AuditActions.ChannelAdded, channel.ToAuditTarget(), caller, actor, time);
         await context.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
-        return new AddedChannelResponse(channel.Id);
+        return new AddedChannelResponse(channel.Id, channel.Status);
     }
 }
 

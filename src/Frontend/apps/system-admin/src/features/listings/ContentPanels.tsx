@@ -6,7 +6,7 @@ import { attributesOf, availabilityState } from './labels'
 import { Picture } from './Picture'
 import type { Content, ListingId, Reviewed } from './queries'
 
-/** Terms have the label that they had when the version was submitted. */
+/** Terms have the label that they had when the version was published. */
 const labelOf = ({ terms }: Content, id: string | null) =>
   terms.find((term) => term.id === id)?.label ?? '–'
 const labelsOf = ({ terms }: Content, field: string) =>
@@ -17,24 +17,21 @@ const labelsOf = ({ terms }: Content, field: string) =>
 
 type Read = (content: Content) => string | null
 
-/** Everything that the brand wrote. What differs from the approved version is marked, with what it was. */
+/** Everything that the brand wrote. What differs from the version that passed is marked, with what it was. */
 function ComparedFacts({
   content,
-  approved,
+  passed,
   items,
 }: {
   content: Content
-  approved?: Content
+  passed?: Content
   items: [name: string, read: Read][]
 }) {
   return (
     <Facts
       items={items.map(([name, read]): [string, ReactNode] => {
         const text = (from: Content) => read(from) || 'ไม่ได้กรอก'
-        return [
-          name,
-          <Compared key={name} now={text(content)} before={approved && text(approved)} />,
-        ]
+        return [name, <Compared key={name} now={text(content)} before={passed && text(passed)} />]
       })}
     />
   )
@@ -50,13 +47,19 @@ function Compared({
   children?: ReactNode
 }) {
   const value = <span className="whitespace-pre-line">{children}</span>
-  return before === undefined || before === now ? value : <Changed before={before}>{value}</Changed>
+  return before === undefined || before === now ? (
+    value
+  ) : (
+    <Changed before={before} beforeName="ในฉบับที่ผ่านแล้ว">
+      {value}
+    </Changed>
+  )
 }
 
-export const DetailFacts = ({ content, approved }: { content: Content; approved?: Content }) => (
+export const DetailFacts = ({ content, passed }: { content: Content; passed?: Content }) => (
   <ComparedFacts
     content={content}
-    approved={approved}
+    passed={passed}
     items={[
       ['ชื่อสินค้า', ({ title }) => title],
       ['ชื่อแบรนด์', ({ brandName }) => brandName],
@@ -78,11 +81,11 @@ export const DetailFacts = ({ content, approved }: { content: Content; approved?
   />
 )
 
-export const TastePanel = ({ content, approved }: { content: Content; approved?: Content }) => (
+export const TastePanel = ({ content, passed }: { content: Content; passed?: Content }) => (
   <Panel flush title="รสชาติ">
     <ComparedFacts
       content={content}
-      approved={approved}
+      passed={passed}
       items={[
         ['รส', (from) => labelsOf(from, 'taste')],
         ['รสหลัก', (from) => labelOf(from, from.primaryTaste)],
@@ -102,8 +105,8 @@ const variantTexts = (content: Content, variant: Content['variants'][number]) =>
 })
 
 /** A variant keeps its ID from version to version, so each is compared with itself. */
-export function VariantsPanel({ content, approved }: { content: Content; approved?: Content }) {
-  const removed = approved?.variants.filter(
+export function VariantsPanel({ content, passed }: { content: Content; passed?: Content }) {
+  const removed = passed?.variants.filter(
     (old) => !content.variants.some(({ id }) => id === old.id),
   )
   return (
@@ -111,14 +114,14 @@ export function VariantsPanel({ content, approved }: { content: Content; approve
       <Table label="ขนาดและราคา" columns={['น้ำหนัก', 'รูปแบบ', 'ระดับการบด', 'ราคา', 'สถานะขาย']}>
         <Table.Body>
           {content.variants.map((variant) => {
-            const old = approved?.variants.find(({ id }) => id === variant.id)
+            const old = passed?.variants.find(({ id }) => id === variant.id)
             const now = variantTexts(content, variant)
-            const before = approved && old && variantTexts(approved, old)
+            const before = passed && old && variantTexts(passed, old)
             return (
               <Table.Row key={variant.id}>
                 <Table.Head>
                   <Compared now={now.grams} before={before?.grams} />
-                  {approved && !old && (
+                  {passed && !old && (
                     <span className="block">
                       <Status tone="wait">เพิ่มใหม่</Status>
                     </span>
@@ -145,13 +148,13 @@ export function VariantsPanel({ content, approved }: { content: Content; approve
           })}
         </Table.Body>
       </Table>
-      {approved && !!removed?.length && (
+      {passed && !!removed?.length && (
         <div className="border-t px-4 py-3">
-          <p className="font-medium">ขนาดที่นำออกจากฉบับที่อนุมัติไว้</p>
+          <p className="font-medium">ขนาดที่นำออกจากฉบับที่ผ่านแล้ว</p>
           <ul>
             {removed.map((variant) => (
               <li key={variant.id} className="wrap-anywhere">
-                {Object.values(variantTexts(approved, variant)).join(' · ')}
+                {Object.values(variantTexts(passed, variant)).join(' · ')}
               </li>
             ))}
           </ul>
@@ -165,24 +168,24 @@ export function VariantsPanel({ content, approved }: { content: Content; approve
 export function ImagesPanel({
   listing,
   reviewed: { content, imageRights },
-  approved,
+  passed,
 }: {
   listing: ListingId
   reviewed: Reviewed
-  approved?: Content
+  passed?: Content
 }) {
   const { imageIds, coverImageId, revision } = content
-  const removed = approved?.imageIds.filter((id) => !imageIds.includes(id))
+  const removed = passed?.imageIds.filter((id) => !imageIds.includes(id))
   // Only the images of both versions can have changed places.
   const isReordered =
-    !!approved &&
-    imageIds.filter((id) => approved.imageIds.includes(id)).join() !==
-      approved.imageIds.filter((id) => imageIds.includes(id)).join()
+    !!passed &&
+    imageIds.filter((id) => passed.imageIds.includes(id)).join() !==
+      passed.imageIds.filter((id) => imageIds.includes(id)).join()
   return (
     <Panel title="รูปภาพ">
       {isReordered && (
         <p>
-          <Status tone="wait">เปลี่ยน</Status> ลำดับภาพต่างจากฉบับที่อนุมัติไว้
+          <Status tone="wait">เปลี่ยน</Status> ลำดับภาพต่างจากฉบับที่ผ่านแล้ว
         </p>
       )}
       <ul aria-label="รูปภาพของฉบับนี้" className="space-y-4">
@@ -198,10 +201,10 @@ export function ImagesPanel({
                     {name}
                     {imageId === coverImageId && ' (ภาพปก)'}
                   </span>
-                  {approved && !approved.imageIds.includes(imageId) && (
+                  {passed && !passed.imageIds.includes(imageId) && (
                     <Status tone="wait">เพิ่มใหม่</Status>
                   )}
-                  {approved && imageId === coverImageId && approved.coverImageId !== imageId && (
+                  {passed && imageId === coverImageId && passed.coverImageId !== imageId && (
                     <Status tone="wait">เปลี่ยนภาพปก</Status>
                   )}
                 </p>
@@ -215,15 +218,15 @@ export function ImagesPanel({
           )
         })}
       </ul>
-      {approved && !!removed?.length && (
+      {passed && !!removed?.length && (
         <div className="space-y-2 border-t pt-3">
-          <p className="font-medium">ภาพที่นำออกจากฉบับที่อนุมัติไว้</p>
+          <p className="font-medium">ภาพที่นำออกจากฉบับที่ผ่านแล้ว</p>
           <ul aria-label="ภาพที่นำออก" className="flex flex-wrap gap-4">
             {removed.map((imageId, index) => (
               <li key={imageId}>
                 <Picture
                   listing={listing}
-                  revisionId={approved.revision.id}
+                  revisionId={passed.revision.id}
                   imageId={imageId}
                   name={`ภาพที่นำออก ${index + 1}`}
                 />

@@ -2,16 +2,16 @@
 
 ## Project context and terminology
 
-Coffee Collective is a Thai-first discovery and marketing platform for independent coffee, tea, matcha and craft chocolate brands. R1 is Discovery Foundation, R2 is the free Marketing Pilot, and R3 is the Paid Membership Pilot. The repository contains the platform foundation, with operator sign-in and its audit trail, stage controls, background work and operator notices, brand registration, invitations and team access, brand verification with private evidence and external channels, product terms, drafts and listing approval, private storefront editing, and a static coffee demo with sample roasters, reviews and browser-local carts. Use [DESIGN.md](../DESIGN.md) for the visual system of both.
+Coffee Collective is a Thai-first discovery and marketing platform for independent coffee, tea, matcha and craft chocolate brands. R1 is Discovery Foundation, R2 is the free Marketing Pilot, and R3 is the Paid Membership Pilot. The repository contains the platform foundation, with operator sign-in and its audit trail, stage controls, background work and operator notices, brand registration, invitations and team access, brand verification with private evidence and external channels, product terms, drafts, publishing and review, private storefront editing, and a static coffee demo with sample roasters, reviews and browser-local carts. Use [DESIGN.md](../DESIGN.md) for the visual system of both.
 
 ## Shared business rules
 
 | Rule ID | Shared rule | Source |
 | --- | --- | --- |
-| PD-04 | Purchases go through the brand's verified external channel. Merchandise checkout, orders, payments and fulfillment are deferred. | [Product 0.7 §§3, 7, 9](PRODUCT.md) |
+| PD-04 | Purchases go through the brand's own external channel. Owners add channels without an operator, and some are reviewed. Never call one verified. Merchandise checkout, orders, payments and fulfillment are deferred. | [Product 0.7 §§3, 7, 9](PRODUCT.md), BR-R1-06 in [BRD 1.3](BRD.md) |
 | PD-09 | Keep organic relevance independent of payment. Clearly label sponsored placement when campaigns are enabled. | [Product 0.7 §§4, 9](PRODUCT.md) |
 | PD-10 | Consumer access is free throughout the MVP. | [Product 0.7 §3](PRODUCT.md) |
-| PD-22 | Invite brands for onboarding and require separate approval for brands, listings and campaigns in their applicable releases. | [Product 0.7 §§7, 9, 11](PRODUCT.md) |
+| PD-22 | Invite brands for onboarding, and approve brands and campaigns before they appear. An approved brand publishes its own listings. A listing in review is hidden until it passes. Decided 2026-12-31. [R1-FS07 §3](specs/slice-r1-fs07.md) has the rules. | [Product 0.7 §§7, 9, 11](PRODUCT.md), BR-R1-12 in [BRD 1.3](BRD.md) |
 | BR-05 | Keep complaint and remedy outcomes separate, with traceable decisions and controlled evidence access. | [Product 0.7 §§2, 9](PRODUCT.md) |
 | BR-06 | Preserve complaint access across membership changes. | [Product 0.7 §§5, 9](PRODUCT.md) |
 | PD-26 | Count outbound clicks as purchase intent. Measure monthly qualified engagement as distinct qualifying consumer–brand pairs. Guest measurement depends on approved privacy and deduplication rules. | [BRD 1.3 §6](BRD.md), [TDD 1.3 §8](TDD.md) |
@@ -40,11 +40,13 @@ Coffee Collective is a Thai-first discovery and marketing platform for independe
 - Use the module's outbox only for work that must survive a crash, such as email, file deletion or storefront publication. Save the event in the same transaction as the change. An event carries IDs, never personal data. A handler tolerates repeats and any order, leaves its changes unsaved so that they are saved with the receipt, and checks its lease before an external call. The shared outbox code does the rest.
 - Ask `IVerifiedBrands` whether a brand is approved, for which categories and roles, and for its public facts. Never cache the answer or use what an operator entered at registration. It approves no product or campaign.
 - Private files are stored only through `IPrivateFileStore`. The API sends their bytes after checking the caller, and no storage address or key reaches a browser. The row is saved before the object, and an outbox handler deletes objects. Uploads are refused outside Development until malware scanning exists.
-- A listing approval is for one exact submitted version, never the draft. It counts while it is not withdrawn or expired and `IVerifiedBrands` covers the category. Ask each time. Several versions can count at once. An approval alone never allows showing a version in public.
-- Every change to a product draft or its images takes the draft lock and is refused while a version waits. An image that any submitted version uses is detached from the draft, and its bytes are never deleted by that.
+- Only the latest version of a listing counts, and only while its status is `published` and `IVerifiedBrands` covers the category. Other modules ask `IPublishedProducts` each time. A version in review is hidden and no earlier one takes its place. `published` alone never allows showing a version in public.
+- A channel counts while it is `live` and the brand's approval counts. `IVerifiedBrands` returns only those. No text calls a channel checked or verified, also after it passed a review.
+- An open review ends only by passing. Publishing again, unpublishing, or removing and adding a channel does not clear it.
+- Every change to a product draft or its images takes the draft lock, and so do publishing, unpublishing and reviewing. An image that any version uses is detached from the draft, and its bytes are never deleted by that.
 - Every storefront save records a new version. Read only recorded versions, by brand and ID, through `StorefrontVersion.Read()`, which checks the hash. Never delete a content field or block type: refuse it on save and keep reading it.
 - An acknowledged storefront version is a candidate, never permission to show it. A restriction does not clear it. The bytes behind a storefront image ID never change, and those of an image in a requested version are kept.
-- Submitted versions, decisions and agreement acceptances are never changed or deleted. A released agreement text is never edited.
+- The content of submitted and published versions, decisions on a brand and agreement acceptances are never changed or deleted. A listing keeps its latest decision on the version, and the audit records keep that earlier ones happened. A released agreement text is never edited.
 - Only `Origin.BackgroundJobs` runs background work, with its own database login. Missing or invalid `Operations` settings stop all real activity and background work.
 - Logs, traces, metrics and console output never contain submitted values, secrets or database error messages.
 - The API defines the contract. After changing it, run `npm run api:update` and commit the OpenAPI snapshot and TypeScript types. Web apps call the API only through `@origin/api-client`.

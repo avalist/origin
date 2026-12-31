@@ -1,5 +1,5 @@
 import { Fragment, type ReactNode } from 'react'
-import { categoryName, channelTypeName, formatDay, tasteName } from './labels'
+import { categoryName, channelTypeName, tasteName } from './labels'
 import type { StorefrontBlock, StorefrontChannel, StorefrontProduct, StorefrontView } from './view'
 
 /** Where the caller serves images from. */
@@ -199,10 +199,9 @@ function Product({
 }
 
 /** The address is not a link yet. A link out needs a notice that the purchase happens elsewhere. */
-const Channel = ({ channel: { type, address, checkedAt } }: { channel: StorefrontChannel }) => (
+const Channel = ({ channel: { type, address } }: { channel: StorefrontChannel }) => (
   <li className="min-w-0">
     <p className="font-semibold">{channelTypeName(type)}</p>
     <p className="break-words">{address}</p>
-    <p className="text-[0.9375rem] text-(--on-soft)">ตรวจช่องทางเมื่อ {formatDay(checkedAt)}</p>
   </li>
 )

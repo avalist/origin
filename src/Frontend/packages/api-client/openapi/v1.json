@@ -2800,6 +2800,109 @@
         }
       }
     },
+    "/api/v1/admin/brands/{id}/channels/{channelId}/decide": {
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "operationId": "DecideChannel",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "channelId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DecideChannelCommand"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/brands/{id}/verification/submissions/{submissionId}/decide": {
       "post": {
         "tags": [
@@ -3976,118 +4079,6 @@
         }
       }
     },
-    "/api/v1/admin/brands/{id}/channels/{channelId}/checks/{checkId}/refuse": {
-      "post": {
-        "tags": [
-          "Admin"
-        ],
-        "operationId": "RefuseChannelCheck",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          },
-          {
-            "name": "channelId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          },
-          {
-            "name": "checkId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/RefuseChannelCheckCommand"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "204": {
-            "description": "No Content"
-          },
-          "400": {
-            "description": "Bad Request",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiProblem"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Unauthorized",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiProblem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Forbidden",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiProblem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not Found",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiProblem"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Conflict",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiProblem"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Internal Server Error",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiProblem"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/v1/brand/verification/draft/files/{id}": {
       "delete": {
         "tags": [
@@ -4352,6 +4343,109 @@
           },
           "429": {
             "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/brands/{id}/channels/{channelId}/review": {
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "operationId": "ReviewChannel",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "channelId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewChannelCommand"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -4707,77 +4801,6 @@
         }
       }
     },
-    "/api/v1/brand/channels/{id}/checks": {
-      "post": {
-        "tags": [
-          "Brand"
-        ],
-        "operationId": "StartChannelCheck",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ChannelCodeResponse"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Unauthorized",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiProblem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Forbidden",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiProblem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not Found",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiProblem"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Internal Server Error",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiProblem"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/v1/brand/invitations/start-setup": {
       "post": {
         "tags": [
@@ -4830,80 +4853,6 @@
           },
           "429": {
             "description": "Too Many Requests",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiProblem"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Internal Server Error",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiProblem"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/brand/channels/{id}/checks/submit": {
-      "post": {
-        "tags": [
-          "Brand"
-        ],
-        "operationId": "SubmitChannelCheck",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "No Content"
-          },
-          "401": {
-            "description": "Unauthorized",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiProblem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Forbidden",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiProblem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not Found",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiProblem"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Conflict",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -5118,118 +5067,6 @@
         }
       }
     },
-    "/api/v1/admin/brands/{id}/channels/{channelId}/checks/{checkId}/verify": {
-      "post": {
-        "tags": [
-          "Admin"
-        ],
-        "operationId": "VerifyChannel",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          },
-          {
-            "name": "channelId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          },
-          {
-            "name": "checkId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/VerifyChannelCommand"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "204": {
-            "description": "No Content"
-          },
-          "400": {
-            "description": "Bad Request",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiProblem"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Unauthorized",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiProblem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Forbidden",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiProblem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not Found",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiProblem"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Conflict",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiProblem"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Internal Server Error",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiProblem"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/v1/admin/brands/{id}/verification/withdraw": {
       "post": {
         "tags": [
@@ -5252,109 +5089,6 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/WithdrawApprovalCommand"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "204": {
-            "description": "No Content"
-          },
-          "400": {
-            "description": "Bad Request",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiProblem"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Unauthorized",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiProblem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Forbidden",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiProblem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not Found",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiProblem"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Conflict",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiProblem"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Internal Server Error",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiProblem"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/admin/brands/{id}/channels/{channelId}/withdraw": {
-      "post": {
-        "tags": [
-          "Admin"
-        ],
-        "operationId": "WithdrawChannel",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          },
-          {
-            "name": "channelId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/WithdrawChannelCommand"
               }
             }
           },
@@ -6223,12 +5957,12 @@
         }
       }
     },
-    "/api/v1/brand/products/{id}/submit": {
+    "/api/v1/brand/products/{id}/publish": {
       "post": {
         "tags": [
           "Brand"
         ],
-        "operationId": "SubmitListing",
+        "operationId": "PublishListing",
         "parameters": [
           {
             "name": "id",
@@ -6244,7 +5978,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ListingSubmission"
+                "$ref": "#/components/schemas/ListingPublication"
               }
             }
           },
@@ -6324,24 +6058,15 @@
         }
       }
     },
-    "/api/v1/brand/products/{id}/revisions/{revisionId}/recall": {
+    "/api/v1/brand/products/{id}/unpublish": {
       "post": {
         "tags": [
           "Brand"
         ],
-        "operationId": "RecallListing",
+        "operationId": "UnpublishListing",
         "parameters": [
           {
             "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          },
-          {
-            "name": "revisionId",
             "in": "path",
             "required": true,
             "schema": {
@@ -7039,12 +6764,12 @@
         }
       }
     },
-    "/api/v1/admin/brands/{brandId}/listings/{productId}/revisions/{revisionId}/withdraw": {
+    "/api/v1/admin/brands/{brandId}/listings/{productId}/revisions/{revisionId}/review": {
       "post": {
         "tags": [
           "Admin"
         ],
-        "operationId": "WithdrawListing",
+        "operationId": "ReviewListing",
         "parameters": [
           {
             "name": "brandId",
@@ -7078,7 +6803,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ListingWithdrawal"
+                "$ref": "#/components/schemas/ListingReview"
               }
             }
           },
@@ -8195,7 +7920,7 @@
                 "schema": {
                   "type": "array",
                   "items": {
-                    "$ref": "#/components/schemas/ApprovedProduct"
+                    "$ref": "#/components/schemas/PublishedProduct"
                   }
                 }
               }
@@ -8642,13 +8367,17 @@
       },
       "AddedChannelResponse": {
         "required": [
-          "id"
+          "id",
+          "status"
         ],
         "type": "object",
         "properties": {
           "id": {
             "type": "string",
             "format": "uuid"
+          },
+          "status": {
+            "type": "string"
           }
         }
       },
@@ -8792,39 +8521,6 @@
               "string"
             ],
             "format": "date-time"
-          }
-        }
-      },
-      "ApprovedProduct": {
-        "required": [
-          "id",
-          "revisionId",
-          "title",
-          "category",
-          "primaryTaste",
-          "hasCover"
-        ],
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "revisionId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "title": {
-            "type": "string"
-          },
-          "category": {
-            "type": "string"
-          },
-          "primaryTaste": {
-            "type": "string"
-          },
-          "hasCover": {
-            "type": "boolean"
           }
         }
       },
@@ -9043,14 +8739,21 @@
           }
         }
       },
-      "BrandChannelCheckResponse": {
+      "BrandChannelResponse": {
         "required": [
           "id",
+          "type",
+          "address",
           "status",
-          "submittedAt",
+          "version",
+          "reviewCause",
+          "reviewReason",
+          "reviewBy",
+          "reviewAt",
           "decidedBy",
           "decidedAt",
-          "refusalReason"
+          "decisionReason",
+          "otherBrands"
         ],
         "type": "object",
         "properties": {
@@ -9058,10 +8761,39 @@
             "type": "string",
             "format": "uuid"
           },
+          "type": {
+            "type": "string"
+          },
+          "address": {
+            "type": "string"
+          },
           "status": {
             "type": "string"
           },
-          "submittedAt": {
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "reviewCause": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "reviewReason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "reviewBy": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "reviewAt": {
             "type": [
               "null",
               "string"
@@ -9082,68 +8814,17 @@
             ],
             "format": "date-time"
           },
-          "refusalReason": {
-            "type": [
-              "null",
-              "string"
-            ]
-          }
-        }
-      },
-      "BrandChannelResponse": {
-        "required": [
-          "id",
-          "type",
-          "address",
-          "verification",
-          "foundAt",
-          "verifiedBy",
-          "check"
-        ],
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "type": {
-            "type": "string"
-          },
-          "address": {
-            "type": "string"
-          },
-          "verification": {
-            "oneOf": [
-              {
-                "type": "null"
-              },
-              {
-                "$ref": "#/components/schemas/ChannelVerificationResponse"
-              }
-            ]
-          },
-          "foundAt": {
+          "decisionReason": {
             "type": [
               "null",
               "string"
             ]
           },
-          "verifiedBy": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "format": "uuid"
-          },
-          "check": {
-            "oneOf": [
-              {
-                "type": "null"
-              },
-              {
-                "$ref": "#/components/schemas/BrandChannelCheckResponse"
-              }
-            ]
+          "otherBrands": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChannelBrandResponse"
+            }
           }
         }
       },
@@ -9422,54 +9103,18 @@
           }
         }
       },
-      "ChannelCheckResponse": {
+      "ChannelBrandResponse": {
         "required": [
-          "status",
-          "code",
-          "submittedAt",
-          "decidedAt",
-          "refusalReason"
+          "id",
+          "name"
         ],
         "type": "object",
         "properties": {
-          "status": {
-            "type": "string"
+          "id": {
+            "type": "string",
+            "format": "uuid"
           },
-          "code": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "submittedAt": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "format": "date-time"
-          },
-          "decidedAt": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "format": "date-time"
-          },
-          "refusalReason": {
-            "type": [
-              "null",
-              "string"
-            ]
-          }
-        }
-      },
-      "ChannelCodeResponse": {
-        "required": [
-          "code"
-        ],
-        "type": "object",
-        "properties": {
-          "code": {
+          "name": {
             "type": "string"
           }
         }
@@ -9479,8 +9124,10 @@
           "id",
           "type",
           "address",
-          "verification",
-          "check"
+          "status",
+          "reviewCause",
+          "reviewReason",
+          "decisionReason"
         ],
         "type": "object",
         "properties": {
@@ -9494,57 +9141,22 @@
           "address": {
             "type": "string"
           },
-          "verification": {
-            "oneOf": [
-              {
-                "type": "null"
-              },
-              {
-                "$ref": "#/components/schemas/ChannelVerificationResponse"
-              }
-            ]
-          },
-          "check": {
-            "oneOf": [
-              {
-                "type": "null"
-              },
-              {
-                "$ref": "#/components/schemas/ChannelCheckResponse"
-              }
-            ]
-          }
-        }
-      },
-      "ChannelVerificationResponse": {
-        "required": [
-          "status",
-          "verifiedAt",
-          "validUntil",
-          "withdrawnAt",
-          "withdrawalReason"
-        ],
-        "type": "object",
-        "properties": {
           "status": {
             "type": "string"
           },
-          "verifiedAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "validUntil": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "withdrawnAt": {
+          "reviewCause": {
             "type": [
               "null",
               "string"
-            ],
-            "format": "date-time"
+            ]
           },
-          "withdrawalReason": {
+          "reviewReason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "decisionReason": {
             "type": [
               "null",
               "string"
@@ -9651,6 +9263,29 @@
         "properties": {
           "token": {
             "type": "string"
+          }
+        }
+      },
+      "DecideChannelCommand": {
+        "required": [
+          "version",
+          "decision",
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "decision": {
+            "type": "string"
+          },
+          "reason": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -9803,8 +9438,7 @@
           "missing",
           "retiredTerms",
           "review",
-          "canEdit",
-          "canSubmit"
+          "canPublish"
         ],
         "type": "object",
         "properties": {
@@ -9912,10 +9546,7 @@
               }
             ]
           },
-          "canEdit": {
-            "type": "boolean"
-          },
-          "canSubmit": {
+          "canPublish": {
             "type": "boolean"
           }
         }
@@ -10403,42 +10034,6 @@
         }
       },
       "JsonElement": {},
-      "ListingApprovalResponse": {
-        "required": [
-          "state",
-          "startedAt",
-          "validUntil",
-          "endedAt",
-          "endReason"
-        ],
-        "type": "object",
-        "properties": {
-          "state": {
-            "type": "string"
-          },
-          "startedAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "validUntil": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "endedAt": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "format": "date-time"
-          },
-          "endReason": {
-            "type": [
-              "null",
-              "string"
-            ]
-          }
-        }
-      },
       "ListingContentResponse": {
         "required": [
           "revision",
@@ -10520,8 +10115,7 @@
         "required": [
           "version",
           "decision",
-          "reason",
-          "endsOn"
+          "reason"
         ],
         "type": "object",
         "properties": {
@@ -10537,13 +10131,6 @@
               "null",
               "string"
             ]
-          },
-          "endsOn": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "format": "date"
           }
         },
         "additionalProperties": false
@@ -10557,7 +10144,9 @@
           "brandName",
           "title",
           "category",
-          "at"
+          "at",
+          "reviewCause",
+          "reviewAt"
         ],
         "type": "object",
         "properties": {
@@ -10589,6 +10178,19 @@
           "at": {
             "type": "string",
             "format": "date-time"
+          },
+          "reviewCause": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "reviewAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
           }
         }
       },
@@ -10613,6 +10215,19 @@
           }
         }
       },
+      "ListingPublication": {
+        "required": [
+          "version"
+        ],
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "additionalProperties": false
+      },
       "ListingResponse": {
         "required": [
           "productId",
@@ -10621,7 +10236,6 @@
           "category",
           "title",
           "brandIsEligible",
-          "latestEndsOn",
           "revisions"
         ],
         "type": "object",
@@ -10646,10 +10260,6 @@
           "brandIsEligible": {
             "type": "boolean"
           },
-          "latestEndsOn": {
-            "type": "string",
-            "format": "date"
-          },
           "revisions": {
             "type": "array",
             "items": {
@@ -10658,12 +10268,31 @@
           }
         }
       },
+      "ListingReview": {
+        "required": [
+          "version",
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
       "ListingReviewResponse": {
         "required": [
           "id",
           "number",
           "status",
-          "reason"
+          "reviewCause",
+          "reviewReason",
+          "decisionReason"
         ],
         "type": "object",
         "properties": {
@@ -10678,7 +10307,19 @@
           "status": {
             "type": "string"
           },
-          "reason": {
+          "reviewCause": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "reviewReason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "decisionReason": {
             "type": [
               "null",
               "string"
@@ -10692,10 +10333,12 @@
           "number",
           "status",
           "submittedAt",
-          "recalledAt",
+          "reviewCause",
+          "reviewReason",
+          "reviewAt",
           "decidedAt",
-          "reason",
-          "approval"
+          "decisionReason",
+          "unpublishedAt"
         ],
         "type": "object",
         "properties": {
@@ -10714,7 +10357,19 @@
             "type": "string",
             "format": "date-time"
           },
-          "recalledAt": {
+          "reviewCause": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "reviewReason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "reviewAt": {
             "type": [
               "null",
               "string"
@@ -10728,36 +10383,20 @@
             ],
             "format": "date-time"
           },
-          "reason": {
+          "decisionReason": {
             "type": [
               "null",
               "string"
             ]
           },
-          "approval": {
-            "oneOf": [
-              {
-                "type": "null"
-              },
-              {
-                "$ref": "#/components/schemas/ListingApprovalResponse"
-              }
-            ]
+          "unpublishedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
           }
         }
-      },
-      "ListingSubmission": {
-        "required": [
-          "version"
-        ],
-        "type": "object",
-        "properties": {
-          "version": {
-            "type": "integer",
-            "format": "int32"
-          }
-        },
-        "additionalProperties": false
       },
       "ListingTermResponse": {
         "required": [
@@ -10778,18 +10417,6 @@
             "type": "string"
           }
         }
-      },
-      "ListingWithdrawal": {
-        "required": [
-          "reason"
-        ],
-        "type": "object",
-        "properties": {
-          "reason": {
-            "type": "string"
-          }
-        },
-        "additionalProperties": false
       },
       "NoticePage": {
         "required": [
@@ -11220,8 +10847,7 @@
           "updatedAt",
           "availability",
           "missing",
-          "reviewStatus",
-          "hasValidApproval"
+          "review"
         ],
         "type": "object",
         "properties": {
@@ -11255,14 +10881,15 @@
               "type": "string"
             }
           },
-          "reviewStatus": {
-            "type": [
-              "null",
-              "string"
+          "review": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ListingReviewResponse"
+              }
             ]
-          },
-          "hasValidApproval": {
-            "type": "boolean"
           }
         }
       },
@@ -11289,8 +10916,7 @@
         "required": [
           "id",
           "type",
-          "address",
-          "checkedAt"
+          "address"
         ],
         "type": "object",
         "properties": {
@@ -11303,10 +10929,6 @@
           },
           "address": {
             "type": "string"
-          },
-          "checkedAt": {
-            "type": "string",
-            "format": "date-time"
           }
         }
       },
@@ -11402,6 +11024,39 @@
           }
         }
       },
+      "PublishedProduct": {
+        "required": [
+          "id",
+          "revisionId",
+          "title",
+          "category",
+          "primaryTaste",
+          "hasCover"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "revisionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string"
+          },
+          "primaryTaste": {
+            "type": "string"
+          },
+          "hasCover": {
+            "type": "boolean"
+          }
+        }
+      },
       "PublishStorefrontCommand": {
         "required": [
           "version"
@@ -11414,17 +11069,6 @@
           }
         },
         "additionalProperties": false
-      },
-      "RefuseChannelCheckCommand": {
-        "required": [
-          "reason"
-        ],
-        "type": "object",
-        "properties": {
-          "reason": {
-            "type": "string"
-          }
-        }
       },
       "RegisterBrandCommand": {
         "required": [
@@ -11492,47 +11136,19 @@
           }
         }
       },
-      "ReviewedApprovalResponse": {
+      "ReviewChannelCommand": {
         "required": [
-          "state",
-          "startedAt",
-          "validUntil",
-          "endedAt",
-          "endedBy",
-          "endReason"
+          "version",
+          "reason"
         ],
         "type": "object",
         "properties": {
-          "state": {
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "reason": {
             "type": "string"
-          },
-          "startedAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "validUntil": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "endedAt": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "format": "date-time"
-          },
-          "endedBy": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "format": "uuid"
-          },
-          "endReason": {
-            "type": [
-              "null",
-              "string"
-            ]
           }
         }
       },
@@ -11562,12 +11178,16 @@
           "version",
           "submittedBy",
           "submittedAt",
-          "recalledBy",
-          "recalledAt",
+          "reviewCause",
+          "reviewReason",
+          "reviewBy",
+          "reviewAt",
           "decidedBy",
           "decidedAt",
-          "reason",
-          "approval",
+          "decisionReason",
+          "passedAt",
+          "unpublishedBy",
+          "unpublishedAt",
           "retiredTerms"
         ],
         "type": "object",
@@ -11595,14 +11215,26 @@
             "type": "string",
             "format": "date-time"
           },
-          "recalledBy": {
+          "reviewCause": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "reviewReason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "reviewBy": {
             "type": [
               "null",
               "string"
             ],
             "format": "uuid"
           },
-          "recalledAt": {
+          "reviewAt": {
             "type": [
               "null",
               "string"
@@ -11623,21 +11255,32 @@
             ],
             "format": "date-time"
           },
-          "reason": {
+          "decisionReason": {
             "type": [
               "null",
               "string"
             ]
           },
-          "approval": {
-            "oneOf": [
-              {
-                "type": "null"
-              },
-              {
-                "$ref": "#/components/schemas/ReviewedApprovalResponse"
-              }
-            ]
+          "passedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "unpublishedBy": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "unpublishedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
           },
           "retiredTerms": {
             "type": "array",
@@ -12356,7 +11999,7 @@
               "array"
             ],
             "items": {
-              "$ref": "#/components/schemas/ApprovedProduct"
+              "$ref": "#/components/schemas/PublishedProduct"
             }
           },
           "channels": {
@@ -13054,21 +12697,6 @@
           }
         }
       },
-      "VerifyChannelCommand": {
-        "required": [
-          "code",
-          "foundAt"
-        ],
-        "type": "object",
-        "properties": {
-          "code": {
-            "type": "string"
-          },
-          "foundAt": {
-            "type": "string"
-          }
-        }
-      },
       "VerifyCodeCommand": {
         "required": [
           "code"
@@ -13081,17 +12709,6 @@
         }
       },
       "WithdrawApprovalCommand": {
-        "required": [
-          "reason"
-        ],
-        "type": "object",
-        "properties": {
-          "reason": {
-            "type": "string"
-          }
-        }
-      },
-      "WithdrawChannelCommand": {
         "required": [
           "reason"
         ],

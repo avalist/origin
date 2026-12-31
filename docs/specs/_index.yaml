@@ -117,13 +117,13 @@ issues:
     story_revision: 1
     status: ready
     spec: slice-r1-fs05.md
-    revision: 2
+    revision: 3
     depends_on:
     - '71'
     - '5'
     planned_slice: R1-FS05
     dependency_revisions:
-      '71': 2
+      '71': 3
       '5': 2
   "10":
     title: US-010 — Brand Accepts Versioned Seller Agreement
@@ -132,7 +132,7 @@ issues:
     story_revision: 1
     status: ready
     spec: slice-r1-fs05.md
-    revision: 2
+    revision: 3
     depends_on:
     - '5'
     planned_slice: R1-FS05
@@ -145,14 +145,14 @@ issues:
     story_revision: 1
     status: ready
     spec: slice-r1-fs05.md
-    revision: 2
+    revision: 3
     depends_on:
     - '9'
     - '10'
     planned_slice: R1-FS05
     dependency_revisions:
-      '9': 2
-      '10': 2
+      '9': 3
+      '10': 3
   "12":
     title: US-012 — Brand Corrects Rejected Verification Information
     kind: story
@@ -160,12 +160,12 @@ issues:
     story_revision: 1
     status: ready
     spec: slice-r1-fs05.md
-    revision: 2
+    revision: 3
     depends_on:
     - '11'
     planned_slice: R1-FS05
     dependency_revisions:
-      '11': 2
+      '11': 3
   "13":
     title: US-013 — Verified Seller Profile & Verification Badge
     kind: story
@@ -173,25 +173,25 @@ issues:
     story_revision: 1
     status: ready
     spec: slice-r1-fs05.md
-    revision: 2
+    revision: 3
     depends_on:
     - '11'
     planned_slice: R1-FS05
     dependency_revisions:
-      '11': 2
+      '11': 3
   "14":
     title: US-014 — External Purchase Channel Verification
     kind: story
     story_ref: github:#14
-    story_revision: 1
+    story_revision: 2
     status: ready
     spec: slice-r1-fs05.md
-    revision: 2
+    revision: 3
     depends_on:
     - '9'
     planned_slice: R1-FS05
     dependency_revisions:
-      '9': 2
+      '9': 3
   "15":
     title: US-015 — Operator Manages Category Taxonomy
     kind: story
@@ -216,7 +216,7 @@ issues:
     - '94'
     - '11'
     - '15'
-    dependency_revisions: {"94": 1, "11": 2, "15": 2}
+    dependency_revisions: {"94": 1, "11": 3, "15": 2}
     planned_slice: R1-FS06
   "17":
     title: US-017 — Brand Manages Product Variants & Prices
@@ -258,7 +258,7 @@ issues:
     title: US-020 — Brand Publishes & Unpublishes Product
     kind: story
     story_ref: github:#20
-    story_revision: 1
+    story_revision: 2
     status: unrefined
     spec: null
     revision: null
@@ -278,7 +278,7 @@ issues:
     depends_on:
     - '74'
     - '11'
-    dependency_revisions: {"74": 3, "11": 2}
+    dependency_revisions: {"74": 3, "11": 3}
     planned_slice: R1-FS08
   "22":
     title: US-022 — Brand Manages Storefront Content Blocks
@@ -638,10 +638,10 @@ issues:
     title: US-051 — Brand Submits Product Listing for Review
     kind: story
     story_ref: github:#51
-    story_revision: 1
+    story_revision: 2
     status: ready
     spec: slice-r1-fs07.md
-    revision: 1
+    revision: 2
     depends_on:
     - '17'
     - '18'
@@ -652,25 +652,25 @@ issues:
     title: US-052 — Operator Reviews & Approves Listing Revision
     kind: story
     story_ref: github:#52
-    story_revision: 1
+    story_revision: 2
     status: ready
     spec: slice-r1-fs07.md
-    revision: 1
+    revision: 2
     depends_on:
     - '51'
-    dependency_revisions: {"51": 1}
+    dependency_revisions: {"51": 2}
     planned_slice: R1-FS07
   "53":
     title: US-053 — Brand Corrects Listing & Tracks Review
     kind: story
     story_ref: github:#53
-    story_revision: 1
+    story_revision: 2
     status: ready
     spec: slice-r1-fs07.md
-    revision: 1
+    revision: 2
     depends_on:
     - '52'
-    dependency_revisions: {"52": 1}
+    dependency_revisions: {"52": 2}
     planned_slice: R1-FS07
   "54":
     title: US-054 — Brand Confirms Current Listing Freshness & Bulk Confirms
@@ -897,14 +897,14 @@ issues:
     story_revision: 2
     status: ready
     spec: slice-r1-fs05.md
-    revision: 2
+    revision: 3
     depends_on:
     - '70'
     - '103'
     planned_slice: R1-FS05
     dependency_revisions:
       '70': 2
-      '103': 2
+      '103': 3
   "72":
     title: TF-09 — Background Worker & Processing
     kind: technical
@@ -947,7 +947,7 @@ issues:
     - '71'
     - '73'
     - '90'
-    dependency_revisions: {"71": 2, "73": 4, "90": 1}
+    dependency_revisions: {"71": 3, "73": 4, "90": 1}
     planned_slice: R1-FS08
   "75":
     title: TF-12 — Authoritative Visibility & Cache Enforcement
@@ -1303,7 +1303,7 @@ issues:
     story_revision: 2
     status: ready
     spec: slice-r1-fs05.md
-    revision: 2
+    revision: 3
     depends_on:
     - '89'
     planned_slice: R1-FS05

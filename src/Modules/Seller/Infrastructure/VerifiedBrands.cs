@@ -19,20 +19,15 @@ internal sealed class VerifiedBrands(SellerDbContext context, TimeProvider time)
         if (found is null)
             return null;
 
-        var channels = await context.VerifiedChannels(now).Where(row => row.Channel.BrandId == brandId)
-            .OrderBy(row => row.Channel.CreatedAt).ThenBy(row => row.Channel.Id)
-            .Select(row => new { row.Channel.Id, row.Channel.Type, row.Channel.Address, CheckedAt = row.Check.DecidedAt!.Value })
-            .ToListAsync(cancellationToken);
+        var channels = await context.CurrentChannels(brandId).Where(Channel.IsLive)
+            .Select(row => new PublicBrandChannel(row.Id, row.Type, row.Address)).ToListAsync(cancellationToken);
 
         // A version cannot be submitted without the parts that are not checked for null here.
         var (row, valid) = (found.submission, found.approval);
         return new(
             new(row.PublicName!, row.LegalName!, row.Categories, row.Roles, row.District!, row.Province!,
                 row.FullAddressIsPublic ? new(row.AddressLine!, row.Subdistrict!, row.PostalCode!) : null,
-                row.PublicEmail, row.PublicPhone, valid.StartedAt,
-                // A channel that was checked again before its verification ended is listed once.
-                [.. channels.GroupBy(channel => channel.Id).Select(checks => checks.MaxBy(check => check.CheckedAt)!)
-                    .Select(channel => new PublicBrandChannel(channel.Id, channel.Type, channel.Address, channel.CheckedAt))]),
+                row.PublicEmail, row.PublicPhone, valid.StartedAt, channels),
             valid.ValidUntil);
     }
 }

@@ -1,5 +1,5 @@
 ---
-revision: 2
+revision: 3
 core_baseline: "PRODUCT-0.7/ARCHITECTURE-0.6/BRD-1.3/TDD-1.3/R1-PLAN-2.1"
 status: ready
 planned_slice: R1-FS05
@@ -13,11 +13,11 @@ stories:
     kind: technical
     story_revision: 2
     depends_on: ["70", "103"]
-    dependency_revisions: {"70": 2, "103": 2}
+    dependency_revisions: {"70": 2, "103": 3}
   "9":
     story_revision: 1
     depends_on: ["71", "5"]
-    dependency_revisions: {"71": 2, "5": 2}
+    dependency_revisions: {"71": 3, "5": 2}
   "10":
     story_revision: 1
     depends_on: ["5"]
@@ -25,26 +25,28 @@ stories:
   "11":
     story_revision: 1
     depends_on: ["9", "10"]
-    dependency_revisions: {"9": 2, "10": 2}
+    dependency_revisions: {"9": 3, "10": 3}
   "12":
     story_revision: 1
     depends_on: ["11"]
-    dependency_revisions: {"11": 2}
+    dependency_revisions: {"11": 3}
   "13":
     story_revision: 1
     depends_on: ["11"]
-    dependency_revisions: {"11": 2}
+    dependency_revisions: {"11": 3}
   "14":
-    story_revision: 1
+    story_revision: 2
     depends_on: ["9"]
-    dependency_revisions: {"9": 2}
+    dependency_revisions: {"9": 3}
 ---
 
 # R1-FS05 — Brand verification and external channel
 
 ## 1. Objective, scope and non-goals
 
-An owner accepts the seller agreement, describes their business and submits evidence. An operator approves it, asks for corrections or rejects it. Shop links are verified separately. The result is a small set of approved facts that later slices can show in public.
+An owner accepts the seller agreement, describes their business and submits evidence. An operator approves it, asks for corrections or rejects it. Owners add shop links themselves, and some go to a review queue. The result is a small set of approved facts that later slices can show in public.
+
+Revision 3 changes channels only: US-014, and what US-013 shows of them. Everything else is delivered as revision 2 describes it.
 
 | Item | Included outcome |
 | --- | --- |
@@ -54,7 +56,7 @@ An owner accepts the seller agreement, describes their business and submits evid
 | US-009 (#9) | The owner submits business details and evidence |
 | US-011 (#11) | An operator approves, asks for corrections, rejects, or withdraws an approval |
 | US-012 (#12) | The owner sees the reason and submits a new version |
-| US-014 (#14) | An operator verifies each external channel with a code |
+| US-014 (#14) | The owner adds external channels that count at once. Some are reviewed by an operator. |
 | US-013 (#13) | Approved public facts and the meaning of the badge, shown as a preview |
 
 Not included:
@@ -160,12 +162,21 @@ Provisional checklist, version 1:
 ### Channels
 
 - A channel is one HTTPS address of a known type: website, Facebook, Instagram, LINE, TikTok, Shopee, Lazada or other. A brand has at most 10.
-- The owner gets a code, puts it on the page or profile, and asks for a check. The operator opens the address, enters the code found there and says where it was. The server compares it. The operator screen does not show the expected code.
-- A verified channel stays verified for 12 months. The owner can ask for a new check at any time, and the current result stays until it ends.
-- Changing an address removes its verification at once, because it is a different address. To avoid a gap, the owner can add the new one first.
-- An operator can refuse a check, or withdraw a verification, with a reason.
-- Two brands cannot have the same address verified at once.
+- A channel that the owner adds is `live` at once, unless a rule below puts it into review. Nobody proves ownership of the page, and there is no code and no expiry.
+- A `live` channel is public while the brand's approval counts. One in `review` or `refused` is hidden everywhere.
+- The system puts a channel into review when the owner adds it or changes its address, and one of these applies. The first is recorded as the cause.
+
+| Cause | Rule |
+| --- | --- |
+| `open_review` | The channel was in review or refused before the change, or the brand's review of the new address never passed. Removing the channel and adding the address again does not avoid this. |
+| `duplicate_address` | Another brand has a channel with the same address that is `live` or in `review`. That other channel stays as it is. |
+
+- An operator can put any `live` channel into review, with a reason. It is hidden at once, also during a pause.
+- An operator passes a channel in review, or refuses it with a reason. They see which other brands use the address, and can pass it all the same.
+- Passing clears the open review of that address for that brand.
+- Changing the address keeps the channel's ID, so a storefront that shows it follows the new address.
 - Channels and brand approval are independent. Neither needs or ends the other.
+- No text says that a channel was checked or verified, also after it passed a review.
 
 ### Public facts
 
@@ -175,16 +186,16 @@ Provisional checklist, version 1:
 | Legal name of the seller | Registration number |
 | District and province, or the full address if the owner chose so | Full address without that choice |
 | Public email and phone | The contact given to operators |
-| Verified channels | Codes, refused or waiting channels |
+| Live channels | Channels in review or refused |
 | Date of the check, and what the badge means | Reasons, notes and history |
 
 - Public facts exist only while the brand has a valid approval.
-- The badge says that Coffee Collective checked the seller's identity, location and channels on a date. It says that this is no guarantee of product quality, refunds or official certification.
+- The badge says that Coffee Collective checked the seller's identity and location on a date. It does not mention channels. It says that this is no guarantee of product quality, refunds or official certification.
 
 ### Notices
 
-- Every active operator gets a notice and an email when a brand or channel is submitted.
-- The owner gets an email when either is decided or withdrawn. It says only that there is a new result and asks them to sign in.
+- Every active operator gets a notice and an email when a brand is submitted, or when the system puts a channel into review.
+- The owner gets an email when a brand is decided or withdrawn, and when an operator puts a channel into review, passes it or refuses it. It says only that there is a new result and asks them to sign in.
 - These messages follow a decision already made, so they do not need the activity approval. They wait during a recovery hold.
 
 ### US-010 scenarios
@@ -309,33 +320,38 @@ Scenario: US-012-AC04 Owner cannot approve
 ### US-014 scenarios
 
 ```gherkin
-Scenario: US-014-AC01 Channel is verified
-  Given a channel that waits for a check
-  When an operator enters the right code and where it was found
-  Then the channel is verified for 12 months, the owner is notified, and the check is audited
+Scenario: US-014-AC01 Channel counts at once
+  Given an owner whose brand has no open review of the address
+  When they add an address that no other brand uses
+  Then the channel is live without an operator, and the change is audited
 
-Scenario: US-014-AC02 Wrong code
-  When an operator enters a code that does not match
-  Then the channel is not verified and the check still waits
+Scenario: US-014-AC02 Address of another brand
+  Given brand A has a live channel
+  When brand B adds the same address
+  Then brand B's channel is in review, brand A's stays live, and operators get a notice
 
 Scenario: US-014-AC03 Address changes
-  Given a verified channel
+  Given a live channel
   When the owner changes its address
-  Then it is not verified until the new address passes a check with a new code
+  Then the new address is live at once under the same ID, unless a rule puts it into review
 
-Scenario: US-014-AC04 Verification ends
-  Given a verified channel
-  When 12 months pass, or an operator withdraws it, or the owner removes it
-  Then it no longer counts as verified
+Scenario: US-014-AC04 Operator review
+  Given a live channel
+  When an operator puts it into review and then passes or refuses it
+  Then it is hidden from the first step until it passes, and the owner sees the reasons
 
 Scenario: US-014-AC05 Unsafe address
   When an owner enters an address that is not HTTPS, holds a user name, port or IP address, or does not fit its type
   Then it is refused
 
-Scenario: US-014-AC06 Address belongs to another brand
-  Given brand A has verified an address
-  When an operator verifies the same address for brand B
-  Then it is refused
+Scenario: US-014-AC06 No way around a review
+  Given a channel in review or refused
+  When the owner changes its address, or removes it and adds the same address again
+  Then the channel is in review
+
+Scenario: US-014-AC07 Only one outcome
+  When two brands add the same address at once, or two operators decide at once
+  Then at most one of the two channels is live without a review, and only the first decision counts
 ```
 
 ### US-013 scenarios
@@ -344,7 +360,7 @@ Scenario: US-014-AC06 Address belongs to another brand
 Scenario: US-013-AC01 Preview shows only approved facts
   Given an approved brand with a newer draft and a refused channel
   When its owner or an operator opens the preview
-  Then it shows only the approved version's public facts and the verified channels
+  Then it shows only the approved version's public facts and the live channels
 
 Scenario: US-013-AC02 Home address stays private
   Given an owner who did not choose to publish the full address
@@ -470,16 +486,16 @@ New tables in schema `seller`. Each has `brand_id`, and references between them 
 - `evidence_files`: object key, content type, size, SHA-256, state (`uploading`, `stored`, `removed`), account, and the times it was created, stored and removed. The stored time stays empty if the upload never finished.
 - `submission_documents`: submission, file, document type, expiry date or none.
 - `approvals`: submission, start, `valid_until`, operator, end, who ended it and why. At most one per brand without an end.
-- `channels`: type, address, `address_version`, removed time.
-- `channel_checks`: channel, address version, code, status (`open`, `waiting`, `verified`, `refused`, `cancelled`), where the code was found, reason, operator, times, `valid_until`, withdrawn time and reason. At most one `open` or `waiting` check per channel.
+- `channels`: type, address, removed time, `status` (`live`, `review`, `refused`), `review_cause`, `review_reason`, `review_by` and `review_at`, `decided_by`, `decided_at` and `decision_reason`, and `version` as concurrency token. The reason and ID of a review are null when the system started it. `address_version` goes.
+- `channel_open_reviews`: brand and address, unique together. A row is there from the moment that address goes into review for that brand until it passes. Refusing, changing and removing the channel keep it.
 
 Rules:
 
 - Expired is worked out from the date and never stored.
-- An approval counts when it has no end and `valid_until` is in the future. A channel counts when it is not removed and has a verified check for its current address version that is neither withdrawn nor expired.
+- An approval counts when it has no end and `valid_until` is in the future. A channel counts when it is not removed and its status is `live`.
 - Approving ends the earlier approval in the same transaction.
 - Starting a new version copies the details and documents of the latest one. A file can therefore belong to several versions, and it can be removed only when no submitted version uses it.
-- Changes to submissions, approvals and channels lock the brand row first, with the existing `LockBrandAsync`. Verifying a channel also takes a transaction lock on its address, so that two brands cannot verify it at once.
+- Changes to submissions, approvals and channels lock the brand row first, with the existing `LockBrandAsync`. Adding a channel or changing its address then takes the transaction lock on the address (`LockAddressAsync`), and looks for other brands only afterwards.
 - Dates of documents are whole days in Thailand.
 - The brand name and categories that an operator enters in R1-FS04 stay as they are, for internal use. Public facts and scope come only from the approved version.
 
@@ -496,12 +512,13 @@ Schema `notification`:
 
 ### 5.5 Channels
 
-- The code is `CC-` and 8 random characters that are easy to tell apart. It works for one check of one address version. The owner can read it again while the check is open or waiting. Operator responses do not contain it.
 - Addresses are normalized before they are stored and compared: lower-case host, no fragment. They must use HTTPS and a public host name, with no user name, port or IP address, and be at most 500 characters. Known types accept only their own hosts.
 - The operator page shows the address as text with its host clearly visible. Its link opens in a new tab with `noopener noreferrer`.
-- A wrong code answers `channel_code_wrong` and is audited without the code.
+- Operator actions compare the channel's `version` and answer `channel_changed` if it moved on.
 
 ### 5.6 Notices and email
+
+`channel_submitted` is raised only when the system puts a channel into review that was not in review before. `channel_decided` is raised when an operator puts one into review, passes it or refuses it. Both keep their fields, with the channel's `version` as `AggregateVersion`.
 
 | Event | Effect |
 | --- | --- |
@@ -528,27 +545,27 @@ Brand endpoints start with `/api/v1/brand`, and all of them need the owner:
 | `POST /verification/draft/submit` | Submits, or lists what is missing |
 | `GET /verification/files/{id}` | Downloads a file |
 | `GET /verification/public-preview` | Public facts, or none |
-| `GET /channels`, `POST /channels`, `PUT /channels/{id}`, `DELETE /channels/{id}` | Lists, adds, changes or removes a channel |
-| `POST /channels/{id}/checks`, `POST /channels/{id}/checks/submit` | Gets a new code; asks for the check |
+| `GET /channels`, `POST /channels`, `PUT /channels/{id}`, `DELETE /channels/{id}` | Lists, adds, changes or removes a channel. Each has its status, cause and reasons. Adding returns the ID and the status. |
 
 Operator endpoints start with `/api/v1/admin`:
 
 | Method and path | Permission | Result |
 | --- | --- | --- |
-| `GET /reviews` | `verification.read` | Paged waiting submissions and channel checks, oldest first. Filters show brands that have not accepted the current agreement, and approvals that end within 30 days. |
-| `GET /brands/{id}/verification` | `verification.read` | Approval, versions, documents, decisions and channels |
+| `GET /reviews` | `verification.read` | Paged waiting submissions and channels in review, oldest first. Filters show brands that have not accepted the current agreement, and approvals that end within 30 days. |
+| `GET /brands/{id}/verification` | `verification.read` | Approval, versions, documents, decisions and channels. A channel in review lists the other brands that use its address. |
 | `GET /brands/{id}/verification/files/{fileId}` | `evidence.read` | Downloads a file |
 | `POST /brands/{id}/verification/submissions/{submissionId}/decide` | `verification.decide` | Decision, reason or end date, with the version seen |
 | `POST /brands/{id}/verification/withdraw` | `verification.decide` | Ends the approval, with a reason |
-| `POST /brands/{id}/channels/{channelId}/checks/{checkId}/verify` | `verification.decide` | Code and where it was found |
-| `POST /brands/{id}/channels/{channelId}/checks/{checkId}/refuse` | `verification.decide` | Reason |
-| `POST /brands/{id}/channels/{channelId}/withdraw` | `verification.decide` | Reason |
+| `POST /brands/{id}/channels/{channelId}/review` | `verification.decide` | Body: `version`, `reason`. Puts a live channel into review. |
+| `POST /brands/{id}/channels/{channelId}/decide` | `verification.decide` | Body: `version`, `decision` (`passed` or `refused`), `reason` |
 | `GET /brands/{id}/public-preview` | `verification.read` | The same as the owner's preview |
 
 - The Operator role gets the three new permissions.
 - An unknown ID and another brand's ID give the same 404.
-- Error codes: `agreement_changed`, `agreement_required`, `submission_waiting`, `submission_changed`, `submission_decided`, `evidence_expired`, `file_in_use`, `file_limit`, `channel_limit`, `channel_in_use`, `check_changed`, `not_approved` (409); `submission_incomplete`, `file_type_invalid`, `file_empty`, `channel_code_wrong` (400); `uploads_disabled`, `agreement_placeholder` (403); `payload_too_large` (413); `files_unavailable` (503, a new error type); plus the existing activity, validation and security codes.
-- Audit actions: `agreement.accepted`, `verification.submitted`, `verification.decided`, `verification.withdrawn`, `evidence.opened`, `evidence.removed`, `channel.added`, `channel.changed`, `channel.removed`, `channel.check_submitted`, `channel.verified`, `channel.refused`, `channel.withdrawn`. Each has the brand as its scope and holds no submitted details or reasons.
+- Error codes: `agreement_changed`, `agreement_required`, `submission_waiting`, `submission_changed`, `submission_decided`, `evidence_expired`, `file_in_use`, `file_limit`, `channel_limit`, `channel_changed`, `channel_not_live`, `not_approved` (409); `submission_incomplete`, `file_type_invalid`, `file_empty`, `decision_invalid` (400); `uploads_disabled`, `agreement_placeholder` (403); `payload_too_large` (413); `files_unavailable` (503, a new error type); plus the existing activity, validation and security codes.
+- Audit actions: `agreement.accepted`, `verification.submitted`, `verification.decided`, `verification.withdrawn`, `evidence.opened`, `evidence.removed`, `channel.added`, `channel.changed`, `channel.removed`, `channel.review_started`, `channel.decided`. Each has the brand as its scope and holds no submitted details or reasons.
+- Adding, changing and deciding a channel need `brand_onboarding`. Removing one and putting one into review do not.
+- Revision 3 removes the two routes for codes and checks, the operator routes `verify`, `refuse` and `withdraw`, and `checkedAt` of a channel in public facts. This breaks the contract on purpose. [R1-FS07 §4.4](slice-r1-fs07.md) says how that is handled.
 - `@origin/api-client` gains a raw file upload with a longer timeout, and a file download. Both report problems like other calls.
 
 ### 5.8 Portals
@@ -560,7 +577,7 @@ Brand portal, owner only
     1 Agreement  2 Business  3 Premises and contact  4 Documents  5 Check and submit
     Public preview
   Channels
-    table: type, address, status, end date   [add] [get code] [ask for check] [change] [remove]
+    table: type, address, status, reason   [add] [change] [remove]
 
 Admin portal
   Reviews (menu, and a row on Home)
@@ -570,7 +587,7 @@ Admin portal
     Sections     | Version n: details, with changes since the approved version marked
      Submission  | Documents: type, expiry, [download]
      Channels    | Decision: approve until [date] / needs correction / reject + reason
-     History     | Channels: address, [enter code] [refuse] [withdraw]
+     History     | Channels: address, status, [put into review] [pass] [refuse]
      Preview     | History of versions and decisions
 ```
 
@@ -586,6 +603,15 @@ Admin portal
 - Migrations add tables and optional columns only. Existing local databases can be migrated in place.
 - To roll back, stop the worker first and deploy the earlier version. It ignores the new tables. Review events still waiting stay in the outbox, and the earlier worker would mark them as failed, so replay them after rolling forward.
 - Files stay in storage after a rollback.
+- The migration of revision 3 changes `channels`, adds `channel_open_reviews` and drops `channel_checks` with its history, so it cannot be undone. Only Development databases exist. For each channel that was not removed, the first match applies:
+
+| Found, for the current address | Becomes |
+| --- | --- |
+| A check that waits | `review`, cause `open_review`, with an open review |
+| A check that verified it, was not withdrawn and has not expired | `live` |
+| The latest check was refused, or the verification was withdrawn | `refused`, with its reason and an open review |
+| Another brand's channel has the same address | `review`, cause `duplicate_address`, with an open review |
+| Anything else | `live` |
 
 ## 6. Implementation Chunk Plan
 
@@ -603,6 +629,11 @@ One chunk per `cp-implement-spec` run. If the work shows that a criterion, contr
 | C07 | API client files, shared parts in `@origin/ui`, brand portal pages | §5.8; `client.ts`, `Section.tsx`, `use-open-form.ts`, `TeamPage.tsx`, roaster-portal `fake-api.ts` | C05 | Portal side of US-009, US-010, US-012, US-013 and US-014 | Lint, types, Vitest and build | An owner can finish every step, including error states |
 | C08 | Admin portal: reviews, verification page, brand page section, home row, notice links | §5.8; `BrandPage.tsx`, `HomePage.tsx`, `NoticesPage.tsx`, system-admin `fake-api.ts` | C06, C07 | Portal side of US-011 to US-014; US-013-AC04 | Lint, types, Vitest and build | An operator can finish every decision, including error states |
 | C09 | README, `docs/core-rules.md`, `DESIGN.md` and `docs/ARCHITECTURE.md` where affected | §§5, 7 | C07, C08 | Recheck all | Full section 7 run from a clean checkout | Every criterion passes together |
+| C10 | Channel rules, migration, API, public facts, events and texts, API types. Deletes the check features and `ChannelCheck`. | §§3 Channels, Public facts and Notices, 5.3, 5.5–5.7, 5.9; `Channel.cs`, `AddChannel.cs`, `ChangeChannel.cs`, `ChannelChanges.cs`, `ChannelQueries.cs`, `VerifiedBrands.cs`, `ListReviews.cs` | — | US-014-AC01 to AC07; US-013-AC01 | Unit tests of channel rules; Seller, Content and Notification tests, with `Smoke` for the migration and `Crash`; `api:check` | Channels work through the API without a code |
+| C11 | Brand portal: channels page, storefront choices wording, public preview and badge text. Deletes `ChannelCode.tsx`. | §5.8; `ChannelsPage.tsx`, `ChannelForm.tsx`, `PublicPreview.tsx`, `verified-badge.tsx`, `Channels.test.tsx` | C10 | Brand side of US-014; US-013 | Lint, format, types, Vitest, build for `roaster-portal` | An owner can add, change and remove, and sees why one is hidden |
+| C12 | Admin portal: channels on the verification page, reviews table, labels. Deletes `VerifyChannelForm.tsx`. | §5.8; `ChannelsTable.tsx`, `ReviewsPage.tsx`, `Verification.test.tsx` | C10 | Operator side of US-014 | Lint, format, types, Vitest, build for `system-admin` | An operator can finish every action, including error states |
+
+E01 and C01 to C09 are delivered. C10 to C12 are revision 3. After C10, types in the two portals fail until C11 and C12, which is expected on the branch. They share the branch, the documentation chunk and the final check with R1-FS07 (its C10), and nothing is merged before that.
 
 C02 can run before or beside C01. Integration checkpoints follow C04 (submit to approval through the API), C06 (whole backend) and C09 (everything).
 
@@ -614,7 +645,7 @@ C02 can run before or beside C01. Integration checkpoints follow C04 (submit to 
 | API contract | `npm run api:check` and `npm run api:compat` in `src/Frontend` | API changes |
 | Frontend | `npm run lint`, `format:check`, `typecheck`, `test` and `build` in `src/Frontend` | Both portals and shared packages |
 | Existing browser tests | `npm run test:e2e` in `src/Frontend` with AppHost running | Portals still load, are accessible and recover |
-| Manual check | With AppHost running, by mouse and keyboard, at desktop width and 390 px: accept, fill in, upload, submit, ask for correction, resubmit, approve, change details, verify a channel, change it, open both previews, withdraw, pause onboarding | Main path of every story |
+| Manual check | With AppHost running, by mouse and keyboard, at desktop width and 390 px: accept, fill in, upload, submit, ask for correction, resubmit, approve, change details, add a channel, add the same address for a second brand, put one into review, refuse and pass it, change it, open both previews, withdraw, pause onboarding | Main path of every story |
 | Registry | `python docs/scripts/spec_index.py validate --all` | Spec metadata |
 | Everything | `node tools/verify.mjs` | Final check for every item |
 
@@ -641,8 +672,8 @@ The time in tests comes from a fake `TimeProvider`, so that expiry can be tested
 4. Agreement texts are files in the repository. A new version must be accepted before the next submission or approval, and does not end an approval.
 5. Files get type and size checks only. Scanning must be added before real data.
 6. Only the owner and operators see verification documents.
-7. Channels are proven with a code that a person checks.
-8. Approvals and channels last at most 12 months. An approval also ends when a required document expires.
+7. Channels are proven with a code that a person checks. Replaced by decision 15.
+8. Approvals and channels last at most 12 months. For channels, replaced by decision 15. An approval also ends when a required document expires.
 9. "Needs correction" and "rejected" are separate, and the owner can submit again after both.
 10. Decisions are emailed to the owner. Submissions create a notice and an email for operators.
 11. Channels are reviewed separately from the brand.
@@ -652,6 +683,12 @@ Added in revision 2, also on 2026-12-29:
 
 13. The TSP-15 result is accepted, with SeaweedFS 4.59 as the local server.
 14. Storing an object stops after 1 minute, and the deletion of an unfinished upload waits until 5 minutes after its row was saved. The existing outbox retries do the waiting. Delayed events in the outbox were considered and not chosen, because they would change shared code.
+
+Added in revision 3, on 2026-12-31:
+
+15. Owners add channels that count at once. Codes, checks and the 12-month limit go.
+16. The system reviews an address that another brand uses, and one whose review never passed. Operators can put any live channel into review. A channel in review is hidden in every case.
+17. No text calls a channel verified.
 
 These settle BRD-VAL-02 for synthetic data in this slice only.
 
@@ -675,3 +712,10 @@ The technical owner accepted the TSP-15 result and approved revision 2 on the sa
 - The local S3 server is not AWS. Permissions, encryption and backups are proven later.
 - BRD-VAL-02, 04, 05 and 06, VAL-05, 06, 49, 52, 54, 58 and 59, and TVAL-15, 19 and 23 stay open. This slice authorizes no real activity or data.
 - BRD 1.3 and TDD 1.3 are not formally signed off, and Architecture 0.6 cites older versions of them. Approval here accepts them as the baseline for this slice only.
+
+The project developer approved the rules, chunk plan and test seams of revision 3 on 2026-12-31, as business owner or with the founder's agreement. The seams are the domain types and the HTTP API with PostgreSQL. Existing portal and notification tests change only where behavior changed.
+
+Risks of revision 3:
+
+- A brand can add a page that is not its own. Nobody notices unless the real owner also joins, or someone reports it. BRD-VAL-02 and TVAL-23 must settle this before real data.
+- After a refusal, an owner can remove the channel and add a different address, which is live at once.

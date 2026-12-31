@@ -28,10 +28,10 @@ using Origin.Modules.Catalogue.Features.ListListings;
 using Origin.Modules.Catalogue.Features.ListProducts;
 using Origin.Modules.Catalogue.Features.ListRevisions;
 using Origin.Modules.Catalogue.Features.ListTaxonomy;
-using Origin.Modules.Catalogue.Features.RecallListing;
-using Origin.Modules.Catalogue.Features.SubmitListing;
+using Origin.Modules.Catalogue.Features.PublishListing;
+using Origin.Modules.Catalogue.Features.ReviewListing;
+using Origin.Modules.Catalogue.Features.UnpublishListing;
 using Origin.Modules.Catalogue.Features.UpdateTaxonomyTerm;
-using Origin.Modules.Catalogue.Features.WithdrawListing;
 using Origin.Modules.Catalogue.Features.Shared;
 using Origin.Modules.Catalogue.Infrastructure;
 
@@ -48,7 +48,7 @@ public sealed class CatalogueModule : IModule
         builder.Services.TryAddSingleton(TimeProvider.System);
         builder.Services.AddRecoverySettings();
         builder.Services.AddScoped<ProductAccess>();
-        builder.Services.AddScoped<IApprovedProducts, ApprovedProducts>();
+        builder.Services.AddScoped<IPublishedProducts, PublishedProducts>();
         builder.Services.AddProductImages(builder.Configuration);
         builder.Services.AddOutbox<CatalogueDbContext>()
             .AddEventHandler<ReservationExpired, ReservationExpiredHandler, CatalogueDbContext>("expire-product-image")
@@ -70,8 +70,8 @@ public sealed class CatalogueModule : IModule
         GetProductOptionsEndpoint.MapEndpoint(products);
         ListProductsEndpoint.MapEndpoint(products);
         ProductImageEndpoints.MapEndpoint(products);
-        SubmitListingEndpoint.MapEndpoint(products);
-        RecallListingEndpoint.MapEndpoint(products);
+        PublishListingEndpoint.MapEndpoint(products);
+        UnpublishListingEndpoint.MapEndpoint(products);
         ListRevisionsEndpoint.MapEndpoint(products);
         GetRevisionEndpoint.MapEndpoint(products);
 
@@ -82,7 +82,7 @@ public sealed class CatalogueModule : IModule
         GetReviewedRevisionEndpoint.MapEndpoint(listings);
         OpenReviewedImageEndpoint.MapEndpoint(listings);
         DecideListingEndpoint.MapEndpoint(listings);
-        WithdrawListingEndpoint.MapEndpoint(listings);
+        ReviewListingEndpoint.MapEndpoint(listings);
 
         var taxonomy = endpoints.MapGroup("/admin/taxonomy")
             .RequirePermission(Permissions.TaxonomyManage)

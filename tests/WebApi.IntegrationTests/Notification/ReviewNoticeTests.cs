@@ -13,7 +13,7 @@ using static Origin.WebApi.IntegrationTests.Seller.Verifications;
 namespace Origin.WebApi.IntegrationTests.Notification;
 
 /// <summary>
-/// The notices of US-011-AC01, AC02 and US-014-AC01, and TF-08-TC04 for events: from the API, through the real worker,
+/// The notices of US-011-AC01, AC02 and US-014-AC02, and TF-08-TC04 for events: from the API, through the real worker,
 /// to operators and to the owner.
 /// </summary>
 public sealed class ReviewNoticeTests(DatabaseFixture server) : OutboxTest(server), IAsyncLifetime
@@ -21,7 +21,7 @@ public sealed class ReviewNoticeTests(DatabaseFixture server) : OutboxTest(serve
     private const string Reason = "Synthetic reason for the owner";
     private const string Address = "https://shop.example.com/";
     private const string BrandResult = "มีผลใหม่เกี่ยวกับการตรวจสอบแบรนด์ของคุณ";
-    private const string ChannelResult = "มีผลใหม่เกี่ยวกับการตรวจสอบช่องทางของแบรนด์คุณ";
+    private const string ChannelResult = "มีข่าวเกี่ยวกับช่องทางของแบรนด์คุณ";
 
     private const string Done = """
         SELECT 'done' WHERE NOT EXISTS (
@@ -69,15 +69,13 @@ public sealed class ReviewNoticeTests(DatabaseFixture server) : OutboxTest(serve
         await _operator.DecideAsync(_brand, "approved").ExpectAsync(HttpStatusCode.NoContent);
         await _operator.ExpectAsync(HttpStatusCode.NoContent, $"brands/{_brand}/verification/withdraw", new { reason = Reason });
 
-        var channel = (await _owner.ExpectAsync(HttpStatusCode.OK, "channels", new { type = "website", address = Address })).Text("id")!;
-        var refused = await WaitingCheckAsync(channel);
-        await _operator.ExpectAsync(HttpStatusCode.NoContent, $"{refused.Path}/refuse", new { reason = Reason });
-        var verified = await WaitingCheckAsync(channel);
-        // A wrong code decides nothing, so it tells nobody.
-        await _operator.RefusedAsync(HttpStatusCode.BadRequest, "channel_code_wrong", $"{verified.Path}/verify",
-            new { code = "CC-WRONG222", foundAt = "Footer" });
-        await _operator.ExpectAsync(HttpStatusCode.NoContent, $"{verified.Path}/verify", new { code = verified.Code, foundAt = "Footer" });
-        await _operator.ExpectAsync(HttpStatusCode.NoContent, $"brands/{_brand}/channels/{channel}/withdraw", new { reason = Reason });
+        // A live channel tells nobody. One that is in review already tells operators nothing new.
+        var channel = await _owner.AddChannelAsync();
+        await _operator.ReviewChannelAsync(_brand, channel, Reason).ExpectAsync(HttpStatusCode.NoContent);
+        await _owner.PutAsync($"channels/{channel}", new { address = "https://second.example.com/" }).ExpectAsync(HttpStatusCode.NoContent);
+        await _operator.DecideChannelAsync(_brand, channel, "refused", Reason).ExpectAsync(HttpStatusCode.NoContent);
+        await _owner.PutAsync($"channels/{channel}", new { address = Address }).ExpectAsync(HttpStatusCode.NoContent);
+        await _operator.DecideChannelAsync(_brand, channel, "passed").ExpectAsync(HttpStatusCode.NoContent);
 
         await using (var worker = MailWorker())
         {
@@ -93,21 +91,21 @@ public sealed class ReviewNoticeTests(DatabaseFixture server) : OutboxTest(serve
         string[] details =
         [
             Reason, "Synthetic brand", "Synthetic Coffee", "Synthetic Contact", "Synthetic Road", "0100000000001",
-            "contact@example.test", "shop.example.com", refused.Code, verified.Code, "WRONG222", "Footer"
+            "contact@example.test", "shop.example.com", "second.example.com"
         ];
         foreach (var address in (string[])[First, Second])
         {
             Assert.Equal(
-                ["มีช่องทางของแบรนด์รอการตรวจสอบ", "มีช่องทางของแบรนด์รอการตรวจสอบ", "มีแบรนด์รอการตรวจสอบ", "มีแบรนด์รอการตรวจสอบ"],
+                ["มีช่องทางของแบรนด์อยู่ระหว่างตรวจสอบ", "มีแบรนด์รอการตรวจสอบ", "มีแบรนด์รอการตรวจสอบ"],
                 await SubjectsAsync(address, [.. details, _brand.ToString()]));
         }
 
         Assert.Equal(
             [ChannelResult, ChannelResult, ChannelResult, BrandResult, BrandResult, BrandResult],
-            await SubjectsAsync(Owner, [.. details, _brand.ToString(), "approved", "correction", "withdraw"]));
+            await SubjectsAsync(Owner, [.. details, _brand.ToString(), "approved", "correction", "withdraw", "refused", "passed"]));
 
         var notices = (await _operator.GetAsync("notices")).GetProperty("items").EnumerateArray().ToList();
-        Assert.Equal(4, notices.Count);
+        Assert.Equal(3, notices.Count);
         Assert.All(notices, notice => Assert.Equal(_brand, notice.GetProperty("brandId").GetGuid()));
         Assert.All(notices, notice => Assert.DoesNotContain(_brand.ToString(), notice.Text("body"), StringComparison.Ordinal));
 
@@ -116,7 +114,7 @@ public sealed class ReviewNoticeTests(DatabaseFixture server) : OutboxTest(serve
             UNION ALL SELECT to_jsonb(n)::text FROM notification.notices n UNION ALL SELECT to_jsonb(e)::text FROM notification.emails e
             """);
         AssertHoldsNone([.. details, "@example.test", "approved", "correction_required"], string.Join('\n', stored));
-        Assert.Equal(["ChannelDecided 3", "ChannelSubmitted 2", "VerificationDecided 3", "VerificationSubmitted 2"], await QueryAsync("""
+        Assert.Equal(["ChannelDecided 3", "ChannelSubmitted 1", "VerificationDecided 3", "VerificationSubmitted 2"], await QueryAsync("""
             SELECT concat(replace(initcap(replace(split_part(type, '.', 2), '_', ' ')), ' ', ''), ' ', count(*))
             FROM seller.outbox_messages GROUP BY type ORDER BY 1
             """));
@@ -155,14 +153,6 @@ public sealed class ReviewNoticeTests(DatabaseFixture server) : OutboxTest(serve
     {
         await _owner.CompleteDraftAsync();
         await _owner.SubmitAsync().ExpectAsync(HttpStatusCode.NoContent);
-    }
-
-    private async Task<(string Path, string Code)> WaitingCheckAsync(string channel)
-    {
-        var code = (await _owner.ExpectAsync(HttpStatusCode.OK, $"channels/{channel}/checks")).Text("code")!;
-        await _owner.ExpectAsync(HttpStatusCode.NoContent, $"channels/{channel}/checks/submit");
-        var shown = Assert.Single((await _operator.GetAsync($"brands/{_brand}/verification")).GetProperty("channels").EnumerateArray());
-        return ($"brands/{_brand}/channels/{channel}/checks/{shown.GetProperty("check").Text("id")}", code);
     }
 
     /// <summary>The subjects of the mail for one address, in order. Fails if a message holds one of the details.</summary>

@@ -7,7 +7,7 @@ export const VerifiedBadge = ({ checkedOn }: { checkedOn: string }) => (
     <div className="min-w-0">
       <p className="font-semibold">ตรวจสอบผู้ขายแล้วเมื่อ {checkedOn}</p>
       <p className="text-sm">
-        Coffee Collective ตรวจตัวตน ที่ตั้ง และช่องทางของผู้ขาย ป้ายนี้ไม่ใช่การรับประกันคุณภาพสินค้า การคืนเงิน
+        Coffee Collective ตรวจตัวตนและที่ตั้งของผู้ขาย ป้ายนี้ไม่ใช่การรับประกันคุณภาพสินค้า การคืนเงิน
         หรือการรับรองจากหน่วยงานราชการ
       </p>
     </div>

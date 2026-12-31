@@ -205,14 +205,13 @@ public sealed class ImageTests(DatabaseFixture server) : OutboxTest(server)
 
     /// <summary>R1-FS07 section 4.3.</summary>
     [Fact]
-    public async Task ASubmittedImageOutlivesItsRemovalFromTheDraftAndTheEndOfItsReservation()
+    public async Task APublishedImageOutlivesItsRemovalFromTheDraftAndTheEndOfItsReservation()
     {
         await using var api = Database.ApiWithFiles(_server);
         var admin = await api.SignedInAsync(await api.EnrolledAsync());
         var owner = await OwnerAsync(api, admin, "owner@example.test");
         var product = await owner.CompleteProductAsync();
-        var revision = await owner.SubmitListingAsync(product);
-        await owner.PostAsync($"{product.Path}/revisions/{revision}/recall").ExpectAsync(HttpStatusCode.NoContent);
+        var revision = await owner.PublishListingAsync(product);
         await owner.DeleteAsync($"{product.Path}/images/{product.ImageId}?version={product.Version}")
             .ExpectAsync(HttpStatusCode.OK);
 
@@ -227,7 +226,7 @@ public sealed class ImageTests(DatabaseFixture server) : OutboxTest(server)
     }
 
     [Fact]
-    public async Task AnUploadThatFinishesAfterSubmissionIsRefusedAndItsFileRemoved()
+    public async Task AnUploadThatFinishesAfterPublishingChangesOnlyTheDraft()
     {
         await using var storage = Database.ApiWithFiles(_server);
         var store = new DelayedStore(storage.Services.GetRequiredKeyedService<IPrivateFileStore>(PrivateFileExtensions.ProductImages));
@@ -237,15 +236,15 @@ public sealed class ImageTests(DatabaseFixture server) : OutboxTest(server)
         var product = await owner.CompleteProductAsync();
         store.Delay = true;
         var pending = owner.PostAsync(product.Path + "/images", Upload(product.Version));
-        var key = await store.WaitAsync();
+        await store.WaitAsync();
 
-        await owner.SubmitListingAsync(product);
+        var revision = await owner.PublishListingAsync(product);
         store.Release();
 
-        await pending.ExpectAsync(HttpStatusCode.Conflict, "listing_waiting");
-        Assert.Equal(product.ImageId, Assert.Single((await owner.GetAsync(product.Path)).GetProperty("imageIds").EnumerateArray()).GetGuid());
-        await DrainAsync();
-        Assert.True((await store.OpenAsync(key, CancellationToken)).IsFailure);
+        await pending.ExpectAsync(HttpStatusCode.OK);
+        Assert.Equal(2, (await owner.GetAsync(product.Path)).GetProperty("imageIds").GetArrayLength());
+        Assert.Equal(product.ImageId, Assert.Single((await owner.GetAsync($"{product.Path}/revisions/{revision}"))
+            .GetProperty("imageIds").EnumerateArray()).GetGuid());
     }
 
     private AdminApi WithStore(DelayedStore store) =>

@@ -23,7 +23,7 @@ test('the home page lists the work that waits, and leads to it', async () => {
     page([notice(), notice({ id: 'notice-2', readAt: '2026-12-28T04:00:00Z' })]),
   )
   api.answer('GET /api/v1/admin/reviews', () =>
-    page([review(), review({ id: 'check-1', kind: 'channel' })]),
+    page([review(), review({ id: 'channel-1', kind: 'channel' })]),
   )
   render(<App />)
   const user = userEvent.setup()

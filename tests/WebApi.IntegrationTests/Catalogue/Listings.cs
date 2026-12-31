@@ -13,7 +13,7 @@ internal sealed record CompleteProduct(string Path, Guid ImageId, ProductTests.R
     public int Version => Edit.Version;
 }
 
-/// <summary>Synthetic product drafts and submissions, made as the brand portal does it.</summary>
+/// <summary>Synthetic product drafts and versions, made as the brand portal does it.</summary>
 internal static class Listings
 {
     public static async Task<CompleteProduct> CompleteProductAsync(this AdminBrowser browser)
@@ -36,8 +36,8 @@ internal static class Listings
         return new CompleteProduct(path, image, edit with { Version = 3, Variants = [pack] });
     }
 
-    public static async Task<Guid> SubmitListingAsync(this AdminBrowser browser, CompleteProduct product) =>
-        (await browser.ExpectAsync(HttpStatusCode.Created, product.Path + "/submit", new { version = product.Version }))
+    public static async Task<Guid> PublishListingAsync(this AdminBrowser browser, CompleteProduct product) =>
+        (await browser.ExpectAsync(HttpStatusCode.Created, product.Path + "/publish", new { version = product.Version }))
             .GetProperty("id").GetGuid();
 
     /// <summary>The owner of a brand that is approved for coffee and tea.</summary>
@@ -55,8 +55,23 @@ internal static class Listings
     public static string ReviewPath(Guid brand, CompleteProduct product) =>
         $"brands/{brand}/listings/{product.Path["products/".Length..]}";
 
-    /// <summary>Decides a waiting version, as the admin portal does it.</summary>
+    /// <summary>Decides a version in review, as the admin portal does it. The version is 1 unless something happened to it.</summary>
     public static Task<HttpResponseMessage> DecideListingAsync(this AdminBrowser administrator, string reviewPath,
-        Guid revision, string decision, string? reason = null, DateOnly? endsOn = null) =>
-        administrator.PostAsync($"{reviewPath}/revisions/{revision}/decide", new { version = 1, decision, reason, endsOn });
+        Guid revision, string decision, string? reason = null, int version = 1) =>
+        administrator.PostAsync($"{reviewPath}/revisions/{revision}/decide", new { version, decision, reason });
+
+    /// <summary>Puts a published version into review.</summary>
+    public static Task<HttpResponseMessage> ReviewListingAsync(
+        this AdminBrowser administrator, string reviewPath, Guid revision, int version, string reason) =>
+        administrator.PostAsync($"{reviewPath}/revisions/{revision}/review", new { version, reason });
+
+    /// <summary>A product that passed the review of a first product, so its version is 2 and the brand is trusted.</summary>
+    public static async Task<(CompleteProduct Product, Guid Revision)> PassedProductAsync(
+        this AdminBrowser owner, AdminBrowser administrator, Guid brand)
+    {
+        var product = await owner.CompleteProductAsync();
+        var revision = await owner.PublishListingAsync(product);
+        await administrator.DecideListingAsync(ReviewPath(brand, product), revision, "passed").ExpectAsync(HttpStatusCode.NoContent);
+        return (product, revision);
+    }
 }

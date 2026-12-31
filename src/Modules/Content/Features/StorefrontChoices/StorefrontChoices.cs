@@ -12,7 +12,7 @@ using Origin.Modules.Content.Features.Shared;
 namespace Origin.Modules.Content.Features.StorefrontChoices;
 
 /// <summary>The products that a block can name now.</summary>
-internal sealed record ListStorefrontProducts(int Offset, int Limit) : IQuery<Result<IReadOnlyList<ApprovedProduct>>>;
+internal sealed record ListStorefrontProducts(int Offset, int Limit) : IQuery<Result<IReadOnlyList<PublishedProduct>>>;
 
 internal sealed class ListStorefrontProductsValidator : AbstractValidator<ListStorefrontProducts>
 {
@@ -23,26 +23,26 @@ internal sealed class ListStorefrontProductsValidator : AbstractValidator<ListSt
     }
 }
 
-internal sealed class ListStorefrontProductsHandler(StorefrontAccess access, IApprovedProducts products)
-    : IQueryHandler<ListStorefrontProducts, Result<IReadOnlyList<ApprovedProduct>>>
+internal sealed class ListStorefrontProductsHandler(StorefrontAccess access, IPublishedProducts products)
+    : IQueryHandler<ListStorefrontProducts, Result<IReadOnlyList<PublishedProduct>>>
 {
-    public async Task<Result<IReadOnlyList<ApprovedProduct>>> Handle(
+    public async Task<Result<IReadOnlyList<PublishedProduct>>> Handle(
         ListStorefrontProducts request, CancellationToken cancellationToken)
     {
         var allowed = await access.CheckAsync(cancellationToken);
         return allowed.IsFailure
             ? allowed.Errors[0]
-            : Result<IReadOnlyList<ApprovedProduct>>.Success(
+            : Result<IReadOnlyList<PublishedProduct>>.Success(
                 await products.ListAsync(access.BrandId, request.Offset, request.Limit, cancellationToken));
     }
 }
 
-internal sealed record OpenStorefrontProductCover(Guid ProductId) : IQuery<Result<ApprovedProductCover>>;
+internal sealed record OpenStorefrontProductCover(Guid ProductId) : IQuery<Result<PublishedProductCover>>;
 
-internal sealed class OpenStorefrontProductCoverHandler(StorefrontAccess access, IApprovedProducts products)
-    : IQueryHandler<OpenStorefrontProductCover, Result<ApprovedProductCover>>
+internal sealed class OpenStorefrontProductCoverHandler(StorefrontAccess access, IPublishedProducts products)
+    : IQueryHandler<OpenStorefrontProductCover, Result<PublishedProductCover>>
 {
-    public async Task<Result<ApprovedProductCover>> Handle(
+    public async Task<Result<PublishedProductCover>> Handle(
         OpenStorefrontProductCover request, CancellationToken cancellationToken)
     {
         var allowed = await access.CheckAsync(cancellationToken);
@@ -70,7 +70,7 @@ internal static class StorefrontChoiceEndpoints
         endpoints.MapGet("/products", async (int? offset, int? limit, ISender sender, CancellationToken cancellationToken) =>
                 (await sender.Send(new ListStorefrontProducts(offset ?? 0, limit ?? 20), cancellationToken))
                     .ToHttpResult(products => TypedResults.Ok(products)))
-            .Produces<IReadOnlyList<ApprovedProduct>>()
+            .Produces<IReadOnlyList<PublishedProduct>>()
             .ProducesProblems(StatusCodes.Status400BadRequest)
             .WithName("ListStorefrontProducts").WithTags("Brand");
 

@@ -55,7 +55,7 @@ const Menu = () => (
       </NavLink>
       <NavLink to="/listings" className={navLinkClass}>
         <PackageCheck />
-        สินค้าที่ส่งตรวจสอบ
+        สินค้า
       </NavLink>
       <NavLink to="/taxonomy" className={navLinkClass}>
         <Tags />

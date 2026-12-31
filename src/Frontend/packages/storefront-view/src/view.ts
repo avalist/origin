@@ -30,5 +30,4 @@ export interface StorefrontChannel {
   id: string
   type: string
   address: string
-  checkedAt: string
 }

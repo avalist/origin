@@ -51,21 +51,21 @@ export function ChannelForm({
 
   const save = useMutation({
     mutationFn: async (values: z.infer<typeof schema>) => {
-      if (channel)
-        await api.put('/api/v1/brand/channels/{id}', {
-          path: { id: channel.id },
-          body: { address: values.address },
-        })
-      else await api.post('/api/v1/brand/channels', { body: values })
+      if (!channel) return api.post('/api/v1/brand/channels', { body: values })
+      await api.put('/api/v1/brand/channels/{id}', {
+        path: { id: channel.id },
+        body: { address: values.address },
+      })
     },
     // Without an answer the change may have been saved, so the list is read again either way.
     onSettled: () => client.invalidateQueries({ queryKey: channelsQuery.queryKey }),
-    onSuccess: (_, values) =>
-      onSaved(
-        channel
-          ? `บันทึกที่อยู่ของ ${channelTypeName(values.type)} แล้ว`
-          : `เพิ่ม ${channelTypeName(values.type)} แล้ว ขั้นตอนต่อไปคือขอรหัส`,
-      ),
+    onSuccess: (added, values) => {
+      const name = channelTypeName(values.type)
+      // The answer to a change has no status. The list, which is read again, shows it.
+      if (!added) onSaved(`บันทึกที่อยู่ของ ${name} แล้ว`)
+      else if (added.status === 'live') onSaved(`เพิ่ม ${name} แล้ว ใช้งานได้ทันที`)
+      else onSaved(`เพิ่ม ${name} แล้ว ช่องทางนี้ต้องผ่านการตรวจสอบก่อน จึงจะใช้งานได้`)
+    },
     onError: (error, values) => {
       onFailed(error)
       if (!(error instanceof ProblemDetailsError && error.fieldErrors.address)) return
@@ -117,13 +117,16 @@ export function ChannelForm({
             />
           )}
         </Field>
-        {(channel?.verification?.status === 'verified' ||
-          channel?.check?.status === 'open' ||
-          channel?.check?.status === 'waiting') && (
-          <p className="rounded-thumb bg-status-wait-bg px-3 py-2 text-status-wait">
-            เมื่อเปลี่ยนที่อยู่ ผลตรวจและรหัสเดิมจะใช้ไม่ได้ ต้องขอรหัสและขอตรวจใหม่
-          </p>
-        )}
+        {channel &&
+          (channel.status === 'live' ? (
+            <p className="text-sm text-muted-foreground">
+              หน้าร้านที่แสดงช่องทางนี้จะเปลี่ยนไปใช้ที่อยู่ใหม่ด้วย บางที่อยู่ต้องผ่านการตรวจสอบก่อน ดูผลได้ที่สถานะหลังบันทึก
+            </p>
+          ) : (
+            <p className="rounded-thumb bg-status-wait-bg px-3 py-2 text-status-wait">
+              ที่อยู่ใหม่ต้องผ่านการตรวจสอบก่อน ช่องทางนี้จึงจะใช้งานได้
+            </p>
+          ))}
         <div className="flex flex-wrap gap-2">
           <Button type="submit" loading={save.isPending}>
             {channel ? 'บันทึกที่อยู่' : 'เพิ่มช่องทาง'}

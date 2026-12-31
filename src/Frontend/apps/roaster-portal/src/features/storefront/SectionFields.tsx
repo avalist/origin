@@ -396,10 +396,10 @@ function ProductFields(props: SectionProps) {
       name="productIds"
       noun="สินค้า"
       query={useQuery(productsQuery)}
-      intro="รายการนี้มีเฉพาะสินค้าที่ผ่านการตรวจแล้ว ถ้ายังไม่อยากแสดงตัวไหน ให้เอาเครื่องหมายออก"
+      intro="รายการนี้มีเฉพาะสินค้าที่เผยแพร่แล้ว ถ้ายังไม่อยากแสดงตัวไหน ให้เอาเครื่องหมายออก"
       none={
         <>
-          ยังไม่มีสินค้าที่ผ่านการตรวจ{' '}
+          ยังไม่มีสินค้าที่เผยแพร่{' '}
           {canManage && (
             <Link to="/products" className="underline underline-offset-4">
               ไปที่หน้าสินค้า
@@ -432,10 +432,10 @@ const ChannelFields = (props: SectionProps) => (
     name="channelIds"
     noun="ช่องทาง"
     query={useQuery(channelsQuery)}
-    intro="แสดงเฉพาะช่องทางที่ตรวจแล้ว"
+    intro="รายการนี้มีเฉพาะช่องทางที่ใช้งานได้ ช่องทางที่รอการตรวจสอบหรือไม่ผ่านจะไม่แสดง"
     none={
       <>
-        ยังไม่มีช่องทางที่ตรวจแล้ว <OwnerLink to="/channels">เจ้าของร้านเพิ่มได้ที่หน้าช่องทาง</OwnerLink>
+        ยังไม่มีช่องทางที่ใช้งานได้ <OwnerLink to="/channels">เจ้าของร้านเพิ่มได้ที่หน้าช่องทาง</OwnerLink>
       </>
     }
     describe={({ type, address }) => ({ title: channelTypeName(type), note: address })}

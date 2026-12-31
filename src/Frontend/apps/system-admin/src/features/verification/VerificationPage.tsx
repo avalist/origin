@@ -7,7 +7,8 @@ import { Link, useSearchParams } from 'react-router'
 import { api } from '../../shared/api'
 import type { FormProps } from '../../shared/ReviewForm'
 import { formatTime } from '../../shared/time'
-import { channelName, ChannelsTable, type ChannelAction } from './ChannelsTable'
+import { ChannelForm } from './ChannelForm'
+import { ChannelsTable, type ChannelAction } from './ChannelsTable'
 import { DecisionForm } from './DecisionForm'
 import { Documents } from './DocumentsPanel'
 import { DecisionText, HistoryTable } from './HistoryTable'
@@ -17,7 +18,6 @@ import { verificationQuery, type Channel, type Submission, type Verification } f
 import { ReasonForm } from './ReasonForm'
 import { StatusFacts } from './StatusFacts'
 import { SubmissionDetails } from './SubmissionDetails'
-import { VerifyChannelForm } from './VerifyChannelForm'
 
 /** A form keeps what the operator saw when opening it, also when that has changed or gone since. */
 type OpenForm =
@@ -323,67 +323,5 @@ function SubmissionPanels({
         </Panel>
       </Section>
     </>
-  )
-}
-
-function ChannelForm({
-  kind,
-  seen,
-  current,
-  ...formProps
-}: {
-  kind: ChannelAction
-  seen: Channel
-  /** The same channel now. Gone if the owner removed it. */
-  current?: Channel
-} & FormProps) {
-  const { brandId } = formProps
-  const name = channelName(seen)
-  if (kind === 'withdraw_channel')
-    return (
-      <ReasonForm
-        {...formProps}
-        title={`ยกเลิกผลตรวจของ ${name}`}
-        consequence="ช่องทางนี้จะไม่นับว่าตรวจแล้วทันที และเจ้าของจะได้รับแจ้ง การขอตรวจที่รออยู่ไม่เปลี่ยน"
-        action="ยกเลิกผลตรวจ"
-        saved={`ยกเลิกผลตรวจของ ${name} แล้ว`}
-        isOver={current?.verification?.status !== 'verified'}
-        send={(body) =>
-          api.post('/api/v1/admin/brands/{id}/channels/{channelId}/withdraw', {
-            path: { id: brandId, channelId: seen.id },
-            body,
-          })
-        }
-      />
-    )
-
-  // The two others are about a check that waits, so it is there.
-  const checkId = seen.check?.id ?? ''
-  const isOver = current?.check?.id !== checkId || current.check.status !== 'waiting'
-  if (kind === 'verify')
-    return (
-      <VerifyChannelForm
-        {...formProps}
-        channelId={seen.id}
-        checkId={checkId}
-        name={name}
-        isOver={isOver}
-      />
-    )
-  return (
-    <ReasonForm
-      {...formProps}
-      title={`ไม่ให้ ${name} ผ่านการตรวจ`}
-      consequence="การขอตรวจครั้งนี้จะสิ้นสุด เจ้าของจะได้รับแจ้งและขอรหัสใหม่ได้ ผลตรวจเดิมที่ยังใช้ได้ไม่เปลี่ยน"
-      action="บันทึกว่าไม่ผ่าน"
-      saved={`บันทึกว่า ${name} ไม่ผ่านการตรวจแล้ว`}
-      isOver={isOver}
-      send={(body) =>
-        api.post('/api/v1/admin/brands/{id}/channels/{channelId}/checks/{checkId}/refuse', {
-          path: { id: brandId, channelId: seen.id, checkId },
-          body,
-        })
-      }
-    />
   )
 }

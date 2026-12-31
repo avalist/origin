@@ -16,7 +16,7 @@ partial class SellerDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261229085622_AddEvidenceDeletion";
+    public override string LastMigrationId => "20261231070036_ChannelReviews";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -374,66 +374,9 @@ partial class SellerDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character varying(500)")
                     .HasColumnName("address");
 
-                b.Property<int>("AddressVersion")
-                    .HasColumnType("integer")
-                    .HasColumnName("address_version");
-
                 b.Property<Guid>("BrandId")
                     .HasColumnType("uuid")
                     .HasColumnName("brand_id");
-
-                b.Property<DateTimeOffset>("CreatedAt")
-                    .HasColumnType("timestamp with time zone")
-                    .HasColumnName("created_at");
-
-                b.Property<DateTimeOffset?>("RemovedAt")
-                    .HasColumnType("timestamp with time zone")
-                    .HasColumnName("removed_at");
-
-                b.Property<string>("Type")
-                    .IsRequired()
-                    .HasMaxLength(16)
-                    .HasColumnType("character varying(16)")
-                    .HasColumnName("type");
-
-                b.HasKey("Id")
-                    .HasName("pk_channels");
-
-                b.HasAlternateKey("BrandId", "Id")
-                    .HasName("ak_channels_brand_id_id");
-
-                b.HasIndex("Address")
-                    .HasDatabaseName("ix_channels_address");
-
-                b.ToTable("channels", "seller", t =>
-                    {
-                        t.HasCheckConstraint("ck_channels_type", "type IN ('website', 'facebook', 'instagram', 'line', 'tiktok', 'shopee', 'lazada', 'other')");
-                    });
-            });
-
-        modelBuilder.Entity("Origin.Modules.Seller.Domain.ChannelCheck", b =>
-            {
-                b.Property<Guid>("Id")
-                    .HasColumnType("uuid")
-                    .HasColumnName("id");
-
-                b.Property<int>("AddressVersion")
-                    .HasColumnType("integer")
-                    .HasColumnName("address_version");
-
-                b.Property<Guid>("BrandId")
-                    .HasColumnType("uuid")
-                    .HasColumnName("brand_id");
-
-                b.Property<Guid>("ChannelId")
-                    .HasColumnType("uuid")
-                    .HasColumnName("channel_id");
-
-                b.Property<string>("Code")
-                    .IsRequired()
-                    .HasMaxLength(11)
-                    .HasColumnType("character varying(11)")
-                    .HasColumnName("code");
 
                 b.Property<DateTimeOffset>("CreatedAt")
                     .HasColumnType("timestamp with time zone")
@@ -447,15 +390,32 @@ partial class SellerDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("uuid")
                     .HasColumnName("decided_by");
 
-                b.Property<string>("FoundAt")
+                b.Property<string>("DecisionReason")
                     .HasMaxLength(1000)
                     .HasColumnType("character varying(1000)")
-                    .HasColumnName("found_at");
+                    .HasColumnName("decision_reason");
 
-                b.Property<string>("RefusalReason")
+                b.Property<DateTimeOffset?>("RemovedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("removed_at");
+
+                b.Property<DateTimeOffset?>("ReviewAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("review_at");
+
+                b.Property<Guid?>("ReviewBy")
+                    .HasColumnType("uuid")
+                    .HasColumnName("review_by");
+
+                b.Property<string>("ReviewCause")
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("review_cause");
+
+                b.Property<string>("ReviewReason")
                     .HasMaxLength(1000)
                     .HasColumnType("character varying(1000)")
-                    .HasColumnName("refusal_reason");
+                    .HasColumnName("review_reason");
 
                 b.Property<string>("Status")
                     .IsRequired()
@@ -463,56 +423,59 @@ partial class SellerDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character varying(16)")
                     .HasColumnName("status");
 
-                b.Property<DateTimeOffset?>("SubmittedAt")
-                    .HasColumnType("timestamp with time zone")
-                    .HasColumnName("submitted_at");
+                b.Property<string>("Type")
+                    .IsRequired()
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)")
+                    .HasColumnName("type");
 
-                b.Property<DateTimeOffset?>("ValidUntil")
-                    .HasColumnType("timestamp with time zone")
-                    .HasColumnName("valid_until");
-
-                b.Property<string>("WithdrawalReason")
-                    .HasMaxLength(1000)
-                    .HasColumnType("character varying(1000)")
-                    .HasColumnName("withdrawal_reason");
-
-                b.Property<DateTimeOffset?>("WithdrawnAt")
-                    .HasColumnType("timestamp with time zone")
-                    .HasColumnName("withdrawn_at");
-
-                b.Property<Guid?>("WithdrawnBy")
-                    .HasColumnType("uuid")
-                    .HasColumnName("withdrawn_by");
+                b.Property<int>("Version")
+                    .IsConcurrencyToken()
+                    .HasColumnType("integer")
+                    .HasColumnName("version");
 
                 b.HasKey("Id")
-                    .HasName("pk_channel_checks");
+                    .HasName("pk_channels");
 
                 b.HasAlternateKey("BrandId", "Id")
-                    .HasName("ak_channel_checks_brand_id_id");
+                    .HasName("ak_channels_brand_id_id");
 
-                b.HasIndex(new[] { "BrandId", "ChannelId" }, "ix_channel_checks_in_progress")
-                    .IsUnique()
-                    .HasDatabaseName("ix_channel_checks_in_progress")
-                    .HasFilter("status IN ('open', 'waiting')");
+                b.HasIndex("Address")
+                    .HasDatabaseName("ix_channels_address");
 
-                b.HasIndex(new[] { "SubmittedAt", "Id" }, "ix_channel_checks_waiting")
-                    .HasDatabaseName("ix_channel_checks_waiting")
-                    .HasFilter("status = 'waiting'");
+                b.HasIndex(new[] { "ReviewAt", "Id" }, "ix_channels_in_review")
+                    .HasDatabaseName("ix_channels_in_review")
+                    .HasFilter("status = 'review' AND removed_at IS NULL");
 
-                b.ToTable("channel_checks", "seller", t =>
+                b.ToTable("channels", "seller", t =>
                     {
-                        t.HasCheckConstraint("ck_channel_checks_decided", "num_nonnulls(decided_at, decided_by) = CASE WHEN status IN ('verified', 'refused') THEN 2 ELSE 0 END");
+                        t.HasCheckConstraint("ck_channels_refused", "status <> 'refused' OR num_nonnulls(decided_by, decided_at, decision_reason) = 3");
 
-                        t.HasCheckConstraint("ck_channel_checks_refused", "(status = 'refused') = (refusal_reason IS NOT NULL)");
+                        t.HasCheckConstraint("ck_channels_review", "status <> 'review' OR num_nonnulls(review_cause, review_at) = 2");
 
-                        t.HasCheckConstraint("ck_channel_checks_status", "status IN ('open', 'waiting', 'verified', 'refused', 'cancelled')");
+                        t.HasCheckConstraint("ck_channels_review_cause", "review_cause IN ('open_review', 'duplicate_address', 'operator')");
 
-                        t.HasCheckConstraint("ck_channel_checks_submitted", "status = 'cancelled' OR (status = 'open') = (submitted_at IS NULL)");
+                        t.HasCheckConstraint("ck_channels_status", "status IN ('live', 'review', 'refused')");
 
-                        t.HasCheckConstraint("ck_channel_checks_verified", "num_nonnulls(found_at, valid_until) = CASE status WHEN 'verified' THEN 2 ELSE 0 END");
-
-                        t.HasCheckConstraint("ck_channel_checks_withdrawn", "num_nonnulls(withdrawn_at, withdrawn_by, withdrawal_reason) IN (0, CASE status WHEN 'verified' THEN 3 ELSE 0 END)");
+                        t.HasCheckConstraint("ck_channels_type", "type IN ('website', 'facebook', 'instagram', 'line', 'tiktok', 'shopee', 'lazada', 'other')");
                     });
+            });
+
+        modelBuilder.Entity("Origin.Modules.Seller.Domain.ChannelOpenReview", b =>
+            {
+                b.Property<Guid>("BrandId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("brand_id");
+
+                b.Property<string>("Address")
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)")
+                    .HasColumnName("address");
+
+                b.HasKey("BrandId", "Address")
+                    .HasName("pk_channel_open_reviews");
+
+                b.ToTable("channel_open_reviews", "seller");
             });
 
         modelBuilder.Entity("Origin.Modules.Seller.Domain.EvidenceFile", b =>
@@ -1070,15 +1033,14 @@ partial class SellerDbContextModelSnapshot : ModelSnapshot
                     .HasConstraintName("fk_channels_brands_brand_id");
             });
 
-        modelBuilder.Entity("Origin.Modules.Seller.Domain.ChannelCheck", b =>
+        modelBuilder.Entity("Origin.Modules.Seller.Domain.ChannelOpenReview", b =>
             {
-                b.HasOne("Origin.Modules.Seller.Domain.Channel", null)
+                b.HasOne("Origin.Modules.Seller.Domain.Brand", null)
                     .WithMany()
-                    .HasForeignKey("BrandId", "ChannelId")
-                    .HasPrincipalKey("BrandId", "Id")
+                    .HasForeignKey("BrandId")
                     .OnDelete(DeleteBehavior.Restrict)
                     .IsRequired()
-                    .HasConstraintName("fk_channel_checks_channels_brand_id_channel_id");
+                    .HasConstraintName("fk_channel_open_reviews_brands_brand_id");
             });
 
         modelBuilder.Entity("Origin.Modules.Seller.Domain.EvidenceFile", b =>

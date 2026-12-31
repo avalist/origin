@@ -35,7 +35,7 @@ internal sealed class SellerDbContext(DbContextOptions<SellerDbContext> options)
 
     public DbSet<Channel> Channels => Set<Channel>();
 
-    public DbSet<ChannelCheck> ChannelChecks => Set<ChannelCheck>();
+    public DbSet<ChannelOpenReview> ChannelOpenReviews => Set<ChannelOpenReview>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
