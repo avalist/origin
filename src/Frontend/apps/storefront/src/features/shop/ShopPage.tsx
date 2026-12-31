@@ -1,5 +1,5 @@
 import { headerPart, Storefront, type StorefrontView } from '@origin/storefront-view'
-import { Alert } from '@origin/ui'
+import { ClosedChannelAlert } from '../../shared/ClosedChannelAlert'
 import { channelNotice } from '../../shared/public-page'
 import { SellerPanel } from '../../shared/SellerPanel'
 import { shopImageUrl, type Shop } from './load-shop'
@@ -15,10 +15,7 @@ export function ShopPage({ shop, isChannelClosed }: { shop: Shop; isChannelClose
     <div id="content" tabIndex={-1} className="outline-none">
       {isChannelClosed && (
         <div className="mx-auto max-w-[90rem] px-[clamp(1.25rem,5vw,5rem)] py-4">
-          <Alert>
-            <p className="font-semibold">ช่องทางนี้ใช้ไม่ได้ในตอนนี้</p>
-            <p>ดูช่องทางอื่นของร้านในหน้านี้ หรือกลับมาใหม่ภายหลัง</p>
-          </Alert>
+          <ClosedChannelAlert />
         </div>
       )}
       <Storefront

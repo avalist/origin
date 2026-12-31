@@ -1,5 +1,6 @@
 import 'server-only'
 import { ProblemDetailsError } from '@origin/api-client'
+import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 
 /** Shown beside every link to a brand's channel. */
@@ -19,6 +20,26 @@ export async function findPage<T>(answer: Promise<T>): Promise<T> {
   }
 }
 
-/** Where visitors reach the storefront, for addresses that must be absolute. */
-export const storefrontOrigin = () =>
-  new URL(process.env.STOREFRONT_ORIGIN ?? 'http://localhost:3000')
+/** What search engines and link previews read about a public page. The root layout keeps it out of search results. */
+export function pageMetadata(page: {
+  title: string
+  description: string
+  imageUrl?: string
+}): Metadata {
+  const { title, imageUrl } = page
+  const description = page.description.replace(/\s+/g, ' ').trim()
+  return {
+    // Where visitors reach the storefront. The address of the image must be absolute.
+    metadataBase: new URL(process.env.STOREFRONT_ORIGIN ?? 'http://localhost:3000'),
+    title,
+    description,
+    openGraph: {
+      type: 'website',
+      siteName: 'Coffee Collective',
+      locale: 'th_TH',
+      title,
+      description,
+      images: imageUrl ? [imageUrl] : [],
+    },
+  }
+}

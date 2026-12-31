@@ -25,7 +25,7 @@ const python = process.platform === 'win32' ? 'python' : 'python3';
 // and Audit are left out on purpose: every module depends on them.
 const alsoTest = {
   Catalogue: ['Content', 'Notification'],
-  Content: [],
+  Content: ['Catalogue'],
   Files: [],
   Hosting: [],
   Http: [],
@@ -33,7 +33,7 @@ const alsoTest = {
   Operations: ['Catalogue', 'Content', 'Notification', 'Outbox', 'Reporting', 'Seller'],
   Outbox: ['Catalogue', 'Notification', 'Reporting', 'Seller'],
   Persistence: [],
-  Reporting: [],
+  Reporting: ['Catalogue', 'Content'],
   Seller: ['Catalogue', 'Content', 'Notification', 'Operations'],
   Telemetry: ['Identity', 'Notification', 'Seller'],
 };

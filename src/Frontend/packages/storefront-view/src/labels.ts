@@ -23,8 +23,10 @@ const channelTypeNames: Record<string, string> = {
 }
 
 const availabilityNames: Record<string, string> = {
+  available: 'พร้อมขาย',
   coming_soon: 'เร็ว ๆ นี้',
   sold_out: 'หมดชั่วคราว',
+  discontinued: 'เลิกจำหน่ายแล้ว',
 }
 
 /** A code that is not known here is left out, because consumers cannot read codes. */

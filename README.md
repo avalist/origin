@@ -104,7 +104,12 @@ The Aspire dashboard shows every application's state and logs, and links to Mail
 
 The dashboard uses the .NET development certificate. If the browser does not trust it, run `dotnet dev-certs https --trust`, or add `--launch-profile http` to the command above.
 
-The storefront calls the API from its server, and each portal proxies `/api` to it.
+The storefront calls the API from its server and passes only `/api/v1/public` on to it, for images and links out. Each portal proxies `/api` to it.
+
+| Setting of the storefront | Purpose |
+| --- | --- |
+| `API_HTTP` | Where the API is. Set it for `next build` too, because the build stores it for the paths that are passed on. |
+| `STOREFRONT_ORIGIN` | The public address of the storefront, for images in link previews. The default is `http://localhost:3000`. |
 
 To run one web app alone, use `npm run dev --workspace @origin/storefront` in `src/Frontend`, with `API_HTTP` set if the API is not on port 5018.
 
@@ -160,6 +165,7 @@ The API and the background worker need the `Operations` settings with the same v
 | `StorefrontImages:Endpoint`, `StorefrontImages:Bucket`, `StorefrontImages:AccessKey` and `StorefrontImages:SecretKey` | Private storage for storefront images, for the API and the worker. The bucket must differ from `Files:EvidenceBucket` and `ProductImages:Bucket`, which must both be set. Otherwise storefront images answer `files_unavailable`. |
 | `Admin:Origin` | The admin portal's origin. Set for Development. Without it, the API refuses every admin request that changes something. |
 | `Brand:Origin` | The brand portal's origin, for the API and the worker. AppHost sets it for local use. Without it, the API refuses every brand request that changes something, and invitation emails fail with `brand_origin_missing`. |
+| `Storefront:Origin` | The public address of the storefront, for the API, with the same rules as `Brand:Origin`. AppHost sets it for local use. Without it, the brand portal shows the path of a shop without a link. |
 | `BrandInactivity:HideAfterDays` and `BrandInactivity:WarnDaysBefore` | Optional, for the API and the worker, with the same values. After how many full days without a sign-in all products of a brand are hidden (90), and how long before that its owner is warned (14). Neither starts if they are not positive or the warning is not shorter. |
 | `DataProtection:CertificatePath` and `DataProtection:CertificatePassword` | A PKCS #12 certificate that encrypts the keys behind sessions and stored authenticator secrets. Outside Development, the API does not start without it. |
 | `ForwardedHeaders:KnownProxies` | Addresses of proxies whose forwarded client address is trusted. Leave it unset when there is no proxy. |
@@ -198,7 +204,7 @@ Product drafts work only in Development, with synthetic data. The brand must be 
 
 ## Publish and review products
 
-Publishing makes the current draft a numbered version that never changes. Nothing is public yet, and no product or claims document is checked. Only the latest version of a product counts.
+Publishing makes the current draft a numbered version that never changes. Consumers see it only as described in [Open the public pages](#open-the-public-pages). No product or claims document is checked. Only the latest version of a product counts.
 
 1. In the brand portal, open a complete draft and publish it. The page says whether the version is published or must pass a review first, and why. The draft can always be edited, and changes nothing until it is published again.
 2. In the admin portal, open สินค้า from the menu, or the link in the notice. Pass or refuse a version that waits. Passing needs a brand that is approved for the category, and no retired term in the version.
@@ -225,7 +231,7 @@ An image that was removed from a draft is kept while a version uses it. The migr
 
 ## Edit a storefront
 
-Storefront drafts work only in Development, with synthetic data. The brand must be approved, and onboarding must still be approved for it. No draft or version is public.
+Storefront drafts work only in Development, with synthetic data. The brand must be approved, and onboarding must still be approved for it. No draft is public.
 
 1. In the brand portal, the owner, or staff with the storefront right, opens หน้าร้าน and chooses one of three templates. The brand's name, its first 12 published products and first 8 live channels are already filled in. Nothing is stored before the first save.
 2. Open a part in the list, or press it on the page beside the form, and change its text, pictures or choices. The page shows every change before it is saved, at desktop or phone width. A part can be hidden and keeps its content. A picture is uploaded only after the right to use it is confirmed.
@@ -233,9 +239,24 @@ Storefront drafts work only in Development, with synthetic data. The brand must 
 
 Changing the template keeps all content, but it can show parts again that were hidden. A product or channel that no longer qualifies stays in the draft, and the page leaves it out and says so.
 
-A publishing request needs at least one shown part (`storefront_empty`), and every shown part must be complete (`storefront_incomplete`).
+### Publish a storefront
 
-The API can request publishing of the current version with `POST /api/v1/brand/storefront/publications`, when `public_publishing` is approved. The worker then checks that exact version and acknowledges it, or the request fails, after two hours at the latest. An acknowledged version is only a candidate. The portal has no button for this, and no public page shows it yet. A version that uses a hidden product or channel is refused.
+1. The owner chooses the shop's address once, at the top of หน้าร้าน. It is permanent, so check the spelling. Staff cannot choose it.
+2. Press เผยแพร่หน้าร้าน to publish the saved version. This needs `public_publishing`, at least one shown part, and every shown part complete. A version that uses a hidden product or channel is refused.
+3. The worker checks that exact version and acknowledges it, or the request fails, after two hours at the latest. The page says which one happened. An earlier published version stays public meanwhile.
+
+A brand cannot take its storefront down. It can publish a smaller version, or ask an operator to hide the page.
+
+## Open the public pages
+
+| Page | Address on the storefront | Shown while |
+| --- | --- | --- |
+| Shop | `/{address}` | The brand is approved and not hidden, `public_publishing` is approved, and a published storefront is not hidden |
+| Product | `/{address}/products/{product ID}` | The same for the brand, and the product is published and not hidden. The storefront does not matter. |
+
+Everything else gets the same 404 page. If the API fails, the page has status 500 and shows no facts. There is no homepage with shops yet, so open a shop by its address or with ดูหน้าร้าน in the brand portal. Both pages ask search engines not to index them.
+
+Links to a brand's channel go through `/api/v1/public/…/visit`, which checks everything again and then redirects. If the channel is no longer allowed, the visitor comes back to the page with a message.
 
 ## Warn or hide a brand, product or storefront
 
@@ -264,6 +285,8 @@ Inside an app's `src`, `app` holds the shell and routes, `features` holds one fo
 
 The storefront must work without JavaScript. Get its API client from `getApi()` in a server component, which fetches for each request and never caches. Do not put main content behind `loading.tsx` or Suspense, because streamed content stays hidden without JavaScript.
 
+A shop or product can be hidden at any moment, and the next request must get the 404 page. So the public pages use no cache, plain `<a>` instead of `next/link`, and `<img>` instead of `next/image`. Load a page and its metadata with one call through React `cache()`, because the API counts each answer as a view. No automated test covers this. After changing a public route, `next.config.ts` or the Next.js version, repeat checks M2, M3 and M7 of [R1-FS12](docs/specs/slice-r1-fs12.md#7-verification).
+
 ## Change the API
 
 Business endpoints live under `/api/v1`, and those for brands under `/api/v1/brand`. An endpoint needs a signed-in session of its area unless it says `AllowAnonymous`. For operators, `RequirePermission` names the permission it needs. For brands, use `RequireBrandMember`, `RequireBrandOwner` or `RequireBrandRight`, and filter every query by `IBrandContext.BrandId`. The API defines the contract, and the TypeScript types are generated from it. Run these in `src/Frontend`:
@@ -288,7 +311,7 @@ The Content module keeps each saved version as JSONB, and `src/Modules/Content/D
 - Add only optional fields, and deploy what reads them before what writes them.
 - Do not change how the content hash is made, because every read checks it.
 
-`@origin/storefront-view` renders a storefront for the live page of the editor. Keep it free of browser-only code, because the public storefront will use it on the server. Its palettes must match [DESIGN.md](DESIGN.md).
+`@origin/storefront-view` renders a storefront for the live page of the editor and for the public shop page. Keep it free of browser-only code, because the public storefront uses it on the server. Its palettes must match [DESIGN.md](DESIGN.md).
 
 The templates are in the brand portal, in `features/storefront/content-values.ts`. The API knows only their codes, which are permanent. The editor sends the page to `storefront-frame.html`, which reads nothing itself, so that the styles of the portal do not reach it. The admin portal has a page with the same name for reading a published storefront. The sample photos in `public/samples` are stock photos. Replace them before launch.
 
@@ -351,7 +374,7 @@ This rewrites the pages in `site/`. Set `OUT` to write them to another directory
 | `src/Frontend/packages/api-client` | OpenAPI snapshot, generated types and the typed fetch client |
 | `src/Frontend/packages/ui` | Design tokens and shared components |
 | `src/Frontend/packages/account` | Sign-in and account setup screens of both portals |
-| `src/Frontend/packages/storefront-view` | Shows a brand's storefront, in the editor now and the public storefront later |
+| `src/Frontend/packages/storefront-view` | Shows a brand's storefront, in the editor and on the public shop page |
 | `src/Frontend/apps/storefront` | Next.js storefront for customers |
 | `src/Frontend/apps/roaster-portal` | Portal for brand owners and staff (`@origin/roaster-portal`) |
 | `src/Frontend/apps/system-admin` | Portal for platform administrators |
@@ -365,4 +388,4 @@ This rewrites the pages in `site/`. Set `OUT` to write them to another directory
 | `site`, `tools` | Static demo and its generator, and `tools/verify.mjs` |
 | `docs` | Product, architecture and delivery documents |
 
-Package versions live in `Directory.Packages.props` and `src/Frontend/package-lock.json`. The current specifications are [R1-FS01](docs/specs/slice-r1-fs01.md) for the platform, [R1-FS02](docs/specs/slice-r1-fs02.md) for operator access and audit, [R1-FS03](docs/specs/slice-r1-fs03.md) for stage controls, background work and notices, [R1-FS04](docs/specs/slice-r1-fs04.md) for brand onboarding and team access, [R1-FS05](docs/specs/slice-r1-fs05.md) for brand verification and channels, [R1-FS06](docs/specs/slice-r1-fs06.md) for product terms and drafts, [R1-FS07](docs/specs/slice-r1-fs07.md) for product publishing and review, [R1-FS08](docs/specs/slice-r1-fs08.md) for storefront editing, [R1-FS09](docs/specs/slice-r1-fs09.md) for hiding brands, products and storefronts, and for public images, and [R1-FS10](docs/specs/slice-r1-fs10.md) for inactive brands and live prices.
+Package versions live in `Directory.Packages.props` and `src/Frontend/package-lock.json`. The current specifications are [R1-FS01](docs/specs/slice-r1-fs01.md) for the platform, [R1-FS02](docs/specs/slice-r1-fs02.md) for operator access and audit, [R1-FS03](docs/specs/slice-r1-fs03.md) for stage controls, background work and notices, [R1-FS04](docs/specs/slice-r1-fs04.md) for brand onboarding and team access, [R1-FS05](docs/specs/slice-r1-fs05.md) for brand verification and channels, [R1-FS06](docs/specs/slice-r1-fs06.md) for product terms and drafts, [R1-FS07](docs/specs/slice-r1-fs07.md) for product publishing and review, [R1-FS08](docs/specs/slice-r1-fs08.md) for storefront editing, [R1-FS09](docs/specs/slice-r1-fs09.md) for hiding brands, products and storefronts, and for public images, [R1-FS10](docs/specs/slice-r1-fs10.md) for inactive brands and live prices, and [R1-FS12](docs/specs/slice-r1-fs12.md) for the public shop and product pages.
