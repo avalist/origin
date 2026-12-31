@@ -127,14 +127,11 @@ internal sealed class Submission
     public string? PublicEmail { get; private set; }
     public string? PublicPhone { get; private set; }
 
-    /// <summary>Why no food permit applies, if there is no such document.</summary>
-    public string? NoFoodPermitReason { get; private set; }
-
     /// <summary>The brand may use its name, logo and photos.</summary>
     public bool ContentRightsConfirmed { get; private set; }
 
-    /// <summary>The checklist this version was made with.</summary>
-    public int ChecklistVersion { get; init; }
+    /// <summary>The checklist this version was submitted with. Null for a draft.</summary>
+    public int? ChecklistVersion { get; private set; }
 
     public Guid? AcceptanceId { get; private set; }
     public Guid? SubmittedBy { get; private set; }
@@ -148,7 +145,7 @@ internal sealed class Submission
     /// <summary>Shown to the owner. Empty for an approval.</summary>
     public string? DecisionReason { get; private set; }
 
-    /// <summary>Raised when the details or answers change, but not when files are added or removed.</summary>
+    /// <summary>Raised when the details or the confirmation change, but not when files are added or removed.</summary>
     public int Version { get; private set; } = 1;
 
     /// <summary>Starts the version after <paramref name="latest"/> with the same details, or the first one.</summary>
@@ -159,8 +156,6 @@ internal sealed class Submission
             Id = Guid.CreateVersion7(now),
             BrandId = brandId,
             Number = (latest?.Number ?? 0) + 1,
-            ChecklistVersion = VerificationChecklist.Current.Version,
-            NoFoodPermitReason = latest?.NoFoodPermitReason,
             ContentRightsConfirmed = latest?.ContentRightsConfirmed ?? false
         };
         if (latest is not null)
@@ -196,12 +191,10 @@ internal sealed class Submission
         Version++;
     }
 
-    /// <summary>The answers that belong to the documents but not to one file.</summary>
-    public void Answer(string? noFoodPermitReason, bool contentRightsConfirmed)
+    public void ConfirmContentRights(bool confirmed)
     {
         ThrowIfFixed();
-        NoFoodPermitReason = Clean(noFoodPermitReason);
-        ContentRightsConfirmed = contentRightsConfirmed;
+        ContentRightsConfirmed = confirmed;
         Version++;
     }
 
@@ -210,12 +203,12 @@ internal sealed class Submission
         IReadOnlyCollection<DraftDocument> documents, Guid acceptanceId, Guid accountId, DateTimeOffset now)
     {
         ThrowIfFixed();
-        List<Error> problems =
-            [.. MissingDetails(), .. VerificationChecklist.Of(ChecklistVersion).Problems(this, documents, now)];
+        List<Error> problems = [.. MissingDetails(), .. VerificationChecklist.Problems(this, documents)];
         if (problems.Count > 0)
             return Result.Failure(problems.Prepend(SubmissionError.Incomplete()));
 
         Status = SubmissionStatus.Submitted;
+        ChecklistVersion = VerificationChecklist.Version;
         AcceptanceId = acceptanceId;
         SubmittedBy = accountId;
         SubmittedAt = now;
@@ -223,48 +216,12 @@ internal sealed class Submission
         return Result.Success();
     }
 
-    /// <summary>
-    /// The end that an approval gets now unless the operator chooses an earlier one: 12 months ahead, or when the
-    /// first required document expires.
-    /// </summary>
-    private DateTimeOffset LatestEnd(IEnumerable<DraftDocument> documents, DateTimeOffset now)
-    {
-        var end = now.AddMonths(Approval.Months);
-        return VerificationChecklist.Of(ChecklistVersion).FirstExpiry(documents) is { } expiry && ThaiDay.EndOf(expiry) < end
-            ? ThaiDay.EndOf(expiry)
-            : end;
-    }
-
-    /// <summary>
-    /// The latest day that can be the last one of an approval now. Null if this version does not wait for a decision or
-    /// cannot be approved, because a required document has expired.
-    /// </summary>
-    public DateOnly? LatestEndsOn(IReadOnlyCollection<DraftDocument> documents, DateTimeOffset now) =>
-        Status != SubmissionStatus.Submitted
-            || VerificationChecklist.Of(ChecklistVersion).Problems(this, documents, now).Any()
-            ? null
-            : ThaiDay.Of(LatestEnd(documents, now)).AddDays(-1);
-
-    /// <summary>
-    /// Approves this version. <paramref name="endsOn"/> is the last day that the operator chose, or null for the
-    /// latest one possible. End the earlier approval too.
-    /// </summary>
-    public Result<Approval> Approve(
-        IReadOnlyCollection<DraftDocument> documents, DateOnly? endsOn, Guid operatorId, DateTimeOffset now)
+    /// <summary>Approves this version, with or without documents. End the earlier approval too.</summary>
+    public Approval Approve(Guid operatorId, DateTimeOffset now)
     {
         ThrowIfNotWaiting();
-        // Everything was complete when it was submitted, so only a document that expired since can be a problem.
-        var expired = VerificationChecklist.Of(ChecklistVersion).Problems(this, documents, now).ToList();
-        if (expired.Count > 0)
-            return Result<Approval>.Failure(expired.Prepend(ApprovalError.EvidenceExpired()));
-
-        var latest = LatestEnd(documents, now);
-        var end = endsOn is { } day ? ThaiDay.EndOf(day) : latest;
-        if (end <= now || end > latest)
-            return ApprovalError.EndInvalid();
-
         Decide(SubmissionStatus.Approved, null, operatorId, now);
-        return Approval.Of(this, end, operatorId, now);
+        return Approval.Of(this, operatorId, now);
     }
 
     /// <summary>
@@ -356,27 +313,13 @@ internal sealed class SubmissionDocument
     /// <summary>One of <see cref="DocumentTypes.All"/>.</summary>
     public required string Type { get; init; }
 
-    /// <summary>The last valid day, in Thailand.</summary>
-    public DateOnly? ExpiresOn { get; private set; }
-
-    /// <summary>The owner said that it does not expire. Without this and a date, the owner has not answered yet.</summary>
-    public bool NeverExpires { get; private set; }
-
-    public void SetExpiry(DateOnly? expiresOn, bool neverExpires)
-    {
-        ExpiresOn = expiresOn;
-        NeverExpires = neverExpires;
-    }
-
     /// <summary>The same document in a later version.</summary>
     public SubmissionDocument CopyTo(Submission draft) => new()
     {
         BrandId = BrandId,
         SubmissionId = draft.Id,
         FileId = FileId,
-        Type = Type,
-        ExpiresOn = ExpiresOn,
-        NeverExpires = NeverExpires
+        Type = Type
     };
 }
 

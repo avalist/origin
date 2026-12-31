@@ -81,11 +81,6 @@ const day = new Intl.DateTimeFormat('th-TH', { dateStyle: 'medium', timeZone: 'A
 /** For a moment, or for a date without a time. */
 export const formatDay = (value: string) => day.format(new Date(value))
 
-const isoDay = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Bangkok' })
-
-/** The date in Thailand, as the API writes dates. */
-export const today = () => isoDay.format(new Date())
-
 /** What can go wrong with any image that a brand uploads. */
 export const imageErrors = {
   image_unknown: 'ไม่พบภาพนี้แล้ว',

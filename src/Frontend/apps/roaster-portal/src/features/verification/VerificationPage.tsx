@@ -34,7 +34,7 @@ const parts: Part[] = ['business', 'premises', 'documents']
 const editNames: Record<Part, string> = {
   business: 'แก้ไข',
   premises: 'แก้ไข',
-  documents: 'ระบุวันหมดอายุและคำยืนยัน',
+  documents: 'แก้ไขคำยืนยันสิทธิ์',
 }
 
 export function VerificationPage() {
@@ -123,7 +123,7 @@ function Sections({
     }
     if (part === 'documents')
       return editing === part ? (
-        <DocumentsForm draft={submission} checklist={checklist} {...formProps} />
+        <DocumentsForm draft={submission} {...formProps} />
       ) : (
         <EvidenceFiles
           submission={submission}
@@ -253,7 +253,7 @@ function StatusPanel({
         ฉบับที่ {approval.number}{' '}
         {approval.endedAt
           ? `สิ้นสุดเมื่อ ${formatTime(approval.endedAt)}`
-          : `ใช้ได้ถึง ${formatTime(approval.validUntil)}`}
+          : `ตั้งแต่ ${formatTime(approval.startedAt)}`}
       </span>,
     ])
     if (approval.endReason)

@@ -45,22 +45,19 @@ internal sealed record OwnerAgreementResponse(int CurrentVersion, DateTimeOffset
 
 /// <summary>
 /// <c>Status</c> is <c>submitted</c>, <c>correction_required</c>, <c>rejected</c> or <c>approved</c>. <c>Version</c> is
-/// sent back with the decision. <c>LatestEndsOn</c> is the latest day that an operator can choose as the last one of an
-/// approval, and null if the version does not wait for a decision or a required document has expired.
+/// sent back with the decision. <c>Documents</c> can be empty, also for a version that was approved.
 /// </summary>
 internal sealed record ReviewedSubmissionResponse(
     Guid Id, int Number, string Status, int Version, SubmissionDetails Details, IReadOnlyList<DocumentResponse> Documents,
-    string? NoFoodPermitReason, bool ContentRightsConfirmed, int ChecklistVersion, int AgreementVersion, Guid SubmittedBy,
+    bool ContentRightsConfirmed, int ChecklistVersion, int AgreementVersion, Guid SubmittedBy,
     DateTimeOffset SubmittedAt, Guid? DecidedBy, DateTimeOffset? DecidedAt, string? DecisionReason,
-    SubmissionApprovalResponse? Approval, DateOnly? LatestEndsOn);
+    SubmissionApprovalResponse? Approval);
 
-/// <summary><c>Status</c> is <c>valid</c>, <c>expired</c>, <c>withdrawn</c> or <c>replaced</c>.</summary>
+/// <summary><c>Status</c> is <c>valid</c>, <c>withdrawn</c> or <c>replaced</c>.</summary>
 internal sealed record SubmissionApprovalResponse(
-    string Status, DateTimeOffset StartedAt, DateTimeOffset ValidUntil, DateTimeOffset? EndedAt, Guid? EndedBy,
-    string? EndReason);
+    string Status, DateTimeOffset StartedAt, DateTimeOffset? EndedAt, Guid? EndedBy, string? EndReason);
 
-internal sealed class GetBrandVerificationQueryHandler(
-    SellerDbContext context, AgreementVersions agreements, TimeProvider time)
+internal sealed class GetBrandVerificationQueryHandler(SellerDbContext context, AgreementVersions agreements)
     : IQueryHandler<GetBrandVerificationQuery, Result<BrandVerificationResponse>>
 {
     public async Task<Result<BrandVerificationResponse>> Handle(
@@ -70,7 +67,6 @@ internal sealed class GetBrandVerificationQueryHandler(
         if (!await context.Brands.AnyAsync(row => row.Id == brandId, cancellationToken))
             return BrandError.Unknown();
 
-        var now = time.GetUtcNow();
         var submissions = await (
             from submission in context.Submissions.AsNoTracking()
             join acceptance in context.AgreementAcceptances
@@ -101,24 +97,20 @@ internal sealed class GetBrandVerificationQueryHandler(
             .ToLookup(row => row.Address, row => new ChannelBrandResponse(row.Id, row.Name));
 
         return new BrandVerificationResponse(
-            submissions.Find(item => approvals.GetValueOrDefault(item.Row.Id)?.StatusAt(now) == ApprovalStatus.Valid)?.Row.Number,
+            submissions.Find(item => approvals.GetValueOrDefault(item.Row.Id)?.Status == ApprovalStatus.Valid)?.Row.Number,
             new(agreements.Current.Number,
                 await context.FindOwnerAcceptanceAsync(brandId, agreements.Current, cancellationToken)),
             [.. submissions.Select(item =>
             {
-                var (row, files) = (item.Row, documents[item.Row.Id].ToList());
+                var row = item.Row;
                 return new ReviewedSubmissionResponse(
                     row.Id, row.Number, row.Status, row.Version, row.Details(),
-                    [.. files.Select(file => DocumentResponse.Of(file.Document, file.File))],
-                    row.NoFoodPermitReason, row.ContentRightsConfirmed, row.ChecklistVersion, item.AgreementVersion,
+                    [.. documents[row.Id].Select(file => DocumentResponse.Of(file.Document, file.File))],
+                    row.ContentRightsConfirmed, row.ChecklistVersion!.Value, item.AgreementVersion,
                     row.SubmittedBy!.Value, row.SubmittedAt!.Value, row.DecidedBy, row.DecidedAt, row.DecisionReason,
                     approvals.TryGetValue(row.Id, out var approval)
-                        ? new(approval.StatusAt(now), approval.StartedAt, approval.ValidUntil, approval.EndedAt,
-                            approval.EndedBy, approval.EndReason)
-                        : null,
-                    row.LatestEndsOn(
-                        [.. files.Select(file => new DraftDocument(file.Document, file.File.State == EvidenceFileState.Stored))],
-                        now));
+                        ? new(approval.Status, approval.StartedAt, approval.EndedAt, approval.EndedBy, approval.EndReason)
+                        : null);
             })],
             [.. channels.Select(row => new BrandChannelResponse(
                 row.Id, row.Type, row.Address, row.Status, row.Version, row.ReviewCause, row.ReviewReason, row.ReviewBy,

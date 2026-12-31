@@ -5,13 +5,12 @@ using Origin.Modules.Seller.Infrastructure.Persistence;
 
 namespace Origin.Modules.Seller.Infrastructure;
 
-internal sealed class VerifiedBrands(SellerDbContext context, TimeProvider time) : IVerifiedBrands
+internal sealed class VerifiedBrands(SellerDbContext context) : IVerifiedBrands
 {
     public async Task<VerifiedBrand?> FindAsync(Guid brandId, CancellationToken cancellationToken)
     {
-        var now = time.GetUtcNow();
         var found = await (
-            from approval in context.Approvals.AsNoTracking().Where(Approval.CountsAt(now))
+            from approval in context.Approvals.AsNoTracking().Where(Approval.Counts)
             join submission in context.Submissions.AsNoTracking()
                 on new { approval.BrandId, approval.SubmissionId } equals new { submission.BrandId, SubmissionId = submission.Id }
             where approval.BrandId == brandId
@@ -25,9 +24,8 @@ internal sealed class VerifiedBrands(SellerDbContext context, TimeProvider time)
         // A version cannot be submitted without the parts that are not checked for null here.
         var (row, valid) = (found.submission, found.approval);
         return new(
-            new(row.PublicName!, row.LegalName!, row.Categories, row.Roles, row.District!, row.Province!,
+            new PublicBrandFacts(row.PublicName!, row.LegalName!, row.Categories, row.Roles, row.District!, row.Province!,
                 row.FullAddressIsPublic ? new(row.AddressLine!, row.Subdistrict!, row.PostalCode!) : null,
-                row.PublicEmail, row.PublicPhone, valid.StartedAt, channels),
-            valid.ValidUntil);
+                row.PublicEmail, row.PublicPhone, valid.StartedAt, channels));
     }
 }

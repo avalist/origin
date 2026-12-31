@@ -16,7 +16,7 @@ partial class SellerDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261231070036_ChannelReviews";
+    public override string LastMigrationId => "20261231081141_LeanVerification";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -295,10 +295,6 @@ partial class SellerDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("uuid")
                     .HasColumnName("submission_id");
 
-                b.Property<DateTimeOffset>("ValidUntil")
-                    .HasColumnType("timestamp with time zone")
-                    .HasColumnName("valid_until");
-
                 b.HasKey("Id")
                     .HasName("pk_approvals");
 
@@ -317,8 +313,6 @@ partial class SellerDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("approvals", "seller", t =>
                     {
                         t.HasCheckConstraint("ck_approvals_ended", "(ended_at IS NULL) = (ended_by IS NULL)");
-
-                        t.HasCheckConstraint("ck_approvals_valid_until", "valid_until > started_at");
                     });
             });
 
@@ -797,7 +791,7 @@ partial class SellerDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("text[]")
                     .HasColumnName("categories");
 
-                b.Property<int>("ChecklistVersion")
+                b.Property<int?>("ChecklistVersion")
                     .HasColumnType("integer")
                     .HasColumnName("checklist_version");
 
@@ -846,11 +840,6 @@ partial class SellerDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(200)
                     .HasColumnType("character varying(200)")
                     .HasColumnName("legal_name");
-
-                b.Property<string>("NoFoodPermitReason")
-                    .HasMaxLength(1000)
-                    .HasColumnType("character varying(1000)")
-                    .HasColumnName("no_food_permit_reason");
 
                 b.Property<int>("Number")
                     .HasColumnType("integer")
@@ -956,7 +945,7 @@ partial class SellerDbContextModelSnapshot : ModelSnapshot
 
                         t.HasCheckConstraint("ck_submissions_status", "status IN ('draft', 'submitted', 'correction_required', 'rejected', 'approved')");
 
-                        t.HasCheckConstraint("ck_submissions_submitted", "num_nonnulls(submitted_at, submitted_by, acceptance_id) = CASE status WHEN 'draft' THEN 0 ELSE 3 END");
+                        t.HasCheckConstraint("ck_submissions_submitted", "num_nonnulls(submitted_at, submitted_by, acceptance_id, checklist_version) = CASE status WHEN 'draft' THEN 0 ELSE 4 END");
                     });
             });
 
@@ -974,14 +963,6 @@ partial class SellerDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("uuid")
                     .HasColumnName("file_id");
 
-                b.Property<DateOnly?>("ExpiresOn")
-                    .HasColumnType("date")
-                    .HasColumnName("expires_on");
-
-                b.Property<bool>("NeverExpires")
-                    .HasColumnType("boolean")
-                    .HasColumnName("never_expires");
-
                 b.Property<string>("Type")
                     .IsRequired()
                     .HasMaxLength(16)
@@ -996,8 +977,6 @@ partial class SellerDbContextModelSnapshot : ModelSnapshot
 
                 b.ToTable("submission_documents", "seller", t =>
                     {
-                        t.HasCheckConstraint("ck_submission_documents_expiry", "NOT never_expires OR expires_on IS NULL");
-
                         t.HasCheckConstraint("ck_submission_documents_type", "type IN ('identity', 'premises', 'food_permit', 'content_rights')");
                     });
             });

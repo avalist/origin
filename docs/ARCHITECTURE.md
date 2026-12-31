@@ -78,7 +78,7 @@ The dashed line is navigation, not purchase tracking or integration. No seller m
 | Module / logical capability | Disposition | Owner and responsibilities | Stage / trace |
 |---|---|---|---|
 | Identity | Retain | Users, sessions, MFA, auth; seller scope via Seller contracts | R1 all surfaces |
-| Seller (Brand) | Extend | Invitations, owner/staff membership, identity/location/legal evidence, external channels that owners add and operators can review (changed 2026-12-31), agreement and brand approval, suspension/termination | R1 FEAT-01/14; R2/R3 checks; payee deferred |
+| Seller (Brand) | Extend | Invitations, owner/staff membership, business details with optional documents, external channels that owners add and operators can review (changed 2026-12-31), agreement and brand approval, suspension/termination | R1 FEAT-01/14; R2/R3 checks; payee deferred |
 | Catalogue | Revise | Product, category profile, variant/price, availability, required compliance evidence, immutable published listing versions and their reviews, product suspension and recall facts | R1 FEAT-03/04/14 |
 | Content Integration | Extend | Authorized publish intent, approved version reference, reconciliation; owns content, theme and blocks as versioned JSONB (changed 2026-12-30) | R1 FEAT-02/17 |
 | Discovery | Extend | Query/read model, search, eligible facets, contextual related products, new releases, SEO projections | R1 FEAT-04/17 |
@@ -111,7 +111,7 @@ The project developer decided this with the Founder's agreement. It replaces the
 
 | Approval | Owner / version | Eligibility and invalidation |
 |---|---|---|
-| Brand | Seller: verified profile/evidence, applicable food/entity/rights checklist, agreement version and decision | Actual checks recorded with scope, validity, actor/reason; badge describes checks, not safety guarantee. Denial/suspension/expiry of required evidence suppresses relevant content/capabilities. |
+| Brand | Seller: reviewed profile, optional documents, content rights confirmation, agreement version and decision (changed 2026-12-31) | Decision recorded with scope, actor/reason; badge describes a review of the brand's own information, not proof of identity or a safety guarantee. Denial, suspension or withdrawal of the approval suppresses relevant content/capabilities. |
 | Product listing | Catalogue: exact listing revision incl. required category/claim/media references | Separate from brand approval. **Changed 2026-12-31:** an approved brand publishes an exact version without an operator, and only the latest version counts. The brand's first listing, a listing after an open or failed review, and any that an operator selects are reviewed. They are hidden until they pass, and no earlier version takes their place ([R1-FS07 §3](specs/slice-r1-fs07.md), synthetic data only). Elsewhere in this document, read "approved listing" and "approved version" of a listing as this version. Ordinary listings may constitute advertising; applicable checks at L1/L2. |
 | Campaign | Campaign: exact creative/claim/target listing/brand/placement/window version reference | Separate approval in R2; material change re-review, no reservation/activation on unauthorized version. Valid current listing/brand and relevant marketing permission at serving time. |
 
@@ -239,7 +239,7 @@ Historical wording copied from BRD 1.1; dispositions are revision proposals deri
 | BRD-D03 | Verified sellers self-publish; post-moderation | 01/02 | Revise brand verification and separate listing version approval; retained self-service content within policy |
 | BRD-D04 | Taste-first and coffee filters | 04 | Extend category navigation and category-aware taste/filters; related discovery |
 | BRD-D05 | Verified external purchase channels and disclaimer | 02/04 | Retain external-only verified links; attribution/privacy |
-| BRD-D06 | Operator invitation; seller submits evidence | 01 | Extend 12-brand four-category invitation and evidence |
+| BRD-D06 | Operator invitation; seller submits evidence | 01 | Extend 12-brand four-category invitation. Documents are optional (changed 2026-12-31) |
 | BRD-D07 | Owner/staff basic delegated rights | Foundation/01 | Retain; sensitive MFA and future marketing capabilities |
 | BRD-D08 | Theme, colors, logo, banner, ordered predefined blocks | 02 | Retain theme/block allowlist and governed references |
 | BRD-D09 | Product variants weight/grind/price | 03 | Revise variants per category; price semantics pending |
@@ -621,7 +621,7 @@ Original decision text/status/rationale copied from ARCHITECTURE 0.5 below; AP/T
 
 | ID | Active product capability/disposition | Journey | Release | Product trace | Architecture |
 | --- | --- | --- | --- | --- | --- |
-| FEAT-01 | Brand verification, agreement, applicable food evidence; payee deferred | JRN-01 | R1 | PD-02,11,22; D03; LG-D07 | §3/4/8 |
+| FEAT-01 | Brand verification, agreement, optional supporting documents (changed 2026-12-31); payee deferred | JRN-01 | R1 | PD-02,11,22; D03; LG-D07 | §3/4/8 |
 | FEAT-02 | Shareable brand storefront; limited profile on expiry | JRN-02 | R1 | PD-06,13,17,25 | §4/5 |
 | FEAT-03 | Multi-category catalogue, attributes, availability, listing compliance and recall | JRN-02/05 | R1 | PD-02,22; LG-D07/10 | §4 |
 | FEAT-04 | Search, category/taste discovery, related products, external links | JRN-03 | R1 | PD-04,06,13 | §4/5 |
@@ -644,7 +644,7 @@ Original decision text/status/rationale copied from ARCHITECTURE 0.5 below; AP/T
 
 | ID | Product journey | Outcome | Trace | Architecture |
 | --- | --- | --- | --- | --- |
-| JRN-01 | Invite brand → L2 → identity, agreement, applicable food evidence → approve brand | Verified brand that can publish its own listings; some listings are reviewed | D03; PD-02,11,22; LG-D07/08 | §4/8/10 |
+| JRN-01 | Invite brand → L2 → business details, agreement, optional documents (changed 2026-12-31) → approve brand | Verified brand that can publish its own listings; some listings are reviewed | D03; PD-02,11,22; LG-D07/08 | §4/8/10 |
 | JRN-02 | Create category-specific listing/storefront → compliance checks → publish eligible content → share | Discoverable accurate product; take down if required | PD-02,13,22; LG-D07/10 | §4/5 |
 | JRN-03 | Discover → view eligible listing → brand's external purchase link with off-platform disclosure | Outbound intent only; historical internal order deferred | PD-04,06,13; D01 deferred | §5/7 |
 | JRN-04 | Historical internal fulfilment journey retained but deferred; external seller handles delivery | No platform order/tracking state | D11–13; PD-04 | Deferred §1/10 |

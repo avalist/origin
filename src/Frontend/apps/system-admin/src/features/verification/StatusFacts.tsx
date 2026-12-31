@@ -47,7 +47,7 @@ export function ApprovalText({ number, approval }: { number?: number; approval: 
           {number !== undefined && `ฉบับที่ ${number} `}
           {approval.endedAt
             ? `สิ้นสุดเมื่อ ${formatTime(approval.endedAt)}`
-            : `ใช้ได้ถึง ${formatTime(approval.validUntil)}`}
+            : `ตั้งแต่ ${formatTime(approval.startedAt)}`}
         </span>
       </span>
       {approval.endReason && (

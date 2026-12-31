@@ -1731,8 +1731,6 @@ export interface components {
             version: number;
             decision: string;
             reason: null | string;
-            /** Format: date */
-            endsOn: null | string;
         };
         DecisionResponse: {
             /** Format: int32 */
@@ -1742,13 +1740,6 @@ export interface components {
             /** Format: date-time */
             decidedAt: string;
         };
-        DocumentExpiry: {
-            /** Format: uuid */
-            fileId: string;
-            /** Format: date */
-            expiresOn: null | string;
-            neverExpires: boolean;
-        };
         DocumentResponse: {
             /** Format: uuid */
             fileId: string;
@@ -1757,9 +1748,6 @@ export interface components {
             contentType: string;
             /** Format: int32 */
             size: number;
-            /** Format: date */
-            expiresOn: null | string;
-            neverExpires: boolean;
             /** Format: date-time */
             addedAt: string;
         };
@@ -2065,8 +2053,6 @@ export interface components {
             /** Format: date-time */
             startedAt: string;
             /** Format: date-time */
-            validUntil: string;
-            /** Format: date-time */
             endedAt: null | string;
             endReason: null | string;
         };
@@ -2242,7 +2228,6 @@ export interface components {
             version: number;
             details: components["schemas"]["SubmissionDetails"];
             documents: components["schemas"]["DocumentResponse"][];
-            noFoodPermitReason: null | string;
             contentRightsConfirmed: boolean;
             /** Format: int32 */
             checklistVersion: number;
@@ -2258,8 +2243,6 @@ export interface components {
             decidedAt: null | string;
             decisionReason: null | string;
             approval: null | components["schemas"]["SubmissionApprovalResponse"];
-            /** Format: date */
-            latestEndsOn: null | string;
         };
         ReviewPage: {
             items: components["schemas"]["ReviewResponse"][];
@@ -2297,8 +2280,6 @@ export interface components {
         SaveSubmissionDocumentsCommand: {
             /** Format: int32 */
             version: number;
-            documents: components["schemas"]["DocumentExpiry"][];
-            noFoodPermitReason: null | string;
             contentRightsConfirmed: boolean;
         };
         SessionResponse: {
@@ -2444,8 +2425,6 @@ export interface components {
             /** Format: date-time */
             startedAt: string;
             /** Format: date-time */
-            validUntil: string;
-            /** Format: date-time */
             endedAt: null | string;
             /** Format: uuid */
             endedBy: null | string;
@@ -2478,7 +2457,6 @@ export interface components {
             version: number;
             details: components["schemas"]["SubmissionDetails"];
             documents: components["schemas"]["DocumentResponse"][];
-            noFoodPermitReason: null | string;
             contentRightsConfirmed: boolean;
             /** Format: date-time */
             submittedAt: null | string;

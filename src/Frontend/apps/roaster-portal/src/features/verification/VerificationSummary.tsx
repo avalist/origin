@@ -29,7 +29,7 @@ export function VerificationSummary() {
           <p>{state.next}</p>
           {data.approval?.status === 'valid' && (
             <p className="text-sm text-muted-foreground">
-              ผลอนุมัติใช้ได้ถึง {formatTime(data.approval.validUntil)}
+              อนุมัติตั้งแต่ {formatTime(data.approval.startedAt)}
             </p>
           )}
         </div>

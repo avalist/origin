@@ -28,7 +28,7 @@ internal static class VerificationMapping
                 table.HasCheckConstraint("ck_submissions_categories", $"categories <@ {Array(BrandCategories.All)}");
                 table.HasCheckConstraint("ck_submissions_roles", $"roles <@ {Array(SellerRoles.All)}");
                 table.HasCheckConstraint("ck_submissions_submitted",
-                    "num_nonnulls(submitted_at, submitted_by, acceptance_id) = CASE status WHEN 'draft' THEN 0 ELSE 3 END");
+                    "num_nonnulls(submitted_at, submitted_by, acceptance_id, checklist_version) = CASE status WHEN 'draft' THEN 0 ELSE 4 END");
                 table.HasCheckConstraint("ck_submissions_decided",
                     "num_nonnulls(decided_at, decided_by) = CASE WHEN status IN ('draft', 'submitted') THEN 0 ELSE 2 END");
                 table.HasCheckConstraint("ck_submissions_reason",
@@ -51,7 +51,6 @@ internal static class VerificationMapping
             submission.Property(row => row.PublicName).HasMaxLength(VerificationLimits.Name);
             submission.Property(row => row.PublicEmail).HasMaxLength(VerificationLimits.Email);
             submission.Property(row => row.PublicPhone).HasMaxLength(VerificationLimits.Phone);
-            submission.Property(row => row.NoFoodPermitReason).HasMaxLength(VerificationLimits.Reason);
             submission.Property(row => row.DecisionReason).HasMaxLength(VerificationLimits.Reason);
             submission.Property(row => row.Version).IsConcurrencyToken();
             submission.HasIndex(row => new { row.BrandId, row.Number }).IsUnique();
@@ -86,10 +85,7 @@ internal static class VerificationMapping
         modelBuilder.Entity<SubmissionDocument>(document =>
         {
             document.ToTable("submission_documents", table =>
-            {
-                table.HasCheckConstraint("ck_submission_documents_type", InList("type", DocumentTypes.All));
-                table.HasCheckConstraint("ck_submission_documents_expiry", "NOT never_expires OR expires_on IS NULL");
-            });
+                table.HasCheckConstraint("ck_submission_documents_type", InList("type", DocumentTypes.All)));
             document.HasKey(row => new { row.BrandId, row.SubmissionId, row.FileId });
             document.Property(row => row.Type).HasMaxLength(16);
             document.HasOne<Submission>().WithMany().HasForeignKey(row => new { row.BrandId, row.SubmissionId })
@@ -101,10 +97,7 @@ internal static class VerificationMapping
         modelBuilder.Entity<Approval>(approval =>
         {
             approval.ToTable("approvals", table =>
-            {
-                table.HasCheckConstraint("ck_approvals_valid_until", "valid_until > started_at");
-                table.HasCheckConstraint("ck_approvals_ended", "(ended_at IS NULL) = (ended_by IS NULL)");
-            });
+                table.HasCheckConstraint("ck_approvals_ended", "(ended_at IS NULL) = (ended_by IS NULL)"));
             approval.Property(row => row.Id).ValueGeneratedNever();
             approval.HasAlternateKey(row => new { row.BrandId, row.Id });
             approval.Property(row => row.EndReason).HasMaxLength(VerificationLimits.Reason);

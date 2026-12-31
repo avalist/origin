@@ -24,15 +24,15 @@ public sealed record PublicBrandAddress(string AddressLine, string Subdistrict, 
 /// <param name="Address">An https address on a public host.</param>
 public sealed record PublicBrandChannel(Guid Id, string Type, string Address);
 
-/// <summary>A brand with a valid approval. Its scope is the categories and roles of <paramref name="Facts"/>.</summary>
-public sealed record VerifiedBrand(PublicBrandFacts Facts, DateTimeOffset ValidUntil);
+/// <summary>A brand whose approval counts. Its scope is the categories and roles of <paramref name="Facts"/>.</summary>
+public sealed record VerifiedBrand(PublicBrandFacts Facts);
 
 /// <summary>
 /// Says whether a brand is approved, and for what. The Seller module implements it. Ask every time and never cache
-/// the answer, because an approval can end at any moment. It approves no product or campaign.
+/// the answer, because an operator can withdraw an approval at any moment. It approves no product or campaign.
 /// </summary>
 public interface IVerifiedBrands
 {
-    /// <summary>Null if the brand does not exist, or its approval is missing, expired or withdrawn.</summary>
+    /// <summary>Null if the brand does not exist, or its approval is missing or withdrawn.</summary>
     Task<VerifiedBrand?> FindAsync(Guid brandId, CancellationToken cancellationToken);
 }

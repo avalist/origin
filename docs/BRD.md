@@ -36,7 +36,7 @@ Business MVP = R1–R3; R1 independent of R2/R3 and L3-C. R1 eligibility uses ap
 
 | ID | Active product capability/disposition | Journey | Release | Product trace | Architecture |
 | --- | --- | --- | --- | --- | --- |
-| FEAT-01 | Brand verification, agreement, applicable food evidence; payee deferred | JRN-01 | R1 | PD-02,11,22; D03; LG-D07 | §3/4/8 |
+| FEAT-01 | Brand verification, agreement, optional supporting documents (changed 2026-12-31); payee deferred | JRN-01 | R1 | PD-02,11,22; D03; LG-D07 | §3/4/8 |
 | FEAT-02 | Shareable brand storefront; limited profile on expiry | JRN-02 | R1 | PD-06,13,17,25 | §4/5 |
 | FEAT-03 | Multi-category catalogue, attributes, availability, listing compliance and recall | JRN-02/05 | R1 | PD-02,22; LG-D07/10 | §4 |
 | FEAT-04 | Search, category/taste discovery, related products, external links | JRN-03 | R1 | PD-04,06,13 | §4/5 |
@@ -87,7 +87,7 @@ Any additional material feature, new legal mandate or scope/cost change requires
 
 Mandatory MFA for Operator, Brand Owner and staff with sensitive capabilities (SR-TD05); no sensitive access absent verified MFA. Invalid/expired invitations, revoked staff and unauthorized requests denied. Suspension/termination does not remove authorized case/appeal access or obligations. Recovery, owner transfer, permission granularity and operational separation of roles require BRD-VAL-01.
 
-Terminology: brand = historically seller/roaster; product listing = versioned public facts and variants, not sale contract; available = seller-declared, not live inventory; verified badge = identity check within reviewed scope, not product/seller guarantee; external link = channel that the seller added, not checked for ownership and not transaction integration; editorial feature = organic operator selection, not sponsored; qualified pair = privacy-permitted unique consumer–brand engagement in a monthly window; complaint closure ≠ remedy fulfillment.
+Terminology: brand = historically seller/roaster; product listing = versioned public facts and variants, not sale contract; available = seller-declared, not live inventory; verified badge = review of the information that the brand gave, not proof of identity or location and not a product/seller guarantee (changed 2026-12-31); external link = channel that the seller added, not checked for ownership and not transaction integration; editorial feature = organic operator selection, not sponsored; qualified pair = privacy-permitted unique consumer–brand engagement in a monthly window; complaint closure ≠ remedy fulfillment.
 
 ## 4. Shared business rules
 
@@ -104,7 +104,7 @@ Terminology: brand = historically seller/roaster; product listing = versioned pu
 | BR-07 | Seller responsible for applicable remedies; enforce contract, notify unresolved outcome and recourse; no guarantee of actual refund. | D26/27/29; LG-D09; PD-04,22,24 as applicable | §8 |
 | BR-08 | No wallet or merchandise fund custody; own service fees separate. | D01; PD-04,22,24 as applicable | §1/6.2 |
 
-PR-01–07 retained: verified identity (payee deferred); preserve obligations on suspension; slip vs actual receipt deferred; independent complaint access; proof/no duplicate remedy; transparency; periodic review. Marketing rules preserved below; R1 implements only eligibility/organic/non-guarantee principles, not Campaign workflow.
+PR-01–07 retained: brand reviewed by an operator, documents optional (changed 2026-12-31) (payee deferred); preserve obligations on suspension; slip vs actual receipt deferred; independent complaint access; proof/no duplicate remedy; transparency; periodic review. Marketing rules preserved below; R1 implements only eligibility/organic/non-guarantee principles, not Campaign workflow.
 
 | ID | Marketing rule | Architecture |
 | --- | --- | --- |
@@ -151,7 +151,7 @@ BR-R1-01–19 remain stable identifiers. SR-PD01–06 refine BR-R1-01/08/10/11/1
 
 | ID | Product journey | Outcome | Trace | Architecture |
 | --- | --- | --- | --- | --- |
-| JRN-01 | Invite brand → L2 → identity, agreement, applicable food evidence → approve brand | Verified brand; listing approval separate | D03; PD-02,11,22; LG-D07/08 | §4/8/10 |
+| JRN-01 | Invite brand → L2 → business details, agreement, optional documents (changed 2026-12-31) → approve brand | Verified brand that can publish its own listings; some listings are reviewed | D03; PD-02,11,22; LG-D07/08 | §4/8/10 |
 | JRN-02 | Create category-specific listing/storefront → compliance checks → publish eligible content → share | Discoverable accurate product; take down if required | PD-02,13,22; LG-D07/10 | §4/5 |
 | JRN-03 | Discover → view eligible listing → verified external purchase link with off-platform disclosure | Outbound intent only; historical internal order deferred | PD-04,06,13; D01 deferred | §5/7 |
 | JRN-04 | Historical internal fulfilment journey retained but deferred; external seller handles delivery | No platform order/tracking state | D11–13; PD-04 | Deferred §1/10 |
@@ -160,7 +160,7 @@ BR-R1-01–19 remain stable identifiers. SR-PD01–06 refine BR-R1-01/08/10/11/1
 | JRN-07 | Discover → favorite/follow → following feed/new releases → return | Retention; reorder/personalization deferred | PD-10,14 | §3/5/7 |
 | JRN-08 | Seller requests campaign → operator review/reserve → publish/rotate → report or remedy | Measured delivery; no sales guarantee | PD-08,09,15,16,23,24 | §6/7 |
 
-R1 adaptations: JRN-01 requires L2 before actual seller data; invited owner → submit evidence/terms → brand approval → independent listing review. JRN-02 approved brand drafts storefront/product → validation and listing decision → exact eligible publish → share → maintain freshness; rejection/correction does not expose draft. JRN-03 guest discovers → detail → external disclaimer/verified destination → intent metric only; ineligible destination blocks safely. JRN-05 guest/consumer complaint including no-order cases → triage/urgent action → evidence and seller response → decision → separate remedy and enforcement → appeal/closure as applicable. JRN-07 discover → authenticate for save/follow → profile/list/feed and new releases → return; unfollow/removal works even if restricted content disappears. JRN-04 deferred; JRN-06 R2/R3 (R1 free pilot participation only, not entitlement), JRN-08 R2/R3 only.
+R1 adaptations: JRN-01 requires L2 before actual seller data; invited owner → submit business details, terms and any documents → brand approval → independent listing review. JRN-02 approved brand drafts storefront/product → validation and listing decision → exact eligible publish → share → maintain freshness; rejection/correction does not expose draft. JRN-03 guest discovers → detail → external disclaimer/verified destination → intent metric only; ineligible destination blocks safely. JRN-05 guest/consumer complaint including no-order cases → triage/urgent action → evidence and seller response → decision → separate remedy and enforcement → appeal/closure as applicable. JRN-07 discover → authenticate for save/follow → profile/list/feed and new releases → return; unfollow/removal works even if restricted content disappears. JRN-04 deferred; JRN-06 R2/R3 (R1 free pilot participation only, not entitlement), JRN-08 R2/R3 only.
 
 ## 6. Detailed R1 product requirements
 
@@ -176,11 +176,11 @@ All acceptance conditions are observable requirements for later testing, not pas
 
 ### FEAT-01 — Brand onboarding and verification
 **Sources:** D03/16/27/29, LG-D07/08, PD-02/11/22, BRD-D03/06/07/24; ARCH §§4/8/10; JRN-01.
-- Operator invites approximately 12 brands across 4 categories within separately approved budget, not open signup. Before actual seller data, applicable L2/privacy/security approved. Owner accepts invite, submits legal entity/owner identity, location/premises and real social/web/contact channels, applicable category/role food evidence and content rights, accepts versioned seller agreement. Operator reviews scope and validity; approve/request correction/reject with reason; recheck material changes/required evidence expiry.
-- Brand approval authorizes eligible participation only. A brand may offer more than one category within its verified evidence scope; product listing approval is independent. Badge shows verified identity/approved public location and authentic channels only; no product quality, regulatory certification or refund guarantee. Private legal documents not published. Bank/payee/slip checks deferred L3-C.
-- States: Invited, Submitted, Under Review, Correction Required, Approved, Rejected (proposed names); agreement/evidence validity and restriction independent. Verified channel changes remain unverified until reviewed; no arbitrary link bypass, remove invalid link promptly. If brand loses required eligibility, suppress affected capabilities/public content; maintain case access.
-- Logical data: brand identity/display name, owner membership, verification scope/validity/evidence reference, official links, reviewed public fields, agreement version/time, decision/reason/audit.
-- Acceptance: uninvited/unapproved brand not public; identity and agreement evidence required; approval does not approve any listing; only approved public fields and verified current links visible; cross-brand access denied; changed/invalid link cannot be displayed as verified. Exact documents, badge, channel ownership proof/recheck and business classification pending BRD-VAL-02/VAL-54/59.
+- Operator invites approximately 12 brands across 4 categories within separately approved budget, not open signup. Before actual seller data, applicable L2/privacy/security approved. Owner accepts invite, submits legal entity/owner identity, location/premises and real social/web/contact channels, confirms content rights and accepts versioned seller agreement. Identity, premises and food permit documents are optional, and their expiry is not tracked (changed 2026-12-31). Operator reviews details and scope; approve/request correction/reject with reason, and can ask for a document through a correction; recheck material changes. An approval has no end date and lasts until an operator withdraws it (changed 2026-12-31).
+- Brand approval authorizes eligible participation only. A brand may offer more than one category within its approved scope; product listing review is independent. Badge says that the brand's own information was reviewed and when, and that this confirms no identity or location (changed 2026-12-31); no product quality, regulatory certification or refund guarantee. Private legal documents not published. Bank/payee/slip checks deferred L3-C.
+- States: Invited, Submitted, Under Review, Correction Required, Approved, Rejected (proposed names); agreement validity and restriction independent. Verified channel changes remain unverified until reviewed; no arbitrary link bypass, remove invalid link promptly. If brand loses required eligibility, suppress affected capabilities/public content; maintain case access.
+- Logical data: brand identity/display name, owner membership, verification scope, reference to any documents, official links, reviewed public fields, agreement version/time, decision/reason/audit.
+- Acceptance: uninvited/unapproved brand not public; business details, content rights confirmation and accepted agreement required, documents optional (changed 2026-12-31); approval does not approve any listing; only approved public fields and verified current links visible; cross-brand access denied; changed/invalid link cannot be displayed as verified. Documents that the law requires, badge, channel ownership proof/recheck and business classification pending BRD-VAL-02/VAL-54/59.
 
 ### FEAT-02 — Brand storefront and content
 **Sources:** BRD-D03/08/15, PD-06/13/17/25, AP-D03/08, SR-TD02; ARCH §§4–5; JRN-02.
@@ -300,7 +300,7 @@ No approved numerical throughput, availability, propagation or accessibility com
 | BRD-D03 | Verified sellers self-publish; post-moderation | 01/02 | Revise: self-publish eligible content; new/sensitive listing review independent. |
 | BRD-D04 | Taste-first and coffee filters | 04 | Extend four categories and contextual related products. |
 | BRD-D05 | Verified external purchase channels and disclaimer | 02/04 | Owners add links that count at once; some are reviewed (changed 2026-12-31), no transaction management. |
-| BRD-D06 | Operator invitation; seller submits evidence | 01 | Retain invite-only, category-specific evidence. |
+| BRD-D06 | Operator invitation; seller submits evidence | 01 | Retain invite-only. Documents are optional (changed 2026-12-31). |
 | BRD-D07 | Owner/staff basic delegated rights | Foundation/01 | Retain, privileged MFA by capability. |
 | BRD-D08 | Ready-made templates with colors, logo, banner and predefined parts | 02 | Revise (2026-12-30): the brand chooses one of three templates and fills in, hides or shows its parts. The template fixes their order. Review policy retained. |
 | BRD-D09 | Product variants weight/grind/price | 03 | Extend category variants; no quantity. |

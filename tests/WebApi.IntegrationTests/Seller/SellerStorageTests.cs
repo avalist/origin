@@ -81,14 +81,14 @@ public sealed class SellerStorageTests(DatabaseFixture database) : DatabaseTest(
     {
         await ExecuteAsync(Draft(BrandA, 1));
         await RefusedAsync(Draft(BrandA, 2), PostgresErrorCodes.UniqueViolation, "ix_submissions_in_progress");
-        // Submitted without the acceptance, person and time.
+        // Submitted without the acceptance, checklist, person and time.
         await RefusedAsync("UPDATE seller.submissions SET status = 'submitted'",
             PostgresErrorCodes.CheckViolation, "ck_submissions_submitted");
 
         await ExecuteAsync(Acceptance(BrandA));
         await ExecuteAsync("""
             UPDATE seller.submissions SET status = 'rejected', submitted_at = now(), submitted_by = gen_random_uuid(),
-                acceptance_id = (SELECT id FROM seller.agreement_acceptances), decided_at = now(),
+                acceptance_id = (SELECT id FROM seller.agreement_acceptances), checklist_version = 2, decided_at = now(),
                 decided_by = gen_random_uuid(), decision_reason = 'Synthetic reason'
             """);
         await RefusedAsync(Draft(BrandA, 1), PostgresErrorCodes.UniqueViolation, "ix_submissions_brand_id_number");
@@ -111,8 +111,8 @@ public sealed class SellerStorageTests(DatabaseFixture database) : DatabaseTest(
             "fk_submission_documents_submissions_brand_id_submission_id");
 
         string Document(Guid brand) => $"""
-            INSERT INTO seller.submission_documents (brand_id, submission_id, file_id, type, never_expires)
-            VALUES ('{brand}', '{submission}', '{file}', 'identity', false)
+            INSERT INTO seller.submission_documents (brand_id, submission_id, file_id, type)
+            VALUES ('{brand}', '{submission}', '{file}', 'identity')
             """;
     }
 
@@ -164,8 +164,8 @@ public sealed class SellerStorageTests(DatabaseFixture database) : DatabaseTest(
 
     private static string Draft(Guid brand, int number, Guid? id = null) => $"""
         INSERT INTO seller.submissions (id, brand_id, number, status, categories, roles, full_address_is_public,
-            content_rights_confirmed, checklist_version, version)
-        VALUES ('{id ?? Guid.CreateVersion7()}', '{brand}', {number}, 'draft', '{"{}"}', '{"{}"}', false, false, 1, 1)
+            content_rights_confirmed, version)
+        VALUES ('{id ?? Guid.CreateVersion7()}', '{brand}', {number}, 'draft', '{"{}"}', '{"{}"}', false, false, 1)
         """;
 
     private static string Right(Guid brand, Guid membership, string right) =>

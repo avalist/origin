@@ -4,7 +4,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Download, Trash2, Upload } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { api } from '../../shared/api'
-import { formatDay, formatTime, today } from '../../shared/labels'
+import { formatTime } from '../../shared/labels'
 import { documentHints, documentName, documentProblem, verificationErrors } from './labels'
 import {
   uploadKey,
@@ -63,16 +63,25 @@ export function EvidenceFiles({
           <ErrorAlert error={download.error} texts={verificationErrors} />
         </div>
       )}
+      {isDraft && (
+        <p className="max-w-2xl px-4 pb-3.5">
+          เอกสารทุกรายการจะแนบหรือไม่ก็ได้ ต้องมีเพียงคำยืนยันสิทธิ์ในเนื้อหา หากผู้ตรวจต้องการเอกสารเพิ่ม
+          จะแจ้งให้แก้ไขพร้อมเหตุผล
+        </p>
+      )}
       <ul>
         {checklist.items.map((item) => {
           const { type, rule } = item
           const files = submission.documents.filter((document) => document.type === type)
           const problem = documentProblem(item, submission)
+          const isLeftOut = rule === 'optional' && files.length === 0
           return (
             <li key={type} className="space-y-2.5 border-t px-4 py-3.5">
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                 <h3 className="font-semibold">{documentName(type)}</h3>
-                <Status tone={problem ? 'wait' : 'ok'}>{problem ?? 'ครบแล้ว'}</Status>
+                <Status tone={problem ? 'wait' : isLeftOut ? 'idle' : 'ok'}>
+                  {problem ?? (isLeftOut ? 'ไม่บังคับ' : 'ครบแล้ว')}
+                </Status>
               </div>
               <p className="max-w-2xl text-sm text-muted-foreground">{documentHints[type]}</p>
               {files.length > 0 && (
@@ -97,11 +106,6 @@ export function EvidenceFiles({
                     />
                   ))}
                 </ul>
-              )}
-              {rule === 'required_or_reason' && submission.noFoodPermitReason && (
-                <p className="wrap-anywhere whitespace-pre-line">
-                  เหตุผลที่ไม่ต้องมีใบอนุญาต: {submission.noFoodPermitReason}
-                </p>
               )}
               {rule === 'confirmation' && submission.contentRightsConfirmed && (
                 <p>ยืนยันแล้วว่าแบรนด์มีสิทธิ์ใช้ชื่อ โลโก้ และภาพ</p>
@@ -132,7 +136,7 @@ export function EvidenceFiles({
 }
 
 function FileRow({
-  file: { contentType, size, state, expiresOn, neverExpires, addedAt },
+  file: { contentType, size, state, addedAt },
   name,
   isDownloading,
   onDownload,
@@ -146,7 +150,6 @@ function FileRow({
   onRemove?: () => void
 }) {
   const isStored = state === 'stored'
-  const isExpired = !!expiresOn && expiresOn < today()
   return (
     <li className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-2">
       <div className="min-w-0">
@@ -154,17 +157,11 @@ function FileRow({
           {typeNames[contentType] ?? contentType} {sizeText(size)}
           <span className="text-muted-foreground"> เพิ่มเมื่อ {formatTime(addedAt)}</span>
         </p>
-        <p
-          className={`text-sm ${isStored && !isExpired ? 'text-muted-foreground' : 'font-medium text-status-stop'}`}
-        >
-          {!isStored
-            ? 'ยังอัปโหลดไม่เสร็จ หากค้างอยู่นาน ให้นำออกแล้วอัปโหลดใหม่'
-            : expiresOn
-              ? `${isExpired ? 'หมดอายุแล้วเมื่อ' : 'ใช้ได้ถึง'} ${formatDay(expiresOn)}`
-              : neverExpires
-                ? 'ไม่มีวันหมดอายุ'
-                : 'ยังไม่ได้ระบุวันหมดอายุ'}
-        </p>
+        {!isStored && (
+          <p className="text-sm font-medium text-status-stop">
+            ยังอัปโหลดไม่เสร็จ หากค้างอยู่นาน ให้นำออกแล้วอัปโหลดใหม่
+          </p>
+        )}
       </div>
       <div className="flex flex-wrap gap-2">
         {isStored && (

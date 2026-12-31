@@ -11,7 +11,7 @@ export type EvidenceDocument = Schemas['DocumentResponse']
 export type Channel = Schemas['BrandChannelResponse']
 export type PublicFacts = Schemas['PublicBrandFacts']
 
-export const reviewFilters = ['waiting', 'agreement_missing', 'approval_ending'] as const
+export const reviewFilters = ['waiting', 'agreement_missing'] as const
 export type ReviewFilter = (typeof reviewFilters)[number]
 
 const reviewsKey = ['reviews'] as const

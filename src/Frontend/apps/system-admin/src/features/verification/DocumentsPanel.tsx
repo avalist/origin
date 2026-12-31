@@ -4,14 +4,11 @@ import { useMutation } from '@tanstack/react-query'
 import { Download } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { api } from '../../shared/api'
-import { Changed } from '../../shared/Changed'
-import { formatDay, formatTime, today } from '../../shared/time'
+import { formatTime } from '../../shared/time'
 import { documentName, fileTypeName, reviewErrors } from './labels'
 import type { EvidenceDocument, Submission } from './queries'
 
-const permitText = ({ noFoodPermitReason }: Submission) => noFoodPermitReason ?? 'ไม่ได้ระบุ'
-
-/** The files of one version, and what the owner declared instead of a file. */
+/** The files of one version, which can be none, and what the owner confirmed. */
 export function Documents({
   brandId,
   submission,
@@ -32,21 +29,7 @@ export function Documents({
   const removed = approved?.documents.filter(
     (old) => !documents.some(({ fileId }) => fileId === old.fileId),
   )
-  const permit = permitText(submission)
-  const permitBefore = approved && permitText(approved)
   const declared: [string, ReactNode][] = [
-    [
-      'เหตุผลที่ไม่ต้องมีใบอนุญาต',
-      permitBefore !== undefined && permitBefore !== permit ? (
-        <Changed key="permit" before={permitBefore}>
-          <span className="whitespace-pre-line">{permit}</span>
-        </Changed>
-      ) : (
-        <span key="permit" className="whitespace-pre-line">
-          {permit}
-        </span>
-      ),
-    ],
     [
       'สิทธิ์ในเนื้อหา',
       submission.contentRightsConfirmed ? 'ยืนยันว่ามีสิทธิ์ใช้ชื่อ โลโก้ และภาพ' : 'ไม่ได้ยืนยันสิทธิ์',
@@ -60,16 +43,18 @@ export function Documents({
 
   return (
     <>
-      <p className="px-4 pb-3 text-sm text-muted-foreground">
-        ไฟล์มาจากแบรนด์และยังไม่ได้สแกนมัลแวร์ ระบบบันทึกทุกครั้งที่ดาวน์โหลด
-      </p>
+      {documents.length > 0 && (
+        <p className="px-4 pb-3 text-sm text-muted-foreground">
+          ไฟล์มาจากแบรนด์และยังไม่ได้สแกนมัลแวร์ ระบบบันทึกทุกครั้งที่ดาวน์โหลด
+        </p>
+      )}
       {download.error && (
         <div className="px-4 pb-3">
           <ErrorAlert error={download.error} texts={reviewErrors} />
         </div>
       )}
       {documents.length > 0 ? (
-        <Table label="เอกสาร" columns={['เอกสาร', 'วันหมดอายุ', '']}>
+        <Table label="เอกสาร" columns={['เอกสาร', '']}>
           <Table.Body>
             {documents.map((file) => {
               const same = documents.filter(({ type }) => type === file.type)
@@ -90,7 +75,14 @@ export function Documents({
           </Table.Body>
         </Table>
       ) : (
-        <p className="px-4 pb-3">ไม่มีไฟล์</p>
+        <div className="space-y-1 px-4 pb-3">
+          <Status tone="wait">ไม่มีเอกสารแนบ</Status>
+          {submission.status === 'submitted' && (
+            <p className="text-sm text-muted-foreground">
+              เอกสารทุกชนิดไม่บังคับ หากต้องใช้เอกสาร ให้เลือก “ให้แก้ไข” แล้วบอกเจ้าของว่าต้องการอะไร
+            </p>
+          )}
+        </div>
       )}
       <div className="border-t pt-3">
         <Facts items={declared} />
@@ -98,9 +90,6 @@ export function Documents({
     </>
   )
 }
-
-const expiryText = ({ expiresOn, neverExpires }: EvidenceDocument) =>
-  expiresOn ? formatDay(expiresOn) : neverExpires ? 'ไม่มีวันหมดอายุ' : 'ไม่ได้ระบุ'
 
 function FileRow({
   file,
@@ -116,32 +105,19 @@ function FileRow({
   isDownloading: boolean
   onDownload: () => void
 }) {
-  const { fileId, contentType, addedAt, expiresOn } = file
-  const old = approved?.documents.find((document) => document.fileId === fileId)
-  const expiry = expiryText(file)
+  const { fileId, contentType, addedAt } = file
+  const isNew = approved && !approved.documents.some((document) => document.fileId === fileId)
   return (
     <Table.Row>
       <Table.Head>
         <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
           {name}
-          {approved && !old && <Status tone="wait">ไฟล์ใหม่</Status>}
+          {isNew && <Status tone="wait">ไฟล์ใหม่</Status>}
         </span>
         <span className="block text-sm font-normal text-muted-foreground">
           {fileTypeName(contentType)} เพิ่มเมื่อ {formatTime(addedAt)}
         </span>
       </Table.Head>
-      <Table.Cell>
-        {old && expiryText(old) !== expiry ? (
-          <Changed before={expiryText(old)}>{expiry}</Changed>
-        ) : (
-          expiry
-        )}
-        {expiresOn && expiresOn < today() && (
-          <span className="block">
-            <Status tone="stop">หมดอายุแล้ว</Status>
-          </span>
-        )}
-      </Table.Cell>
       <Table.Cell className="text-right">
         <Button
           variant="quiet"

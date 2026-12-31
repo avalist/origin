@@ -9293,8 +9293,7 @@
         "required": [
           "version",
           "decision",
-          "reason",
-          "endsOn"
+          "reason"
         ],
         "type": "object",
         "properties": {
@@ -9310,13 +9309,6 @@
               "null",
               "string"
             ]
-          },
-          "endsOn": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "format": "date"
           }
         }
       },
@@ -9348,30 +9340,6 @@
           }
         }
       },
-      "DocumentExpiry": {
-        "required": [
-          "fileId",
-          "expiresOn",
-          "neverExpires"
-        ],
-        "type": "object",
-        "properties": {
-          "fileId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "expiresOn": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "format": "date"
-          },
-          "neverExpires": {
-            "type": "boolean"
-          }
-        }
-      },
       "DocumentResponse": {
         "required": [
           "fileId",
@@ -9379,8 +9347,6 @@
           "state",
           "contentType",
           "size",
-          "expiresOn",
-          "neverExpires",
           "addedAt"
         ],
         "type": "object",
@@ -9401,16 +9367,6 @@
           "size": {
             "type": "integer",
             "format": "int32"
-          },
-          "expiresOn": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "format": "date"
-          },
-          "neverExpires": {
-            "type": "boolean"
           },
           "addedAt": {
             "type": "string",
@@ -10575,7 +10531,6 @@
           "categories",
           "roles",
           "startedAt",
-          "validUntil",
           "endedAt",
           "endReason"
         ],
@@ -10601,10 +10556,6 @@
             }
           },
           "startedAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "validUntil": {
             "type": "string",
             "format": "date-time"
           },
@@ -11298,7 +11249,6 @@
           "version",
           "details",
           "documents",
-          "noFoodPermitReason",
           "contentRightsConfirmed",
           "checklistVersion",
           "agreementVersion",
@@ -11307,8 +11257,7 @@
           "decidedBy",
           "decidedAt",
           "decisionReason",
-          "approval",
-          "latestEndsOn"
+          "approval"
         ],
         "type": "object",
         "properties": {
@@ -11335,12 +11284,6 @@
             "items": {
               "$ref": "#/components/schemas/DocumentResponse"
             }
-          },
-          "noFoodPermitReason": {
-            "type": [
-              "null",
-              "string"
-            ]
           },
           "contentRightsConfirmed": {
             "type": "boolean"
@@ -11390,13 +11333,6 @@
                 "$ref": "#/components/schemas/SubmissionApprovalResponse"
               }
             ]
-          },
-          "latestEndsOn": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "format": "date"
           }
         }
       },
@@ -11516,8 +11452,6 @@
       "SaveSubmissionDocumentsCommand": {
         "required": [
           "version",
-          "documents",
-          "noFoodPermitReason",
           "contentRightsConfirmed"
         ],
         "type": "object",
@@ -11525,18 +11459,6 @@
           "version": {
             "type": "integer",
             "format": "int32"
-          },
-          "documents": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/DocumentExpiry"
-            }
-          },
-          "noFoodPermitReason": {
-            "type": [
-              "null",
-              "string"
-            ]
           },
           "contentRightsConfirmed": {
             "type": "boolean"
@@ -12152,7 +12074,6 @@
         "required": [
           "status",
           "startedAt",
-          "validUntil",
           "endedAt",
           "endedBy",
           "endReason"
@@ -12163,10 +12084,6 @@
             "type": "string"
           },
           "startedAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "validUntil": {
             "type": "string",
             "format": "date-time"
           },
@@ -12322,7 +12239,6 @@
           "version",
           "details",
           "documents",
-          "noFoodPermitReason",
           "contentRightsConfirmed",
           "submittedAt"
         ],
@@ -12347,12 +12263,6 @@
             "items": {
               "$ref": "#/components/schemas/DocumentResponse"
             }
-          },
-          "noFoodPermitReason": {
-            "type": [
-              "null",
-              "string"
-            ]
           },
           "contentRightsConfirmed": {
             "type": "boolean"

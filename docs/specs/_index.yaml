@@ -114,16 +114,16 @@ issues:
     title: US-009 — Brand Submits Business Profile & Verification Evidence
     kind: story
     story_ref: github:#9
-    story_revision: 1
+    story_revision: 2
     status: ready
     spec: slice-r1-fs05.md
-    revision: 3
+    revision: 4
     depends_on:
     - '71'
     - '5'
     planned_slice: R1-FS05
     dependency_revisions:
-      '71': 3
+      '71': 4
       '5': 2
   "10":
     title: US-010 — Brand Accepts Versioned Seller Agreement
@@ -132,7 +132,7 @@ issues:
     story_revision: 1
     status: ready
     spec: slice-r1-fs05.md
-    revision: 3
+    revision: 4
     depends_on:
     - '5'
     planned_slice: R1-FS05
@@ -142,17 +142,17 @@ issues:
     title: US-011 — Operator Reviews & Approves Brand
     kind: story
     story_ref: github:#11
-    story_revision: 1
+    story_revision: 2
     status: ready
     spec: slice-r1-fs05.md
-    revision: 3
+    revision: 4
     depends_on:
     - '9'
     - '10'
     planned_slice: R1-FS05
     dependency_revisions:
-      '9': 3
-      '10': 3
+      '9': 4
+      '10': 4
   "12":
     title: US-012 — Brand Corrects Rejected Verification Information
     kind: story
@@ -160,12 +160,12 @@ issues:
     story_revision: 1
     status: ready
     spec: slice-r1-fs05.md
-    revision: 3
+    revision: 4
     depends_on:
     - '11'
     planned_slice: R1-FS05
     dependency_revisions:
-      '11': 3
+      '11': 4
   "13":
     title: US-013 — Verified Seller Profile & Verification Badge
     kind: story
@@ -173,12 +173,12 @@ issues:
     story_revision: 1
     status: ready
     spec: slice-r1-fs05.md
-    revision: 3
+    revision: 4
     depends_on:
     - '11'
     planned_slice: R1-FS05
     dependency_revisions:
-      '11': 3
+      '11': 4
   "14":
     title: US-014 — External Purchase Channel Verification
     kind: story
@@ -186,12 +186,12 @@ issues:
     story_revision: 2
     status: ready
     spec: slice-r1-fs05.md
-    revision: 3
+    revision: 4
     depends_on:
     - '9'
     planned_slice: R1-FS05
     dependency_revisions:
-      '9': 3
+      '9': 4
   "15":
     title: US-015 — Operator Manages Category Taxonomy
     kind: story
@@ -216,7 +216,7 @@ issues:
     - '94'
     - '11'
     - '15'
-    dependency_revisions: {"94": 1, "11": 3, "15": 2}
+    dependency_revisions: {"94": 1, "11": 4, "15": 2}
     planned_slice: R1-FS06
   "17":
     title: US-017 — Brand Manages Product Variants & Prices
@@ -278,7 +278,7 @@ issues:
     depends_on:
     - '74'
     - '11'
-    dependency_revisions: {"74": 3, "11": 3}
+    dependency_revisions: {"74": 3, "11": 4}
     planned_slice: R1-FS08
   "22":
     title: US-022 — Brand Manages Storefront Content Blocks
@@ -897,14 +897,14 @@ issues:
     story_revision: 2
     status: ready
     spec: slice-r1-fs05.md
-    revision: 3
+    revision: 4
     depends_on:
     - '70'
     - '103'
     planned_slice: R1-FS05
     dependency_revisions:
       '70': 2
-      '103': 3
+      '103': 4
   "72":
     title: TF-09 — Background Worker & Processing
     kind: technical
@@ -947,7 +947,7 @@ issues:
     - '71'
     - '73'
     - '90'
-    dependency_revisions: {"71": 3, "73": 4, "90": 1}
+    dependency_revisions: {"71": 4, "73": 4, "90": 1}
     planned_slice: R1-FS08
   "75":
     title: TF-12 — Authoritative Visibility & Cache Enforcement
@@ -1303,7 +1303,7 @@ issues:
     story_revision: 2
     status: ready
     spec: slice-r1-fs05.md
-    revision: 3
+    revision: 4
     depends_on:
     - '89'
     planned_slice: R1-FS05

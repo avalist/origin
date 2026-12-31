@@ -50,7 +50,6 @@ const draft = (values: Partial<Submission> = {}): Submission => ({
     publicPhone: null,
   },
   documents: [],
-  noFoodPermitReason: null,
   contentRightsConfirmed: false,
   submittedAt: null,
   ...values,
@@ -62,8 +61,6 @@ const evidence = (values: Partial<Schemas['DocumentResponse']> = {}) => ({
   state: 'stored',
   contentType: 'application/pdf',
   size: 2048,
-  expiresOn: null,
-  neverExpires: false,
   addedAt: '2026-12-28T03:00:00Z',
   ...values,
 })
@@ -83,11 +80,11 @@ function open(values: Partial<Verification> = {}) {
       inProgress: null,
       latestDecision: null,
       checklist: {
-        version: 1,
+        version: 2,
         items: [
-          { type: 'identity', rule: 'required' },
-          { type: 'premises', rule: 'required' },
-          { type: 'food_permit', rule: 'required_or_reason' },
+          { type: 'identity', rule: 'optional' },
+          { type: 'premises', rule: 'optional' },
+          { type: 'food_permit', rule: 'optional' },
           { type: 'content_rights', rule: 'confirmation' },
         ],
       },
@@ -271,7 +268,7 @@ test('uploads a file, and refuses one that is empty or too large without sending
   finish(Response.json({ id: 'file-1' }))
 
   const files = await screen.findByRole('list', { name: 'ไฟล์ของหลักฐานตัวตน' })
-  expect(files).toHaveTextContent('ยังไม่ได้ระบุวันหมดอายุ')
+  expect(files).toHaveTextContent('PDF 2 KB')
   expect(screen.queryByRole('alert')).not.toBeInTheDocument()
 })
 
@@ -284,7 +281,7 @@ test('the documents form waits for an upload, so that its result is seen', async
     new File(['x'], 'id.pdf', { type: 'application/pdf' }),
   )
   await screen.findByText(/กำลังอัปโหลด id.pdf/)
-  expect(await button('ระบุวันหมดอายุและคำยืนยัน – เอกสาร')).toBeDisabled()
+  expect(await button('แก้ไขคำยืนยันสิทธิ์ – เอกสาร')).toBeDisabled()
   await waitFor(() => expect(api.calls(upload)).toHaveLength(1))
   finish(
     Response.json(
@@ -294,7 +291,7 @@ test('the documents form waits for an upload, so that its result is seen', async
   )
 
   expect(await screen.findByRole('alert')).toHaveTextContent('ไฟล์นี้ใช้ไม่ได้')
-  expect(await button('ระบุวันหมดอายุและคำยืนยัน – เอกสาร')).toBeEnabled()
+  expect(await button('แก้ไขคำยืนยันสิทธิ์ – เอกสาร')).toBeEnabled()
 })
 
 test('shows a file whose upload failed, and removes it after a question', async () => {
@@ -324,39 +321,60 @@ test('shows a file whose upload failed, and removes it after a question', async 
   )
 })
 
-test('saves the expiry of each file with the reason and the confirmation', async () => {
-  const { api, user } = open({
-    inProgress: draft({
-      documents: [evidence(), evidence({ fileId: 'file-2', type: 'premises' })],
-    }),
-  })
-  api.succeed(saveDocuments)
-  await user.click(await button('ระบุวันหมดอายุและคำยืนยัน – เอกสาร'))
-  const date = screen.getByLabelText('วันหมดอายุของหลักฐานตัวตน ไฟล์ที่ 1')
-  expect(date).toHaveFocus()
-  await user.type(date, '2028-01-31')
-  await user.click(screen.getByRole('checkbox', { name: 'ไม่มีวันหมดอายุ – หลักฐานที่ตั้ง ไฟล์ที่ 1' }))
-  const reason = screen.getByLabelText(/เหตุผลที่ไม่ต้องมีใบอนุญาตด้านอาหาร/)
-  await user.type(reason, 'สั้น')
-  await user.click(screen.getByRole('checkbox', { name: /มีสิทธิ์ใช้ชื่อ โลโก้ และภาพ/ }))
+test('submits without a document once the content rights are confirmed', async () => {
+  const { api, server, user } = open({ inProgress: draft() })
+  const documents = await part('เอกสาร')
+  expect(documents).toHaveTextContent('เอกสารทุกรายการจะแนบหรือไม่ก็ได้')
+  expect(documents).toHaveTextContent('ยังไม่ได้ยืนยันสิทธิ์')
+  await user.click(await button('แก้ไขคำยืนยันสิทธิ์ – เอกสาร'))
+  const box = screen.getByRole('checkbox', { name: /มีสิทธิ์ใช้ชื่อ โลโก้ และภาพ/ })
+  expect(box).toHaveFocus()
+  await user.click(box)
+  server.data = { ...server.data, inProgress: draft({ version: 4 }) }
+  api.refuse(saveDocuments, 409, 'submission_changed')
   await user.click(await button('บันทึก'))
-  expect(await screen.findByText('กรอกเหตุผล 10 ถึง 1,000 ตัวอักษร')).toBeVisible()
-  await user.clear(reason)
-  await user.type(reason, 'ขายเมล็ดกาแฟดิบเท่านั้น')
-  await user.click(await button('บันทึก'))
+  expect(await screen.findByRole('alert')).toHaveTextContent('สิ่งที่กรอกไว้ยังอยู่')
+  expect(box).toBeChecked()
 
-  expect(await screen.findByText('บันทึกข้อมูลเอกสารแล้ว')).toBeVisible()
-  expect(api.bodies(saveDocuments)).toEqual([
-    {
-      version: 3,
-      documents: [
-        { fileId: 'file-1', expiresOn: '2028-01-31', neverExpires: false },
-        { fileId: 'file-2', expiresOn: null, neverExpires: true },
-      ],
-      noFoodPermitReason: 'ขายเมล็ดกาแฟดิบเท่านั้น',
-      contentRightsConfirmed: true,
+  api.respond(saveDocuments, () => {
+    server.data = {
+      ...server.data,
+      inProgress: draft({ version: 5, contentRightsConfirmed: true }),
+    }
+    return noContent()
+  })
+  await user.click(await button('บันทึก'))
+  expect(await screen.findByText('บันทึกคำยืนยันสิทธิ์แล้ว')).toBeVisible()
+  expect(api.bodies(saveDocuments)[1]).toEqual({ version: 4, contentRightsConfirmed: true })
+  expect(await part('เอกสาร')).not.toHaveTextContent('ยังไม่ได้')
+
+  api.succeed(submit)
+  await user.click(await button('ส่งให้ตรวจสอบ'))
+  await user.click(await button('ยืนยันส่ง'))
+  expect(await screen.findByText('ส่งข้อมูลให้ตรวจสอบแล้ว')).toBeVisible()
+  expect(api.bodies(submit)).toEqual([{ version: 5 }])
+})
+
+test('shows since when the brand is approved, and no end', async () => {
+  const { user } = open({
+    approval: {
+      number: 1,
+      status: 'valid',
+      categories: ['coffee'],
+      roles: ['maker'],
+      startedAt: '2026-12-29T03:00:00Z',
+      endedAt: null,
+      endReason: null,
     },
-  ])
+  })
+  const status = await part('สถานะ')
+  expect(status).toHaveTextContent('ฉบับที่ 1 ตั้งแต่ 29 ธ.ค. 2569')
+  expect(status).not.toHaveTextContent('ใช้ได้ถึง')
+
+  await user.click(screen.getByRole('link', { name: 'หน้าแรก' }))
+  const summary = await part('ยืนยันแบรนด์')
+  expect(await within(summary).findByText(/อนุมัติตั้งแต่ 29 ธ.ค. 2569/)).toBeVisible()
+  expect(summary).not.toHaveTextContent('ใช้ได้ถึง')
 })
 
 test('downloads a file, also from a version that waits for review', async () => {
@@ -364,7 +382,7 @@ test('downloads a file, also from a version that waits for review', async () => 
     inProgress: draft({
       status: 'submitted',
       submittedAt: '2026-12-29T03:00:00Z',
-      documents: [evidence({ neverExpires: true })],
+      documents: [evidence()],
     }),
   })
   const createObjectURL = vi.fn(() => 'blob:test')
@@ -387,7 +405,7 @@ test('submits after a question, and names every part that is missing', async () 
   const { api, server, user } = open({ inProgress: draft() })
   api.refuse(submit, 400, 'submission_incomplete', {
     'details.postalCode': [{ code: 'required' }],
-    'documents.identity': [{ code: 'document_missing' }],
+    'documents.content_rights': [{ code: 'confirmation_required' }],
   })
   await user.click(await button('ส่งให้ตรวจสอบ'))
   expect(api.calls(submit)).toHaveLength(0)
@@ -397,7 +415,7 @@ test('submits after a question, and names every part that is missing', async () 
     'href',
     '#premises',
   )
-  expect(within(missing).getByRole('link', { name: 'หลักฐานตัวตน: ยังไม่มีไฟล์' })).toHaveAttribute(
+  expect(within(missing).getByRole('link', { name: 'สิทธิ์ในเนื้อหา: ยังไม่ได้ยืนยันสิทธิ์' })).toHaveAttribute(
     'href',
     '#documents',
   )
@@ -441,12 +459,11 @@ test('previews only public facts, and says what the badge does not promise', asy
     ],
   }
 
-  expect(await screen.findByText(/ตรวจสอบผู้ขายแล้วเมื่อ/)).toBeVisible()
+  expect(await screen.findByText('ตรวจทานข้อมูลแบรนด์เมื่อ 29 ธ.ค. 2569')).toBeVisible()
   const preview = await part('ตัวอย่างข้อมูลสาธารณะ')
   expect(preview).toHaveTextContent('ไม่ใช่การรับประกันคุณภาพสินค้า การคืนเงิน')
   expect(preview).toHaveTextContent('https://doi.example.com/')
-  // Nobody checks whose page a channel is, so nothing may say so.
-  expect(preview).toHaveTextContent('ตรวจตัวตนและที่ตั้งของผู้ขาย')
+  expect(preview).toHaveTextContent('ไม่ได้ยืนยันตัวตนหรือที่ตั้งของผู้ขาย')
 })
 
 test('shows what the server answers when the page is not for this person', async () => {
