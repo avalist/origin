@@ -50,13 +50,13 @@ Everything is L0: Development and test hosts, synthetic data. The routes stay ab
 
 | Item | Source |
 | --- | --- |
-| TF-11 | TDD 1.3 §§4.3, 5.2, 7.1; SR-TD02; TDD-PD02; [Architecture §3.1](../ARCHITECTURE.md), which replaces the Payload part of [TSP-02](issue-90.md) |
+| TF-11 | TDD 1.3 §§4.3, 5.2, 7.1; SR-TD02; TDD-PD02; [Architecture §3.1](../ARCHITECTURE.md), which replaces the Payload part of [TSP-02](https://github.com/avalist/origin/blob/635d9f240d925c3f7f479dd8f41c18f72c2ea7bb/docs/specs/issue-90.md) |
 | US-021 | BRD 1.3 §6 FEAT-02; BRD-D08; R1 plan 2.1 §4 |
 | US-022 | FEAT-02; BRD-D08; TDD §5.2; R1 plan 2.1 §4 |
 
 GitHub `avalist/origin` #115 is the parent of #21, #22 and #74. It matched the registry on 2026-12-30. All sources are at revision 1. Revisions 2 and 3 leave GitHub unchanged: #22 still says "adds/reorders", #74 still names Payload, and #22 and the R1 plan disagree with this spec until someone with publication authority updates them.
 
-External prerequisites are #71 and #11 (R1-FS05 revision 2), #73 (R1-FS03 revision 4) and #90 (revision 1). The first three are closed and on `main`. The project developer accepted the #90 result on 2026-12-30, and `issue-90.md` records it. Its GitHub issue is still open. Revision 3 no longer uses that result, and the registry link stays as history.
+External prerequisites are #71 and #11 (R1-FS05 revision 2), #73 (R1-FS03 revision 4) and #90 (revision 1). The first three are closed and on `main`. The project developer accepted the #90 result on 2026-12-30, and [`issue-90.md`](https://github.com/avalist/origin/blob/635d9f240d925c3f7f479dd8f41c18f72c2ea7bb/docs/specs/issue-90.md), now retired to Git history, records it. Its GitHub issue is closed. Revision 3 no longer uses that result, and the registry link stays as history.
 
 This slice also uses listing approvals from R1-FS07 revision 1, which are on `main`. That is a code dependency and not a registry prerequisite.
 

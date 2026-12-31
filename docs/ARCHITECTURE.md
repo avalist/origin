@@ -97,7 +97,7 @@ Module write ownership is exclusive; shared DB does not permit foreign DbContext
 
 ### 3.1 Storefront content without a CMS (decided 2026-12-30)
 
-The project developer decided this with the Founder's agreement. It replaces the Payload part of AP-D01, ADR-02, ADR-10 and TDD-D04, D05 and D09. The result of [TSP-02](specs/issue-90.md) stays valid as evidence about Payload, but nothing uses it now.
+The project developer decided this with the Founder's agreement. It replaces the Payload part of AP-D01, ADR-02, ADR-10 and TDD-D04, D05 and D09. The result of [TSP-02](https://github.com/avalist/origin/blob/635d9f240d925c3f7f479dd8f41c18f72c2ea7bb/docs/specs/issue-90.md) stays valid as evidence about Payload, but nothing uses it now.
 
 - **Why.** R1 only needs brands to edit predefined blocks. Access, rules, references, versions and publishing were already in .NET. Payload stored JSON, and its admin, sign-in, media and publishing were off. It cost a runtime, a database, a key that opens every brand's drafts, a second copy of the rules, and up to 10 seconds of waiting inside a save.
 - **What.** The Content module stores each version as JSONB in its own schema. Content, version and audit record are committed together. The exact version reference of SR-TD02 stays the contract.
