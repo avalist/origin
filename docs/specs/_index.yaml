@@ -1145,8 +1145,11 @@ issues:
     kind: spike
     story_ref: github:#90
     story_revision: 1
-    status: ready
-    spec: issue-90.md
+    status: retired
+    spec: null
+    spec_commit: 635d9f240d925c3f7f479dd8f41c18f72c2ea7bb
+    retired_spec: issue-90.md
+    retired_story_revision: 1
     revision: 1
     depends_on:
     - '91'

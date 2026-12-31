@@ -70,7 +70,7 @@ Next: `cp-implement-spec R1-FS05`, starting with chunk C01 or C02.
 The project developer decided this with the Founder's agreement ([Architecture §3.1](../ARCHITECTURE.md)). It replaces Payload in slice plan 2.1. GitHub issues were left unchanged on request, so #74 still names Payload.
 
 - TF-11 (#74) keeps the version contract and loses the Payload integration. R1-FS08 revision 3 holds the new criteria.
-- TSP-02 (#90) stays as evidence about Payload. Nothing depends on its result any more. Its links to #74, #92 and #99 stay until those items are next planned.
+- TSP-02 (#90) stays as evidence about Payload. Its spec is retired and stays in [Git history](https://github.com/avalist/origin/blob/635d9f240d925c3f7f479dd8f41c18f72c2ea7bb/docs/specs/issue-90.md). Nothing depends on its result any more. Its links to #74, #92 and #99 stay until those items are next planned.
 - R1-FS14 (#25, #26, #31) loses the planned editorial CMS. Before its spec, plan screens for articles and collections in the admin portal, or decide on a CMS for editorial content only. Its estimate must be reviewed. The operator sign-in bridge to Payload is not needed.
 - TF-12 (#75) reads the acknowledged version from the `content` schema.
 - TSP-04 (#92), TSP-11 (#99), TSP-17 (#105), CSP-SEO and TF-18 (#81) no longer cover a CMS service, database or key. Review their scope before their specs.
