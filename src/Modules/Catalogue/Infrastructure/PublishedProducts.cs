@@ -28,6 +28,34 @@ internal sealed class PublishedProducts(CatalogueDbContext context, IVerifiedBra
         return await Describe(published.Where(row => productIds.Contains(row.ProductId))).ToListAsync(cancellationToken);
     }
 
+    public async Task<IReadOnlyList<PublishedProductCard>> FindCardsAsync(
+        Guid brandId, IReadOnlyCollection<Guid> productIds, CancellationToken cancellationToken)
+    {
+        if (productIds.Count == 0)
+            return [];
+        var published = await PublishedAsync(brandId, cancellationToken);
+        var rows = await (
+            from revision in published.Where(row => productIds.Contains(row.ProductId))
+            join taste in context.Terms on revision.PrimaryTaste equals taste.Id
+            select new
+            {
+                revision.ProductId, revision.Title, revision.Category, Taste = taste.Code, revision.CoverImageId,
+                HasCover = revision.Images.Any(image => image.ImageId == revision.CoverImageId),
+                Variants = revision.Variants.Select(variant => new { Variant = variant, variant.Offer }).ToList()
+            }).AsSingleQuery().ToListAsync(cancellationToken);
+
+        return
+        [
+            .. from row in rows
+            let offer = CardOffer.Of(row.Variants.Select(item => new Offer(item.Variant.Id,
+                item.Offer?.Satang ?? item.Variant.Satang, item.Offer?.Availability ?? item.Variant.Availability)))
+            where offer is not null
+            select new PublishedProductCard(row.ProductId, row.Title, row.Category, row.Taste,
+                row.HasCover ? row.CoverImageId : null, offer.Availability,
+                offer.LowestSatang is { } satang ? Thb.Format(satang) : null, offer.PricesDiffer)
+        ];
+    }
+
     public Task<string?> FindTitleAsync(Guid brandId, Guid productId, CancellationToken cancellationToken) =>
         context.LatestOf(brandId, productId).Select(row => (string?)row.Title).FirstOrDefaultAsync(cancellationToken);
 

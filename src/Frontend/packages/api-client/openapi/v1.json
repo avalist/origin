@@ -5738,6 +5738,126 @@
         }
       }
     },
+    "/api/v1/public/shops/{slug}/products/{productId}": {
+      "get": {
+        "tags": [
+          "Public"
+        ],
+        "operationId": "GetPublicProduct",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "productId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicProductResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/public/shops/{slug}/products/{productId}/channels/{channelId}/visit": {
+      "get": {
+        "tags": [
+          "Public"
+        ],
+        "operationId": "VisitProductChannel",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "productId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "channelId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "302": {
+            "description": "Found"
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/public/brands/{brandId}/storefront/images/{imageId}": {
       "get": {
         "tags": [
@@ -5802,6 +5922,108 @@
           },
           "503": {
             "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/public/shops/{slug}": {
+      "get": {
+        "tags": [
+          "Public"
+        ],
+        "operationId": "GetPublicShop",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicShopResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/public/shops/{slug}/channels/{channelId}/visit": {
+      "get": {
+        "tags": [
+          "Public"
+        ],
+        "operationId": "VisitShopChannel",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "channelId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "302": {
+            "description": "Found"
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -12248,6 +12470,26 @@
           }
         }
       },
+      "PublicChannelLink": {
+        "required": [
+          "id",
+          "type",
+          "host"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "type": {
+            "type": "string"
+          },
+          "host": {
+            "type": "string"
+          }
+        }
+      },
       "PublicPreviewResponse": {
         "required": [
           "facts"
@@ -12263,6 +12505,360 @@
                 "$ref": "#/components/schemas/PublicBrandFacts"
               }
             ]
+          }
+        }
+      },
+      "PublicProductAttribute": {
+        "required": [
+          "field",
+          "label"
+        ],
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          }
+        }
+      },
+      "PublicProductFacts": {
+        "required": [
+          "id",
+          "title",
+          "category",
+          "primaryTaste",
+          "primaryTasteLabel",
+          "otherTastes",
+          "tags",
+          "description",
+          "notes",
+          "claims",
+          "attributes",
+          "cacaoPercentage",
+          "imageIds",
+          "coverImageId"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string"
+          },
+          "primaryTaste": {
+            "type": "string"
+          },
+          "primaryTasteLabel": {
+            "type": "string"
+          },
+          "otherTastes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "description": {
+            "type": "string"
+          },
+          "notes": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "claims": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "attributes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PublicProductAttribute"
+            }
+          },
+          "cacaoPercentage": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "imageIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "coverImageId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "PublicProductResponse": {
+        "required": [
+          "brandId",
+          "slug",
+          "seller",
+          "storefrontShown",
+          "product",
+          "sizes",
+          "channels"
+        ],
+        "type": "object",
+        "properties": {
+          "brandId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "seller": {
+            "$ref": "#/components/schemas/PublicSeller"
+          },
+          "storefrontShown": {
+            "type": "boolean"
+          },
+          "product": {
+            "$ref": "#/components/schemas/PublicProductFacts"
+          },
+          "sizes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PublicProductSize"
+            }
+          },
+          "channels": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PublicChannelLink"
+            }
+          }
+        }
+      },
+      "PublicProductSize": {
+        "required": [
+          "id",
+          "grams",
+          "format",
+          "grind",
+          "priceThb",
+          "availability"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "grams": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "format": {
+            "type": "string"
+          },
+          "grind": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "priceThb": {
+            "type": "string"
+          },
+          "availability": {
+            "type": "string"
+          }
+        }
+      },
+      "PublicSeller": {
+        "required": [
+          "publicName",
+          "legalName",
+          "categories",
+          "roles",
+          "district",
+          "province",
+          "address",
+          "publicEmail",
+          "publicPhone",
+          "checkedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "publicName": {
+            "type": "string"
+          },
+          "legalName": {
+            "type": "string"
+          },
+          "categories": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "roles": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "district": {
+            "type": "string"
+          },
+          "province": {
+            "type": "string"
+          },
+          "address": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PublicBrandAddress"
+              }
+            ]
+          },
+          "publicEmail": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "publicPhone": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "checkedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "PublicShopBlock": {
+        "required": [
+          "id",
+          "type",
+          "heading",
+          "text",
+          "imageId",
+          "imageAlt",
+          "images",
+          "products",
+          "channels"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "type": {
+            "type": "string"
+          },
+          "heading": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "text": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "imageId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "imageAlt": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "images": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/GalleryImage"
+            }
+          },
+          "products": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/PublishedProductCard"
+            }
+          },
+          "channels": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/PublicChannelLink"
+            }
+          }
+        }
+      },
+      "PublicShopResponse": {
+        "required": [
+          "brandId",
+          "slug",
+          "seller",
+          "theme",
+          "blocks"
+        ],
+        "type": "object",
+        "properties": {
+          "brandId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "seller": {
+            "$ref": "#/components/schemas/PublicSeller"
+          },
+          "theme": {
+            "$ref": "#/components/schemas/StorefrontTheme"
+          },
+          "blocks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PublicShopBlock"
+            }
           }
         }
       },
@@ -12295,6 +12891,53 @@
             "type": "string"
           },
           "hasCover": {
+            "type": "boolean"
+          }
+        }
+      },
+      "PublishedProductCard": {
+        "required": [
+          "id",
+          "title",
+          "category",
+          "primaryTaste",
+          "coverImageId",
+          "availability",
+          "lowestPriceThb",
+          "pricesDiffer"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string"
+          },
+          "primaryTaste": {
+            "type": "string"
+          },
+          "coverImageId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "availability": {
+            "type": "string"
+          },
+          "lowestPriceThb": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "pricesDiffer": {
             "type": "boolean"
           }
         }

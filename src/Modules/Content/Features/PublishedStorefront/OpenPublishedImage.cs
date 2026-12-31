@@ -3,12 +3,10 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Origin.BuildingBlocks.Brands;
 using Origin.BuildingBlocks.Files;
 using Origin.BuildingBlocks.Http;
 using Origin.BuildingBlocks.Messaging;
 using Origin.BuildingBlocks.Results;
-using Origin.BuildingBlocks.Stages;
 using Origin.Modules.Content.Domain;
 using Origin.Modules.Content.Features.Shared;
 using Origin.Modules.Content.Features.StorefrontImages;
@@ -37,23 +35,14 @@ internal sealed class OpenPublishedImageHandler(StorefrontReader reader, Publish
 /// </summary>
 internal sealed record OpenPublicStorefrontImage(Guid BrandId, Guid ImageId) : IQuery<Result<StorefrontImageContent>>;
 
-internal sealed class OpenPublicStorefrontImageHandler(IActivityGate gate, IVerifiedBrands brands,
-    IRestrictions restrictions, StorefrontReader reader, PublishedImages images)
+internal sealed class OpenPublicStorefrontImageHandler(PublicStorefronts storefronts, PublishedImages images)
     : IQueryHandler<OpenPublicStorefrontImage, Result<StorefrontImageContent>>
 {
     public async Task<Result<StorefrontImageContent>> Handle(
-        OpenPublicStorefrontImage request, CancellationToken cancellationToken)
-    {
-        if ((await gate.CheckAsync(Activity.PublicPublishing, request.BrandId, cancellationToken)).IsFailure
-            || await brands.FindAsync(request.BrandId, cancellationToken) is null
-            || (await restrictions.FindAsync(request.BrandId, cancellationToken)).HidesStorefront)
-            return ContentError.ImageUnknown();
-
-        var read = await reader.ReadAcknowledgedAsync(request.BrandId, cancellationToken);
-        return read.TryGetValue(out var storefront)
-            ? await images.OpenAsync(request.BrandId, storefront.Content.Shown(), request.ImageId, cancellationToken)
+        OpenPublicStorefrontImage request, CancellationToken cancellationToken) =>
+        await storefronts.FindAsync(request.BrandId, cancellationToken) is { } shown
+            ? await images.OpenAsync(request.BrandId, shown.Content, request.ImageId, cancellationToken)
             : ContentError.ImageUnknown();
-    }
 }
 
 /// <summary>Opens the images of recorded content. The caller decides who may see the content.</summary>

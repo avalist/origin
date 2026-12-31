@@ -38,6 +38,7 @@ internal sealed record StorefrontPage(
                 .Select(reference => new OmittedReference(reference.BlockId, reference.Kind, reference.Id))]);
     }
 
-    private static List<T>? Resolve<T>(Guid[]? ids, IReadOnlyDictionary<Guid, T> qualified) =>
+    /// <summary>In the order of the block. Null if its type does not have such a list.</summary>
+    public static List<T>? Resolve<T>(Guid[]? ids, IReadOnlyDictionary<Guid, T> qualified) =>
         ids is null ? null : [.. ids.Where(qualified.ContainsKey).Select(id => qualified[id])];
 }

@@ -10,6 +10,16 @@ namespace Origin.BuildingBlocks.Brands;
 public sealed record PublishedProduct(
     Guid Id, Guid RevisionId, string Title, string Category, string PrimaryTaste, bool HasCover);
 
+/// <summary>A product as a card on a public page, with the price and availability that count now.</summary>
+/// <param name="Id">The product.</param>
+/// <param name="PrimaryTaste">The code of the taste, such as <c>bright</c>.</param>
+/// <param name="CoverImageId">Null if the published version has no such image.</param>
+/// <param name="Availability"><c>available</c>, <c>coming_soon</c> or <c>sold_out</c>.</param>
+/// <param name="LowestPriceThb">The lowest price of an available size. Null if no size is available.</param>
+/// <param name="PricesDiffer">Whether another available size costs more.</param>
+public sealed record PublishedProductCard(Guid Id, string Title, string Category, string PrimaryTaste,
+    Guid? CoverImageId, string Availability, string? LowestPriceThb, bool PricesDiffer);
+
 public sealed record PublishedProductCover(Stream Content, string ContentType);
 
 /// <summary>
@@ -25,6 +35,12 @@ public interface IPublishedProducts
 
     /// <summary>Leaves out unknown products, those of another brand and those that are not published now.</summary>
     Task<IReadOnlyList<PublishedProduct>> FindAsync(
+        Guid brandId, IReadOnlyCollection<Guid> productIds, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Leaves out what <see cref="FindAsync"/> does, and products whose sizes are all discontinued. In no particular order.
+    /// </summary>
+    Task<IReadOnlyList<PublishedProductCard>> FindCardsAsync(
         Guid brandId, IReadOnlyCollection<Guid> productIds, CancellationToken cancellationToken);
 
     /// <summary>
