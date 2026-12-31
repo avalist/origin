@@ -38,6 +38,10 @@ internal static class ContentError
     public static Error Empty() =>
         Error.Validation("storefront_empty", "Show at least one part before publishing.", "version");
 
+    /// <summary>Nobody could open the page, because the owner has not chosen the address of the shop.</summary>
+    public static Error AddressRequired() =>
+        Error.Conflict("shop_address_required", "The owner must choose the shop address before publishing.");
+
     /// <summary>A part that is shown lacks something. A hidden one may be unfinished.</summary>
     public static Error Incomplete() =>
         Error.Conflict("storefront_incomplete", "Complete or hide every unfinished part before publishing.");

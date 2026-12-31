@@ -4,6 +4,7 @@ import { api } from '../../shared/api'
 
 type Schemas = components['schemas']
 export type StorefrontDraft = Schemas['StorefrontResponse']
+export type ShopAddress = Schemas['ShopAddressResponse']
 export type Content = Schemas['StorefrontContent']
 export type LibraryImage = Schemas['StorefrontImageResponse']
 export type Product = Schemas['PublishedProduct']
@@ -18,6 +19,20 @@ export const draftQuery = queryOptions({
   // The editor starts from what it is given first, so that must not be a copy from an earlier visit.
   gcTime: 0,
 })
+
+export const addressQuery = queryOptions({
+  queryKey: [...storefrontKey, 'address'],
+  queryFn: ({ signal }) => api.get('/api/v1/brand/shop-address', { signal }),
+})
+
+/** Whether guests can have a published version in front of them, or undefined if the address is not known. */
+export function isSeen(
+  { acknowledgedVersion, isRestricted }: StorefrontDraft,
+  address: ShopAddress | undefined,
+) {
+  if (acknowledgedVersion === null || isRestricted) return false
+  return address && !!address.slug
+}
 
 export const libraryQuery = queryOptions({
   queryKey: [...storefrontKey, 'images'],

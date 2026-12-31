@@ -12830,6 +12830,7 @@
         "required": [
           "slug",
           "url",
+          "origin",
           "canChoose"
         ],
         "type": "object",
@@ -12841,6 +12842,12 @@
             ]
           },
           "url": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "origin": {
             "type": [
               "null",
               "string"
@@ -13348,6 +13355,7 @@
           "palettes",
           "templates",
           "publicationStatus",
+          "publicationFailure",
           "acknowledgedVersion",
           "isRestricted"
         ],
@@ -13376,6 +13384,12 @@
             }
           },
           "publicationStatus": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "publicationFailure": {
             "type": [
               "null",
               "string"

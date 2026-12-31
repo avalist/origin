@@ -234,8 +234,9 @@ In `src/BuildingBlocks/Brands`:
 
 | Route | Module | Result |
 | --- | --- | --- |
-| `GET /brand/shop-address` | Seller | `slug` or null, `url` or null, `canChoose`. Needs `storefront.manage`. |
+| `GET /brand/shop-address` | Seller | `slug` or null, `url` or null, `origin` or null, `canChoose`. Needs `storefront.manage`. |
 | `PUT /brand/shop-address` | Seller | Body `slug`. 204. Owner only, `brand_onboarding` and an approved brand. |
+| `GET` and `PUT /brand/storefront/draft` | Content | As before, plus `publicationFailure`: the code of the newest request if it failed, or null |
 | `POST /brand/storefront/publications` | Content | As before, plus `shop_address_required` (409) |
 | `GET /public/shops/{slug}` | Content | Brand ID, slug, public facts, theme, blocks with cards and channels |
 | `GET /public/shops/{slug}/products/{productId}` | Catalogue | Brand ID, slug, public name, seller facts, `storefrontShown`, published facts with labels, image IDs, sizes, channels |

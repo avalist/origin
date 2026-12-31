@@ -8,7 +8,8 @@ internal sealed class StorefrontSite
 {
     public const string OriginKey = "Storefront:Origin";
 
-    private readonly string? _origin;
+    /// <summary>Without a slash at the end. Null if the storefront's address is not set.</summary>
+    public string? Origin { get; }
 
     /// <summary>Stops the host at startup if the pages would not be encrypted outside Development.</summary>
     public StorefrontSite(IConfiguration configuration, IHostEnvironment environment)
@@ -20,9 +21,9 @@ internal sealed class StorefrontSite
         if (!environment.IsDevelopment() && !origin.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
             throw new InvalidOperationException($"Outside Development, '{OriginKey}' must use HTTPS.");
 
-        _origin = origin;
+        Origin = origin;
     }
 
     /// <summary>Null if the storefront's address is not set.</summary>
-    public string? ShopLink(string slug) => _origin is null ? null : $"{_origin}/{slug}";
+    public string? ShopLink(string slug) => Origin is null ? null : $"{Origin}/{slug}";
 }

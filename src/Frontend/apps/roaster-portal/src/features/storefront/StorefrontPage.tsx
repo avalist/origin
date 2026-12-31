@@ -45,8 +45,10 @@ import {
   templateTexts,
 } from './labels'
 import {
+  addressQuery,
   channelsQuery,
   draftQuery,
+  isSeen,
   libraryQuery,
   productsQuery,
   storefrontKey,
@@ -54,29 +56,54 @@ import {
   type StorefrontDraft,
 } from './queries'
 import { SectionList } from './SectionList'
+import { ShopBar } from './ShopBar'
 import { StorefrontFrame } from './StorefrontFrame'
 import { TemplateChoice } from './TemplateChoice'
 import { useIsWide } from './use-is-wide'
 
 /** The server can first wait for another save of the same brand. */
 const saveTimeoutMs = 30_000
+const watchEveryMs = 2_000
+const watchForMs = 60_000
 
 export function StorefrontPage() {
   const heading = useRef<HTMLHeadingElement>(null)
   useEffect(() => heading.current?.focus(), [])
-  const storefront = useQuery(draftQuery)
+  const [isWatching, setIsWatching] = useState(true)
+  const storefront = useQuery({
+    ...draftQuery,
+    // The worker decides about a request to publish without anything being done here.
+    refetchInterval: ({ state }) =>
+      isWatching && state.data?.publicationStatus === 'pending' ? watchEveryMs : false,
+  })
+  const isWaiting = storefront.data?.publicationStatus === 'pending'
+  useEffect(() => {
+    if (!isWaiting || !isWatching) return
+    const timer = setTimeout(() => setIsWatching(false), watchForMs)
+    return () => clearTimeout(timer)
+  }, [isWaiting, isWatching])
+  const address = useQuery(addressQuery)
   // Any of them can be the first to learn that access has ended.
-  const others = [useQuery(libraryQuery), useQuery(productsQuery), useQuery(channelsQuery)]
+  const others = [address, useQuery(libraryQuery), useQuery(productsQuery), useQuery(channelsQuery)]
   const isLost = useLostAccess(
     [storefront, ...others].map(({ error }) => error).find(isRefused) ?? null,
     storefrontKey,
   )
   const draft = isLost ? undefined : storefront.data
+  const isUnseen = !!draft && isSeen(draft, address.data) === false
 
   return (
     <div className="space-y-4">
       <title>หน้าร้าน | Coffee Collective</title>
-      <PageHeader title="หน้าร้าน" headingRef={heading} description="ลูกค้ายังไม่เห็นหน้านี้ แก้ได้เต็มที่" />
+      <PageHeader
+        title="หน้าร้าน"
+        headingRef={heading}
+        description={
+          isUnseen
+            ? 'ลูกค้ายังไม่เห็นหน้านี้ แก้ได้เต็มที่'
+            : 'ลูกค้าเห็นเฉพาะฉบับที่เผยแพร่แล้ว สิ่งที่แก้ยังไม่แสดงจนกว่าจะเผยแพร่'
+        }
+      />
       <InactiveNotice also="ระหว่างนี้หน้าร้านที่มีสินค้าอยู่จะเผยแพร่ไม่ได้" />
       <LoadState
         query={{ ...storefront, data: draft }}
@@ -86,7 +113,12 @@ export function StorefrontPage() {
       {draft?.isRestricted && <HiddenNotice name="หน้าร้าน" />}
       {draft &&
         (isKnown(draft.content) ? (
-          <Editor draft={draft} focusTop={() => heading.current?.focus()} />
+          <Editor
+            draft={draft}
+            isUnseen={isUnseen}
+            watch={{ isOn: isWatching, start: () => setIsWatching(true) }}
+            focusTop={() => heading.current?.focus()}
+          />
         ) : (
           <div className="space-y-3">
             <Alert>หน้านี้เป็นรุ่นเก่ากว่าหน้าร้านที่บันทึกไว้ โหลดหน้านี้ใหม่ก่อน จึงจะแก้ไขได้</Alert>
@@ -121,7 +153,18 @@ const startWork = (draft: StorefrontDraft): Work | undefined => {
  * The API replaces the whole draft, so all parts have one version. `draft` follows the server. The work keeps the
  * version it started from until the person loads a newer one.
  */
-function Editor({ draft, focusTop }: { draft: StorefrontDraft; focusTop: () => void }) {
+function Editor({
+  draft,
+  isUnseen,
+  watch,
+  focusTop,
+}: {
+  draft: StorefrontDraft
+  /** Whether it is certain that guests see no version of the page. */
+  isUnseen: boolean
+  watch: { isOn: boolean; start: () => void }
+  focusTop: () => void
+}) {
   const client = useQueryClient()
   const [work, setWork] = useState(() => startWork(draft))
   // Someone else chose the template while this page still asked for it.
@@ -397,6 +440,12 @@ function Editor({ draft, focusTop }: { draft: StorefrontDraft; focusTop: () => v
       <p role="status" className="sr-only">
         {announcement}
       </p>
+      <ShopBar
+        draft={draft}
+        canPublish={!isDirty && !isStale && !save.isPending}
+        isDirty={isDirty}
+        watch={watch}
+      />
       <Choices
         label="มุมมอง"
         className="mb-3 flex lg:hidden"
@@ -472,7 +521,11 @@ function Editor({ draft, focusTop }: { draft: StorefrontDraft; focusTop: () => v
             error={save.error}
             texts={saveErrors}
             note={
-              save.isPending ? 'กำลังบันทึก' : isDirty ? 'มีการแก้ไขที่ยังไม่ได้บันทึก' : savedNote(work.now)
+              save.isPending
+                ? 'กำลังบันทึก'
+                : isDirty
+                  ? 'มีการแก้ไขที่ยังไม่ได้บันทึก'
+                  : savedNote(work.now, isUnseen)
             }
           >
             {/* Together on the next line when the note leaves no room. */}
@@ -503,9 +556,11 @@ interface SaveRequest {
   version: number
 }
 
-const savedNote = (values?: StorefrontValues) => {
+/** An announcement stays on the page, so it leaves out whether guests see it, which can change. */
+const savedNote = (values?: StorefrontValues, isUnseen = false) => {
   const count = values ? countUnfinished(values) : 0
-  return count > 0 ? `บันทึกแล้ว ยังมี ${count} ส่วนที่รอใส่ข้อมูล` : 'บันทึกแล้ว ลูกค้ายังไม่เห็นหน้านี้'
+  if (count > 0) return `บันทึกแล้ว ยังมี ${count} ส่วนที่รอใส่ข้อมูล`
+  return isUnseen ? 'บันทึกแล้ว ลูกค้ายังไม่เห็นหน้านี้' : 'บันทึกแล้ว'
 }
 
 function refusedFields(error: Error, content: Content): Problems {

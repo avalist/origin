@@ -40,7 +40,7 @@ internal static class Listings
         (await browser.ExpectAsync(HttpStatusCode.Created, product.Path + "/publish", new { version = product.Version }))
             .GetProperty("id").GetGuid();
 
-    /// <summary>The owner of a brand that is approved for coffee and tea.</summary>
+    /// <summary>The owner of a brand that is approved for coffee and tea and has a shop address.</summary>
     public static async Task<(Guid Brand, Operator Account, AdminBrowser Owner)> ApprovedSellerAsync(
         this AdminApi api, TestDatabase database, AdminBrowser admin, string email = "owner@example.test")
     {
@@ -48,6 +48,7 @@ internal static class Listings
         await seller.Owner.CompleteDraftAsync();
         await seller.Owner.SubmitAsync().ExpectAsync(HttpStatusCode.NoContent);
         await admin.DecideAsync(seller.Brand, "approved").ExpectAsync(HttpStatusCode.NoContent);
+        await seller.Owner.PutAsync("shop-address", new { slug = $"shop-{seller.Brand:N}" }).ExpectAsync(HttpStatusCode.NoContent);
         return seller;
     }
 

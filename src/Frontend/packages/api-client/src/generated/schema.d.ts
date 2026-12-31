@@ -2559,6 +2559,7 @@ export interface components {
         ShopAddressResponse: {
             slug: null | string;
             url: null | string;
+            origin: null | string;
             canChoose: boolean;
         };
         SignInCommand: {
@@ -2677,6 +2678,7 @@ export interface components {
             palettes: string[];
             templates: string[];
             publicationStatus: null | string;
+            publicationFailure: null | string;
             /** Format: int32 */
             acknowledgedVersion: null | number;
             isRestricted: boolean;

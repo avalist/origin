@@ -1,5 +1,7 @@
+import type { StatusTone } from '@origin/ui'
 import { imageErrors } from '../../shared/labels'
 import type { PartType, SectionId, TemplateCode } from './content-values'
+import type { StorefrontDraft } from './queries'
 
 export const templateTexts: Record<TemplateCode, { name: string; about: string }> = {
   products: {
@@ -81,4 +83,47 @@ export const fieldErrors: Record<string, string> = {
   image_unknown: 'ภาพนี้ถูกลบไปแล้ว เลือกภาพอื่น',
   product_not_available: saveErrors.product_not_available!,
   channel_not_available: saveErrors.channel_not_available!,
+}
+
+/** The newest request says more than an earlier version that is still published. */
+export function publicationState({ publicationStatus, acknowledgedVersion }: StorefrontDraft): {
+  name: string
+  tone: StatusTone
+} {
+  if (publicationStatus === 'pending') return { name: 'กำลังรอเผยแพร่', tone: 'wait' }
+  if (publicationStatus === 'failed') return { name: 'เผยแพร่ไม่สำเร็จ', tone: 'stop' }
+  return acknowledgedVersion === null
+    ? { name: 'ยังไม่เคยเผยแพร่', tone: 'idle' }
+    : { name: 'เผยแพร่แล้ว', tone: 'ok' }
+}
+
+/** Why a request failed after it was accepted. */
+export const publicationFailures: Record<string, string> = {
+  activity_unavailable: 'ตอนนี้ระบบยังไม่เปิดให้เผยแพร่ กรุณาติดต่อผู้ดูแลระบบ',
+  storefront_scope_denied: 'เผยแพร่ได้เมื่อแบรนด์ผ่านการยืนยันแล้วและไม่ถูกระงับ',
+  storefront_content_invalid: 'ตรวจสอบหน้าร้านที่บันทึกไว้ไม่ได้ ลองเผยแพร่อีกครั้ง หากยังไม่ได้ กรุณาติดต่อผู้ดูแลระบบ',
+  not_acknowledged: 'ระบบใช้เวลานานเกินไป ลองเผยแพร่อีกครั้ง',
+}
+
+/** Why a request was not accepted. */
+export const publishErrors: Record<string, string> = {
+  ...storefrontErrors,
+  ...publicationFailures,
+  shop_address_required: 'เจ้าของแบรนด์ต้องเลือกที่อยู่ร้านก่อน จึงจะเผยแพร่ได้',
+  storefront_incomplete: 'มีส่วนที่ข้อมูลยังไม่ครบ ใส่ให้ครบหรือซ่อนส่วนนั้น แล้วบันทึกก่อนเผยแพร่',
+  storefront_empty: 'หน้าร้านยังไม่มีส่วนที่แสดง เปิดแสดงอย่างน้อยหนึ่งส่วน แล้วบันทึกก่อนเผยแพร่',
+  storefront_reference_invalid: 'มีภาพ สินค้า หรือช่องทางที่ใช้ไม่ได้แล้ว เอาออกหรือเลือกใหม่ แล้วบันทึกก่อนเผยแพร่',
+  storefront_changed: 'มีการบันทึกหน้าร้านจากที่อื่น จึงยังไม่ได้เผยแพร่ โหลดข้อมูลล่าสุดแล้วตรวจอีกครั้ง',
+}
+
+/** The server decides. This only saves the person from confirming something that it will refuse. */
+export const addressRule = /^(?=.{3,40}$)(?=.*[a-z])[a-z0-9]+(-[a-z0-9]+)*$/
+
+export const addressErrors: Record<string, string> = {
+  shop_slug_invalid: 'ใช้ a-z ตัวเลข และขีดกลางคั่นได้ทีละตัว 3 ถึง 40 ตัว และมีตัวอักษรอย่างน้อยหนึ่งตัว',
+  shop_slug_reserved: 'ระบบใช้ชื่อนี้อยู่ เลือกชื่ออื่น',
+  shop_slug_taken: 'มีร้านอื่นใช้ที่อยู่นี้แล้ว เลือกชื่ออื่น',
+  shop_slug_fixed: 'แบรนด์นี้เลือกที่อยู่ร้านไปแล้ว และเปลี่ยนไม่ได้',
+  not_approved: 'เลือกที่อยู่ร้านได้เมื่อแบรนด์ผ่านการยืนยันแล้ว',
+  activity_unavailable: 'ตอนนี้ยังเลือกที่อยู่ร้านไม่ได้ กรุณาติดต่อผู้ดูแลระบบ',
 }

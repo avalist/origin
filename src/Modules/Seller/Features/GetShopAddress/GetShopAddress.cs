@@ -15,9 +15,10 @@ internal sealed record GetShopAddressQuery : IQuery<ShopAddressResponse>;
 
 /// <summary>
 /// <c>Slug</c> is null until the owner chooses it. <c>Url</c> is the public address of the shop, and null without a slug.
+/// <c>Origin</c> is what comes before the slug, and null if the address of the storefront is not set.
 /// <c>CanChoose</c> says whether the caller can choose the slug now.
 /// </summary>
-internal sealed record ShopAddressResponse(string? Slug, string? Url, bool CanChoose);
+internal sealed record ShopAddressResponse(string? Slug, string? Url, string? Origin, bool CanChoose);
 
 internal sealed class GetShopAddressQueryHandler(
     IShopAddresses addresses, IVerifiedBrands brands, IActivityGate activities, StorefrontSite site, IBrandContext caller)
@@ -26,12 +27,12 @@ internal sealed class GetShopAddressQueryHandler(
     public async Task<ShopAddressResponse> Handle(GetShopAddressQuery request, CancellationToken cancellationToken)
     {
         if (await addresses.FindSlugAsync(caller.BrandId, cancellationToken) is { } slug)
-            return new(slug, site.ShopLink(slug), CanChoose: false);
+            return new(slug, site.ShopLink(slug), site.Origin, CanChoose: false);
 
         var canChoose = caller.Role == BrandRole.Owner
             && await brands.FindAsync(caller.BrandId, cancellationToken) is not null
             && (await activities.CheckAsync(Activity.BrandOnboarding, caller.BrandId, cancellationToken)).IsSuccess;
-        return new(null, null, canChoose);
+        return new(null, null, site.Origin, canChoose);
     }
 }
 
