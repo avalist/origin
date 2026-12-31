@@ -30,9 +30,10 @@ const alsoTest = {
   Hosting: [],
   Http: [],
   Notification: ['Seller'],
-  Operations: ['Catalogue', 'Content', 'Notification', 'Outbox', 'Seller'],
-  Outbox: ['Catalogue', 'Notification', 'Seller'],
+  Operations: ['Catalogue', 'Content', 'Notification', 'Outbox', 'Reporting', 'Seller'],
+  Outbox: ['Catalogue', 'Notification', 'Reporting', 'Seller'],
   Persistence: [],
+  Reporting: [],
   Seller: ['Catalogue', 'Content', 'Notification', 'Operations'],
   Telemetry: ['Identity', 'Notification', 'Seller'],
 };
