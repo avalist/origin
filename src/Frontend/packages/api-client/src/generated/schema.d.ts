@@ -545,6 +545,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/brand/activity/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ConfirmBrandActivity"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/brands/{id}/channels/{channelId}/decide": {
         parameters: {
             query?: never;
@@ -1585,6 +1601,7 @@ export interface components {
             /** Format: uuid */
             id: string;
             name: string;
+            isInactive: boolean;
         };
         AccessResponse: {
             brand: null | components["schemas"]["AccessBrand"];
@@ -1747,6 +1764,9 @@ export interface components {
             createdAt: string;
             /** Format: int32 */
             version: number;
+            /** Format: date */
+            lastActiveOn: null | string;
+            isInactive: boolean;
             ownerInvitations: components["schemas"]["OwnerInvitationResponse"][];
         };
         BrandPage: {
@@ -1764,6 +1784,9 @@ export interface components {
             createdAt: string;
             /** Format: int32 */
             version: number;
+            /** Format: date */
+            lastActiveOn: null | string;
+            isInactive: boolean;
         };
         BrandVerificationResponse: {
             /** Format: int32 */
@@ -5084,6 +5107,51 @@ export interface operations {
             };
             /** @description Conflict */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
+    ConfirmBrandActivity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -15,7 +15,7 @@ namespace Origin.WebApi.IntegrationTests.Seller;
 /// <summary>TF-08-TC05: the real worker deletes the objects of removed files from the real storage.</summary>
 public sealed class EvidenceDeletionTests(DatabaseFixture server) : OutboxTest(server)
 {
-    private const string AllDone = "SELECT 'done' WHERE NOT EXISTS (SELECT 1 FROM seller.outbox_messages WHERE processed_at IS NULL)";
+    private const string AllDone = "SELECT 'done' WHERE NOT EXISTS (SELECT 1 FROM seller.outbox_messages WHERE processed_at IS NULL AND type <> 'seller.brand_inactivity_check.v1')";
     private readonly DatabaseFixture _server = server;
 
     [Fact]
@@ -40,7 +40,7 @@ public sealed class EvidenceDeletionTests(DatabaseFixture server) : OutboxTest(s
         await worker.StopAsync(CancellationToken);
 
         Assert.False(await IsStoredAsync(api, key));
-        Assert.Equal("2 1", await ScalarAsync("SELECT concat_ws(' ', count(*), max(attempts)) FROM seller.outbox_messages"));
+        Assert.Equal("2 1", await ScalarAsync("SELECT concat_ws(' ', count(*), max(attempts)) FROM seller.outbox_messages WHERE type <> 'seller.brand_inactivity_check.v1'"));
         Assert.Equal("2", await ScalarAsync("SELECT count(*)::text FROM audit.records WHERE action = 'evidence.removed'"));
     }
 

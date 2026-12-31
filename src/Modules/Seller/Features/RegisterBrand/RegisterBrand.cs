@@ -22,7 +22,8 @@ internal sealed class RegisterBrandValidator : AbstractValidator<RegisterBrandCo
     public RegisterBrandValidator() => this.CheckDetails();
 }
 
-internal sealed class RegisterBrandCommandHandler(SellerDbContext context, IActorContext actor, TimeProvider time)
+internal sealed class RegisterBrandCommandHandler(
+    SellerDbContext context, IActorContext actor, BrandInactivity inactivity, TimeProvider time)
     : ICommandHandler<RegisterBrandCommand, Result<BrandResponse>>
 {
     public async Task<Result<BrandResponse>> Handle(RegisterBrandCommand request, CancellationToken cancellationToken)
@@ -37,7 +38,7 @@ internal sealed class RegisterBrandCommandHandler(SellerDbContext context, IActo
             { Scope = target },
             time);
         await context.SaveChangesAsync(cancellationToken);
-        return (await context.ToResponsesAsync([brand], now, cancellationToken))[0];
+        return (await context.ToResponsesAsync([brand], inactivity, now, cancellationToken))[0];
     }
 }
 

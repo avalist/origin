@@ -62,6 +62,8 @@ export const brand = (
   ownerEmail: null,
   createdAt: '2026-12-01T03:00:00Z',
   version: 1,
+  lastActiveOn: null,
+  isInactive: false,
   ownerInvitations: [],
   ...values,
 })

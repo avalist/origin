@@ -33,13 +33,15 @@ internal sealed record OwnerInvitationResponse(
 /// </summary>
 internal sealed record BrandDetailResponse(
     Guid Id, string Name, IReadOnlyList<string> Categories, string OwnerState, string? OwnerEmail,
-    DateTimeOffset CreatedAt, int Version, IReadOnlyList<OwnerInvitationResponse> OwnerInvitations)
+    DateTimeOffset CreatedAt, int Version, DateOnly? LastActiveOn, bool IsInactive,
+    IReadOnlyList<OwnerInvitationResponse> OwnerInvitations)
 {
     public override string ToString() => nameof(BrandDetailResponse);
 }
 
 internal sealed class GetBrandQueryHandler(
-    SellerDbContext context, IInvitationEmailStatus emails, IBrandAccounts accounts, TimeProvider time)
+    SellerDbContext context, IInvitationEmailStatus emails, IBrandAccounts accounts, BrandInactivity inactivity,
+    TimeProvider time)
     : IQueryHandler<GetBrandQuery, Result<BrandDetailResponse>>
 {
     public async Task<Result<BrandDetailResponse>> Handle(GetBrandQuery request, CancellationToken cancellationToken)
@@ -50,7 +52,7 @@ internal sealed class GetBrandQueryHandler(
             return BrandError.Unknown();
 
         var now = time.GetUtcNow();
-        var found = (await context.ToResponsesAsync([brand], now, cancellationToken))[0];
+        var found = (await context.ToResponsesAsync([brand], inactivity, now, cancellationToken))[0];
         var invitations = await context.Invitations.AsNoTracking()
             .Where(row => row.BrandId == brand.Id && row.Role == BrandRoles.Owner)
             .OrderByDescending(row => row.CreatedAt).ThenByDescending(row => row.Id)
@@ -69,6 +71,7 @@ internal sealed class GetBrandQueryHandler(
 
         return new BrandDetailResponse(
             found.Id, found.Name, found.Categories, found.OwnerState, ownerEmail, found.CreatedAt, found.Version,
+            found.LastActiveOn, found.IsInactive,
             [.. invitations.Select(invitation =>
             {
                 var (status, emailStatus) = invitation.Describe(now, sent);

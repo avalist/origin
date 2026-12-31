@@ -13,14 +13,18 @@ using Origin.Modules.Seller.Infrastructure.Persistence;
 
 namespace Origin.Modules.Seller.Features.GetAccess;
 
-internal sealed record AccessBrand(Guid Id, string Name);
+/// <summary>
+/// <c>IsInactive</c> says that all products are hidden because nobody signed in for a long time.
+/// </summary>
+internal sealed record AccessBrand(Guid Id, string Name, bool IsInactive);
 
 /// <summary>The caller's brand, role and rights. Without a brand, the first two are null and there are no rights.</summary>
 internal sealed record AccessResponse(AccessBrand? Brand, string? Role, IReadOnlyList<string> Rights);
 
 internal sealed record GetAccessQuery(Guid AccountId) : IQuery<AccessResponse>;
 
-internal sealed class GetAccessQueryHandler(BrandContext brandContext, SellerDbContext context)
+internal sealed class GetAccessQueryHandler(
+    BrandContext brandContext, SellerDbContext context, BrandInactivity inactivity, TimeProvider time)
     : IQueryHandler<GetAccessQuery, AccessResponse>
 {
     public async Task<AccessResponse> Handle(GetAccessQuery request, CancellationToken cancellationToken)
@@ -31,10 +35,11 @@ internal sealed class GetAccessQueryHandler(BrandContext brandContext, SellerDbC
 
         var brand = await context.Brands
             .Where(row => row.Id == membership.BrandId)
-            .Select(row => new AccessBrand(row.Id, row.Name))
+            .Select(row => new { row.Id, row.Name, row.LastActiveOn })
             .SingleAsync(cancellationToken);
         var role = membership.Role == BrandRole.Owner ? BrandRoles.Owner : BrandRoles.Staff;
-        return new(brand, role, membership.Rights);
+        return new(
+            new(brand.Id, brand.Name, inactivity.IsInactive(brand.LastActiveOn, time.GetUtcNow())), role, membership.Rights);
     }
 }
 

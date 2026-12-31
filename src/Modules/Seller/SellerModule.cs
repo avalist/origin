@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Options;
 using Origin.BuildingBlocks.Brands;
 using Origin.BuildingBlocks.Files;
 using Origin.BuildingBlocks.Invitations;
@@ -12,6 +13,7 @@ using Origin.BuildingBlocks.Outbox;
 using Origin.BuildingBlocks.Persistence;
 using Origin.BuildingBlocks.Security;
 using Origin.Modules.Seller.Domain;
+using Origin.Modules.Seller.Features.CheckInactivity;
 using Origin.Modules.Seller.Features.DeleteEvidence;
 using Origin.Modules.Seller.Features.Shared;
 using Origin.Modules.Seller.Infrastructure;
@@ -34,6 +36,11 @@ public sealed class SellerModule : IModule
         services.AddScoped<IVerifiedBrands, VerifiedBrands>();
         services.AddScoped<IRestrictions, Restrictions>();
         services.AddScoped<IBrandOwners, BrandOwners>();
+        services.AddOptions<BrandInactivity>().Bind(builder.Configuration.GetSection(BrandInactivity.Section))
+            .Validate(limits => limits.IsValid,
+                $"{BrandInactivity.Section}: both periods must be positive, and the warning shorter than the limit.")
+            .ValidateOnStart();
+        services.AddSingleton(provider => provider.GetRequiredService<IOptions<BrandInactivity>>().Value);
         services.AddScoped<BrandContext>();
         services.AddScoped<IBrandContext>(provider => provider.GetRequiredService<BrandContext>());
         services.AddScoped<IAuthorizationHandler, BrandAccessHandler>();
@@ -45,7 +52,8 @@ public sealed class SellerModule : IModule
         services.AddScoped<InvitationChanges>();
         services.AddScoped<InvitationLinks>();
         services.AddOutbox<SellerDbContext>()
-            .AddEventHandler<EvidenceRemoved, EvidenceRemovedHandler, SellerDbContext>("delete-evidence");
+            .AddEventHandler<EvidenceRemoved, EvidenceRemovedHandler, SellerDbContext>("delete-evidence")
+            .AddEventHandler<BrandInactivityCheck, BrandInactivityCheckHandler, SellerDbContext>("check-inactivity");
         services.AddOutboxAdministration();
     }
 

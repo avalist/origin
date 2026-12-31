@@ -16,7 +16,7 @@ partial class SellerDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261231092020_AddEnforcement";
+    public override string LastMigrationId => "20261231105302_AddBrandActivity";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -330,6 +330,10 @@ partial class SellerDbContextModelSnapshot : ModelSnapshot
                 b.Property<DateTimeOffset>("CreatedAt")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("created_at");
+
+                b.Property<DateOnly?>("LastActiveOn")
+                    .HasColumnType("date")
+                    .HasColumnName("last_active_on");
 
                 b.Property<string>("Name")
                     .IsRequired()

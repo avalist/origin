@@ -2800,6 +2800,49 @@
         }
       }
     },
+    "/api/v1/brand/activity/confirm": {
+      "post": {
+        "tags": [
+          "Brand"
+        ],
+        "operationId": "ConfirmBrandActivity",
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/brands/{id}/channels/{channelId}/decide": {
       "post": {
         "tags": [
@@ -8905,7 +8948,8 @@
       "AccessBrand": {
         "required": [
           "id",
-          "name"
+          "name",
+          "isInactive"
         ],
         "type": "object",
         "properties": {
@@ -8915,6 +8959,9 @@
           },
           "name": {
             "type": "string"
+          },
+          "isInactive": {
+            "type": "boolean"
           }
         }
       },
@@ -9558,6 +9605,8 @@
           "ownerEmail",
           "createdAt",
           "version",
+          "lastActiveOn",
+          "isInactive",
           "ownerInvitations"
         ],
         "type": "object",
@@ -9591,6 +9640,16 @@
           "version": {
             "type": "integer",
             "format": "int32"
+          },
+          "lastActiveOn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "isInactive": {
+            "type": "boolean"
           },
           "ownerInvitations": {
             "type": "array",
@@ -9635,7 +9694,9 @@
           "categories",
           "ownerState",
           "createdAt",
-          "version"
+          "version",
+          "lastActiveOn",
+          "isInactive"
         ],
         "type": "object",
         "properties": {
@@ -9662,6 +9723,16 @@
           "version": {
             "type": "integer",
             "format": "int32"
+          },
+          "lastActiveOn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "isInactive": {
+            "type": "boolean"
           }
         }
       },

@@ -10,6 +10,7 @@ internal static class OwnerTemplates
     public const string ChannelResult = "channel_result";
     public const string ListingResult = "listing_result";
     public const string EnforcementNews = "enforcement_news";
+    public const string InactivityNews = "inactivity_news";
 
     private const string SignInV1 = "โปรดเข้าสู่ระบบพอร์ทัลแบรนด์เพื่อดูรายละเอียด";
 
@@ -24,7 +25,7 @@ internal static class OwnerTemplates
         ListingResult => new NoticeText(
             "มีข่าวเกี่ยวกับสินค้าของแบรนด์คุณ",
             ["มีข่าวเกี่ยวกับสินค้าของแบรนด์คุณบน Coffee Collective", SignInV1]),
-        EnforcementNews => new NoticeText(
+        EnforcementNews or InactivityNews => new NoticeText(
             "มีข่าวเกี่ยวกับแบรนด์ของคุณ",
             ["มีข่าวเกี่ยวกับแบรนด์ของคุณบน Coffee Collective", SignInV1]),
         _ => throw new ArgumentException("There is no such template.", nameof(key))

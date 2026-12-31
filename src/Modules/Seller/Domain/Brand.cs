@@ -25,6 +25,9 @@ internal sealed class Brand
     public DateTimeOffset CreatedAt { get; private init; }
     public int Version { get; private set; }
 
+    /// <summary>The last day, in Bangkok, on which someone from the brand used the portal. Null if nobody has yet.</summary>
+    public DateOnly? LastActiveOn { get; private set; }
+
     public static Brand Register(string name, IEnumerable<string> categories, DateTimeOffset now) => new()
     {
         Id = Guid.CreateVersion7(now),
@@ -40,6 +43,9 @@ internal sealed class Brand
         Categories = Ordered(categories);
         Version++;
     }
+
+    /// <summary>Not a change of the brand's details, so the version stays.</summary>
+    public void ConfirmActive(DateOnly today) => LastActiveOn = today;
 
     private static string[] Ordered(IEnumerable<string> categories) =>
         [.. BrandCategories.All.Intersect(categories, StringComparer.Ordinal)];

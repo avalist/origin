@@ -64,3 +64,11 @@ public sealed record EnforcementChanged(Guid AggregateId, int AggregateVersion, 
 {
     public static string EventType => "seller.enforcement_changed.v1";
 }
+
+/// <summary>Nobody from a brand has signed in for a long time, and its owner should hear about it.</summary>
+/// <param name="AggregateId">The brand.</param>
+/// <param name="AggregateVersion">1 for the warning and 2 when the products are hidden.</param>
+public sealed record BrandInactive(Guid AggregateId, int AggregateVersion) : IIntegrationEvent
+{
+    public static string EventType => "seller.brand_inactive.v1";
+}
