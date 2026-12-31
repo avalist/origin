@@ -15,6 +15,7 @@ import { comparedWith, latestOf, listingErrors, reviewCauseName, revisionState }
 import {
   contentQuery,
   isLost,
+  listingBrandQuery,
   listingQuery,
   type Listing,
   type ListingId,
@@ -339,6 +340,7 @@ function StatusFacts({
   // The part with the actions says so if they cannot be read.
   const active = useQuery(enforcementQuery(brandId)).data?.filter(isActive) ?? []
   const brandIsHidden = active.some(({ target }) => target === 'brand')
+  const isInactive = !!useQuery(listingBrandQuery(brandId)).data?.isInactive
   const isHidden = active.some((action) => action.productId === productId)
   const items: [string, ReactNode][] = [
     [
@@ -362,9 +364,11 @@ function StatusFacts({
         ? 'ถูกซ่อน'
         : isHidden || brandIsHidden
           ? `ถูกซ่อนด้วยมาตรการกับ${isHidden ? 'สินค้านี้' : 'แบรนด์'} จนกว่าผู้ดูแลจะยกเลิก`
-          : brandIsEligible
-            ? 'ใช้ในหน้าร้านของแบรนด์ได้ แต่ยังไม่เปิดให้ผู้บริโภคเห็น'
-            : 'ถูกซ่อนจนกว่าแบรนด์จะมีผลอนุมัติสำหรับหมวดนี้',
+          : !brandIsEligible
+            ? 'ถูกซ่อนจนกว่าแบรนด์จะมีผลอนุมัติสำหรับหมวดนี้'
+            : isInactive
+              ? 'ถูกซ่อนเพราะแบรนด์ไม่เคลื่อนไหว จนกว่าแบรนด์จะยืนยันว่าข้อมูลยังเป็นปัจจุบัน'
+              : 'ใช้ในหน้าร้านของแบรนด์ได้ แต่ยังไม่เปิดให้ผู้บริโภคเห็น',
     ],
     [
       'แบรนด์',

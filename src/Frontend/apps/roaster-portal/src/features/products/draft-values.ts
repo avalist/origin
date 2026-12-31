@@ -9,6 +9,12 @@ const text = (max: number) => z.string().max(max, `ใช้ไม่เกิ�
 /** The server counts a title without the spaces around it. */
 export const titleField = z.string().trim().min(1, 'กรอกชื่อสินค้า').max(200, 'ใช้ไม่เกิน 200 ตัวอักษร')
 
+export const priceSchema = z
+  .string()
+  .trim()
+  .regex(/^(?=.*[1-9])\d+(\.\d{1,2})?$/, 'กรอกราคามากกว่า 0 ทศนิยมไม่เกิน 2 ตำแหน่ง และไม่ใส่จุลภาค')
+export const availabilitySchema = z.string().min(1, 'เลือกสถานะ')
+
 /** What the form holds. A choice that is not made and a number that is not typed are empty texts. */
 const fields = z.object({
   title: titleField,
@@ -38,11 +44,8 @@ const fields = z.object({
         .refine((grams) => Number(grams) <= maxGrams, 'น้ำหนักนี้มากเกินไป'),
       format: z.string().min(1, 'เลือกรูปแบบ'),
       grind: z.string(),
-      priceThb: z
-        .string()
-        .trim()
-        .regex(/^(?=.*[1-9])\d+(\.\d{1,2})?$/, 'กรอกราคามากกว่า 0 ทศนิยมไม่เกิน 2 ตำแหน่ง และไม่ใส่จุลภาค'),
-      availability: z.string().min(1, 'เลือกสถานะ'),
+      priceThb: priceSchema,
+      availability: availabilitySchema,
     }),
   ),
   tastes: z.array(z.string()),

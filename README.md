@@ -160,6 +160,7 @@ The API and the background worker need the `Operations` settings with the same v
 | `StorefrontImages:Endpoint`, `StorefrontImages:Bucket`, `StorefrontImages:AccessKey` and `StorefrontImages:SecretKey` | Private storage for storefront images, for the API and the worker. The bucket must differ from `Files:EvidenceBucket` and `ProductImages:Bucket`, which must both be set. Otherwise storefront images answer `files_unavailable`. |
 | `Admin:Origin` | The admin portal's origin. Set for Development. Without it, the API refuses every admin request that changes something. |
 | `Brand:Origin` | The brand portal's origin, for the API and the worker. AppHost sets it for local use. Without it, the API refuses every brand request that changes something, and invitation emails fail with `brand_origin_missing`. |
+| `BrandInactivity:HideAfterDays` and `BrandInactivity:WarnDaysBefore` | Optional, for the API and the worker, with the same values. After how many full days without a sign-in all products of a brand are hidden (90), and how long before that its owner is warned (14). Neither starts if they are not positive or the warning is not shorter. |
 | `DataProtection:CertificatePath` and `DataProtection:CertificatePassword` | A PKCS #12 certificate that encrypts the keys behind sessions and stored authenticator secrets. Outside Development, the API does not start without it. |
 | `ForwardedHeaders:KnownProxies` | Addresses of proxies whose forwarded client address is trusted. Leave it unset when there is no proxy. |
 
@@ -207,6 +208,18 @@ Publishing makes the current draft a numbered version that never changes. Nothin
 A version goes to review by itself while the brand has no product that ever passed, or when the product's previous version was in review or refused and never passed. Unpublishing does not clear this.
 
 Unpublishing and putting a product into review also work while onboarding is paused. The products page does not open then, so the brand needs the link of the product itself.
+
+### Change a live price or availability
+
+On the page of a published product, change prices and availability under ราคาและสถานะขายที่แสดงอยู่. They take effect at once, without a new version or a review, and the published version keeps its own values. The draft follows where it still had the old value. If someone else changed them first, the save is refused and what you typed stays. Everything else needs a new version.
+
+### Products of inactive brands
+
+When nobody from a brand has used the brand portal for 90 full days, all its products are hidden. The owner gets an email 14 days before and another when it happens, if the brand has a published product. Signing in is not enough to bring them back: the owner, or staff with the product right, confirms on any page about products that the information is still current. Operators see the last active day in the list of brands and on the page of the brand.
+
+To try it locally, set `last_active_on` in `seller.brands` to a day more than 90 days ago.
+
+### Images and earlier versions
 
 An image that was removed from a draft is kept while a version uses it. The migration of R1-FS07 revision 2 cannot be undone. To run earlier code, delete the [local data](#local-data) first.
 
@@ -337,4 +350,4 @@ This rewrites the pages in `site/`. Set `OUT` to write them to another directory
 | `site`, `tools` | Static demo and its generator, and `tools/verify.mjs` |
 | `docs` | Product, architecture and delivery documents |
 
-Package versions live in `Directory.Packages.props` and `src/Frontend/package-lock.json`. The current specifications are [R1-FS01](docs/specs/slice-r1-fs01.md) for the platform, [R1-FS02](docs/specs/slice-r1-fs02.md) for operator access and audit, [R1-FS03](docs/specs/slice-r1-fs03.md) for stage controls, background work and notices, [R1-FS04](docs/specs/slice-r1-fs04.md) for brand onboarding and team access, [R1-FS05](docs/specs/slice-r1-fs05.md) for brand verification and channels, [R1-FS06](docs/specs/slice-r1-fs06.md) for product terms and drafts, [R1-FS07](docs/specs/slice-r1-fs07.md) for product publishing and review, [R1-FS08](docs/specs/slice-r1-fs08.md) for storefront editing, and [R1-FS09](docs/specs/slice-r1-fs09.md) for hiding brands, products and storefronts, and for public images.
+Package versions live in `Directory.Packages.props` and `src/Frontend/package-lock.json`. The current specifications are [R1-FS01](docs/specs/slice-r1-fs01.md) for the platform, [R1-FS02](docs/specs/slice-r1-fs02.md) for operator access and audit, [R1-FS03](docs/specs/slice-r1-fs03.md) for stage controls, background work and notices, [R1-FS04](docs/specs/slice-r1-fs04.md) for brand onboarding and team access, [R1-FS05](docs/specs/slice-r1-fs05.md) for brand verification and channels, [R1-FS06](docs/specs/slice-r1-fs06.md) for product terms and drafts, [R1-FS07](docs/specs/slice-r1-fs07.md) for product publishing and review, [R1-FS08](docs/specs/slice-r1-fs08.md) for storefront editing, [R1-FS09](docs/specs/slice-r1-fs09.md) for hiding brands, products and storefronts, and for public images, and [R1-FS10](docs/specs/slice-r1-fs10.md) for inactive brands and live prices.

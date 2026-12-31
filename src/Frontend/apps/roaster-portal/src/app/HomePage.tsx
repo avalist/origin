@@ -6,6 +6,7 @@ import { PlatformStatus } from '../features/platform-status/PlatformStatus'
 import { TeamSummary } from '../features/team/TeamSummary'
 import { VerificationSummary } from '../features/verification/VerificationSummary'
 import { useAccess } from '../shared/access'
+import { InactiveNotice } from '../shared/InactiveNotice'
 import { isSensitiveRight, rightName, roleName, shortRightName } from '../shared/labels'
 
 export function HomePage() {
@@ -33,6 +34,7 @@ export function HomePage() {
           <p>บัญชีนี้ยังไม่อยู่ในแบรนด์ใด หากควรอยู่ ให้ติดต่อเจ้าของแบรนด์หรือผู้ดูแลระบบที่เชิญคุณ</p>
         </Panel>
       )}
+      <InactiveNotice />
       {role === 'owner' && <OwnerEnforcement />}
       <div
         className={

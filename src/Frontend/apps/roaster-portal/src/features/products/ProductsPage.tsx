@@ -9,6 +9,7 @@ import { useForm } from 'react-hook-form'
 import { Link, useNavigate } from 'react-router'
 import { z } from 'zod'
 import { api } from '../../shared/api'
+import { InactiveNotice } from '../../shared/InactiveNotice'
 import { categoryName, formatTime } from '../../shared/labels'
 import { titleField } from './draft-values'
 import { availabilityState, fieldErrors, listingState, missingItem, productErrors } from './labels'
@@ -53,6 +54,7 @@ export function ProductsPage() {
           )
         }
       />
+      <InactiveNotice />
       <LoadState
         query={{
           ...(products.error ? products : { ...products, error: options.error }),

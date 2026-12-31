@@ -2,12 +2,13 @@ import { ErrorAlert } from '@origin/account'
 import { ProblemDetailsError } from '@origin/api-client'
 import { Button, Facts, FormActions } from '@origin/ui'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { useEffect, useState } from 'react'
+import { Fragment, useEffect, useState } from 'react'
 import { useWatch } from 'react-hook-form'
 import { api } from '../../shared/api'
 import { formatDay } from '../../shared/time'
 import { BrandFields, useBrandForm, type BrandValues } from './BrandForm'
 import { categoryName } from './labels'
+import { LastActive } from './LastActive'
 import { brandQuery, brandsKey, type BrandDetail } from './queries'
 
 export const BrandFacts = ({ brand }: { brand: BrandDetail }) => (
@@ -16,6 +17,17 @@ export const BrandFacts = ({ brand }: { brand: BrandDetail }) => (
       ['ชื่อแบรนด์', brand.name],
       ['หมวดสินค้า', brand.categories.map(categoryName).join(' · ')],
       ['ลงทะเบียนเมื่อ', formatDay(brand.createdAt)],
+      [
+        'ใช้งานล่าสุด',
+        <Fragment key="active">
+          <LastActive brand={brand} />
+          {brand.isInactive && (
+            <span className="block text-sm text-muted-foreground">
+              ไม่มีใครจากแบรนด์เข้าสู่ระบบเป็นเวลานาน สินค้าทั้งหมดจึงถูกซ่อนจนกว่าแบรนด์จะยืนยันว่าข้อมูลยังเป็นปัจจุบัน
+            </span>
+          )}
+        </Fragment>,
+      ],
       ['รหัสแบรนด์', brand.id],
     ]}
   />

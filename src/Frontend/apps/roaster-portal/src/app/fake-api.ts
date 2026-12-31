@@ -5,7 +5,7 @@ export const recoveryCodes = ['aaaa-1111', 'bbbb-2222']
 
 type Stage = 'mfa_required' | 'setup' | 'active'
 
-const brand = { id: 'brand-1', name: 'ดอยทดสอบ' }
+const brand = { id: 'brand-1', name: 'ดอยทดสอบ', isInactive: false }
 const noContent = () => new Response(null, { status: 204 })
 const problem = (status: number, code: string, errors?: Record<string, { code: string }[]>) =>
   Response.json(

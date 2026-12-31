@@ -44,7 +44,18 @@ export const listingQuery = ({ brandId, productId }: ListingId) =>
       }),
   })
 
-/** The content never changes. The status in this answer does, so read that from the listing. */
+/** The brand of a product. Its products are hidden while nobody from it has signed in for a long time. */
+export const listingBrandQuery = (brandId: string) =>
+  queryOptions({
+    queryKey: ['listing-brand', brandId],
+    queryFn: ({ signal }) =>
+      api.get('/api/v1/admin/brands/{id}', { path: { id: brandId }, signal }),
+  })
+
+/**
+ * What was published never changes, but the live price and availability do. The status in this answer can be older than
+ * the listing, so read it from there.
+ */
 export const contentQuery = ({ brandId, productId }: ListingId, revisionId: string) =>
   queryOptions({
     queryKey: ['listing-content', brandId, productId, revisionId],
@@ -53,7 +64,6 @@ export const contentQuery = ({ brandId, productId }: ListingId, revisionId: stri
         path: { brandId, productId, revisionId },
         signal,
       }),
-    staleTime: Infinity,
   })
 
 /** An image never changes. It is private, so it is forgotten once it is no longer on the screen. */

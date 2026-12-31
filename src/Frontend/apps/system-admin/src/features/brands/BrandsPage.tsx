@@ -7,6 +7,7 @@ import { Link, useSearchParams } from 'react-router'
 import { api } from '../../shared/api'
 import { formatDay } from '../../shared/time'
 import { BrandFields, useBrandForm, type BrandValues } from './BrandForm'
+import { LastActive } from './LastActive'
 import { categoryName, ownerStateName, ownerStates, ownerStateTone } from './labels'
 import { brandsKey, useBrands } from './queries'
 
@@ -127,7 +128,7 @@ export function BrandsPage() {
                 {shown.length > 0 && (
                   <Table
                     label="แบรนด์ทั้งหมด"
-                    columns={['ชื่อแบรนด์', 'เจ้าของ', 'หมวดสินค้า', 'ลงทะเบียนเมื่อ']}
+                    columns={['ชื่อแบรนด์', 'เจ้าของ', 'หมวดสินค้า', 'ใช้งานล่าสุด', 'ลงทะเบียนเมื่อ']}
                   >
                     <Table.Body>
                       {shown.map((brand) => (
@@ -146,6 +147,9 @@ export function BrandsPage() {
                             </Status>
                           </Table.Cell>
                           <Table.Cell>{brand.categories.map(categoryName).join(' · ')}</Table.Cell>
+                          <Table.Cell>
+                            <LastActive brand={brand} />
+                          </Table.Cell>
                           <Table.Cell className="whitespace-nowrap text-muted-foreground">
                             {formatDay(brand.createdAt)}
                           </Table.Cell>
