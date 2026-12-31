@@ -137,7 +137,7 @@ PR-01–07 retained: brand reviewed by an operator, documents optional (changed 
 | BR-R1-10 | Separate scoped stage approval records and explicit capability matrix; default-deny unapproved real activity; R1 external only, no paid runtime; preserve independently authorized safe complaint/appeal and require reconciled Operator approval before applicable reopening | PD-20/21; AP-D08; SR-PD03/04 |
 | BR-R1-11 | System-defined common and category-specific attributes; operator-managed taxonomy, seller selects valid terms and adds notes; no arbitrary seller-defined fields | BRD-PD01/06; SR-PD06 |
 | BR-R1-12 | An approved brand publishes a listing without an operator. The brand's first listing, a listing after an open or failed review, and any listing an operator selects are reviewed and hidden until they pass, without falling back to an earlier version. Public fields come from the exact published revision plus only version-bound whitelisted commercial facts (changed 2026-12-31) | PD-22; BRD-PD02/07; SR-PD01 |
-| BR-R1-13 | Periodic/bulk confirmation binds to current acknowledged approved revision; no draft or implicit transfer to new revision, evidence expiry or restriction bypass. Stale hiding; 30/60 days proposed only | BRD-PD08; VAL-64; SR-PD02 |
+| BR-R1-13 | A published listing stays up until the brand takes it down. After 90 days without a sign-in by the brand, all its listings are hidden until someone who manages products confirms that the information is current. Confirming never publishes a version or bypasses a review or restriction (changed 2026-12-31, [R1-FS10 §3](specs/slice-r1-fs10.md)) | BRD-PD08; VAL-64; SR-PD02 |
 | BR-R1-14 | Organic result relevance independent of money; contextual category/taste related products only; no personalized profiling | PD-09; BRD-PD03 |
 | BR-R1-15 | Eligible public products, category and brand pages shareable/indexable; draft/private/ineligible content excluded from all delivery including metadata/assets | PD-13; AP-D03/08; SR-PD06 |
 | BR-R1-16 | Chronological new release/restock/update activity, immutable original occurrence; current eligible product and availability for rendered view; no misleading CTA, edit bump, community/chat | BRD-PD04/09; SR-PD05 |
@@ -204,6 +204,8 @@ Four primary taste groups สดชื่น, หอมหวาน, นุ่�
 
 **Minimum viable category dictionary (SR-PD06 / SR-PV07):** Before the dependent Catalogue/Product Approval spec, approve for all four categories the required/optional attributes, allowed types/values/units, taxonomy/taste mapping, variant shape, sensitive-field whitelist/review matrix and applicable food/claims/evidence/expiry policy. Keep dictionary minimal; examples above are not approved mandatory schema. Subsequent search/filter/feed slices refine only their relevant semantics. Unresolved field or legal classifications fail closed for real listings; synthetic development subject to separate authority. BRD-VAL-03/02 and VAL-54/59 remain open.
 
+**Changed 2026-12-31.** Freshness no longer applies to each listing. A brand without a sign-in for 90 days has all its listings hidden until it confirms once. [R1-FS10 §3](specs/slice-r1-fs10.md) has the rules. Text in this document that describes periodic or bulk confirmation, a confirmation for each revision, or 30 and 60 days no longer applies.
+
 Technical publication acknowledgement establishes which approved revision is current even if it is not yet publicly eligible. The authorized brand can explicitly confirm that current acknowledged revision while it is hidden for missing freshness; confirmation never itself confers eligibility. This avoids a circular prerequisite between first confirmation and publication. Exact initial confirmation operation/timing remains part of the approved freshness policy.
 **Independent states:**
 | Dimension | Business behavior |
@@ -211,7 +213,7 @@ Technical publication acknowledgement establishes which approved revision is cur
 | Review | Draft → Submitted → Under Review → Approved / Correction Required / Rejected; approval tied to reviewed version and evidence validity |
 | Publication | unpublished / pending / published; only acknowledged approved eligible version served |
 | Availability | Available: external link if eligible; Coming Soon / Sold Out: public eligible info without purchase CTA; Discontinued: removed from normal discovery and no purchase link (historic direct page policy pending) |
-| Freshness | Confirmed → due for confirmation → stale/hidden; periodic and bulk confirmation; proposed reminder at 30 days, hide at 60 days after last valid confirmation; thresholds require approval |
+| Freshness | Belongs to the brand, not to each listing: active → warned 14 days before the limit → all listings hidden after 90 days without a sign-in → confirmed once and shown again (changed 2026-12-31) |
 | Enforcement | independent suspension/termination/recall; seller cannot reset via edits, bulk confirmation or republish |
 **Exception rules:** Prior approved version may remain only while still safe, accurate, rights-valid, fresh and eligible; if erroneous, evidence expires, dangerous or materially misleading, hide immediately, even if new review pending. Correction/rejection of draft does not automatically revoke safe prior version. Bulk confirmation validates each product and explicit currently acknowledged Approved Listing Revision; show per-item success/failure and reasons. If public version changes before confirmation completes, reject/reload affected item, never confirm the replacement or a pending draft. Confirmation of version A does not automatically transfer to B; B requires its own confirmation under the approved publication/freshness policy. Never extend validity of required evidence, bypass safety restriction or auto-approve/reinstate. Reconfirmation of hidden stale listing only restores visibility after all independent checks and approved policy. Safety actions override any confirmation. Maintain version and decision history. No membership expiry engine in R1; VAL-64 future expiry remains plus R1 freshness evidence.
 **Acceptance:** four categories can be represented with appropriate fields; invalid primary/attribute/variant rejected; new listing unavailable publicly before approval and publication; sensitive edit cannot leak into prior version, and unsafe prior version hidden; safe approved version remains during pending review only under review policy; rejected draft cannot publish; own-availability change works without bypassing review; stale and suspended listing absent from browse/search/direct purchase/feed/share, bulk confirmation cannot override restrictions or silently confirm changed/draft version, new revision cannot inherit old confirmation, common title/claim edits and mismatched variant facts cannot leak; sold out/coming soon cannot navigate purchase CTA; no quantity required. Acceptance of taxonomy/filter/freshness depends BRD-VAL-03, VAL-54/59/64.
@@ -331,7 +333,7 @@ No approved numerical throughput, availability, propagation or accessibility com
 | BRD-PD05 | Deduplicated qualified consumer–brand pair for favorite/follow/valid outbound | FEAT-16, BR-R1-17 |
 | BRD-PD06 | System-defined schema + Operator-managed taxonomy + free-text notes | FEAT-03/04, BR-R1-11 |
 | BRD-PD07 | A listing in review is hidden, without falling back to an earlier version (changed 2026-12-31) | FEAT-03/14, BR-R1-12 |
-| BRD-PD08 | Periodic/bulk confirmation and stale hiding; 30/60 days proposed | FEAT-03/14, BR-R1-13 |
+| BRD-PD08 | Hide all listings of a brand that has not signed in for 90 days, until it confirms once (changed 2026-12-31, replaces periodic and bulk confirmation) | FEAT-03/14, BR-R1-13 |
 | BRD-PD09 | New releases, restock and short one-way updates | FEAT-11/17, BR-R1-16 |
 | BRD-PD10 | Monthly qualified pairs, privacy-safe guest measurement and separate raw metrics | FEAT-16, BR-R1-17/18 |
 
@@ -341,7 +343,7 @@ No further founder-level blocking discovery issue for drafting. Proposed details
 | ID | Founder-confirmed review direction | Current trace |
 |---|---|---|
 | SR-PD01 | Approved Revision + Version-bound Commercial Facts | SR-PV01; FEAT-03; BR-R1-12; TDD §4.3 |
-| SR-PD02 | Freshness Confirmation bound to Current Approved Revision | SR-PV02; FEAT-03; BR-R1-13; TDD §4.3 |
+| SR-PD02 | Freshness of the whole brand by sign-in activity (changed 2026-12-31) | SR-PV02; FEAT-03; BR-R1-13; TDD §4.3 |
 | SR-PD03 | Fail-closed Recovery + Reconciliation + Operator Approval | SR-PV03; FEAT-14; BR-R1-08/10/19; TDD §9.3 |
 | SR-PD04 | Explicit Capability Matrix + Stage Approval Records | SR-PV04; BR-R1-10; BRD §10.1 / TDD §13.5 |
 | SR-PD05 | BRD 1.2 canonical R1 metric + Current Eligibility for Feed | SR-PV05/06; FEAT-11/16/17; BR-R1-16/17/18; TDD §5.5/8.1 |
@@ -649,7 +651,7 @@ Next: founder reviews BRD 1.2, resolve affected spec policies/evidence by depend
 | BRD-PD01–10 | All 10 mapped and incorporated | Category dictionary, detailed policy and tests |
 | Identity/listing/campaign distinction | All three independent; campaign later | Checklist/approval tests |
 | Version and visibility | Exact version; safe prior only; immediate hide unsafe and all-surface check | CMS/SEO proof |
-| Freshness vs availability/enforcement | Independent; 30/60 proposal only | Threshold and reactivation approval |
+| Freshness vs availability/enforcement | Independent; hidden after 90 days without a sign-in (changed 2026-12-31) | Threshold and reactivation approval |
 | Feed vs community | Chronological eligible one-way updates; no personalized profiling | Feed limits and tests |
 | Analytics integrity | Monthly qualified pairs plus raw, guest privacy and no sales | Definition/consent/dedup reconciliation |
 | Legal activity boundaries | L0–L4, L3-M/C, all gates retained; no L3-C dependency for L4 | Professional review and explicit approvals |
