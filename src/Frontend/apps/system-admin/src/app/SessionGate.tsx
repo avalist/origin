@@ -3,12 +3,14 @@ import { Navigate, Route, Routes } from 'react-router'
 import { AuditRecordsPage } from '../features/audit-records/AuditRecordsPage'
 import { BrandPage } from '../features/brands/BrandPage'
 import { BrandsPage } from '../features/brands/BrandsPage'
+import { EnforcementPanel } from '../features/enforcement/EnforcementPanel'
 import { FailedWorkPage } from '../features/failed-work/FailedWorkPage'
 import { ListingPage } from '../features/listings/ListingPage'
 import { ListingsPage } from '../features/listings/ListingsPage'
 import { NoticesPage } from '../features/notices/NoticesPage'
 import { ActivityPage } from '../features/stage-controls/ActivityPage'
 import { BrandActivities } from '../features/stage-controls/BrandActivities'
+import { StorefrontPage } from '../features/storefront/StorefrontPage'
 import { ReviewsPage } from '../features/verification/ReviewsPage'
 import { VerificationSummary } from '../features/verification/VerificationSummary'
 import { StageControls } from '../features/stage-controls/StageControls'
@@ -50,13 +52,18 @@ export function SessionGate() {
                 <BrandPage
                   verification={(id) => <VerificationSummary brandId={id} />}
                   activities={(id) => <BrandActivities brandId={id} />}
+                  Enforcement={EnforcementPanel}
                 />
               }
             />
             <Route path="brands/:id/verification" element={<BrandVerificationPage />} />
+            <Route path="brands/:id/storefront" element={<StorefrontPage />} />
             <Route path="reviews" element={<ReviewsPage />} />
             <Route path="listings" element={<ListingsPage />} />
-            <Route path="listings/:brandId/:productId" element={<ListingPage />} />
+            <Route
+              path="listings/:brandId/:productId"
+              element={<ListingPage Enforcement={EnforcementPanel} />}
+            />
             <Route path="taxonomy/:category?/:field?" element={<TaxonomyPage />} />
             <Route path="setup" element={<Navigate to="/" replace />} />
             <Route path="*" element={<NotFoundPage />} />

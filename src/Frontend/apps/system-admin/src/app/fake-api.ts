@@ -38,6 +38,7 @@ export function fakeApi(initial?: Stage) {
     // The brand page has a section about it.
     [`GET /api/v1/admin/brands/${brandId}/verification`]: () =>
       signedIn(() => Response.json(verification())),
+    [`GET /api/v1/admin/brands/${brandId}/enforcement`]: () => signedIn(() => Response.json([])),
     'GET /api/v1/admin/stage-controls': () =>
       signedIn(() =>
         Response.json({

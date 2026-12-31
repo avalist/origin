@@ -8,6 +8,7 @@ import { useEffect, useRef, useState, type ReactNode, type Ref, type RefObject }
 import { useForm, type FieldPath } from 'react-hook-form'
 import { Link, useParams } from 'react-router'
 import { api } from '../../shared/api'
+import { HiddenNotice } from '../../shared/HiddenNotice'
 import { categoryName } from '../../shared/labels'
 import { SaveBar } from '../../shared/SaveBar'
 import { DetailsFields } from './DetailsFields'
@@ -101,6 +102,7 @@ function Product({ id }: { id: string }) {
         loading="กำลังโหลดแบบร่าง"
         texts={productErrors}
       />
+      {draft?.isRestricted && <HiddenNotice name="สินค้า" />}
       {draft && options.data && (
         <Editor
           draft={draft}

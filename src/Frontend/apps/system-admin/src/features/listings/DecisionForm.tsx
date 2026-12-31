@@ -52,7 +52,7 @@ export function DecisionForm({
   const obstacles = isOver
     ? []
     : [
-        ...(brandIsEligible ? [] : ['แบรนด์ไม่มีผลอนุมัติสำหรับหมวดนี้ในตอนนี้']),
+        ...(brandIsEligible ? [] : ['แบรนด์ไม่มีผลอนุมัติสำหรับหมวดนี้ในตอนนี้ หรือถูกระงับอยู่']),
         ...(retired.length > 0 ? [`มีคำที่เลิกใช้แล้ว (${retired.join(', ')})`] : []),
       ]
 

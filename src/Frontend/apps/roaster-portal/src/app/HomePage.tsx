@@ -1,6 +1,7 @@
 import { ErrorAlert } from '@origin/account'
 import { Button, PageHeader, Panel, Spinner } from '@origin/ui'
 import { Check, LockKeyhole } from 'lucide-react'
+import { OwnerEnforcement } from '../features/enforcement/OwnerEnforcement'
 import { PlatformStatus } from '../features/platform-status/PlatformStatus'
 import { TeamSummary } from '../features/team/TeamSummary'
 import { VerificationSummary } from '../features/verification/VerificationSummary'
@@ -32,6 +33,7 @@ export function HomePage() {
           <p>บัญชีนี้ยังไม่อยู่ในแบรนด์ใด หากควรอยู่ ให้ติดต่อเจ้าของแบรนด์หรือผู้ดูแลระบบที่เชิญคุณ</p>
         </Panel>
       )}
+      {role === 'owner' && <OwnerEnforcement />}
       <div
         className={
           brand ? 'grid items-start gap-4 lg:grid-cols-2 lg:grid-rows-[auto_auto_1fr]' : undefined
