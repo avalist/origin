@@ -36,16 +36,16 @@ Coffee Collective is a Thai-first discovery and marketing platform for independe
 - The operator and brand areas have separate session cookies and origins, and a session works only in its own area. Every brand account uses an authenticator.
 - Brand-owned data carries the brand ID in its keys and references, and handlers filter it by `IBrandContext.BrandId`. Another brand's ID gets the same answer as an unknown one.
 - A change that must be audited appends its record in the same transaction. The API's database role can add and read audit records, never alter them.
-- Every real activity asks `IActivityGate` before it acts: endpoints through `RequireActivity`, jobs just before each effect. The answer is no unless a current approval exists and nothing is paused or on hold. Never cache the answer. A new activity is added to `Activity`.
-- Work that must survive a crash is an event in the module's outbox, saved in the same transaction as the change that causes it. Delivery is at least once and in no fixed order, so a handler leaves its changes unsaved, to be saved together with a receipt, and tolerates a repeat. Before an external call it checks that it still holds the lease. An event carries IDs, never personal data.
-- A brand counts as approved only while `IVerifiedBrands` says so. Every feature that depends on it asks each time, never caches the answer, and stays within the approved categories and roles. It approves no product or campaign. Public facts about a brand come only from there, never from what an operator entered at registration.
+- A real activity asks `IActivityGate` just before it acts, and never caches the answer: endpoints through `RequireActivity`, or the handler when it concerns one brand, and jobs before each effect. The gate already checks approval, environment, pause and recovery hold, so a feature never checks those itself.
+- Use the module's outbox only for work that must survive a crash, such as email, file deletion or storefront publication. Save the event in the same transaction as the change. An event carries IDs, never personal data. A handler tolerates repeats and any order, leaves its changes unsaved so that they are saved with the receipt, and checks its lease before an external call. The shared outbox code does the rest.
+- Ask `IVerifiedBrands` whether a brand is approved, for which categories and roles, and for its public facts. Never cache the answer or use what an operator entered at registration. It approves no product or campaign.
 - Private files are stored only through `IPrivateFileStore`. The API sends their bytes after checking the caller, and no storage address or key reaches a browser. The row is saved before the object, and an outbox handler deletes objects. Uploads are refused outside Development until malware scanning exists.
-- A listing approval is for one exact submitted version, never for the draft. It counts while it is not withdrawn, its last day has not passed and `IVerifiedBrands` covers the category. Ask each time. Several versions of a product can count at once. An approval alone never allows showing a version in public.
+- A listing approval is for one exact submitted version, never the draft. It counts while it is not withdrawn or expired and `IVerifiedBrands` covers the category. Ask each time. Several versions can count at once. An approval alone never allows showing a version in public.
 - Every change to a product draft or its images takes the draft lock and is refused while a version waits. An image that any submitted version uses is detached from the draft, and its bytes are never deleted by that.
-- Every storefront save records an exact version with a hash. Read only recorded versions, by ID, and check brand and hash each time. Never delete a content field or block type: refuse it on save and keep reading it.
+- Every storefront save records a new version. Read only recorded versions, by brand and ID, through `StorefrontVersion.Read()`, which checks the hash. Never delete a content field or block type: refuse it on save and keep reading it.
 - An acknowledged storefront version is a candidate, never permission to show it. A restriction does not clear it. The bytes behind a storefront image ID never change, and those of an image in a requested version are kept.
 - Submitted versions, decisions and agreement acceptances are never changed or deleted. A released agreement text is never edited.
-- Only `Origin.BackgroundJobs` runs background work, with its own database login. Missing or invalid `Operations` settings count as a recovery hold, so no real activity and no background work runs.
+- Only `Origin.BackgroundJobs` runs background work, with its own database login. Missing or invalid `Operations` settings stop all real activity and background work.
 - Logs, traces, metrics and console output never contain submitted values, secrets or database error messages.
 - The API defines the contract. After changing it, run `npm run api:update` and commit the OpenAPI snapshot and TypeScript types. Web apps call the API only through `@origin/api-client`.
 - `src/Frontend` is an npm workspace with the Next.js storefront, two React/Vite portals, `@origin/api-client`, `@origin/ui`, `@origin/account` and `@origin/storefront-view`. Lint blocks imports between apps and between features. The storefront must work without JavaScript. Web apps make no role or permission decisions.
@@ -55,6 +55,16 @@ Coffee Collective is a Thai-first discovery and marketing platform for independe
 - Run `node tools/verify.mjs` before handing off a change. It runs the checks that the change can affect, and `--all` runs every check. It is the only quality gate until CI exists. The [README](../README.md) lists the commands for setup, local running and single checks.
 - The demo uses dependency-free Node.js generation in `tools/build.mjs`, catalogue and trust fixtures under `tools/`, and browser HTML, CSS and JavaScript under `site/`. Run `node tools/build.mjs` to regenerate pages and data. Set `OUT` to a scratch directory for a build check, and serve `site/` over HTTP for browser checks.
 - Use `node --check <file>` for JavaScript syntax checks and `python docs/scripts/spec_index.py validate --all` for registry validation. The registry helper requires Python 3 and PyYAML. The repository has no CI workflow.
+
+## Pilot limits
+
+The controls above are built and stay on. Until the pilot ends, reuse them and do not extend them. Going past a limit needs an approved spec that names the need.
+
+- **Activity gate and stage approval** — Approve a whole activity by default. Record an approval or pause for one brand only to restrict that brand further. It never allows what the whole activity does not. Add an `Activity` only when a slice brings a new kind of real activity.
+- **Recovery** — Leave `RecoveryHold` at `off` and `RecoveryPeriod` unchanged in normal operation. Set the hold and change the period only when a database is restored. Build no further recovery automation or screens.
+- **Versions and hashes** — Keep the recorded versions and hashes that exist. Add none to other data: use an ordinary row, with an audit record where one is required.
+- **Outbox** — Work that the user can simply retry runs in the request, without an event. Add no second queue, scheduler or worker.
+- **Database permissions** — Keep the three logins: migrator, API and worker. Add no login per module or feature. Revoke update or delete only on tables whose records must never change.
 
 ## Tracker and workflow configuration
 
