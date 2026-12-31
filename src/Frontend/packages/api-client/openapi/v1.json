@@ -2800,6 +2800,109 @@
         }
       }
     },
+    "/api/v1/admin/brands/{id}/channels/{channelId}/decide": {
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "operationId": "DecideChannel",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "channelId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DecideChannelCommand"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/brands/{id}/verification/submissions/{submissionId}/decide": {
       "post": {
         "tags": [
@@ -3976,118 +4079,6 @@
         }
       }
     },
-    "/api/v1/admin/brands/{id}/channels/{channelId}/checks/{checkId}/refuse": {
-      "post": {
-        "tags": [
-          "Admin"
-        ],
-        "operationId": "RefuseChannelCheck",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          },
-          {
-            "name": "channelId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          },
-          {
-            "name": "checkId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/RefuseChannelCheckCommand"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "204": {
-            "description": "No Content"
-          },
-          "400": {
-            "description": "Bad Request",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiProblem"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Unauthorized",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiProblem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Forbidden",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiProblem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not Found",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiProblem"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Conflict",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiProblem"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Internal Server Error",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiProblem"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/v1/brand/verification/draft/files/{id}": {
       "delete": {
         "tags": [
@@ -4352,6 +4343,109 @@
           },
           "429": {
             "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/brands/{id}/channels/{channelId}/review": {
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "operationId": "ReviewChannel",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "channelId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewChannelCommand"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -4707,77 +4801,6 @@
         }
       }
     },
-    "/api/v1/brand/channels/{id}/checks": {
-      "post": {
-        "tags": [
-          "Brand"
-        ],
-        "operationId": "StartChannelCheck",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ChannelCodeResponse"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Unauthorized",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiProblem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Forbidden",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiProblem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not Found",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiProblem"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Internal Server Error",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiProblem"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/v1/brand/invitations/start-setup": {
       "post": {
         "tags": [
@@ -4830,80 +4853,6 @@
           },
           "429": {
             "description": "Too Many Requests",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiProblem"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Internal Server Error",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiProblem"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/brand/channels/{id}/checks/submit": {
-      "post": {
-        "tags": [
-          "Brand"
-        ],
-        "operationId": "SubmitChannelCheck",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "No Content"
-          },
-          "401": {
-            "description": "Unauthorized",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiProblem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Forbidden",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiProblem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not Found",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiProblem"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Conflict",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -5118,118 +5067,6 @@
         }
       }
     },
-    "/api/v1/admin/brands/{id}/channels/{channelId}/checks/{checkId}/verify": {
-      "post": {
-        "tags": [
-          "Admin"
-        ],
-        "operationId": "VerifyChannel",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          },
-          {
-            "name": "channelId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          },
-          {
-            "name": "checkId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/VerifyChannelCommand"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "204": {
-            "description": "No Content"
-          },
-          "400": {
-            "description": "Bad Request",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiProblem"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Unauthorized",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiProblem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Forbidden",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiProblem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not Found",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiProblem"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Conflict",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiProblem"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Internal Server Error",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiProblem"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/v1/admin/brands/{id}/verification/withdraw": {
       "post": {
         "tags": [
@@ -5252,109 +5089,6 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/WithdrawApprovalCommand"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "204": {
-            "description": "No Content"
-          },
-          "400": {
-            "description": "Bad Request",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiProblem"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Unauthorized",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiProblem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Forbidden",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiProblem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not Found",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiProblem"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Conflict",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiProblem"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Internal Server Error",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiProblem"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/admin/brands/{id}/channels/{channelId}/withdraw": {
-      "post": {
-        "tags": [
-          "Admin"
-        ],
-        "operationId": "WithdrawChannel",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          },
-          {
-            "name": "channelId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/WithdrawChannelCommand"
               }
             }
           },
@@ -8633,13 +8367,17 @@
       },
       "AddedChannelResponse": {
         "required": [
-          "id"
+          "id",
+          "status"
         ],
         "type": "object",
         "properties": {
           "id": {
             "type": "string",
             "format": "uuid"
+          },
+          "status": {
+            "type": "string"
           }
         }
       },
@@ -9001,14 +8739,21 @@
           }
         }
       },
-      "BrandChannelCheckResponse": {
+      "BrandChannelResponse": {
         "required": [
           "id",
+          "type",
+          "address",
           "status",
-          "submittedAt",
+          "version",
+          "reviewCause",
+          "reviewReason",
+          "reviewBy",
+          "reviewAt",
           "decidedBy",
           "decidedAt",
-          "refusalReason"
+          "decisionReason",
+          "otherBrands"
         ],
         "type": "object",
         "properties": {
@@ -9016,10 +8761,39 @@
             "type": "string",
             "format": "uuid"
           },
+          "type": {
+            "type": "string"
+          },
+          "address": {
+            "type": "string"
+          },
           "status": {
             "type": "string"
           },
-          "submittedAt": {
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "reviewCause": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "reviewReason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "reviewBy": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "reviewAt": {
             "type": [
               "null",
               "string"
@@ -9040,68 +8814,17 @@
             ],
             "format": "date-time"
           },
-          "refusalReason": {
-            "type": [
-              "null",
-              "string"
-            ]
-          }
-        }
-      },
-      "BrandChannelResponse": {
-        "required": [
-          "id",
-          "type",
-          "address",
-          "verification",
-          "foundAt",
-          "verifiedBy",
-          "check"
-        ],
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "type": {
-            "type": "string"
-          },
-          "address": {
-            "type": "string"
-          },
-          "verification": {
-            "oneOf": [
-              {
-                "type": "null"
-              },
-              {
-                "$ref": "#/components/schemas/ChannelVerificationResponse"
-              }
-            ]
-          },
-          "foundAt": {
+          "decisionReason": {
             "type": [
               "null",
               "string"
             ]
           },
-          "verifiedBy": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "format": "uuid"
-          },
-          "check": {
-            "oneOf": [
-              {
-                "type": "null"
-              },
-              {
-                "$ref": "#/components/schemas/BrandChannelCheckResponse"
-              }
-            ]
+          "otherBrands": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChannelBrandResponse"
+            }
           }
         }
       },
@@ -9380,54 +9103,18 @@
           }
         }
       },
-      "ChannelCheckResponse": {
+      "ChannelBrandResponse": {
         "required": [
-          "status",
-          "code",
-          "submittedAt",
-          "decidedAt",
-          "refusalReason"
+          "id",
+          "name"
         ],
         "type": "object",
         "properties": {
-          "status": {
-            "type": "string"
+          "id": {
+            "type": "string",
+            "format": "uuid"
           },
-          "code": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "submittedAt": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "format": "date-time"
-          },
-          "decidedAt": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "format": "date-time"
-          },
-          "refusalReason": {
-            "type": [
-              "null",
-              "string"
-            ]
-          }
-        }
-      },
-      "ChannelCodeResponse": {
-        "required": [
-          "code"
-        ],
-        "type": "object",
-        "properties": {
-          "code": {
+          "name": {
             "type": "string"
           }
         }
@@ -9437,8 +9124,10 @@
           "id",
           "type",
           "address",
-          "verification",
-          "check"
+          "status",
+          "reviewCause",
+          "reviewReason",
+          "decisionReason"
         ],
         "type": "object",
         "properties": {
@@ -9452,57 +9141,22 @@
           "address": {
             "type": "string"
           },
-          "verification": {
-            "oneOf": [
-              {
-                "type": "null"
-              },
-              {
-                "$ref": "#/components/schemas/ChannelVerificationResponse"
-              }
-            ]
-          },
-          "check": {
-            "oneOf": [
-              {
-                "type": "null"
-              },
-              {
-                "$ref": "#/components/schemas/ChannelCheckResponse"
-              }
-            ]
-          }
-        }
-      },
-      "ChannelVerificationResponse": {
-        "required": [
-          "status",
-          "verifiedAt",
-          "validUntil",
-          "withdrawnAt",
-          "withdrawalReason"
-        ],
-        "type": "object",
-        "properties": {
           "status": {
             "type": "string"
           },
-          "verifiedAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "validUntil": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "withdrawnAt": {
+          "reviewCause": {
             "type": [
               "null",
               "string"
-            ],
-            "format": "date-time"
+            ]
           },
-          "withdrawalReason": {
+          "reviewReason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "decisionReason": {
             "type": [
               "null",
               "string"
@@ -9609,6 +9263,29 @@
         "properties": {
           "token": {
             "type": "string"
+          }
+        }
+      },
+      "DecideChannelCommand": {
+        "required": [
+          "version",
+          "decision",
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "decision": {
+            "type": "string"
+          },
+          "reason": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -11239,8 +10916,7 @@
         "required": [
           "id",
           "type",
-          "address",
-          "checkedAt"
+          "address"
         ],
         "type": "object",
         "properties": {
@@ -11253,10 +10929,6 @@
           },
           "address": {
             "type": "string"
-          },
-          "checkedAt": {
-            "type": "string",
-            "format": "date-time"
           }
         }
       },
@@ -11398,17 +11070,6 @@
         },
         "additionalProperties": false
       },
-      "RefuseChannelCheckCommand": {
-        "required": [
-          "reason"
-        ],
-        "type": "object",
-        "properties": {
-          "reason": {
-            "type": "string"
-          }
-        }
-      },
       "RegisterBrandCommand": {
         "required": [
           "name",
@@ -11470,6 +11131,22 @@
         ],
         "type": "object",
         "properties": {
+          "reason": {
+            "type": "string"
+          }
+        }
+      },
+      "ReviewChannelCommand": {
+        "required": [
+          "version",
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          },
           "reason": {
             "type": "string"
           }
@@ -13020,21 +12697,6 @@
           }
         }
       },
-      "VerifyChannelCommand": {
-        "required": [
-          "code",
-          "foundAt"
-        ],
-        "type": "object",
-        "properties": {
-          "code": {
-            "type": "string"
-          },
-          "foundAt": {
-            "type": "string"
-          }
-        }
-      },
       "VerifyCodeCommand": {
         "required": [
           "code"
@@ -13047,17 +12709,6 @@
         }
       },
       "WithdrawApprovalCommand": {
-        "required": [
-          "reason"
-        ],
-        "type": "object",
-        "properties": {
-          "reason": {
-            "type": "string"
-          }
-        }
-      },
-      "WithdrawChannelCommand": {
         "required": [
           "reason"
         ],

@@ -119,47 +119,38 @@ internal static class VerificationMapping
         modelBuilder.Entity<Channel>(channel =>
         {
             channel.ToTable("channels", table =>
-                table.HasCheckConstraint("ck_channels_type", InList("type", ChannelTypes.All)));
+            {
+                table.HasCheckConstraint("ck_channels_type", InList("type", ChannelTypes.All));
+                table.HasCheckConstraint("ck_channels_status", InList("status", ChannelStatus.All));
+                table.HasCheckConstraint("ck_channels_review_cause", InList("review_cause", ChannelReviewCause.All));
+                table.HasCheckConstraint("ck_channels_review",
+                    "status <> 'review' OR num_nonnulls(review_cause, review_at) = 2");
+                table.HasCheckConstraint("ck_channels_refused",
+                    "status <> 'refused' OR num_nonnulls(decided_by, decided_at, decision_reason) = 3");
+            });
             channel.Property(row => row.Id).ValueGeneratedNever();
             channel.HasAlternateKey(row => new { row.BrandId, row.Id });
             channel.Property(row => row.Type).HasMaxLength(16);
             channel.Property(row => row.Address).HasMaxLength(Channel.AddressLength);
+            channel.Property(row => row.Status).HasMaxLength(16);
+            channel.Property(row => row.ReviewCause).HasMaxLength(20);
+            channel.Property(row => row.ReviewReason).HasMaxLength(VerificationLimits.Reason);
+            channel.Property(row => row.DecisionReason).HasMaxLength(VerificationLimits.Reason);
+            channel.Property(row => row.Version).IsConcurrencyToken();
+            channel.HasIndex(row => new { row.ReviewAt, row.Id }, "ix_channels_in_review")
+                .HasFilter("status = 'review' AND removed_at IS NULL")
+                .HasDatabaseName("ix_channels_in_review");
             // Finds the same address at another brand.
             channel.HasIndex(row => row.Address);
             channel.HasOne<Brand>().WithMany().HasForeignKey(row => row.BrandId).OnDelete(DeleteBehavior.Restrict);
         });
 
-        modelBuilder.Entity<ChannelCheck>(check =>
+        modelBuilder.Entity<ChannelOpenReview>(review =>
         {
-            check.ToTable("channel_checks", table =>
-            {
-                table.HasCheckConstraint("ck_channel_checks_status", InList("status", ChannelCheckStatus.All));
-                table.HasCheckConstraint("ck_channel_checks_submitted",
-                    "status = 'cancelled' OR (status = 'open') = (submitted_at IS NULL)");
-                table.HasCheckConstraint("ck_channel_checks_decided",
-                    "num_nonnulls(decided_at, decided_by) = CASE WHEN status IN ('verified', 'refused') THEN 2 ELSE 0 END");
-                table.HasCheckConstraint("ck_channel_checks_verified",
-                    "num_nonnulls(found_at, valid_until) = CASE status WHEN 'verified' THEN 2 ELSE 0 END");
-                table.HasCheckConstraint("ck_channel_checks_refused",
-                    "(status = 'refused') = (refusal_reason IS NOT NULL)");
-                table.HasCheckConstraint("ck_channel_checks_withdrawn",
-                    "num_nonnulls(withdrawn_at, withdrawn_by, withdrawal_reason) IN (0, CASE status WHEN 'verified' THEN 3 ELSE 0 END)");
-            });
-            check.Property(row => row.Id).ValueGeneratedNever();
-            check.HasAlternateKey(row => new { row.BrandId, row.Id });
-            check.Property(row => row.Code).HasMaxLength(ChannelCheck.CodeLength);
-            check.Property(row => row.Status).HasMaxLength(16);
-            check.Property(row => row.FoundAt).HasMaxLength(VerificationLimits.Reason);
-            check.Property(row => row.RefusalReason).HasMaxLength(VerificationLimits.Reason);
-            check.Property(row => row.WithdrawalReason).HasMaxLength(VerificationLimits.Reason);
-            check.HasIndex(row => new { row.BrandId, row.ChannelId }, "ix_channel_checks_in_progress").IsUnique()
-                .HasFilter("status IN ('open', 'waiting')")
-                .HasDatabaseName("ix_channel_checks_in_progress");
-            check.HasIndex(row => new { row.SubmittedAt, row.Id }, "ix_channel_checks_waiting")
-                .HasFilter("status = 'waiting'")
-                .HasDatabaseName("ix_channel_checks_waiting");
-            check.HasOne<Channel>().WithMany().HasForeignKey(row => new { row.BrandId, row.ChannelId })
-                .HasPrincipalKey(row => new { row.BrandId, row.Id }).OnDelete(DeleteBehavior.Restrict);
+            review.ToTable("channel_open_reviews");
+            review.HasKey(row => new { row.BrandId, row.Address });
+            review.Property(row => row.Address).HasMaxLength(Channel.AddressLength);
+            review.HasOne<Brand>().WithMany().HasForeignKey(row => row.BrandId).OnDelete(DeleteBehavior.Restrict);
         });
     }
 }

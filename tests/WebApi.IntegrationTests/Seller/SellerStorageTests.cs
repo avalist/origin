@@ -117,29 +117,6 @@ public sealed class SellerStorageTests(DatabaseFixture database) : DatabaseTest(
     }
 
     [Fact]
-    public async Task AChannelHasAtMostOneCheckInProgress()
-    {
-        var channel = Guid.CreateVersion7();
-        await ExecuteAsync($"""
-            INSERT INTO seller.channels (id, brand_id, type, address, address_version, created_at)
-            VALUES ('{channel}', '{BrandA}', 'website', 'https://brand.example.test/', 1, now())
-            """);
-        await ExecuteAsync(Check());
-
-        await RefusedAsync(Check(), PostgresErrorCodes.UniqueViolation, "ix_channel_checks_in_progress");
-        await RefusedAsync("UPDATE seller.channel_checks SET status = 'verified', submitted_at = now()",
-            PostgresErrorCodes.CheckViolation, "ck_channel_checks_decided");
-
-        await ExecuteAsync("UPDATE seller.channel_checks SET status = 'cancelled'");
-        await ExecuteAsync(Check());
-
-        string Check() => $"""
-            INSERT INTO seller.channel_checks (id, brand_id, channel_id, address_version, code, status, created_at)
-            VALUES (gen_random_uuid(), '{BrandA}', '{channel}', 1, 'CC-ABCDEFGH', 'open', now())
-            """;
-    }
-
-    [Fact]
     public void BrandOwnedTablesReferToEachOtherWithTheBrandId()
     {
         using var context = new SellerDbContext(

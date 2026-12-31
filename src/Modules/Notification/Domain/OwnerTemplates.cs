@@ -18,8 +18,8 @@ internal static class OwnerTemplates
             "มีผลใหม่เกี่ยวกับการตรวจสอบแบรนด์ของคุณ",
             ["มีผลใหม่เกี่ยวกับการตรวจสอบแบรนด์ของคุณบน Coffee Collective", SignInV1]),
         ChannelResult => new NoticeText(
-            "มีผลใหม่เกี่ยวกับการตรวจสอบช่องทางของแบรนด์คุณ",
-            ["มีผลใหม่เกี่ยวกับการตรวจสอบช่องทางของแบรนด์คุณบน Coffee Collective", SignInV1]),
+            "มีข่าวเกี่ยวกับช่องทางของแบรนด์คุณ",
+            ["มีข่าวเกี่ยวกับช่องทางของแบรนด์คุณบน Coffee Collective", SignInV1]),
         ListingResult => new NoticeText(
             "มีข่าวเกี่ยวกับสินค้าของแบรนด์คุณ",
             ["มีข่าวเกี่ยวกับสินค้าของแบรนด์คุณบน Coffee Collective", SignInV1]),

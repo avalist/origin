@@ -25,19 +25,17 @@ internal sealed record BrandVerificationResponse(
     IReadOnlyList<BrandChannelResponse> Channels);
 
 /// <summary>
-/// <c>FoundAt</c> and <c>VerifiedBy</c> belong to <c>Verification</c>. <c>Check</c> is the one in progress, or the
-/// latest one if that was refused. A channel can have both, because a new check does not end a verification.
+/// <c>Status</c> is <c>live</c>, <c>review</c> or <c>refused</c>. <c>Version</c> is sent back with an action.
+/// <c>ReviewCause</c> is <c>open_review</c>, <c>duplicate_address</c> or <c>operator</c>, and stays after the review.
+/// <c>ReviewReason</c> and <c>ReviewBy</c> are null if the system started it. <c>OtherBrands</c> are those that have the
+/// address live or in review, and empty unless this channel is in review.
 /// </summary>
 internal sealed record BrandChannelResponse(
-    Guid Id, string Type, string Address, ChannelVerificationResponse? Verification, string? FoundAt, Guid? VerifiedBy,
-    BrandChannelCheckResponse? Check);
+    Guid Id, string Type, string Address, string Status, int Version, string? ReviewCause, string? ReviewReason,
+    Guid? ReviewBy, DateTimeOffset? ReviewAt, Guid? DecidedBy, DateTimeOffset? DecidedAt, string? DecisionReason,
+    IReadOnlyList<ChannelBrandResponse> OtherBrands);
 
-/// <summary>
-/// <c>Status</c> is <c>open</c> until the owner asks for the check, then <c>waiting</c>, or <c>refused</c>. The code is
-/// left out on purpose: the operator must find it at the address.
-/// </summary>
-internal sealed record BrandChannelCheckResponse(
-    Guid Id, string Status, DateTimeOffset? SubmittedAt, Guid? DecidedBy, DateTimeOffset? DecidedAt, string? RefusalReason);
+internal sealed record ChannelBrandResponse(Guid Id, string Name);
 
 /// <summary>
 /// Whether the current owner accepted the current version of the agreement. An approval needs it, but one that was
@@ -92,7 +90,15 @@ internal sealed class GetBrandVerificationQueryHandler(
                 select new { Document = document, File = file }).ToListAsync(cancellationToken))
             .ToLookup(row => row.Document.SubmissionId);
 
-        var channels = await context.LoadChannelsAsync(brandId, cancellationToken);
+        var channels = await context.CurrentChannels(brandId).ToListAsync(cancellationToken);
+        var reviewed = channels.Where(row => row.Status == ChannelStatus.Review).Select(row => row.Address).ToList();
+        var others = (await (
+                from channel in context.ChannelsInUse()
+                join brand in context.Brands on channel.BrandId equals brand.Id
+                where reviewed.Contains(channel.Address) && channel.BrandId != brandId
+                select new { channel.Address, brand.Id, brand.Name }).Distinct()
+            .OrderBy(row => row.Name).ThenBy(row => row.Id).ToListAsync(cancellationToken))
+            .ToLookup(row => row.Address, row => new ChannelBrandResponse(row.Id, row.Name));
 
         return new BrandVerificationResponse(
             submissions.Find(item => approvals.GetValueOrDefault(item.Row.Id)?.StatusAt(now) == ApprovalStatus.Valid)?.Row.Number,
@@ -114,12 +120,10 @@ internal sealed class GetBrandVerificationQueryHandler(
                         [.. files.Select(file => new DraftDocument(file.Document, file.File.State == EvidenceFileState.Stored))],
                         now));
             })],
-            [.. channels.Select(state => new BrandChannelResponse(
-                state.Channel.Id, state.Channel.Type, state.Channel.Address, state.VerificationAt(now),
-                state.Verified?.FoundAt, state.Verified?.DecidedBy,
-                state.Check is { } check
-                    ? new(check.Id, check.Status, check.SubmittedAt, check.DecidedBy, check.DecidedAt, check.RefusalReason)
-                    : null))]);
+            [.. channels.Select(row => new BrandChannelResponse(
+                row.Id, row.Type, row.Address, row.Status, row.Version, row.ReviewCause, row.ReviewReason, row.ReviewBy,
+                row.ReviewAt, row.DecidedBy, row.DecidedAt, row.DecisionReason,
+                row.Status == ChannelStatus.Review ? [.. others[row.Address]] : []))]);
     }
 }
 

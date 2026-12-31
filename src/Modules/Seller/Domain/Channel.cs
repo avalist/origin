@@ -1,5 +1,5 @@
 using System.Linq.Expressions;
-using System.Security.Cryptography;
+using Origin.BuildingBlocks.Results;
 
 namespace Origin.Modules.Seller.Domain;
 
@@ -9,25 +9,45 @@ internal static class ChannelTypes
         ["website", "facebook", "instagram", "line", "tiktok", "shopee", "lazada", "other"];
 }
 
-internal static class ChannelCheckStatus
+internal static class ChannelStatus
 {
-    /// <summary>The owner has a code and has not asked for the check yet.</summary>
-    public const string Open = "open";
+    /// <summary>Public while the approval of the brand counts. Nobody proved whose page it is.</summary>
+    public const string Live = "live";
 
-    /// <summary>An operator must look.</summary>
-    public const string Waiting = "waiting";
-
-    public const string Verified = "verified";
+    /// <summary>Hidden until an operator passes it.</summary>
+    public const string Review = "review";
     public const string Refused = "refused";
-    public const string Cancelled = "cancelled";
 
-    public static IReadOnlyList<string> All { get; } = [Open, Waiting, Verified, Refused, Cancelled];
+    public static IReadOnlyList<string> All { get; } = [Live, Review, Refused];
 }
 
+/// <summary>Why a channel went to review.</summary>
+internal static class ChannelReviewCause
+{
+    /// <summary>The channel was hidden already, or the brand's review of the address never passed.</summary>
+    public const string OpenReview = "open_review";
+
+    /// <summary>Another brand had the address live or in review.</summary>
+    public const string DuplicateAddress = "duplicate_address";
+
+    /// <summary>An operator put it there, with a reason.</summary>
+    public const string Operator = "operator";
+
+    public static IReadOnlyList<string> All { get; } = [OpenReview, DuplicateAddress, Operator];
+}
+
+/// <summary>What is known about an address when a brand starts to use it.</summary>
+/// <param name="HasOpenReview">Whether the brand has a <see cref="ChannelOpenReview"/> of it.</param>
+/// <param name="IsUsedElsewhere">Whether a channel of another brand has it, live or in review.</param>
+internal sealed record ChannelAddressUse(bool HasOpenReview, bool IsUsedElsewhere);
+
 /// <summary>
-/// A page or shop of a brand outside this site. It counts as verified while it is not removed and a check of its
-/// current address version counts.
+/// An address that went to review for a brand and has not passed since. It outlives the channel, so that removing the
+/// channel and adding the address again does not avoid the review.
 /// </summary>
+internal sealed record ChannelOpenReview(Guid BrandId, string Address);
+
+/// <summary>A page or shop of a brand outside this site.</summary>
 internal sealed class Channel
 {
     public const int AddressLength = 500;
@@ -44,146 +64,112 @@ internal sealed class Channel
     /// <summary>As <see cref="ChannelAddress.Normalize"/> returned it.</summary>
     public string Address { get; private set; } = "";
 
-    /// <summary>Rises with each change of the address, so that checks of an older one stop counting.</summary>
-    public int AddressVersion { get; private set; } = 1;
-
     public DateTimeOffset CreatedAt { get; init; }
     public DateTimeOffset? RemovedAt { get; private set; }
 
-    public static Channel Add(Guid brandId, string type, string address, DateTimeOffset now) => new()
-    {
-        Id = Guid.CreateVersion7(now),
-        BrandId = brandId,
-        Type = type,
-        Address = address,
-        CreatedAt = now
-    };
+    public string Status { get; private set; } = ChannelStatus.Live;
 
-    /// <summary>Ends any verification, because the checks were of another address. Cancel an unfinished one too.</summary>
-    public void ChangeAddress(string address)
-    {
-        Address = address;
-        AddressVersion++;
-    }
+    /// <summary>The latest cause for the current address. It stays after the review.</summary>
+    public string? ReviewCause { get; private set; }
 
-    public void Remove(DateTimeOffset now) => RemovedAt = now;
-}
+    /// <summary>What the operator who put it into review wrote for the owner. Null if the system did.</summary>
+    public string? ReviewReason { get; private set; }
+    public Guid? ReviewBy { get; private set; }
+    public DateTimeOffset? ReviewAt { get; private set; }
 
-/// <summary>One check of one address version, with a code of its own.</summary>
-internal sealed class ChannelCheck
-{
-    public const int CodeLength = 11;
-
-    /// <summary>How long a verification lasts.</summary>
-    public const int Months = 12;
-
-    private const string CodeStart = "CC-";
-
-    /// <summary>Leaves out characters that look alike, such as 0 and O, 1 and I, 5 and S, or 8 and B.</summary>
-    private const string CodeCharacters = "ACDEFGHJKMNPQRTVWXY34679";
-
-    public Guid Id { get; init; }
-    public Guid BrandId { get; init; }
-    public Guid ChannelId { get; init; }
-    public int AddressVersion { get; init; }
-
-    /// <summary>Shown to the owner only.</summary>
-    public required string Code { get; init; }
-
-    public string Status { get; private set; } = ChannelCheckStatus.Open;
-    public DateTimeOffset CreatedAt { get; init; }
-    public DateTimeOffset? SubmittedAt { get; private set; }
-
-    /// <summary>The operator who verified or refused.</summary>
     public Guid? DecidedBy { get; private set; }
-
     public DateTimeOffset? DecidedAt { get; private set; }
 
-    /// <summary>Where on the page the operator found the code.</summary>
-    public string? FoundAt { get; private set; }
+    /// <summary>Shown to the owner. Null if it passed.</summary>
+    public string? DecisionReason { get; private set; }
 
-    /// <summary>Why it was refused. Shown to the owner.</summary>
-    public string? RefusalReason { get; private set; }
+    /// <summary>Rises with each change. An operator sends back the one that they saw.</summary>
+    public int Version { get; private set; } = 1;
 
-    /// <summary>The end of a verification. Expiry is worked out from it and never stored.</summary>
-    public DateTimeOffset? ValidUntil { get; private set; }
+    /// <summary>The one place that says which channels can be public.</summary>
+    public static Expression<Func<Channel, bool>> IsLive { get; } =
+        row => row.RemovedAt == null && row.Status == ChannelStatus.Live;
 
-    public DateTimeOffset? WithdrawnAt { get; private set; }
-    public Guid? WithdrawnBy { get; private set; }
-
-    /// <summary>Shown to the owner.</summary>
-    public string? WithdrawalReason { get; private set; }
-
-    public bool IsInProgress => Status is ChannelCheckStatus.Open or ChannelCheckStatus.Waiting;
+    public static Channel Add(Guid brandId, string type, string address, ChannelAddressUse use, DateTimeOffset now)
+    {
+        var channel = new Channel { Id = Guid.CreateVersion7(now), BrandId = brandId, Type = type, CreatedAt = now };
+        channel.Use(address, use, now);
+        return channel;
+    }
 
     /// <summary>
-    /// The verifications that count, as far as the check itself shows it. The channel must also still be there with
-    /// the same address version. A channel can have several, because a new check does not end the earlier one.
+    /// What was decided about the earlier address says nothing about this one, but a hidden channel stays hidden.
     /// </summary>
-    public static Expression<Func<ChannelCheck, bool>> CountsAt(DateTimeOffset now) =>
-        row => row.Status == ChannelCheckStatus.Verified && row.WithdrawnAt == null && row.ValidUntil > now;
-
-    public static ChannelCheck Start(Channel channel, DateTimeOffset now) => new()
+    public void ChangeAddress(string address, ChannelAddressUse use, DateTimeOffset now)
     {
-        Id = Guid.CreateVersion7(now),
-        BrandId = channel.BrandId,
-        ChannelId = channel.Id,
-        AddressVersion = channel.AddressVersion,
-        Code = CodeStart + RandomNumberGenerator.GetString(CodeCharacters, CodeLength - CodeStart.Length),
-        CreatedAt = now
-    };
-
-    /// <summary>Whether this is the code. Small letters and spaces around it do not matter.</summary>
-    public bool HasCode(string code) => string.Equals(code.Trim(), Code, StringComparison.OrdinalIgnoreCase);
-
-    public void Submit(DateTimeOffset now)
-    {
-        Require(ChannelCheckStatus.Open);
-        Status = ChannelCheckStatus.Waiting;
-        SubmittedAt = now;
+        Use(address, use, now);
+        Version++;
     }
 
-    public void Verify(string foundAt, Guid operatorId, DateTimeOffset now)
+    public void Remove(DateTimeOffset now)
     {
-        Decide(ChannelCheckStatus.Verified, operatorId, now);
-        FoundAt = foundAt.Trim();
-        ValidUntil = now.AddMonths(Months);
+        RemovedAt = now;
+        Version++;
     }
 
-    public void Refuse(string reason, Guid operatorId, DateTimeOffset now)
+    /// <summary>Hides the live channel that the operator saw.</summary>
+    public Result StartReview(int seenVersion, string reason, Guid operatorId, DateTimeOffset now)
     {
-        Decide(ChannelCheckStatus.Refused, operatorId, now);
-        RefusalReason = reason.Trim();
+        if (Version != seenVersion)
+            return ChannelError.Changed();
+        if (Status != ChannelStatus.Live)
+            return ChannelError.NotLive();
+
+        EnterReview(ChannelReviewCause.Operator, now);
+        ReviewReason = reason.Trim();
+        ReviewBy = operatorId;
+        Version++;
+        return Result.Success();
     }
 
-    /// <summary>For a check in progress whose address was changed or removed.</summary>
-    public void Cancel()
-    {
-        if (!IsInProgress)
-            throw new InvalidOperationException("The check is not in progress.");
+    /// <summary>Shows the channel in review that the operator saw.</summary>
+    public Result Pass(int seenVersion, Guid operatorId, DateTimeOffset now) =>
+        Decide(seenVersion, ChannelStatus.Live, null, operatorId, now);
 
-        Status = ChannelCheckStatus.Cancelled;
+    public Result Refuse(int seenVersion, string reason, Guid operatorId, DateTimeOffset now) =>
+        Decide(seenVersion, ChannelStatus.Refused, reason.Trim(), operatorId, now);
+
+    private void Use(string address, ChannelAddressUse use, DateTimeOffset now)
+    {
+        Address = address;
+        if (Status != ChannelStatus.Live || use.HasOpenReview)
+            EnterReview(ChannelReviewCause.OpenReview, now);
+        else if (use.IsUsedElsewhere)
+            EnterReview(ChannelReviewCause.DuplicateAddress, now);
+        else
+            Forget();
     }
 
-    public void Withdraw(string reason, Guid operatorId, DateTimeOffset now)
+    private void EnterReview(string cause, DateTimeOffset now)
     {
-        Require(ChannelCheckStatus.Verified);
-        WithdrawnAt = now;
-        WithdrawnBy = operatorId;
-        WithdrawalReason = reason.Trim();
+        Forget();
+        Status = ChannelStatus.Review;
+        ReviewCause = cause;
+        ReviewAt = now;
     }
 
-    private void Decide(string status, Guid operatorId, DateTimeOffset now)
+    /// <summary>Leaves no trace of an earlier review. The audit records keep it.</summary>
+    private void Forget()
     {
-        Require(ChannelCheckStatus.Waiting);
+        (ReviewCause, ReviewReason, ReviewBy, ReviewAt) = (null, null, null, null);
+        (DecidedBy, DecidedAt, DecisionReason) = (null, null, null);
+    }
+
+    private Result Decide(int seenVersion, string status, string? reason, Guid operatorId, DateTimeOffset now)
+    {
+        if (Status != ChannelStatus.Review || Version != seenVersion)
+            return ChannelError.Changed();
+
         Status = status;
+        DecisionReason = reason;
         DecidedBy = operatorId;
         DecidedAt = now;
-    }
-
-    private void Require(string status)
-    {
-        if (Status != status)
-            throw new InvalidOperationException($"The check is not {status}.");
+        Version++;
+        return Result.Success();
     }
 }

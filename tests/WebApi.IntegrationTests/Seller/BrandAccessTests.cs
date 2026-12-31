@@ -217,7 +217,6 @@ public sealed class BrandAccessTests(DatabaseFixture database) : DatabaseTest(da
         Assert.Equal(
             [
                 "/api/v1/brand/channels/{id:guid}", "/api/v1/brand/channels/{id:guid}",
-                "/api/v1/brand/channels/{id:guid}/checks", "/api/v1/brand/channels/{id:guid}/checks/submit",
                 "/api/v1/brand/products/{id:guid}", "/api/v1/brand/products/{id:guid}",
                 "/api/v1/brand/products/{id:guid}/images",
                 "/api/v1/brand/products/{id:guid}/images/{imageId:guid}",

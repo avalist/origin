@@ -42,7 +42,7 @@ public sealed class StorefrontReferenceTests(DatabaseFixture server) : DatabaseT
     public async Task ThePreviewShowsTheBlocksInOrderWithCurrentFacts()
     {
         var (product, revision) = await _owner.PassedProductAsync(_operator, _brand);
-        var channel = await _owner.VerifiedChannelAsync(_operator, _brand);
+        var channel = await _owner.AddChannelAsync();
         var offered = Assert.Single((await _owner.GetAsync("storefront/products")).EnumerateArray());
         Assert.Equal((IdOf(product), revision, "ชาตัวอย่าง", "tea", true), (offered.GetProperty("id").GetGuid(),
             offered.GetProperty("revisionId").GetGuid(), offered.Text("title"), offered.Text("category"),
@@ -78,12 +78,12 @@ public sealed class StorefrontReferenceTests(DatabaseFixture server) : DatabaseT
     public async Task WhatStopsQualifyingStaysInTheDraftUntilItIsRemoved()
     {
         var (product, revision) = await _owner.PassedProductAsync(_operator, _brand);
-        var channel = await _owner.VerifiedChannelAsync(_operator, _brand);
+        var channel = await _owner.AddChannelAsync();
         var (products, contact) = (Products(IdOf(product)), Contact(channel));
         await SaveAsync(_owner, 0, StorefrontTests.Content("cream", products, contact));
 
         await ReviewAsync(product, revision, version: 2);
-        await _operator.ExpectAsync(HttpStatusCode.NoContent, $"brands/{_brand}/channels/{channel}/withdraw", new { reason = Reason });
+        await _operator.ReviewChannelAsync(_brand, channel, Reason).ExpectAsync(HttpStatusCode.NoContent);
 
         var preview = await _owner.GetAsync(Preview);
         Assert.Empty(preview.GetProperty("blocks")[0].GetProperty("products").EnumerateArray());
@@ -129,11 +129,11 @@ public sealed class StorefrontReferenceTests(DatabaseFixture server) : DatabaseT
     {
         var (otherBrand, _, stranger) = await _api.ApprovedSellerAsync(Database, _operator, "stranger@example.test");
         var (foreign, _) = await stranger.PassedProductAsync(_operator, otherBrand);
-        var foreignChannel = await stranger.VerifiedChannelAsync(_operator, otherBrand);
+        var foreignChannel = await stranger.AddChannelAsync();
         var waiting = await _owner.CompleteProductAsync();
         await _owner.PublishListingAsync(waiting);
-        var unverified = (await _owner.ExpectAsync(HttpStatusCode.OK, "channels",
-            new { type = "website", address = "https://unverified.example.com/" })).GetProperty("id").GetGuid();
+        // In review, because the other brand has the same address.
+        var hidden = await _owner.AddChannelAsync();
 
         foreach (var product in (Guid[])[IdOf(foreign), IdOf(waiting), Guid.CreateVersion7()])
         {
@@ -141,7 +141,7 @@ public sealed class StorefrontReferenceTests(DatabaseFixture server) : DatabaseT
             await _owner.RawGetAsync($"storefront/products/{product}/cover").ExpectAsync(HttpStatusCode.NotFound, "image_unknown");
         }
 
-        foreach (var channel in (Guid[])[foreignChannel, unverified, Guid.CreateVersion7()])
+        foreach (var channel in (Guid[])[foreignChannel, hidden, Guid.CreateVersion7()])
             await RefusedAsync(Contact(channel), "blocks[0].channelIds[0]", "channel_not_available");
 
         Assert.Empty((await _owner.GetAsync("storefront/products")).EnumerateArray());

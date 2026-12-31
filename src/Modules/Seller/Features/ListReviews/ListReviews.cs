@@ -18,7 +18,7 @@ internal sealed record ListReviewsQuery(string? Filter, string? Cursor, int? Lim
 
 internal static class ReviewFilters
 {
-    /// <summary>What waits for a decision. <c>At</c> is when it was submitted.</summary>
+    /// <summary>What waits for a decision. <c>At</c> is when it was submitted, or when a channel went to review.</summary>
     public const string Waiting = "waiting";
 
     /// <summary>
@@ -97,12 +97,12 @@ internal sealed class ListReviewsQueryHandler(SellerDbContext context, Agreement
             Id = submission.Id, Kind = "submission", BrandId = brand.Id, BrandName = brand.Name,
             At = submission.SubmittedAt!.Value
         }).Concat(
-        from check in context.ChannelChecks
-        join brand in context.Brands on check.BrandId equals brand.Id
-        where check.Status == ChannelCheckStatus.Waiting
+        from channel in context.Channels
+        join brand in context.Brands on channel.BrandId equals brand.Id
+        where channel.Status == ChannelStatus.Review && channel.RemovedAt == null
         select new ReviewResponse
         {
-            Id = check.Id, Kind = "channel", BrandId = brand.Id, BrandName = brand.Name, At = check.SubmittedAt!.Value
+            Id = channel.Id, Kind = "channel", BrandId = brand.Id, BrandName = brand.Name, At = channel.ReviewAt!.Value
         });
 
     private IQueryable<ReviewResponse> AgreementMissing()

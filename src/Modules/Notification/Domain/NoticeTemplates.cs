@@ -50,6 +50,12 @@ internal sealed class NoticeTemplates(IReadOnlyList<NoticeTemplate> templates)
                 $"มีแบรนด์ขอให้ตรวจสอบช่องทางเมื่อ {TimeV1(notice.OccurredAt)}",
                 "ดูรายละเอียดและตัดสินได้ในพอร์ทัลผู้ดูแลระบบ"
             ])),
+        new(ChannelSubmitted, 2, notice => new NoticeText(
+            "มีช่องทางของแบรนด์อยู่ระหว่างตรวจสอบ",
+            [
+                $"มีช่องทางของแบรนด์เข้าสู่การตรวจสอบเมื่อ {TimeV1(notice.OccurredAt)} และจะไม่แสดงจนกว่าจะผ่าน",
+                "ดูรายละเอียดและตัดสินได้ในพอร์ทัลผู้ดูแลระบบ"
+            ])),
         new(ListingSubmitted, 1, notice => new NoticeText(
             "มีสินค้ารอการตรวจสอบ",
             [
