@@ -122,6 +122,8 @@ export interface ApiClientOptions {
   /** Origin of the API, for server-side callers. Browsers leave it out and use their own origin. */
   baseUrl?: string
   timeoutMs?: number
+  /** Sent with every request, such as what a server-side caller forwards from its visitor. */
+  headers?: Readonly<Record<string, string>>
   fetch?: typeof globalThis.fetch
   /**
    * Where to read a CSRF token from, for APIs that need one. Every request that is not a GET first fetches a fresh
@@ -174,7 +176,10 @@ async function send(
 ): Promise<unknown> {
   const url = (config.baseUrl ?? '').replace(/\/$/, '') + buildPath(path, options)
   const timeout = AbortSignal.timeout(options.timeoutMs ?? config.timeoutMs ?? DEFAULT_TIMEOUT_MS)
-  const headers: Record<string, string> = { Accept: 'application/json, application/problem+json' }
+  const headers: Record<string, string> = {
+    ...config.headers,
+    Accept: 'application/json, application/problem+json',
+  }
   if (options.body !== undefined) headers['Content-Type'] = 'application/json'
   if (options.file) headers['Content-Type'] = options.file.type || 'application/octet-stream'
   // If no token can be read, the request is not sent.

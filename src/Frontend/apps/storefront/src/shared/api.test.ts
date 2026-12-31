@@ -3,6 +3,7 @@ import { afterEach, expect, test, vi } from 'vitest'
 import { getApi } from './api'
 
 vi.mock('server-only', () => ({}))
+vi.mock('next/headers', () => ({ headers: () => Promise.resolve(new Headers()) }))
 vi.mock('next/server', () => ({ connection: vi.fn(() => Promise.resolve()) }))
 
 afterEach(() => vi.unstubAllEnvs())

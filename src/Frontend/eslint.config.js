@@ -35,6 +35,9 @@ export default defineConfig([
     files: ['apps/storefront/**/*.{ts,tsx}'],
     extends: [next.configs['core-web-vitals']],
     settings: { next: { rootDir: 'apps/storefront' } },
+    // Links between pages are plain, because next/link fetches pages early and keeps them in the browser. A shop can be
+    // hidden at any moment.
+    rules: { '@next/next/no-html-link-for-pages': 'off' },
   },
   {
     files: ['{apps,packages}/**/*.{ts,tsx}'],
