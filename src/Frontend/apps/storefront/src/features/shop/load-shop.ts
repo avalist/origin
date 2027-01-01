@@ -11,6 +11,3 @@ export const loadShop = cache(async (slug: string): Promise<Shop> => {
   const api = await getApi()
   return findPage(api.get('/api/v1/public/shops/{slug}', { path: { slug } }))
 })
-
-export const shopImageUrl = ({ brandId }: Shop, imageId: string) =>
-  `/api/v1/public/brands/${brandId}/storefront/images/${imageId}`

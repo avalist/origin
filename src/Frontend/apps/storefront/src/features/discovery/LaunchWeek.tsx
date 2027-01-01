@@ -1,7 +1,8 @@
-import { categoryName, LaunchScene, type CampaignProduct } from '@origin/storefront-view'
+import { categoryName, LaunchScene, Sponsored } from '@origin/storefront-view'
 import { buttonVariants } from '@origin/ui'
 import type { CSSProperties } from 'react'
 import { coverUrl } from '../../shared/ProductGrid'
+import { toCampaignProduct } from './campaign-product'
 import type { Launch } from './launches'
 
 const inThailand = (options: Intl.DateTimeFormatOptions) =>
@@ -11,10 +12,9 @@ const date = inThailand({ day: 'numeric', month: 'short' })
 const fullDate = inThailand({ weekday: 'long', day: 'numeric', month: 'long' })
 
 /**
- * Seven days on one floor. Each product stands on the day it was first published. Real radio buttons and CSS open a
- * day, so it needs no JavaScript. It opens on the latest launch.
- *
- * Nobody pays for these, so there is no label. Paid launches of Release 2 need `isSponsored`.
+ * Seven days on one floor. Each product stands on the day it was first published, or on the first day of the launch
+ * that its brand pays for, always with the label. Real radio buttons and CSS open a day, so it needs no JavaScript. It
+ * opens on the latest day with a product.
  */
 export function LaunchWeek({ days }: { days: readonly Launch[] }) {
   const latest = days.filter(({ product }) => product).at(-1)
@@ -34,7 +34,7 @@ export function LaunchWeek({ days }: { days: readonly Launch[] }) {
       {latest ? (
         <fieldset className="launch-days">
           <legend className="sr-only">เลือกวันเปิดตัว</legend>
-          {days.map(({ daysAgo, day, product }, index) => (
+          {days.map(({ daysAgo, day, product, isSponsored }, index) => (
             <div key={daysAgo} className="launch-day" style={{ '--n': index + 1 } as CSSProperties}>
               {product && (
                 <>
@@ -48,6 +48,10 @@ export function LaunchWeek({ days }: { days: readonly Launch[] }) {
                     <span className="sr-only">
                       {fullDate.format(day)} {product.title} {categoryName(product.category)}
                     </span>
+                    {/* Also names the radio button. A day on a small screen has room for the word only. */}
+                    {isSponsored && (
+                      <Sponsored className="launch-paid max-[72rem]:border-0 max-[72rem]:px-0 max-[72rem]:text-center max-[72rem]:text-[0.75rem] max-[72rem]:leading-[1.35]" />
+                    )}
                     <img
                       src={coverUrl(product)}
                       alt=""
@@ -60,7 +64,7 @@ export function LaunchWeek({ days }: { days: readonly Launch[] }) {
                       <span>{categoryName(product.category)}</span>
                     </span>
                   </label>
-                  <LaunchScene product={toCampaignProduct(product)} />
+                  <LaunchScene product={toCampaignProduct(product)} isSponsored={isSponsored} />
                 </>
               )}
               <p className="launch-date" aria-hidden="true">
@@ -80,13 +84,3 @@ export function LaunchWeek({ days }: { days: readonly Launch[] }) {
     </section>
   )
 }
-
-const toCampaignProduct = (product: NonNullable<Launch['product']>): CampaignProduct => ({
-  id: product.id,
-  title: product.title,
-  category: product.category,
-  taste: product.primaryTaste,
-  href: `/${product.slug}/products/${product.id}`,
-  cover: coverUrl(product),
-  brandName: product.brandName,
-})

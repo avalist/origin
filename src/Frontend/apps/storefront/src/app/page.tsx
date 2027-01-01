@@ -19,7 +19,7 @@ export default async function Page() {
     loadNewest(now),
     loadCampaigns(),
   ])
-  const days = pickLaunches(newest, now)
+  const days = pickLaunches(newest, campaigns.launches, now)
   const { scenes, shops } = pickVaried(found, days, campaigns)
   return (
     <HomePage
@@ -29,7 +29,6 @@ export default async function Page() {
       days={days}
       newest={newest}
       campaigns={campaigns}
-      now={now}
     />
   )
 }

@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import { pageMetadata } from '../../shared/public-page'
-import { shopImageUrl, type Shop } from './load-shop'
+import { shopImageUrl } from '../../shared/shop-image-url'
+import type { Shop } from './load-shop'
 
 /** What search engines and link previews read about a shop. */
 export function shopMetadata(shop: Shop): Metadata {
