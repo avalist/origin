@@ -5,7 +5,7 @@ export const PlainPage = ({ children }: { children: ReactNode }) => (
   <main
     id="content"
     tabIndex={-1}
-    className="mx-auto w-full max-w-[90rem] px-[clamp(1.25rem,5vw,5rem)] py-12 outline-none"
+    className="mx-auto w-full max-w-[120rem] px-(--gut) pt-6 pb-24 outline-none"
   >
     {children}
   </main>

@@ -1,6 +1,6 @@
 import type { Metadata } from 'next'
 import { HomePage } from '../features/discovery/HomePage'
-import { loadNewest } from '../features/discovery/load-products'
+import { loadHome, loadNewest } from '../features/discovery/load-products'
 
 export const metadata: Metadata = {
   title: { absolute: 'Coffee Collective' },
@@ -10,5 +10,6 @@ export const metadata: Metadata = {
 // Do not add a cache, loading.tsx or Suspense here. Streamed content stays hidden without JavaScript, and a product can
 // be hidden at any moment.
 export default async function Page() {
-  return <HomePage newest={await loadNewest(4)} />
+  const [home, newest] = await Promise.all([loadHome(), loadNewest(4)])
+  return <HomePage {...home} newest={newest} />
 }

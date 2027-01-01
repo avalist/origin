@@ -184,11 +184,28 @@ const PriceInput = ({
 /** The message about what cannot be used. */
 export const unusableId = 'unusable'
 
-/** The tastes as large choices, each in its own colours. */
-export const TasteChoices = ({ filter: { options } }: { filter: Filter }) => (
+/**
+ * The tastes as large choices, each in its own colours.
+ *
+ * @param allHref The same list without a chosen taste.
+ */
+export const TasteChoices = ({
+  filter: { options },
+  allHref,
+}: {
+  filter: Filter
+  allHref: string
+}) => (
   <fieldset className="min-w-0">
     <legend className="sr-only">รส</legend>
     <div className="flex flex-wrap items-center gap-2">
+      <a
+        href={allHref}
+        aria-current={options.some(({ chosen }) => chosen) ? undefined : 'true'}
+        className="inline-flex min-h-12 items-center rounded-pill border border-input px-[1.15rem] hover:border-foreground aria-[current]:border-foreground aria-[current]:bg-foreground aria-[current]:text-background"
+      >
+        ทุกรส
+      </a>
       {options.map(({ value, label, count, chosen }) => (
         <label key={value} data-taste={value} className="taste-choice">
           <input

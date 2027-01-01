@@ -63,6 +63,367 @@
     border-radius: 50%;
     background: var(--main);
   }
+  [data-taste='fresh'] > .taste-dot {
+    --main: var(--color-taste-bright);
+  }
+  [data-taste='sweet'] > .taste-dot {
+    --main: var(--color-taste-sweet);
+  }
+  [data-taste='smooth'] > .taste-dot {
+    --main: var(--color-taste-smooth);
+  }
+  [data-taste='intense'] > .taste-dot {
+    --main: var(--color-taste-bold);
+  }
+
+  /*
+   * The first view of the home page: four words, and the scenes on top of each other. Only the chosen scene shows. A new
+   * one unrolls over the old one like paper in a studio, so the old one stays until that is done.
+   */
+  .tastes {
+    --ease: cubic-bezier(0.16, 1, 0.3, 1);
+    --caption: 8rem;
+    --ground-height: 12.5rem;
+    display: grid;
+    min-height: 32rem;
+    overflow: clip;
+    border-radius: var(--radius-panel);
+
+    > * {
+      grid-area: 1 / 1;
+      min-width: 0;
+    }
+  }
+  .taste-pick {
+    --word: var(--color-taste-bright-fg);
+    --wall: var(--color-taste-bright-bg);
+    --ring: var(--word);
+    position: relative;
+    z-index: 3;
+    align-self: start;
+    padding: 1.5rem var(--pad) 0;
+    color: var(--word);
+    transition: color 0.5s;
+
+    h1 {
+      font-size: clamp(1.45rem, 6.6vw, 2.5rem);
+    }
+  }
+  .tastes:has([value='sweet']:checked) .taste-pick {
+    --word: var(--color-taste-sweet-fg);
+    --wall: var(--color-taste-sweet-bg);
+  }
+  .tastes:has([value='smooth']:checked) .taste-pick {
+    --word: var(--color-taste-smooth-fg);
+    --wall: var(--color-taste-smooth-bg);
+  }
+  .tastes:has([value='intense']:checked) .taste-pick {
+    --word: var(--color-taste-bold-fg);
+    --wall: var(--color-taste-bold-bg);
+  }
+  .taste-words {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 0.25rem;
+  }
+  .taste-word {
+    position: relative;
+    cursor: pointer;
+
+    input {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      opacity: 0;
+      cursor: pointer;
+    }
+    span {
+      display: block;
+      padding: 0.3rem 0;
+      border-bottom: 1px solid transparent;
+      color: color-mix(in srgb, var(--word) var(--dim, 92%), var(--wall));
+      font-size: clamp(1.15rem, 6vw, 2.6rem);
+      font-weight: 500;
+      line-height: 1.5;
+      white-space: nowrap;
+      transition:
+        color 0.4s,
+        border-color 0.4s;
+    }
+    &:hover span {
+      color: var(--word);
+    }
+    input:checked + span {
+      border-color: currentColor;
+      color: var(--word);
+      font-weight: 600;
+    }
+    input:focus-visible + span {
+      outline: 2px solid var(--word);
+      outline-offset: 4px;
+    }
+    /* What the word means. It stands on the empty wall, and never in the way. */
+    small {
+      position: absolute;
+      top: calc(100% + 0.5rem);
+      left: 0;
+      z-index: 1;
+      padding: 0.2rem 0.9rem;
+      border-radius: var(--radius-pill);
+      background: var(--color-page-ivory);
+      box-shadow:
+        0 8px 24px rgb(44 28 20 / 0.22),
+        0 0 0 1px var(--color-line);
+      color: var(--color-espresso-ink);
+      font-size: 1rem;
+      line-height: 1.6;
+      white-space: nowrap;
+      pointer-events: none;
+      visibility: hidden;
+    }
+    &:nth-last-of-type(-n + 2) small {
+      right: 0;
+      left: auto;
+    }
+    &:is(:hover, :has(:focus-visible)) small {
+      visibility: visible;
+    }
+  }
+  .taste-scene {
+    position: relative;
+    display: grid;
+    align-items: end;
+    padding: 8.5rem var(--pad) 0;
+    background: linear-gradient(
+      to top,
+      var(--ground) var(--ground-height),
+      var(--wall) calc(var(--ground-height) + 0.5px)
+    );
+    color: var(--word);
+    --ring: var(--word);
+    visibility: hidden;
+    clip-path: inset(0 0 100% 0);
+    transition:
+      visibility 0s 0.9s,
+      clip-path 0s 0.9s;
+
+    ul {
+      --gap: 0.6rem;
+      display: flex;
+      justify-content: center;
+      gap: var(--gap);
+    }
+    li {
+      --delay: 0.22s;
+      width: calc((100% - 2 * var(--gap)) / 3);
+      min-width: 0;
+      &:nth-child(2) {
+        --delay: 0.3s;
+      }
+      &:nth-child(3) {
+        --delay: 0.38s;
+      }
+      > a {
+        display: block;
+      }
+    }
+  }
+  .tastes:has([value='fresh']:checked) [data-taste='fresh'],
+  .tastes:has([value='sweet']:checked) [data-taste='sweet'],
+  .tastes:has([value='smooth']:checked) [data-taste='smooth'],
+  .tastes:has([value='intense']:checked) [data-taste='intense'] {
+    z-index: 2;
+    visibility: visible;
+    clip-path: inset(0);
+    transition:
+      visibility 0s,
+      clip-path 0.85s var(--ease);
+
+    .taste-stand {
+      opacity: 1;
+      transform: none;
+      transition:
+        transform 0.7s var(--ease) var(--delay),
+        opacity 0.35s var(--delay);
+    }
+  }
+  .taste-stand {
+    display: flex;
+    align-items: end;
+    justify-content: center;
+    aspect-ratio: 720 / 1216;
+    max-height: 31rem;
+    margin-inline: auto;
+    opacity: 0;
+    transform: translateY(-1.1rem);
+    transition:
+      transform 0s 0.9s,
+      opacity 0s 0.9s;
+
+    img {
+      max-width: 100%;
+      max-height: 100%;
+    }
+  }
+  /* The product stands below the seam, and its name on the floor. Small text is ink, for contrast. */
+  .taste-caption {
+    display: block;
+    height: calc(var(--caption) + 2.75rem);
+    padding-top: 1rem;
+    color: var(--color-espresso-ink);
+    font-size: 0.95rem;
+    line-height: 1.55;
+
+    > span {
+      display: block;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    b {
+      display: -webkit-box;
+      overflow: hidden;
+      font-size: clamp(0.95rem, 4.5vw, 1.1rem);
+      font-weight: 600;
+      line-height: 1.5;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+    }
+    a:hover > & b {
+      text-decoration: underline 1px;
+      text-underline-offset: 0.3em;
+    }
+  }
+  .taste-all {
+    position: absolute;
+    bottom: 0.75rem;
+    left: var(--pad);
+    padding: 0.5rem 0;
+    color: var(--color-espresso-ink);
+    font-weight: 500;
+    text-decoration: underline 1px;
+    text-underline-offset: 0.3em;
+    &:hover {
+      text-decoration: none;
+    }
+  }
+  [data-taste='intense'] :is(.taste-caption, .taste-all) {
+    color: var(--word);
+  }
+  .taste-none {
+    align-self: center;
+    padding-bottom: var(--ground-height);
+    font-size: var(--text-title);
+  }
+
+  @media (width >= 48rem) {
+    .taste-words {
+      justify-content: start;
+      gap: 2.5rem;
+    }
+    .taste-scene {
+      padding-top: 12.5rem;
+      ul {
+        --gap: clamp(1.5rem, 4vw, 4rem);
+      }
+    }
+    .taste-caption {
+      font-size: 1rem;
+      b {
+        font-size: 1.35rem;
+      }
+    }
+  }
+  /* The words stand beside the scene, and a line leads from the chosen one to it. */
+  @media (width >= 60rem) {
+    .tastes {
+      --caption: 10rem;
+      --ground-height: 11.75rem;
+      min-height: clamp(38rem, calc(100dvh - 4.75rem - var(--inset)), 60rem);
+    }
+    .taste-pick {
+      align-self: stretch;
+      width: 34%;
+      padding-top: clamp(1.25rem, 3.5dvh, 3rem);
+      padding-right: 0;
+      pointer-events: none;
+      > * {
+        pointer-events: auto;
+      }
+      h1 {
+        font-size: clamp(1.75rem, 2.4vw, 2.4rem);
+      }
+    }
+    .taste-words {
+      --dim: 78%;
+      display: block;
+      margin-top: clamp(0.25rem, 1.5dvh, 1.5rem);
+    }
+    .taste-word {
+      display: block;
+      span {
+        display: flex;
+        align-items: center;
+        gap: 1.5rem;
+        padding: 0;
+        border: 0;
+        font-size: clamp(2.4rem, min(9.6dvh, 5.3vw), 5.5rem);
+        line-height: 1.4;
+        &::after {
+          content: '';
+          flex: 1;
+          height: 1px;
+          background: currentColor;
+          transform: scaleX(0);
+          transform-origin: left;
+          transition: transform 0.7s var(--ease);
+        }
+      }
+      input:checked + span::after {
+        transform: none;
+      }
+      small,
+      &:nth-last-of-type(-n + 2) small {
+        top: auto;
+        right: 0;
+        bottom: calc(50% + 0.5rem);
+        left: auto;
+      }
+    }
+    .taste-scene {
+      padding-top: 2rem;
+      padding-left: calc(34% + 2rem);
+      ul {
+        --gap: clamp(1rem, 1.6vw, 2rem);
+      }
+    }
+    .taste-stand {
+      width: min(100%, 31dvh, 19.5rem);
+      margin-inline: 0;
+    }
+    .taste-caption {
+      height: var(--caption);
+    }
+    .taste-all {
+      bottom: auto;
+      top: calc(100% - 9.3rem);
+      font-size: 1.125rem;
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tastes *,
+  .tastes *::after {
+    transition: none !important;
+  }
+}
+@media (forced-colors: active) {
+  .taste-word input:checked + span {
+    outline: 3px solid Highlight;
+  }
 }
 
 /*

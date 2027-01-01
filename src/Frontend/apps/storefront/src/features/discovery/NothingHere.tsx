@@ -10,7 +10,7 @@ export const NothingHere = ({
   href?: string
   action?: string
 }) => (
-  <div className="space-y-5 rounded-panel bg-card px-[clamp(1.25rem,5vw,5rem)] py-[clamp(2.5rem,6vw,4.5rem)]">
+  <div className="space-y-5 rounded-panel bg-card px-(--pad) py-[clamp(2.5rem,6vw,4.5rem)]">
     <p className="text-title">{children}</p>
     {href && (
       <a href={href} className={buttonVariants({ variant: 'quiet' })}>

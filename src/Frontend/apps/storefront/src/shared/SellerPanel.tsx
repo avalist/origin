@@ -53,7 +53,7 @@ export function SellerPanel({ seller }: { seller: components['schemas']['PublicS
   return (
     <section
       aria-labelledby="seller-heading"
-      className="grid gap-x-[clamp(2.5rem,6vw,6rem)] gap-y-7 rounded-panel bg-card px-[clamp(1.25rem,5vw,5rem)] py-[clamp(2.75rem,6vw,5.5rem)] text-foreground lg:grid-cols-[5fr_7fr]"
+      className="grid gap-x-[clamp(2.5rem,6vw,6rem)] gap-y-7 rounded-panel bg-card px-(--pad) py-[clamp(2.75rem,6vw,5.5rem)] text-foreground lg:grid-cols-[5fr_7fr]"
     >
       <div className="space-y-5">
         <h2

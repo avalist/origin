@@ -37,23 +37,24 @@ export function Storefront({
 }: StorefrontProps) {
   const { publicName, theme, blocks } = view
   const { imageUrl } = addresses
+  const startsWithGreeting = blocks[0]?.type === 'hero'
   return (
-    <div
-      data-palette={theme.palette}
-      className="mx-auto max-w-[90rem] space-y-[clamp(0.75rem,2vw,1.5rem)] p-[clamp(0.5rem,1.2vw,1rem)]"
-    >
+    <div data-palette={theme.palette} className="mx-auto max-w-[120rem] px-(--inset) pb-(--inset)">
       {wrapPart(
         headerPart,
-        <header className="grid overflow-clip rounded-panel bg-(--surface) text-(--on) md:has-[[data-banner]]:grid-cols-[1fr_52%]">
+        // The greeting, if it comes first, is the floor of the same scene.
+        <header
+          className={`grid overflow-clip bg-(--surface) text-(--on) md:has-[[data-banner]]:h-[clamp(22rem,36vw,34rem)] md:has-[[data-banner]]:grid-cols-[1fr_45%] ${startsWithGreeting ? 'rounded-t-panel' : 'rounded-panel border-b-[2.5rem] border-(--floor)'}`}
+        >
           {theme.bannerImageId && (
             <img
               data-banner
               src={imageUrl(theme.bannerImageId)}
               alt=""
-              className="aspect-[3/2] size-full object-cover md:order-last"
+              className="m-(--inset) aspect-[3/2] h-auto w-[calc(100%-2*var(--inset))] rounded-plate object-cover md:order-last md:ml-0 md:aspect-auto md:h-[calc(clamp(22rem,36vw,34rem)-2*var(--inset))] md:w-[calc(100%-var(--inset))]"
             />
           )}
-          <div className="flex flex-col justify-end gap-6 border-b-[1.5rem] border-(--floor) px-[clamp(1.25rem,5vw,5rem)] py-[clamp(2rem,6vw,5rem)]">
+          <div className="flex min-w-0 flex-col gap-6 px-(--pad) pt-[clamp(1.5rem,4.5vw,4.5rem)] pb-[clamp(2rem,6vw,5.5rem)]">
             {theme.logoImageId && (
               <img
                 src={imageUrl(theme.logoImageId)}
@@ -61,16 +62,21 @@ export function Storefront({
                 className="size-24 rounded-plate bg-page-ivory object-contain p-2 md:size-32"
               />
             )}
-            <h1 className="text-[clamp(2.25rem,5.6vw,5.25rem)] leading-[1.3]">{publicName}</h1>
+            <h1 className="text-[clamp(2.35rem,5.6vw,5.25rem)] leading-[1.3]">{publicName}</h1>
           </div>
         </header>,
       )}
-      <main className="space-y-[clamp(0.75rem,2vw,1.5rem)]">
-        {blocks.map((block) => (
+      <main className="space-y-[clamp(3.5rem,8vw,7.5rem)] pb-[clamp(3.5rem,8vw,7.5rem)]">
+        {blocks.map((block, index) => (
           <Fragment key={block.id}>
             {wrapPart(
               block.id,
-              <Block block={block} channelNotice={channelNotice} {...addresses} />,
+              <Block
+                block={block}
+                isFloor={index === 0}
+                channelNotice={channelNotice}
+                {...addresses}
+              />,
             )}
           </Fragment>
         ))}
@@ -84,28 +90,36 @@ function Block({
   block: { type, heading, text, imageId, imageAlt, images, products, channels },
   imageUrl,
   coverUrl,
+  isFloor,
   channelNotice,
-}: { block: StorefrontBlock } & ImageAddresses & Pick<StorefrontProps, 'channelNotice'>) {
+}: {
+  block: StorefrontBlock
+  /** Stands right under the header, and continues it if it is the greeting. */
+  isFloor: boolean
+} & ImageAddresses &
+  Pick<StorefrontProps, 'channelNotice'>) {
   switch (type) {
     case 'hero':
       return (
-        <section className="rounded-panel bg-(--floor) px-[clamp(1.25rem,5vw,5rem)] py-[clamp(2.5rem,8vw,7rem)] text-(--on)">
+        <section
+          className={`bg-(--floor) px-(--pad) py-[clamp(1.75rem,4vw,3.5rem)] text-(--on) ${isFloor ? 'rounded-b-panel' : 'rounded-panel'}`}
+        >
           {heading && <Heading>{heading}</Heading>}
-          {text && <Text className="mt-5 text-(--on-soft)">{text}</Text>}
+          {text && <Text className="mt-3 text-(--on-soft)">{text}</Text>}
         </section>
       )
     case 'story':
       return (
-        <section className="grid overflow-clip rounded-panel bg-(--surface) text-(--on) md:has-[img]:grid-cols-2">
+        <section className="grid items-center gap-x-[clamp(2.5rem,6vw,6rem)] gap-y-7 md:has-[img]:grid-cols-[7fr_5fr]">
           {imageId && (
             <img
               src={imageUrl(imageId)}
               alt={imageAlt ?? ''}
               loading="lazy"
-              className="aspect-[4/3] size-full object-cover md:aspect-auto md:max-h-[44rem]"
+              className="aspect-[4/3] size-full rounded-panel object-cover md:aspect-[5/4]"
             />
           )}
-          <div className="px-[clamp(1.25rem,5vw,5rem)] py-[clamp(2.5rem,6vw,5rem)]">
+          <div className={imageId ? 'px-(--pad) md:pl-0' : 'px-(--pad)'}>
             {heading && <Heading>{heading}</Heading>}
             {text && <Text className="mt-5">{text}</Text>}
           </div>
@@ -132,7 +146,7 @@ function Block({
       // Without any product that qualifies, a heading alone would promise something that is not there.
       return products?.length ? (
         <PlainSection heading={heading ?? 'สินค้าของเรา'}>
-          <ul className="grid grid-cols-2 gap-x-[clamp(0.75rem,1.6vw,1.5rem)] gap-y-8 md:grid-cols-3 lg:grid-cols-4">
+          <ul className="grid grid-cols-2 gap-x-[clamp(0.9rem,2vw,1.75rem)] gap-y-[clamp(2.75rem,5vw,4.5rem)] md:grid-cols-3 lg:grid-cols-4">
             {products.map((product) => (
               <ProductCard key={product.id} product={product} coverUrl={coverUrl} />
             ))}
@@ -141,13 +155,13 @@ function Block({
       ) : null
     case 'announcement':
       return (
-        <section className="rounded-panel bg-(--floor) px-[clamp(1.25rem,5vw,5rem)] py-6 text-(--on)">
+        <section className="rounded-panel bg-(--floor) px-(--pad) py-6 text-(--on)">
           <Text className="font-medium">{text}</Text>
         </section>
       )
     case 'contact':
       return channels?.length ? (
-        <section className="rounded-panel bg-(--surface) px-[clamp(1.25rem,5vw,5rem)] py-[clamp(2.5rem,6vw,5rem)] text-(--on)">
+        <section className="rounded-panel bg-(--surface) px-(--pad) py-[clamp(2.5rem,6vw,5rem)] text-(--on)">
           <Heading>{heading ?? 'ช่องทางของร้าน'}</Heading>
           {channelNotice && <Text className="mt-5 text-(--on-soft)">{channelNotice}</Text>}
           <ul className="mt-8 grid gap-x-10 gap-y-6 md:grid-cols-2">
@@ -164,7 +178,7 @@ function Block({
 
 function PlainSection({ heading, children }: { heading: string; children: ReactNode }) {
   return (
-    <section className="space-y-8 px-[clamp(1.25rem,5vw,5rem)] py-[clamp(2rem,5vw,4.5rem)]">
+    <section className="space-y-[clamp(1.5rem,3vw,2.5rem)] px-(--pad)">
       <Heading>{heading}</Heading>
       {children}
     </section>
@@ -205,7 +219,7 @@ export function ProductCard({
     <li className={href ? 'relative min-w-0' : 'min-w-0'}>
       <div
         data-taste={primaryTaste}
-        className="taste-plate grid aspect-[4/5] place-items-center overflow-clip rounded-plate p-[10%]"
+        className="taste-plate relative aspect-[4/5] overflow-clip rounded-plate"
       >
         {/* The title below says what this is. */}
         {hasCover && (
@@ -213,14 +227,17 @@ export function ProductCard({
             src={coverUrl(id)}
             alt=""
             loading="lazy"
-            className="size-full min-h-0 rounded-thumb object-contain"
+            className={`standing absolute bottom-[11%] left-1/2 max-h-[72%] max-w-[72%] -translate-x-1/2 ${availability === 'sold_out' ? 'opacity-50' : ''}`}
           />
         )}
       </div>
-      <h3 className="mt-3 text-[1.0625rem] leading-[1.4] font-semibold md:text-title">
+      <h3 className="mt-4 text-[1.0625rem] leading-[1.4] font-semibold md:text-title">
         {href ? (
           // The whole card can be pressed, and only the title names the link.
-          <a href={href} className="after:absolute after:inset-0 hover:underline">
+          <a
+            href={href}
+            className="decoration-1 underline-offset-[0.3em] after:absolute after:inset-0 after:rounded-plate hover:underline"
+          >
             {title}
           </a>
         ) : (

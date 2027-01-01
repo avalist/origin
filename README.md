@@ -115,6 +115,10 @@ To run one web app alone, use `npm run dev --workspace @origin/storefront` in `s
 
 ### Local data
 
+With the default Development AppHost running, kept volumes, and public publishing approved locally for all brands, run `node tools/seed-storefront.mjs` from the repository root. It needs local Docker, curl with AWS SigV4 and the installed frontend dependencies. It writes synthetic published data directly to PostgreSQL and the product image bucket, without creating portal accounts. Run it again to skip the existing set. A conflicting shop address or partial set stops the import.
+
+The five shops have 25 coffees each, with 200 g and 500 g packs. Try [Thai search](http://localhost:3000/products?q=ดอยเช้าแดง), [page two of one shop](http://localhost:3000/products?brand=doi-mok&page=2) and [a published shop](http://localhost:3000/ban-tawan-sai). Publication dates span 125 days. Like other local brands, the shops become inactive after 90 days.
+
 | To | Do |
 | --- | --- |
 | Run once with an empty database and no files, and leave the kept ones alone | `dotnet run --project src/Aspire/AppHost -- --Postgres:KeepData=false` |

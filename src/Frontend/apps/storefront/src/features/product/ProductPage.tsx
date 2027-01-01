@@ -25,11 +25,11 @@ export function ProductPage({
     <main
       id="content"
       tabIndex={-1}
-      className="mx-auto max-w-[90rem] space-y-[clamp(2.5rem,6vw,5rem)] p-[clamp(0.5rem,1.2vw,1rem)] outline-none"
+      className="mx-auto max-w-[120rem] space-y-[clamp(4rem,9vw,8rem)] px-(--inset) pb-[clamp(3.5rem,8vw,7.5rem)] outline-none"
     >
       <article className="grid items-start min-[60rem]:grid-cols-[1.05fr_1fr]">
         <Stage answer={answer} />
-        <div className="min-w-0 space-y-7 px-[clamp(0.75rem,4vw,5rem)] py-[clamp(1.75rem,3vw,2.5rem)]">
+        <div className="min-w-0 space-y-7 px-(--pad) pt-[clamp(1.75rem,3vw,2.5rem)] min-[60rem]:pl-[clamp(2rem,5vw,5rem)]">
           {isChannelClosed && <ClosedChannelAlert />}
           <header className="space-y-3">
             <h1 className="text-[clamp(2.2rem,4.2vw,3.6rem)]">{product.title}</h1>
@@ -60,7 +60,7 @@ export function ProductPage({
       </article>
       {otherImageIds.length > 0 && (
         <section aria-label="ภาพอื่นของสินค้า">
-          <ul className="grid grid-cols-2 gap-[clamp(0.5rem,1.2vw,1rem)] md:grid-cols-3">
+          <ul className="grid grid-cols-2 gap-(--inset) md:grid-cols-3">
             {otherImageIds.map((imageId, index) => (
               <li key={imageId}>
                 <img
@@ -76,10 +76,7 @@ export function ProductPage({
       )}
       <SellerPanel seller={seller} />
       {related.length > 0 && (
-        <section
-          aria-labelledby="related-heading"
-          className="px-[clamp(0.75rem,4vw,4rem)] pb-[clamp(0.5rem,2vw,2rem)]"
-        >
+        <section aria-labelledby="related-heading" className="px-(--pad)">
           <h2 id="related-heading" className="mb-8 text-headline">
             รสใกล้เคียงกัน
           </h2>
@@ -94,7 +91,7 @@ export function ProductPage({
 const Stage = ({ answer }: { answer: ProductAnswer }) => (
   <div
     data-taste={answer.product.primaryTaste}
-    className="taste-plate flex h-[26rem] flex-col gap-4 rounded-panel px-5 pt-4 pb-10 min-[60rem]:sticky min-[60rem]:top-[clamp(0.5rem,1.2vw,1rem)] min-[60rem]:h-[calc(100dvh-5.5rem)] min-[60rem]:max-h-[56rem] min-[60rem]:min-h-[30rem] min-[60rem]:px-[clamp(1.25rem,5vw,5rem)] min-[60rem]:pt-6 min-[60rem]:pb-20"
+    className="taste-plate flex h-[26rem] flex-col gap-4 rounded-panel px-(--pad) pt-4 pb-10 min-[60rem]:sticky min-[60rem]:top-(--inset) min-[60rem]:h-[calc(100dvh-4.75rem-var(--inset))] min-[60rem]:max-h-[56rem] min-[60rem]:min-h-[30rem] min-[60rem]:pt-6 min-[60rem]:pb-20"
   >
     <p className="text-[1.75rem] leading-[1.4] font-medium text-(--word) min-[60rem]:text-[clamp(2.5rem,4vw,3.75rem)]">
       {answer.product.primaryTasteLabel}
@@ -104,7 +101,7 @@ const Stage = ({ answer }: { answer: ProductAnswer }) => (
         src={productImageUrl(answer, answer.product.coverImageId)}
         alt={answer.product.title}
         fetchPriority="high"
-        className="max-h-full max-w-full rounded-thumb object-contain"
+        className="standing max-h-full max-w-full"
       />
     </div>
   </div>

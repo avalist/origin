@@ -4,6 +4,14 @@ import { formatDay } from './day'
 
 type Card = components['schemas']['DiscoveredProductCard']
 
+/** Only for a product that has a cover. */
+export const coverUrl = ({
+  brandId,
+  id,
+  coverImageId,
+}: Pick<Card, 'brandId' | 'id' | 'coverImageId'>) =>
+  `/api/v1/public/brands/${brandId}/products/${id}/images/${coverImageId}`
+
 /** Products of several brands, so each card names its brand. */
 export function ProductGrid({
   products,
@@ -20,7 +28,9 @@ export function ProductGrid({
   showDate?: boolean
 }) {
   return (
-    <ul className={`grid gap-x-[clamp(0.75rem,1.6vw,1.5rem)] gap-y-8 ${className}`}>
+    <ul
+      className={`grid gap-x-[clamp(0.9rem,2vw,1.75rem)] gap-y-[clamp(2.75rem,5vw,4.5rem)] ${className}`}
+    >
       {products.map((card) => (
         <ProductCard
           key={card.id}
@@ -44,9 +54,7 @@ export function ProductGrid({
                   : { lowestThb: card.lowestPriceThb, differs: card.pricesDiffer },
             }),
           }}
-          coverUrl={(id) =>
-            `/api/v1/public/brands/${card.brandId}/products/${id}/images/${card.coverImageId}`
-          }
+          coverUrl={() => coverUrl(card)}
         />
       ))}
     </ul>

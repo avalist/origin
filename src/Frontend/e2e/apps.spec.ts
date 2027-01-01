@@ -88,7 +88,8 @@ test.describe('without JavaScript', () => {
 
   test('storefront leads from a taste to its products', async ({ page }) => {
     await page.goto(new URL('/', storefront.url).href)
-    await page.getByRole('main').getByRole('link', { name: 'หอมหวาน' }).click()
+    await page.getByRole('radio', { name: 'หอมหวาน' }).check()
+    await page.getByRole('link', { name: /^ดูทั้งหมด.*รสหอมหวาน$/ }).click()
 
     await expect(page).toHaveURL(`${storefront.url}?taste=sweet`)
     await expect(storefront.connected(page)).toBeVisible()

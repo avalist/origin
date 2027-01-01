@@ -1,6 +1,7 @@
 import { Input } from '@origin/ui'
 import type { Metadata, Viewport } from 'next'
 import type { ReactNode } from 'react'
+import { SiteMenu } from '../shared/SiteMenu'
 import './globals.css'
 
 export const metadata: Metadata = {
@@ -23,47 +24,34 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         >
           ข้ามไปเนื้อหา
         </a>
-        <header className="mx-auto flex w-full max-w-[90rem] flex-wrap items-center gap-x-6 gap-y-1 px-[clamp(1.25rem,5vw,5rem)] py-3 leading-[1.4]">
-          <p className="flex items-baseline gap-x-3 max-md:w-full">
+        <header className="mx-auto flex min-h-[4.75rem] w-full max-w-[120rem] flex-wrap items-center gap-x-4 gap-y-1 px-(--gut) pt-2 pb-1 leading-[1.4] md:flex-nowrap md:py-2">
+          <p className="grid lg:flex lg:items-baseline lg:gap-x-3">
             <a href="/" className="text-xl font-semibold whitespace-nowrap lg:text-2xl">
               Coffee Collective
             </a>
             <span className="text-sm whitespace-nowrap text-muted-foreground">เว็บไซต์ตัวอย่าง</span>
           </p>
-          <nav aria-label="เมนูหลัก" className="flex gap-x-5">
-            {[
-              ['/products', 'สินค้าทั้งหมด'],
-              ['/new-releases', 'มาใหม่'],
-            ].map(([href, name]) => (
-              <a
-                key={href}
-                href={href}
-                className="inline-flex min-h-11 items-center whitespace-nowrap underline-offset-[0.45em] hover:underline"
-              >
-                {name}
-              </a>
-            ))}
-          </nav>
+          <SiteMenu />
           {/* Only the words are sent, so a new search starts without filters. */}
           <form
             action="/products"
             role="search"
-            className="relative ml-auto min-w-36 flex-1 md:max-w-96"
+            className="relative ml-auto min-w-32 flex-1 md:max-w-[22rem]"
           >
             <Input
               type="search"
               name="q"
               aria-label="ค้นหาสินค้า"
-              placeholder="ค้นหา"
+              placeholder="ชื่อหรือรส"
               maxLength={100}
               autoComplete="off"
               enterKeyHint="search"
-              className="min-h-11 pr-12"
+              className="min-h-11 pr-4 pl-11 text-ellipsis"
             />
             <button
               type="submit"
               aria-label="ค้นหา"
-              className="absolute top-0 right-0 grid size-11 place-items-center rounded-pill focus-visible:-outline-offset-4"
+              className="absolute top-0 left-0.5 grid size-11 place-items-center rounded-pill focus-visible:-outline-offset-4"
             >
               <svg
                 viewBox="0 0 24 24"
@@ -78,8 +66,8 @@ export default function RootLayout({ children }: { children: ReactNode }) {
           </form>
         </header>
         <div className="grow">{children}</div>
-        <div className="mx-auto w-full max-w-[90rem] px-[clamp(0.5rem,1.2vw,1rem)] pb-[clamp(0.5rem,1.2vw,1rem)]">
-          <footer className="space-y-6 rounded-panel bg-primary px-[clamp(1.25rem,5vw,5rem)] pt-[clamp(3rem,6vw,5.5rem)] pb-10 text-sage-mist">
+        <div className="mx-auto w-full max-w-[120rem] px-(--inset) pb-(--inset)">
+          <footer className="space-y-6 rounded-panel bg-primary [--ring:var(--color-page-ivory)] px-(--pad) pt-[clamp(3rem,6vw,5.5rem)] pb-10 text-sage-mist">
             <p
               aria-hidden="true"
               className="text-[clamp(1.9rem,10.5vw,6rem)] leading-[1.2] font-medium tracking-[-0.02em] whitespace-nowrap text-page-ivory"
@@ -88,7 +76,13 @@ export default function RootLayout({ children }: { children: ReactNode }) {
             </p>
             <p className="max-w-[46rem]">
               <strong className="font-medium text-page-ivory">ทุกร้านในเว็บไซต์นี้เป็นตัวอย่าง</strong> ชื่อร้าน
-              สินค้า ราคา ภาพ และข้อมูลผู้ขายเป็นข้อมูลสมมติ ยังสั่งซื้อจริงไม่ได้
+              สินค้า ราคา ภาพ และข้อมูลผู้ขายเป็นข้อมูลสมมติ ยังสั่งซื้อจริงไม่ได้ ภาพประกอบชั่วคราวจาก{' '}
+              <a
+                href="https://www.pexels.com"
+                className="underline decoration-1 underline-offset-[0.3em] hover:no-underline"
+              >
+                Pexels
+              </a>
             </p>
           </footer>
         </div>

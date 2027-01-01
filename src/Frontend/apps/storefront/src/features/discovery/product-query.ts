@@ -50,7 +50,7 @@ export function readPage({ page }: SearchParams): number {
 /** Without the page, each name with each of its values, as in a form. */
 export const choicesOf = (query: ProductQuery): [name: string, value: string][] =>
   Object.entries(query)
-    .filter(([name]) => name !== 'page')
+    .filter(([name, value]) => name !== 'page' && value !== undefined)
     .flatMap(([name, value]) =>
       (Array.isArray(value) ? value : [value]).map((item): [string, string] => [
         name,

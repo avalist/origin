@@ -29,6 +29,7 @@ export function ProductListPage({
   return (
     <PlainPage>
       <h1 className="wrap-anywhere">{query.q ? `ผลการค้นหา “${query.q}”` : 'สินค้าทั้งหมด'}</h1>
+      {!query.q && <p className="mt-1">จากทุกร้าน เริ่มจากรสที่ชอบ แล้วค่อยเลือกให้แคบลง</p>}
       <div className="mt-6 space-y-6">
         {unusable.length > 0 && (
           <Alert id={unusableId}>
@@ -38,7 +39,9 @@ export function ProductListPage({
             ))}
           </Alert>
         )}
-        {tastes && <TasteChoices filter={tastes} />}
+        {tastes && (
+          <TasteChoices filter={tastes} allHref={productsAddress({ ...query, taste: undefined })} />
+        )}
       </div>
       <div className="mt-8 grid items-start gap-x-[clamp(2rem,4vw,4rem)] gap-y-8 min-[60rem]:grid-cols-[16rem_minmax(0,1fr)]">
         <section aria-label="ตัวกรอง">
@@ -64,7 +67,7 @@ function Results({ query, found }: { query: ProductQuery; found: FoundProducts }
   return (
     <section aria-labelledby="total" className="min-w-0">
       <div className="mb-6 flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
-        <h2 id="total" className="text-body">
+        <h2 id="total" className="text-body text-muted-foreground">
           {total.toLocaleString('en-US')} รายการ
         </h2>
         <SortChoice query={query} />
