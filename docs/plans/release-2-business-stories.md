@@ -2,30 +2,32 @@
 
 **Status:** approved and published on 2027-01-01 in `avalist/origin`. Each heading names its issue. The [spec registry](../specs/_index.yaml) holds the confirmed prerequisites and slices. Nothing is built yet.
 
-Sources: [Product 0.7 §§5 and 9](../PRODUCT.md) (MKT-R01 to MKT-R11), PD-09, PD-15, PD-16 and PD-22 in the [core rules](../core-rules.md) and [BRD 1.3](../BRD.md), and [Architecture 0.6 §6.1](../ARCHITECTURE.md). Every item starts at source revision 1.
+Sources: [Product 0.7 §§5 and 9](../PRODUCT.md) (MKT-R01 to MKT-R11), PD-09, PD-15, PD-16 and PD-22 in the [core rules](../core-rules.md) and [BRD 1.3](../BRD.md), and [Architecture 0.6 §6.1](../ARCHITECTURE.md). Every item starts at source revision 1. TF-25, US-064 to US-067 and US-070 are at revision 2 since 2027-01-01, when campaigns began to share their places by turns instead of reserving days.
 
 ## Shared rules
 
 - Work uses synthetic data, and campaigns stay off in real use until gate L3-M is passed and the activity is approved.
 - No price, payment, membership or billing status exists yet. Nothing promises views, clicks or sales.
 - A campaign never changes the order of normal lists, search or `/new-releases`. Each place shows the label สปอนเซอร์.
-- All days are calendar days in Bangkok. A campaign starts tomorrow at the earliest.
+- All days are calendar days in Bangkok. A campaign starts tomorrow at the earliest. Except for a season, it ends at most 60 days ahead.
+- Nothing is reserved and no day is ever full. Approved campaigns of the same place and day share it: each time the page is opened, a brand is picked at random, then one of its campaigns. Nobody is promised how often a campaign is shown.
+- A brand has at most 3 campaigns that wait for a decision or are approved and not over.
 
-| Type | What the owner chooses | Days | Places |
+| Type | What the owner chooses | Days | Campaigns that share a place |
 | --- | --- | --- | --- |
-| Product Launch | One product and a start day | 7 | One launch starting on each day |
-| Featured Product | One product | 1 to 7 | One for each taste on each day |
-| Brand Spotlight | A text, one image of the published storefront, and 1 or 2 products | 1 to 7 | One brand on each day |
+| Product Launch | One product and a start day | 7 | Launches that start on the same day |
+| Featured Product | One product | 7 or 14 | Products of the same taste |
+| Brand Spotlight | A text, one image of the published storefront, and 1 or 2 products | 7 or 14 | All spotlights |
 | Seasonal Collection | One product for an open season | Those of the season | Set by the operator for each season |
 
 ## US-064 (#154) — Owner Requests a Campaign
 
-As a brand owner, I want to choose products and days for a campaign, so that I can ask for a place on the home page.
+As a brand owner, I want to choose products and days for a campaign, so that I can ask to be shown on the home page.
 
 - The owner saves a draft of a Product Launch, Featured Product or Brand Spotlight, changes it, deletes it, and sends it for approval.
 - Only published products of the owner's brand that can be shown now can be chosen. This is checked again when the request is sent.
-- The form shows which days are already full. Sending a request reserves nothing, and the portal says so.
-- A brand has one request for each calendar month, counted by the day it is first sent. Sending a corrected request again does not count. A request that is refused, or cancelled before approval, does not count.
+- The form shows how many approved campaigns already share the chosen days, and says that how often a campaign is shown is not promised.
+- A request cannot be sent while the brand has 3 campaigns that wait or are approved and not over. Returned, refused, cancelled and ended ones do not count.
 - Staff cannot see or send requests. Another brand's request looks the same as an unknown one.
 
 **Out of scope:** seasonal requests (US-070), staff access, prices, new image uploads.
@@ -37,8 +39,8 @@ As an operator, I want to check every request before it appears, so that no unch
 
 - The operator sees the waiting requests, oldest first, and a preview of what visitors will see.
 - The operator approves, returns for correction with a reason, or refuses with a reason. The owner sees the decision and reason in the portal and gets an email.
-- Approval reserves the place for every requested day at once. If one day is full or the brand or product can no longer be shown, nothing is approved or reserved, and the operator sees why.
-- Two approvals at the same moment can never fill one place twice.
+- The operator sees how many approved campaigns share the same place and days. If the brand or product can no longer be shown, nothing is approved, and the operator sees why.
+- Of two decisions at the same moment, only the first counts.
 - The decision applies to exactly the content that the operator saw. Who decided, when and why is in the audit records.
 
 **Out of scope:** automatic approval, waiting lists, changing the owner's content.
@@ -49,9 +51,10 @@ As an operator, I want to check every request before it appears, so that no unch
 As a brand owner, I want to correct or cancel my campaign, so that it stays right when my plans change.
 
 - The owner corrects a returned request and sends it again. The earlier reason stays visible.
-- Changing an approved campaign before it starts releases its place and needs a new approval. The portal warns about this first.
+- The owner can take back a request that waits, to change it.
+- Changing an approved campaign before it starts means taking it back, which ends its approval. The portal warns about this first.
 - A campaign that has started cannot be changed. It can be cancelled and then disappears at once.
-- Cancelling releases the days that are left. A cancelled or refused request cannot be opened again.
+- A cancelled or refused request cannot be opened again.
 
 **Out of scope:** refunds, moving a campaign to other days without a new approval.
 **Prerequisites:** US-065.
@@ -61,12 +64,13 @@ As a brand owner, I want to correct or cancel my campaign, so that it stays righ
 As a visitor, I want promoted products clearly marked, so that I can discover them and know that they are promoted.
 
 - The home page shows approved campaigns of the three types on their days, in the places that exist today. The made-up campaigns are removed.
+- Each place picks anew every time the page is opened: a brand at random, then one of its campaigns. A brand with several campaigns is not shown more often.
 - A Product Launch stands on its start day on the seven-day stage, with the label, in place of the normal product of that day. That product stays in `/new-releases`.
 - A Featured Product appears only beside its own taste. A Brand Spotlight shows the approved text and image.
 - An empty place is left out, or shows the normal product on the stage. If campaigns cannot be read, the rest of the page still works.
 - The page works without JavaScript.
 
-**Out of scope:** rotation, other pages, personal targeting.
+**Out of scope:** weights, other pages, personal targeting.
 **Prerequisites:** US-065, US-029 (#29), US-057 (#57).
 
 ## US-068 (#158) — Campaigns Stop When They Must
@@ -97,7 +101,7 @@ As an operator, I want to prepare a collection for a season, so that several bra
 
 As a brand owner, I want to join a season with a product, so that people looking for gifts can find it.
 
-- The owner sees open seasons and asks to join with one product for each brand and season. It uses the same monthly request, decision, correction and cancelling as other campaigns.
+- The owner sees open seasons and asks to join with one product for each brand and season. It uses the same sending, decision, correction and cancelling as other campaigns.
 - The home page shows the season with its approved products and the label. The same rules for stopping apply to each product.
 - A season without products is left out.
 
@@ -122,7 +126,7 @@ As a brand owner, I want to see what a campaign did, so that I can decide whethe
 
 - A Campaign module owns its data and follows the existing module rules. The architecture test that forbids it changes, and still forbids commerce, membership and payment.
 - A new activity for campaigns is off by default and can be approved or paused, for everything or for one brand. Both showing campaigns and sending requests ask it.
-- Evidence replaces spike CSP-CAM for this scope: against PostgreSQL, simultaneous approvals for the last place let exactly one through, and a failure on any day reserves none.
+- Spike CSP-CAM does not apply, because places are not limited. Against PostgreSQL, requests sent at the same moment never pass the limit of 3, and of two decisions at the same moment only one counts.
 
 **Prerequisites:** TF-22 (#85), TF-07 (#70).
 

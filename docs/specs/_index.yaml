@@ -1434,55 +1434,67 @@ issues:
     title: TF-25 — Campaign Module and Activity Control
     kind: technical
     story_ref: github:#153
-    story_revision: 1
-    status: unrefined
-    spec: null
-    revision: null
+    story_revision: 2
+    status: ready
+    spec: slice-r2-fs01.md
+    revision: 1
     depends_on:
     - '85'
     - '70'
     planned_slice: R2-FS01
+    dependency_revisions:
+      '85': 4
+      '70': 2
   "154":
     title: US-064 — Owner Requests a Campaign
     kind: story
     story_ref: github:#154
-    story_revision: 1
-    status: unrefined
-    spec: null
-    revision: null
+    story_revision: 2
+    status: ready
+    spec: slice-r2-fs01.md
+    revision: 1
     depends_on:
     - '153'
     - '20'
     - '23'
     planned_slice: R2-FS01
+    dependency_revisions:
+      '153': 1
+      '20': 1
+      '23': 1
   "155":
     title: US-065 — Operator Decides on a Campaign Request
     kind: story
     story_ref: github:#155
-    story_revision: 1
-    status: unrefined
-    spec: null
-    revision: null
+    story_revision: 2
+    status: ready
+    spec: slice-r2-fs01.md
+    revision: 1
     depends_on:
     - '154'
     - '76'
     planned_slice: R2-FS01
+    dependency_revisions:
+      '154': 1
+      '76': 4
   "156":
     title: US-066 — Owner Corrects or Cancels a Campaign
     kind: story
     story_ref: github:#156
-    story_revision: 1
-    status: unrefined
-    spec: null
-    revision: null
+    story_revision: 2
+    status: ready
+    spec: slice-r2-fs01.md
+    revision: 1
     depends_on:
     - '155'
     planned_slice: R2-FS01
+    dependency_revisions:
+      '155': 1
   "157":
     title: US-067 — Visitor Sees Approved Campaigns on the Home Page
     kind: story
     story_ref: github:#157
-    story_revision: 1
+    story_revision: 2
     status: unrefined
     spec: null
     revision: null
@@ -1519,7 +1531,7 @@ issues:
     title: US-070 — Brand Joins a Seasonal Collection
     kind: story
     story_ref: github:#160
-    story_revision: 1
+    story_revision: 2
     status: unrefined
     spec: null
     revision: null

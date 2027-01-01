@@ -136,7 +136,7 @@ Content is the growth channel. Prefer stable category/brand/product routes, Thai
 
 ### 6.1 Campaign reservation and contextual rotation
 
-**Changed 2027-01-01:** the first version reserves whole Bangkok days, with one campaign for each place and day, and has no rotation or membership allowance. Approving a request also reserves its days. CSP-CAM becomes evidence inside R2-FS01 ([Release 2 handoff](plans/release-2.md)). The text below remains the direction for later.
+**Changed 2027-01-01:** the first version reserves nothing and has no limited inventory or membership allowance. Approved campaigns of the same place and day share it by random turns, a brand first and then one of its campaigns. CSP-CAM is not needed until places are limited ([Release 2 handoff](plans/release-2.md)). The text below remains the direction for later.
 
 Campaign types proposed by Product: product launch, featured product, brand spotlight, seasonal collection; durations 7 / 7–14 days illustrative, not configured commercial terms. Seller prepares draft and submits; operator approves/corrects/rejects; reserve/schedule upon approval and current eligibility; active only in permitted interval; completed/cancelled/paused/stopped exceptions. Approval and reservation are distinct: approved content with no capacity remains unscheduled, no promise of placement. Exact workflow, cancellation, fairness and reschedule terms in BRD R2.
 
