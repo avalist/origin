@@ -16,7 +16,7 @@ partial class CampaignsDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20270101112859_Initial";
+    public override string LastMigrationId => "20270101151148_StoppedCampaigns";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -296,7 +296,7 @@ partial class CampaignsDbContextModelSnapshot : ModelSnapshot
 
                 b.ToTable("campaigns", "campaigns", t =>
                     {
-                        t.HasCheckConstraint("ck_campaigns_status", "status IN ('draft', 'submitted', 'returned', 'taken_back', 'approved', 'refused', 'cancelled')");
+                        t.HasCheckConstraint("ck_campaigns_status", "status IN ('draft', 'submitted', 'returned', 'taken_back', 'approved', 'refused', 'cancelled', 'stopped')");
 
                         t.HasCheckConstraint("ck_campaigns_type", "type IN ('product_launch', 'featured_product', 'brand_spotlight')");
                     });

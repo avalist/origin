@@ -17,17 +17,14 @@ export function pickVaried(
   campaigns: Campaigns,
 ): { scenes: TasteScene[]; shops: BrandOption[] } {
   const launched = days.flatMap(({ product }) => product ?? [])
-  const shownProducts = new Set([
-    ...launched.map(({ id }) => id),
-    ...Object.values(campaigns).flatMap((products) => products.map(({ id }) => id)),
-  ])
+  // Those on the stage are in `days` already.
+  const paid = [...campaigns.featured, ...(campaigns.spotlight?.products ?? [])]
+  const shownProducts = new Set([...launched, ...paid].map(({ id }) => id))
   const timesNamed = new Map<string, number>()
   const name = (slug: string) => timesNamed.set(slug, (timesNamed.get(slug) ?? 0) + 1)
-  launched.forEach(({ slug }) => name(slug))
-  Object.values(campaigns).forEach((products) => products.forEach(({ brand }) => name(brand.slug)))
+  for (const { slug } of [...launched, ...paid]) name(slug)
   // It has a large place of its own, so it goes last elsewhere.
-  const [spotlight] = campaigns.spotlight
-  if (spotlight) timesNamed.set(spotlight.brand.slug, 100)
+  if (campaigns.spotlight) timesNamed.set(campaigns.spotlight.brand.slug, 100)
 
   const scenes = tastes.map(({ taste, items, total }) => {
     // No picture, already shown, then its brand and its category.

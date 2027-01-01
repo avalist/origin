@@ -25,13 +25,16 @@ public sealed class ReviewNoticeTests(DatabaseFixture server) : OutboxTest(serve
     private const string BrandResult = "มีผลใหม่เกี่ยวกับการตรวจสอบแบรนด์ของคุณ";
     private const string ChannelResult = "มีข่าวเกี่ยวกับช่องทางของแบรนด์คุณ";
     private const string CampaignNews = "มีข่าวเกี่ยวกับแคมเปญของแบรนด์คุณ";
+    private const string CampaignOutdated = "มีแคมเปญต้องอนุมัติอีกครั้ง";
     private const string BrandNews = "มีข่าวเกี่ยวกับแบรนด์ของคุณ";
 
-    // A check for inactivity waits for months, unless a test makes it due.
+    // A check for inactivity waits for months, unless a test makes it due. The cleanup of images in catalogue waits too.
     private const string Done = """
         SELECT 'done' WHERE NOT EXISTS (
             SELECT 1 FROM seller.outbox_messages
             WHERE processed_at IS NULL AND failed_at IS NULL AND (type <> 'seller.brand_inactivity_check.v1' OR next_attempt_at <= now())
+            UNION ALL SELECT 1 FROM catalogue.outbox_messages
+            WHERE processed_at IS NULL AND failed_at IS NULL AND type LIKE 'catalogue.listing%'
             UNION ALL SELECT 1 FROM campaigns.outbox_messages WHERE processed_at IS NULL AND failed_at IS NULL
             UNION ALL SELECT 1 FROM notification.outbox_messages WHERE processed_at IS NULL AND failed_at IS NULL)
         """;
@@ -172,25 +175,36 @@ public sealed class ReviewNoticeTests(DatabaseFixture server) : OutboxTest(serve
             $"SELECT aggregate_version::text FROM seller.outbox_messages WHERE aggregate_id = '{action}' ORDER BY 1"));
     }
 
-    /// <summary>US-065-AC02 and AC06.</summary>
+    /// <summary>US-065-AC02 and AC06, and US-068-AC03 and AC06.</summary>
     [Fact]
-    public async Task ADecisionOnACampaignReachesTheOwnerWithoutDetails()
+    public async Task NewsAboutACampaignReachesTheOwnerAndOperatorsWithoutDetails()
     {
         await SubmittedAsync();
         await _operator.DecideAsync(_brand, "approved").ExpectAsync(HttpStatusCode.NoContent);
         await _owner.PutAsync("shop-address", new { slug = $"shop-{_brand:N}" }).ExpectAsync(HttpStatusCode.NoContent);
-        var product = CampaignRequests.IdOf((await _owner.PassedProductAsync(_operator, _brand)).Product);
+        var (complete, _) = await _owner.PassedProductAsync(_operator, _brand);
+        var product = CampaignRequests.IdOf(complete);
         await _operator.OpenCampaignsAsync(_brand);
         var campaign = await _owner.SentCampaignAsync(CampaignRequests.Featured, product, _api.Day(1));
         await _operator.DecideCampaignAsync(_brand, campaign, "returned", Reason).ExpectAsync(HttpStatusCode.NoContent);
         await _owner.SendCampaignAsync(campaign, 3).ExpectAsync(HttpStatusCode.OK);
         await _operator.ApproveCampaignAsync(_brand, campaign, 4);
+        await _owner.PutAsync(complete.Path, complete.Edit with { Title = "ชาแก้ไข" }).ExpectAsync(HttpStatusCode.OK);
+        await _owner.PublishListingAsync(complete with { Edit = complete.Edit with { Version = complete.Version + 1 } });
+        await RunAsync();
+        await _operator.DecideCampaignAsync(_brand, campaign, "stopped", Reason, version: 5).ExpectAsync(HttpStatusCode.NoContent);
 
         await RunAsync();
 
-        var news = await SubjectsAsync(Owner, Reason, "Synthetic brand", "Synthetic Coffee", "ชาตัวอย่าง", "approved",
-            "returned", _brand.ToString(), campaign.ToString());
-        Assert.Equal([CampaignNews, CampaignNews], news.Where(subject => subject == CampaignNews));
+        string[] details = [Reason, "Synthetic brand", "Synthetic Coffee", "ชาตัวอย่าง", "ชาแก้ไข", _brand.ToString(), campaign.ToString()];
+        var news = await SubjectsAsync(Owner, [.. details, "approved", "returned", "stopped"]);
+        Assert.Equal([CampaignNews, CampaignNews, CampaignNews], news.Where(subject => subject == CampaignNews));
+        Assert.Single(await SubjectsAsync(First, details), subject => subject == CampaignOutdated);
+        var notice = (await _operator.GetAsync("notices")).GetProperty("items").EnumerateArray()
+            .Single(row => row.Text("title") == CampaignOutdated);
+        Assert.Equal(("campaigns", "campaign_outdated", _brand),
+            (notice.Text("activity"), notice.Text("template"), notice.GetProperty("brandId").GetGuid()));
+        AssertHoldsNone(details, notice.Text("body")!);
     }
 
     /// <summary>US-055-AC02 and AC03, with checks that are made due early.</summary>

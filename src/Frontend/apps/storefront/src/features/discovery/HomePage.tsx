@@ -1,25 +1,26 @@
 import { Spotlight } from '@origin/storefront-view'
 import { buttonVariants } from '@origin/ui'
 import { ProductGrid } from '../../shared/ProductGrid'
-import { spotlight } from '../../shared/sample-campaigns'
+import { shopImageUrl } from '../../shared/shop-image-url'
+import { toCampaignProduct } from './campaign-product'
 import { FeaturedProducts } from './FeaturedProducts'
 import type { Launch } from './launches'
 import { LaunchWeek } from './LaunchWeek'
 import type { Campaigns } from './load-campaigns'
 import type { HomeShop, NewReleases, TasteScene } from './load-products'
-import { SeasonalCollection } from './SeasonalCollection'
 import { Shops } from './Shops'
 import { BrewGuide, TasteGuide } from './TasteGuides'
 import { TastePicker } from './TastePicker'
 
-/** How many of the newest products stand in the row, and how many launches make the row unnecessary. */
+/** How many of the newest products stand in the row, and how many normal launches make the row unnecessary. */
 const rowLength = 4
 
 /**
  * What brands pay for stands in places of its own, each with its label. It never changes the normal lists.
  *
  * @param newest Newest first. In a quiet week, a row shows those that are not on the stage above. In others the stage is
- * enough. Shops and campaigns are absent without any.
+ * enough. Days that brands pay for do not count, so that they never take the row away. Shops and campaigns are absent
+ * without any.
  */
 export const HomePage = ({
   scenes,
@@ -28,7 +29,6 @@ export const HomePage = ({
   days,
   newest,
   campaigns,
-  now,
 }: {
   scenes: readonly TasteScene[]
   shops: readonly HomeShop[]
@@ -36,12 +36,12 @@ export const HomePage = ({
   days: readonly Launch[]
   newest: NewReleases['items']
   campaigns: Campaigns
-  now: Date
 }) => {
-  const [spotlit] = campaigns.spotlight
+  const { featured, spotlight } = campaigns
+  const [spotlit] = spotlight?.products ?? []
   const launched = days.flatMap(({ product }) => product?.id ?? [])
   const row =
-    launched.length < rowLength
+    days.filter(({ product, isSponsored }) => product && !isSponsored).length < rowLength
       ? newest.filter(({ id }) => !launched.includes(id)).slice(0, rowLength)
       : []
   return (
@@ -55,15 +55,16 @@ export const HomePage = ({
         <LaunchWeek days={days} />
         <div className="taste-zone space-y-(--inset)">
           <TastePicker scenes={scenes} />
-          {campaigns.featured.length > 0 && <FeaturedProducts products={campaigns.featured} />}
+          {featured.length > 0 && <FeaturedProducts products={featured} />}
         </div>
       </div>
-      {spotlit && (
+      {spotlight && spotlit && (
         <Spotlight
-          brand={spotlit.brand}
-          image={spotlight.image}
+          // Its image is on the page of the shop, so that page can be opened.
+          brand={{ ...spotlight.brand, href: `/${spotlight.brand.slug}` }}
+          image={{ src: shopImageUrl(spotlit, spotlight.imageId), alt: spotlight.imageAlt }}
           text={spotlight.text}
-          products={campaigns.spotlight}
+          products={spotlight.products.map(toCampaignProduct)}
         />
       )}
       {row.length > 0 && (
@@ -81,7 +82,6 @@ export const HomePage = ({
           </a>
         </section>
       )}
-      {campaigns.season.length > 0 && <SeasonalCollection products={campaigns.season} now={now} />}
       {shops.length > 0 && <Shops shops={shops} shopTotal={shopTotal} />}
       <TasteGuide />
       <BrewGuide />

@@ -2,8 +2,10 @@ using FluentValidation;
 using Microsoft.EntityFrameworkCore;
 using Origin.BuildingBlocks.Auditing;
 using Origin.BuildingBlocks.Brands;
+using Origin.BuildingBlocks.Outbox;
 using Origin.BuildingBlocks.Results;
 using Origin.BuildingBlocks.Security;
+using Origin.BuildingBlocks.Stages;
 using Origin.Modules.Catalogue.Domain;
 using Origin.Modules.Catalogue.Infrastructure;
 
@@ -44,13 +46,18 @@ internal static class ListingReviews
             $"SELECT * FROM catalogue.drafts WHERE brand_id = {brandId} AND product_id = {productId} FOR UPDATE")
             .SingleOrDefaultAsync(cancellationToken);
 
-    /// <summary>Keeps the date if this is the first version that is published. The lock on the draft must be held.</summary>
-    public static async Task RecordPublicationAsync(
-        this CatalogueDbContext context, ListingRevision revision, DateTimeOffset at, CancellationToken cancellationToken)
+    /// <summary>
+    /// Keeps the date if this is the first version that is published, and tells other modules about the version. The lock
+    /// on the draft must be held.
+    /// </summary>
+    public static async Task RecordPublicationAsync(this CatalogueDbContext context, ListingRevision revision,
+        DateTimeOffset at, RecoverySettings recovery, TimeProvider time, CancellationToken cancellationToken)
     {
         var product = await context.Products.SingleAsync(
             row => row.BrandId == revision.BrandId && row.Id == revision.ProductId, cancellationToken);
         product.WasPublished(at);
+        context.AppendEvent(
+            new ListingPublished(revision.Id, revision.Version, revision.BrandId, revision.ProductId, at), recovery, time);
     }
 
     /// <summary>The record holds no content and no reason.</summary>

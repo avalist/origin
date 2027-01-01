@@ -2,7 +2,8 @@ import { headerPart, Storefront, type StorefrontView } from '@origin/storefront-
 import { ClosedChannelAlert } from '../../shared/ClosedChannelAlert'
 import { channelNotice } from '../../shared/public-page'
 import { SellerPanel } from '../../shared/SellerPanel'
-import { shopImageUrl, type Shop } from './load-shop'
+import { shopImageUrl } from '../../shared/shop-image-url'
+import type { Shop } from './load-shop'
 
 /** @param isChannelClosed Whether the visitor comes back from a link out that is no longer allowed. */
 export function ShopPage({ shop, isChannelClosed }: { shop: Shop; isChannelClosed: boolean }) {

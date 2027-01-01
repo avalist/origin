@@ -52,6 +52,7 @@ const campaign = (values: Partial<Campaign> = {}): Campaign => ({
   updatedAt: '2027-01-01T03:00:00Z',
   sentAt: null,
   endedAt: null,
+  problems: [],
   decisions: [],
   ...values,
 })
@@ -219,4 +220,35 @@ test('keeps the list readable and a draft removable while campaigns are not open
   await user.click(await button('ยืนยันลบ'))
   expect(await screen.findByText('ลบแบบร่างแล้ว')).toBeVisible()
   expect(await screen.findByText('ยังไม่มีแคมเปญ')).toBeVisible()
+})
+
+test('says why visitors cannot see an approved campaign, and why an operator stopped it', async () => {
+  const { server, user } = open(
+    '/campaigns/c1',
+    campaign({
+      status: 'approved',
+      phase: 'running',
+      version: 3,
+      problems: [{ code: 'product_changed', productId: 'p1' }],
+    }),
+  )
+  expect(await screen.findByText(/^สินค้า กาแฟดอยหนึ่ง มีฉบับใหม่.*คุณไม่ต้องทำอะไร$/)).toBeVisible()
+
+  server.campaign = campaign({
+    status: 'stopped',
+    version: 4,
+    endedAt: '2027-01-11T04:00:00Z',
+    decisions: [
+      {
+        decision: 'stopped',
+        reason: 'ข้อความไม่ตรงกับสินค้า',
+        decidedAt: '2027-01-11T04:00:00Z',
+      },
+    ],
+  })
+  await user.click(screen.getByRole('link', { name: 'แคมเปญทั้งหมด' }))
+  await user.click(await screen.findByRole('link', { name: 'Featured Product' }))
+  expect(await screen.findByText('ข้อความไม่ตรงกับสินค้า')).toBeVisible()
+  expect(screen.getByText('ผู้ดูแลหยุดแล้ว')).toBeVisible()
+  expect(screen.queryByRole('button', { name: 'ยกเลิกแคมเปญ' })).not.toBeInTheDocument()
 })

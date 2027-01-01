@@ -18,6 +18,7 @@ internal sealed class NoticeTemplates(IReadOnlyList<NoticeTemplate> templates)
     public const string ChannelSubmitted = "channel_submitted";
     public const string ListingSubmitted = "listing_submitted";
     public const string CampaignSubmitted = "campaign_submitted";
+    public const string CampaignOutdated = "campaign_outdated";
 
     private static readonly string[] Months =
     [
@@ -74,7 +75,10 @@ internal sealed class NoticeTemplates(IReadOnlyList<NoticeTemplate> templates)
             [
                 $"มีแบรนด์ส่งแคมเปญให้ตรวจสอบเมื่อ {TimeV1(notice.OccurredAt)}",
                 "ดูรายละเอียดและตัดสินได้ในพอร์ทัลผู้ดูแลระบบ"
-            ]))
+            ])),
+        new(CampaignOutdated, 1, notice => new NoticeText(
+            "มีแคมเปญต้องอนุมัติอีกครั้ง",
+            [$"สินค้าในแคมเปญมีฉบับใหม่เมื่อ {TimeV1(notice.OccurredAt)} แคมเปญจึงไม่แสดงจนกว่าจะอนุมัติอีกครั้ง"]))
     ];
 
     /// <summary>The version for new notices.</summary>

@@ -9,28 +9,34 @@ namespace Origin.Modules.Campaigns.Features.Shared;
 internal sealed record CampaignProductResponse(Guid Id, string? Title);
 
 /// <summary>
-/// <c>Decision</c> is <c>approved</c>, <c>returned</c> or <c>refused</c>, and <c>Reason</c> is null for an approval. The
-/// owner never learns who decided.
+/// <c>Decision</c> is <c>approved</c>, <c>returned</c>, <c>refused</c> or <c>stopped</c>, and <c>Reason</c> is null for an
+/// approval. The owner never learns who decided.
 /// </summary>
 internal sealed record CampaignDecisionResponse(string Decision, string? Reason, DateTimeOffset DecidedAt);
 
 /// <summary>
 /// <c>Type</c> is <c>product_launch</c>, <c>featured_product</c> or <c>brand_spotlight</c>. <c>Status</c> is <c>draft</c>,
-/// <c>submitted</c>, <c>returned</c>, <c>taken_back</c>, <c>approved</c>, <c>refused</c> or <c>cancelled</c>.
-/// <c>Phase</c> is <c>upcoming</c>, <c>running</c> or <c>ended</c> if it is approved, and null otherwise. Content that is
-/// not filled in yet is null. <c>ImageAlt</c> is null until the request is sent. <c>EndedAt</c> is when it was cancelled.
-/// <c>Decisions</c> has the latest first.
+/// <c>submitted</c>, <c>returned</c>, <c>taken_back</c>, <c>approved</c>, <c>refused</c>, <c>cancelled</c> or
+/// <c>stopped</c>. <c>Phase</c> is <c>upcoming</c>, <c>running</c> or <c>ended</c> if it is approved, and null otherwise. Content that is
+/// not filled in yet is null. <c>ImageAlt</c> is null until the request is sent. <c>EndedAt</c> is when it was cancelled or
+/// stopped. <c>Problems</c> is empty unless the request waits or is approved and not over. <c>Decisions</c> has the latest first.
 /// </summary>
 internal sealed record CampaignResponse(
     Guid Id, string Type, string Status, string? Phase, int Version, IReadOnlyList<CampaignProductResponse> Products,
     string? Text, Guid? ImageId, string? ImageAlt, DateOnly? FirstDay, int? Days, DateOnly? LastDay,
     DateTimeOffset UpdatedAt, DateTimeOffset? SentAt, DateTimeOffset? EndedAt,
-    IReadOnlyList<CampaignDecisionResponse> Decisions);
+    IReadOnlyList<CampaignProblem> Problems, IReadOnlyList<CampaignDecisionResponse> Decisions);
 
-internal sealed class CampaignReader(CampaignsDbContext context, IPublishedProducts products, TimeProvider time)
+internal sealed class CampaignReader(
+    CampaignsDbContext context, IPublishedProducts products, ShownParts parts, TimeProvider time)
 {
-    public async Task<CampaignResponse> DescribeAsync(Campaign campaign, CancellationToken cancellationToken)
+    /// <param name="campaign">The campaign.</param>
+    /// <param name="cancellationToken">Stops reading.</param>
+    /// <param name="shown">What visitors can see of it now, if the caller has asked already.</param>
+    public async Task<CampaignResponse> DescribeAsync(
+        Campaign campaign, CancellationToken cancellationToken, ShownCampaign? shown = null)
     {
+        var now = time.GetUtcNow();
         var content = campaign.ReadContent();
         var titles = await FindTitlesAsync(campaign.BrandId, content.ProductIds, cancellationToken);
         var decisions = campaign.FirstSentAt is null ? [] : await context.Decisions.AsNoTracking()
@@ -38,10 +44,14 @@ internal sealed class CampaignReader(CampaignsDbContext context, IPublishedProdu
             .OrderByDescending(row => row.CampaignVersion)
             .Select(row => new CampaignDecisionResponse(row.Decision, row.Reason, row.DecidedAt))
             .ToListAsync(cancellationToken);
+        var problems = campaign.IsOpen(now)
+            ? CampaignProblem.Find(campaign, shown ?? await parts.FindAsync(campaign.BrandId, content, cancellationToken), now)
+            : [];
         return new CampaignResponse(campaign.Id, campaign.Type, campaign.Status,
-            campaign.PhaseOn(CampaignSettings.DayOf(time.GetUtcNow())), campaign.Version,
+            campaign.PhaseOn(CampaignSettings.DayOf(now)), campaign.Version,
             Describe(content.ProductIds, titles), campaign.Text, campaign.ImageId, campaign.ImageAlt, campaign.FirstDay,
-            campaign.Days, campaign.LastDay, campaign.UpdatedAt, campaign.SentAt, campaign.EndedAt, decisions);
+            campaign.Days, campaign.LastDay, campaign.UpdatedAt, campaign.SentAt, campaign.EndedAt, problems,
+            decisions);
     }
 
     public static IReadOnlyList<CampaignProductResponse> Describe(

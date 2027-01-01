@@ -64,10 +64,31 @@ test('a notice about a brand leads to its verification', async () => {
 test('a notice about a campaign leads to those that wait', async () => {
   window.history.replaceState(null, '', '/notices?notice=notice-1')
   const { server } = open()
-  server.notice = notice({ title: 'มีแคมเปญรอการตรวจสอบ', activity: 'campaigns', brandId })
+  server.notice = notice({
+    title: 'มีแคมเปญรอการตรวจสอบ',
+    activity: 'campaigns',
+    template: 'campaign_submitted',
+    brandId,
+  })
 
   expect(await screen.findByRole('link', { name: 'เปิดรายการแคมเปญ' })).toHaveAttribute(
     'href',
     '/campaigns',
+  )
+})
+
+test('a notice about a campaign with a new version leads to those to approve again', async () => {
+  window.history.replaceState(null, '', '/notices?notice=notice-1')
+  const { server } = open()
+  server.notice = notice({
+    title: 'มีแคมเปญต้องอนุมัติอีกครั้ง',
+    activity: 'campaigns',
+    template: 'campaign_outdated',
+    brandId,
+  })
+
+  expect(await screen.findByRole('link', { name: 'เปิดรายการแคมเปญ' })).toHaveAttribute(
+    'href',
+    '/campaigns?filter=outdated',
   )
 })

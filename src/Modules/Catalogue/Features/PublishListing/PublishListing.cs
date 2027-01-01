@@ -71,7 +71,7 @@ internal sealed class PublishListingHandler(CatalogueDbContext context, ProductA
         }
         context.ListingRevisions.Add(revision);
         if (revision.Status == RevisionStatus.Published)
-            await context.RecordPublicationAsync(revision, revision.SubmittedAt, cancellationToken);
+            await context.RecordPublicationAsync(revision, revision.SubmittedAt, recovery, time, cancellationToken);
         access.Audit("listing.published", new("listing", revision.Id.ToString()),
             new AuditChanges("status").Add("status", null, revision.Status));
         if (isNewInReview)

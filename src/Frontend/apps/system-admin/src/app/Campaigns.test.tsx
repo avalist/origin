@@ -164,3 +164,66 @@ test('does not approve a product version that the operator has not seen', async 
   expect(screen.getByText(/เปลี่ยนไปหลังจากเปิดแบบฟอร์มนี้/)).toBeVisible()
   expect(api.calls(decide)).toHaveLength(1)
 })
+
+/** Approved with another version of its product than the one that is published now. */
+const outdated = (values: Partial<Campaign> = {}) =>
+  campaign({
+    status: 'approved',
+    phase: 'running',
+    version: 4,
+    products: [{ ...campaign().products[0]!, revisionId: 'r2' }],
+    problems: [{ code: 'product_changed', productId: 'p1' }],
+    ...values,
+  })
+
+test('approves a campaign again with the new version of its product', async () => {
+  const { api, server, user } = open('/campaigns?filter=outdated')
+  server.campaign = outdated()
+  api.answer('GET /api/v1/admin/campaigns?Filter=outdated', () =>
+    page([{ ...server.campaign, brandName: 'ดอยทดสอบ' }]),
+  )
+  await user.click(await screen.findByRole('link', { name: 'ดอยทดสอบ' }))
+  expect(await screen.findByText('แคมเปญนี้แสดงบนหน้าแรกไม่ได้ตอนนี้')).toBeVisible()
+  expect(screen.getByText('สินค้า กาแฟดอยหนึ่ง มีฉบับใหม่ที่ยังไม่ได้อนุมัติ')).toBeVisible()
+
+  await user.click(await button('อนุมัติอีกครั้งหรือหยุดแคมเปญ'))
+  await user.click(screen.getByRole('radio', { name: /^อนุมัติอีกครั้ง/ }))
+  api.answer(decide, () => {
+    server.campaign = outdated({ version: 5, problems: [] })
+    return new Response(null, { status: 204 })
+  })
+  await user.click(await button('บันทึกผล'))
+
+  expect(await screen.findByText('อนุมัติอีกครั้งแล้ว')).toBeVisible()
+  expect(api.calls(decide).map(({ body }) => body)).toEqual([
+    { version: 4, decision: 'approved', products: [{ id: 'p1', revisionId: 'r2' }] },
+  ])
+  expect(screen.queryByText('แคมเปญนี้แสดงบนหน้าแรกไม่ได้ตอนนี้')).not.toBeInTheDocument()
+})
+
+test('stops an approved campaign only with a reason and after a question', async () => {
+  const { api, server, user } = open(`/campaigns/${brandId}/c1`)
+  server.campaign = outdated({ problems: [] })
+  await user.click(await button('หยุดแคมเปญ'))
+  // Nothing changed, so there is nothing to approve again.
+  expect(screen.queryByRole('radio')).not.toBeInTheDocument()
+  await user.click(await button('หยุดแคมเปญ'))
+  const reason = screen.getByLabelText(/^เหตุผลที่เจ้าของแบรนด์จะเห็น/)
+  expect(reason).toHaveAccessibleDescription('ใช้อย่างน้อย 10 ตัวอักษร')
+
+  await user.type(reason, 'ข้อความไม่ตรงกับสินค้า')
+  await user.click(await button('หยุดแคมเปญ'))
+  expect(screen.getByRole('alertdialog', { name: 'หยุดแคมเปญนี้ใช่ไหม' })).toBeVisible()
+  expect(api.calls(decide)).toHaveLength(0)
+  api.answer(decide, () => {
+    server.campaign = campaign({ status: 'stopped', version: 5, sharing: null })
+    return new Response(null, { status: 204 })
+  })
+  await user.click(await button('ยืนยันหยุดแคมเปญ'))
+
+  expect(await screen.findByText('ผู้ดูแลหยุดแล้ว')).toBeVisible()
+  expect(api.calls(decide).map(({ body }) => body)).toEqual([
+    { version: 4, decision: 'stopped', reason: 'ข้อความไม่ตรงกับสินค้า' },
+  ])
+  expect(screen.queryByRole('button', { name: 'หยุดแคมเปญ' })).not.toBeInTheDocument()
+})

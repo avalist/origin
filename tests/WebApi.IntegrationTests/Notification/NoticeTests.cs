@@ -129,7 +129,7 @@ public sealed class NoticeTests(DatabaseFixture database) : OutboxTest(database)
         Assert.Equal(3, mine.Select(Id).Distinct().Count());
         Assert.Equal(3, mine.Count);
         Assert.Empty(mine.Select(Id).Intersect(theirs.Select(Id)));
-        Assert.All(mine, item => Assert.Equal(["activity", "body", "brandId", "id", "occurredAt", "productId", "readAt", "title"],
+        Assert.All(mine, item => Assert.Equal(["activity", "body", "brandId", "id", "occurredAt", "productId", "readAt", "template", "title"],
             item.EnumerateObject().Select(property => property.Name).Order(StringComparer.Ordinal)));
 
         await _operator.ExpectAsync(HttpStatusCode.NoContent, $"notices/{Id(mine[0])}/read");

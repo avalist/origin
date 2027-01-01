@@ -1,5 +1,6 @@
 import type { StatusTone } from '@origin/ui'
 import { formatDay } from '../../shared/labels'
+import type { Campaign, Problem } from './queries'
 
 const types: Record<string, { name: string; description: string }> = {
   product_launch: {
@@ -64,6 +65,11 @@ const states: Record<string, CampaignState> = {
     tone: 'stop',
     next: 'แคมเปญนี้แก้หรือส่งอีกไม่ได้ หากต้องการ ให้ขอแคมเปญใหม่',
   },
+  stopped: {
+    name: 'ผู้ดูแลหยุดแล้ว',
+    tone: 'stop',
+    next: 'แคมเปญนี้จบแล้วและเปิดอีกไม่ได้ หากต้องการ ให้ขอแคมเปญใหม่',
+  },
 }
 
 /** An approved campaign is told by its days. */
@@ -74,8 +80,23 @@ const decisions: Record<string, string> = {
   approved: 'อนุมัติ',
   returned: 'ขอให้แก้ไข',
   refused: 'ไม่อนุมัติ',
+  stopped: 'หยุดแคมเปญ',
 }
 export const decisionName = (code: string) => decisions[code] ?? code
+
+const problems: Record<string, string> = {
+  image_not_shown: 'ลูกค้าไม่เห็นภาพของแคมเปญในหน้าร้านแล้ว',
+  brand_not_shown: 'ลูกค้าไม่เห็นแบรนด์ของคุณตอนนี้',
+}
+
+/** Why visitors cannot see an approved campaign. */
+export function problemText({ code, productId }: Problem, { products }: Campaign) {
+  const title = products.find(({ id }) => id === productId)?.title ?? ''
+  if (code === 'product_changed')
+    return `สินค้า ${title} มีฉบับใหม่ ผู้ดูแลระบบทราบแล้วและต้องอนุมัติอีกครั้ง คุณไม่ต้องทำอะไร`
+  if (code === 'product_not_shown') return `ลูกค้าไม่เห็นสินค้า ${title} ตอนนี้`
+  return problems[code] ?? code
+}
 
 export const formatDays = (firstDay: string | null, lastDay: string | null) => {
   if (!firstDay) return 'ยังไม่ได้เลือก'

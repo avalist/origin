@@ -98,7 +98,8 @@ public sealed class ListingReviewTests(DatabaseFixture server) : IAsyncLifetime
         Assert.Equal("ชาตัวอย่าง", (await _owner.GetAsync($"{_product.Path}/revisions/{first}")).Text("title"));
         Assert.Empty(await QueryAsync($"SELECT 'found' FROM audit.records r WHERE r::text LIKE '%{Reason}%'"));
         // Versions 1, 2 and 3 were news for operators. The owner hears of two decisions on 1 and its review, and of one on 3.
-        Assert.Equal(["catalogue.listing_decided.v1 4", "catalogue.listing_submitted.v1 3"], await QueryAsync("""
+        // Versions 1, 3 and 4 were published.
+        Assert.Equal(["catalogue.listing_decided.v1 4", "catalogue.listing_published.v1 3", "catalogue.listing_submitted.v1 3"], await QueryAsync("""
             SELECT concat_ws(' ', type, count(*)) FROM catalogue.outbox_messages
             WHERE type LIKE 'catalogue.listing%' GROUP BY type ORDER BY 1
             """));

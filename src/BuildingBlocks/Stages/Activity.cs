@@ -9,7 +9,10 @@ public sealed class Activity
     public static readonly Activity BrandOnboarding = new("brand_onboarding", hasBrandScope: true);
     public static readonly Activity PublicPublishing = new("public_publishing", hasBrandScope: true);
 
-    /// <summary>Requesting and approving campaigns. Showing one also needs <see cref="PublicPublishing"/>.</summary>
+    /// <summary>
+    /// Requesting, approving and showing campaigns. Showing one also needs <see cref="PublicPublishing"/>. Stopping one
+    /// always works.
+    /// </summary>
     public static readonly Activity Campaigns = new("campaigns", hasBrandScope: true);
     public static readonly Activity VisitorEvents = new("visitor_events");
     public static readonly Activity ConsumerAccounts = new("consumer_accounts");

@@ -50,6 +50,37 @@ internal sealed class CampaignsDbContext(DbContextOptions<CampaignsDbContext> op
         return candidates.Count(row => row.IsOpen(now));
     }
 
+    /// <summary>Copies of the approved campaigns of all brands that have this day.</summary>
+    public async Task<IReadOnlyList<Campaign>> ListRunningAsync(DateOnly day, CancellationToken cancellationToken)
+    {
+        var earliest = day.AddDays(1 - CampaignType.LongestPeriod);
+        var candidates = await Campaigns.AsNoTracking().Include(row => row.Products)
+            .Where(row => row.Status == CampaignStatus.Approved && row.FirstDay >= earliest && row.FirstDay <= day)
+            .ToListAsync(cancellationToken);
+        return [.. candidates.Where(row => row.IsRunningOn(day))];
+    }
+
+    /// <summary>Copies of the approved campaigns of all brands that are not over.</summary>
+    public Task<IReadOnlyList<Campaign>> ListNotOverAsync(DateTimeOffset now, CancellationToken cancellationToken) =>
+        ListNotOverAsync(Campaigns, now, cancellationToken);
+
+    /// <summary>Copies of the approved campaigns with this product that are not over.</summary>
+    public Task<IReadOnlyList<Campaign>> ListNotOverAsync(
+        Guid brandId, Guid productId, DateTimeOffset now, CancellationToken cancellationToken) =>
+        ListNotOverAsync(
+            Campaigns.Where(row => row.BrandId == brandId && row.Products.Any(product => product.ProductId == productId)),
+            now, cancellationToken);
+
+    private static async Task<IReadOnlyList<Campaign>> ListNotOverAsync(
+        IQueryable<Campaign> campaigns, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        var earliest = CampaignSettings.DayOf(now).AddDays(1 - CampaignType.LongestPeriod);
+        var candidates = await campaigns.AsNoTracking().Include(row => row.Products)
+            .Where(row => row.Status == CampaignStatus.Approved && row.FirstDay >= earliest)
+            .ToListAsync(cancellationToken);
+        return [.. candidates.Where(row => row.IsApprovedAndNotOver(now))];
+    }
+
     /// <summary>Approved campaigns of other brands that can have a day between these two. Names no brand.</summary>
     public Task<List<Booking>> FindBookingsOfOthersAsync(
         Guid brandId, DateOnly from, DateOnly to, CancellationToken cancellationToken)
@@ -78,7 +109,7 @@ internal sealed class CampaignsDbContext(DbContextOptions<CampaignsDbContext> op
                 table.HasCheckConstraint("ck_campaigns_type",
                     "type IN ('product_launch', 'featured_product', 'brand_spotlight')");
                 table.HasCheckConstraint("ck_campaigns_status",
-                    "status IN ('draft', 'submitted', 'returned', 'taken_back', 'approved', 'refused', 'cancelled')");
+                    "status IN ('draft', 'submitted', 'returned', 'taken_back', 'approved', 'refused', 'cancelled', 'stopped')");
             });
             campaign.HasKey(row => new { row.BrandId, row.Id });
             campaign.Property(row => row.Type).HasMaxLength(32);

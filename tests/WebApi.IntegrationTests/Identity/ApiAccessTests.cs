@@ -18,6 +18,7 @@ public sealed class ApiAccessTests(DatabaseFixture database) : DatabaseTest(data
         "GET /api/v1/admin/auth/csrf", "GET /api/v1/brand/auth/csrf", "GET /api/v1/platform/status",
         "GET /api/v1/public/brands/{brandId:guid}/products/{productId:guid}/images/{imageId:guid}",
         "GET /api/v1/public/brands/{brandId:guid}/storefront/images/{imageId:guid}",
+        "GET /api/v1/public/campaigns",
         "GET /api/v1/public/new-releases",
         "GET /api/v1/public/products",
         "GET /api/v1/public/shops/{slug}",
@@ -44,7 +45,7 @@ public sealed class ApiAccessTests(DatabaseFixture database) : DatabaseTest(data
 
         Assert.Equal(Public, endpoints.Where(item => item.Open).Select(item => item.Name).Order(StringComparer.Ordinal));
         var closed = endpoints.Where(item => !item.Open).ToList();
-        Assert.Equal(122, closed.Count);
+        Assert.Equal(123, closed.Count);
         Assert.All(closed, item => Assert.True(item.Guarded, item.Name));
         foreach (var (name, _, _) in closed)
         {

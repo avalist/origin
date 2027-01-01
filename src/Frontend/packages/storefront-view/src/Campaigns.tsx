@@ -21,7 +21,10 @@ export const Sponsored = ({ className = '' }: { className?: string }) => (
   <span
     className={`inline-block rounded-pill border border-current px-3 text-[0.9375rem] leading-[1.75] font-normal whitespace-nowrap ${className}`}
   >
-    สปอนเซอร์
+    {/* Where the word breaks in a place that is narrower than it, such as one day on a phone. */}
+    สปอน
+    <wbr />
+    เซอร์
   </span>
 )
 
@@ -97,7 +100,7 @@ export const FeaturedPlate = ({
   </div>
 )
 
-/** One brand: its name over a picture of its work, and its products on the seam below. Absent without products. */
+/** One brand: its name in the corner of a picture of its work, and its products on the seam below. Absent without products. */
 export function Spotlight({
   brand,
   image,

@@ -4,7 +4,7 @@ using Origin.Modules.Campaigns.Domain;
 
 namespace Origin.Modules.UnitTests.Campaigns;
 
-/// <summary>US-064 and US-066: what an owner can ask for, when it can be sent, and when it can be taken back or cancelled. A day in Bangkok starts at 17:00 UTC.</summary>
+/// <summary>US-064 and US-066 to US-068: what an owner can ask for, when it can be sent, taken back, cancelled or stopped, and who is shown. A day in Bangkok starts at 17:00 UTC.</summary>
 public sealed class CampaignTests
 {
     private const string Launch = "product_launch";
@@ -106,6 +106,7 @@ public sealed class CampaignTests
         string status, string now, string? phase, bool canTakeBack, bool canCancel)
     {
         Assert.Equal(phase, In(status).PhaseOn(CampaignSettings.DayOf(At(now))));
+        Assert.Equal(phase == "running", In(status).IsRunningOn(CampaignSettings.DayOf(At(now))));
 
         var (takenBack, cancelled) = (In(status), In(status));
         var (wasTakenBack, wasCancelled) =
@@ -117,6 +118,35 @@ public sealed class CampaignTests
         Assert.Equal(canTakeBack, takenBack.Products[0].RevisionId is null && takenBack.Status == "taken_back");
         // What was approved stays on record.
         Assert.Equal(status == "approved", cancelled.Products[0].RevisionId is not null);
+    }
+
+    /// <summary>US-068-AC03 and AC06. It runs from 11 to 17 January.</summary>
+    [Theory]
+    [InlineData("submitted", "2027-01-10T03:00:00Z", "approved returned refused")]
+    [InlineData("approved", "2027-01-10T16:59:59Z", "approved stopped")]
+    [InlineData("approved", "2027-01-17T16:59:59Z", "approved stopped")]
+    [InlineData("approved", "2027-01-17T17:00:00Z", "")]
+    [InlineData("returned", "2027-01-10T03:00:00Z", "")]
+    [InlineData("stopped", "2027-01-12T03:00:00Z", "")]
+    public void TheStateAndTheDayDecideWhatAnOperatorCanDo(string status, string now, string allowed)
+    {
+        var campaign = In(status);
+
+        Assert.Equal(allowed, string.Join(' ', ((string[])["approved", "returned", "refused", "stopped"])
+            .Where(decision => campaign.CheckDecide(campaign.Version, decision, At(now)) is null)));
+        Assert.Equal("campaign_changed", campaign.CheckDecide(campaign.Version - 1, "approved", At(now))?.Code);
+    }
+
+    [Fact]
+    public void AStoppedCampaignIsOverButKeepsWhatWasApproved()
+    {
+        var campaign = In("stopped");
+
+        Assert.False(campaign.IsOpen(Now));
+        Assert.Equal(Now, campaign.EndedAt);
+        Assert.NotNull(campaign.Products[0].RevisionId);
+        Assert.Equal(["campaign_state_invalid "], Describe(campaign.TakeBack(campaign.Version, Now).Errors));
+        Assert.Equal(["campaign_state_invalid "], Describe(campaign.Cancel(campaign.Version, Now).Errors));
     }
 
     /// <summary>The highest number on any one day, and for launches only those that start on the same day.</summary>
@@ -135,6 +165,33 @@ public sealed class CampaignTests
         Assert.Equal(0, SharedDay.Highest(others, new Booking(Spotlight, null, Tomorrow, 7, 1)));
     }
 
+    /// <summary>US-067-AC02. A campaign that cannot be shown takes no turn from the others.</summary>
+    [Fact]
+    public void EveryBrandThatCanBeShownHasTheSameChance()
+    {
+        const int openings = 10_000;
+        var (busy, quiet, hidden) = (Of(Guid.NewGuid(), 3), Of(Guid.NewGuid(), 1), Of(Guid.NewGuid(), 2));
+        // One campaign of the busy brand is hidden too.
+        var unseen = hidden.Append(busy[0]).ToHashSet();
+        Campaign[] sharing = [.. busy, .. quiet, .. hidden];
+        var random = new Random(1);
+
+        var shown = Enumerable.Range(0, openings)
+            .Select(_ => Turns.Order(sharing, random).First(campaign => !unseen.Contains(campaign)))
+            .CountBy(campaign => campaign).ToDictionary();
+
+        Assert.Equal(3, shown.Count);
+        Assert.InRange(shown[quiet[0]], openings * 0.48, openings * 0.52);
+        Assert.InRange(shown[busy[1]], openings * 0.23, openings * 0.27);
+
+        static Campaign[] Of(Guid brand, int count) =>
+            [.. Enumerable.Range(0, count).Select(_ =>
+            {
+                Assert.True(Campaign.Create(brand, Featured, Empty, Settings, Now).TryGetValue(out var campaign));
+                return campaign;
+            })];
+    }
+
     /// <summary>A Featured Product that reached this state before its first day.</summary>
     private static Campaign In(string status)
     {
@@ -143,9 +200,9 @@ public sealed class CampaignTests
         if (status == "draft")
             return campaign;
         campaign.Send(null, Now);
-        if (status == "approved")
+        if (status is "approved" or "stopped")
             campaign.Approve([new ApprovedProduct(product, Guid.NewGuid(), "tea", "bright")], Guid.NewGuid(), Now);
-        else if (status != "submitted")
+        if (status is not ("approved" or "submitted"))
             campaign.Decline(status, "Synthetic reason", Guid.NewGuid(), Now);
         return campaign;
     }

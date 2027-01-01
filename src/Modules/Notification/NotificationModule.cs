@@ -43,6 +43,7 @@ public sealed class NotificationModule : IModule
             .AddEventHandler<ChannelSubmitted, ReviewNoticeHandler, NotificationDbContext>("review-notices")
             .AddEventHandler<ListingSubmitted, ReviewNoticeHandler, NotificationDbContext>("review-notices")
             .AddEventHandler<CampaignSubmitted, ReviewNoticeHandler, NotificationDbContext>("review-notices")
+            .AddEventHandler<CampaignOutdated, ReviewNoticeHandler, NotificationDbContext>("review-notices")
             .AddEventHandler<VerificationDecided, ReviewDecidedHandler, NotificationDbContext>("owner-emails")
             .AddEventHandler<ChannelDecided, ReviewDecidedHandler, NotificationDbContext>("owner-emails")
             .AddEventHandler<ListingDecided, ReviewDecidedHandler, NotificationDbContext>("owner-emails")

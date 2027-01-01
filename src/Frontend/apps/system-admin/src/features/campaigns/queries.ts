@@ -13,7 +13,7 @@ export interface CampaignId {
   id: string
 }
 
-export const campaignFilters = ['submitted', 'approved'] as const
+export const campaignFilters = ['submitted', 'outdated', 'approved'] as const
 export type CampaignFilter = (typeof campaignFilters)[number]
 
 const campaignsKey = ['campaigns'] as const

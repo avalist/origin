@@ -130,9 +130,14 @@ function NoticeText({ notice, onRead }: { notice: Notice; onRead: () => void }) 
   )
 }
 
-/** Where the operator acts on it. A campaign notice does not say which campaign, so it leads to those that wait. */
-function linkOf({ activity, brandId, productId }: Notice) {
+/**
+ * Where the operator acts on it. A campaign notice does not say which campaign, so it leads to those that wait, or to
+ * those that need another approval.
+ */
+function linkOf({ activity, template, brandId, productId }: Notice) {
   if (!brandId) return undefined
+  if (template === 'campaign_outdated')
+    return { to: '/campaigns?filter=outdated', name: 'เปิดรายการแคมเปญ' }
   if (activity === 'campaigns') return { to: '/campaigns', name: 'เปิดรายการแคมเปญ' }
   return productId
     ? { to: `/listings/${brandId}/${productId}`, name: 'เปิดหน้าตรวจสอบสินค้า' }

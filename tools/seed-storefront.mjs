@@ -346,12 +346,50 @@ update content.storefronts s set version=number,current_version_id=page,acknowle
   console.log(`Gave ${late.size} shops their own page.`)
 }
 
+// Shop, product and days since the first day. Two brands share a day of the stage, a taste and the spotlight. All covers
+// are cut-outs, and no shop has more than the three campaigns that a brand can have.
+const wanted = [
+  ['product_launch', 'chet-wan', [10], 0, 7],
+  ['product_launch', 'ban-tawan-sai', [8], 1, 7],
+  ['product_launch', 'ai-raek', [8], 1, 7],
+  ['product_launch', 'fak-suk', [13], 3, 7],
+  ['product_launch', 'phong-chao', [18], 5, 7],
+  ['featured_product', 'suan-rom', [10], 0, 14],
+  ['featured_product', 'ai-raek', [16], 2, 14],
+  ['featured_product', 'fak-suk', [9], 4, 14],
+  ['featured_product', 'ti-fong', [11], 1, 14],
+  ['featured_product', 'phong-chao', [10], 6, 14],
+  ['brand_spotlight', 'bai-thi-sam', [3, 11], 3, 14,
+    'คนเก็บชามักหยุดที่ใบที่สอง เราเก็บใบที่สามมาทำด้วย เพราะให้ความหวานที่อยู่นานกว่า ชาทุกตัวจึงรินซ้ำได้อย่างน้อยสามน้ำ'],
+  ['brand_spotlight', 'rim-khong', [3, 7], 0, 14,
+    'เราคั่วแค่วันอังคารกับวันศุกร์ เพื่อให้มีเวลาชิมทุกหม้อก่อนแพ็ก ถ้าหม้อไหนรสไม่ตรง เราไม่ส่งออก'],
+].map(([type, slug, positions, started, days, text = null]) => {
+  const { brand } = brands.find(b => b.slug === slug)
+  const own = products.filter(p => p.brand === brand)
+  return { type, brand, products: positions.map(n => own[n].product), started, days, text }
+})
+
+/** Adds approved campaigns to the demo shops, unless one of an earlier run has this day. Other campaigns stay as they are. */
+function addCampaigns() {
+  const running = `id::text like '5eed2027-%' and status='approved'
+    and (now() at time zone 'Asia/Bangkok')::date between first_day and first_day + days - 1`
+  if (sql(`select exists (select from campaigns.campaigns where ${running})`) === 't')
+    return console.log('Demo campaigns are running already. None added.')
+  // Like publishing, a person approves this in the admin portal, and never this tool.
+  if (!sql("select 1 from operations.stage_states where activity='campaigns' and brand_id is null and approval_environment='local' and approval_revoked_at is null and pause_paused_at is null and (approval_ends_on is null or approval_ends_on >= current_date)"))
+    throw Error('The shops are ready. Approve campaigns locally for all brands, then run this again to add campaigns.')
+  const added = sql(readFileSync(new URL('./seed-campaigns.sql', import.meta.url), 'utf8').replace(':campaigns', () => json(wanted)))
+  console.log(`Added ${added} of ${wanted.length} demo campaigns.`
+    + (+added < wanted.length ? ' The others need a product or a story image that is no longer published.' : ''))
+}
+
 const newBrands = brands.filter(b => !complete.has(b.brand))
 const refresh = process.argv.includes('--refresh-images')
 if (refresh && newBrands.length) throw Error('Seed all shops before refreshing images.')
 const targets = products.filter(p => refresh || !complete.has(p.brand))
 if (!targets.length) {
-  console.log(`All ${brands.length} demo shops already exist. Nothing added.`)
+  console.log(`All ${brands.length} demo shops already exist. No shop added.`)
+  addCampaigns()
   process.exit(0)
 }
 
@@ -383,3 +421,4 @@ const covers = targets.map(({ key, picture, mat }) => ({ key, type: 'image/png',
 await storePages(newBrands, () => withFiles('product-images', 'catalogue.images', covers, () => sql(seed + '\ncommit;')))
 console.log(refresh ? `Refreshed ${targets.length} demo covers.`
   : `Added ${newBrands.length} shops, ${targets.length} products and ${targets.length * 2} packs.`)
+addCampaigns()

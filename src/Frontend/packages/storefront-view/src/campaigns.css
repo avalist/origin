@@ -148,7 +148,10 @@
     }
   }
 
-  /* The name of the brand stands in the empty sky of its picture, and its products on the edge below. */
+  /*
+   * The name of the brand and the label stand on a corner cut out of its picture, because they must be readable on any
+   * picture. Its products stand on the edge below.
+   */
   .spotlight {
     position: relative;
   }
@@ -161,9 +164,13 @@
   }
   .spotlight-name {
     position: absolute;
-    top: clamp(1.25rem, 3.5vw, 3.5rem);
-    left: var(--pad);
-    color: var(--color-taste-smooth-fg);
+    top: 0;
+    left: 0;
+    max-width: calc(100% - 1.25rem);
+    padding: 0 clamp(1.25rem, 3vw, 2.5rem) clamp(0.9rem, 2vw, 1.5rem) var(--pad);
+    border-bottom-right-radius: var(--radius-panel);
+    background: var(--color-page-ivory);
+    overflow-wrap: anywhere;
     h2 {
       font-size: clamp(3.25rem, 9vw, 6rem);
       font-weight: 500;

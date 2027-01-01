@@ -6,6 +6,7 @@ import { api } from '../../shared/api'
 type Schemas = components['schemas']
 export type Draft = Schemas['DraftResponse']
 export type Replacement = Schemas['ProductReplacement']
+export type CampaignUse = Schemas['CampaignUseResponse']
 export type ProductSummary = Schemas['ProductSummary']
 export type ProductOptions = Schemas['ProductOptions']
 export type Term = Schemas['TaxonomyTermResponse']

@@ -1495,27 +1495,35 @@ issues:
     kind: story
     story_ref: github:#157
     story_revision: 2
-    status: unrefined
-    spec: null
-    revision: null
+    status: ready
+    spec: slice-r2-fs02.md
+    revision: 1
     depends_on:
     - '155'
     - '29'
     - '57'
     planned_slice: R2-FS02
+    dependency_revisions:
+      '155': 1
+      '29': 1
+      '57': 1
   "158":
     title: US-068 — Campaigns Stop When They Must
     kind: story
     story_ref: github:#158
     story_revision: 1
-    status: unrefined
-    spec: null
-    revision: null
+    status: ready
+    spec: slice-r2-fs02.md
+    revision: 1
     depends_on:
     - '157'
     - '32'
     - '33'
     planned_slice: R2-FS02
+    dependency_revisions:
+      '157': 1
+      '32': 1
+      '33': 1
   "159":
     title: US-069 — Operator Prepares a Seasonal Collection
     kind: story
