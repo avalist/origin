@@ -5,6 +5,12 @@ namespace Origin.Modules.Catalogue.Infrastructure;
 
 internal static class ListingMapping
 {
+    /// <summary>The title in the form that searches are compared with.</summary>
+    public const string SearchTitle = "SearchTitle";
+
+    /// <summary>The tasting notes in the form that searches are compared with.</summary>
+    public const string SearchNotes = "SearchNotes";
+
     /// <summary>Published versions. The migrations also take away the right to change content.</summary>
     public static void MapListings(this ModelBuilder modelBuilder)
     {
@@ -31,6 +37,9 @@ internal static class ListingMapping
             revision.Property(row => row.ReviewReason).HasMaxLength(ListingRevision.ReasonLength);
             revision.Property(row => row.DecisionReason).HasMaxLength(ListingRevision.ReasonLength);
             revision.Property(row => row.Attributes).HasAttributeConversion();
+            // The database fills these, so that they cannot differ from the text.
+            revision.Property<string>(SearchTitle).HasComputedColumnSql("catalogue.search_form(title)", stored: true);
+            revision.Property<string?>(SearchNotes).HasComputedColumnSql("catalogue.search_form(notes)", stored: true);
             revision.HasIndex(row => new { row.BrandId, row.ProductId, row.Number }).IsUnique();
             revision.HasIndex(row => new { row.BrandId, row.ProductId }).IsUnique()
                 .HasFilter("status IN ('published', 'review')");

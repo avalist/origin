@@ -117,6 +117,16 @@ internal sealed class CatalogueDbContext(DbContextOptions<CatalogueDbContext> op
             term.HasIndex(row => new { row.Category, row.Field, row.Code }).IsUnique().HasDatabaseName(UniqueTermCode);
         });
 
+        modelBuilder.Entity<SearchWord>(word =>
+        {
+            word.ToTable("search_words");
+            word.HasKey(row => new { row.Category, row.Field, row.Code, row.Word });
+            word.Property(row => row.Category).HasMaxLength(TaxonomySchema.CodeLength);
+            word.Property(row => row.Field).HasMaxLength(TaxonomySchema.CodeLength);
+            word.Property(row => row.Code).HasMaxLength(TaxonomySchema.CodeLength);
+            word.Property(row => row.Word).HasMaxLength(TaxonomySchema.LabelLength);
+        });
+
         modelBuilder.Entity<TaxonomyTermRevision>(revision =>
         {
             revision.ToTable("term_history");

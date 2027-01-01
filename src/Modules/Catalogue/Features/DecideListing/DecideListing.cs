@@ -68,6 +68,8 @@ internal sealed class DecideListingHandler(CatalogueDbContext context, IVerified
         if (decided.IsFailure)
             return decided;
 
+        if (revision.Status == RevisionStatus.Published)
+            await context.RecordPublicationAsync(revision, revision.DecidedAt!.Value, cancellationToken);
         context.AuditByOperator("listing.decided", revision, actor, time,
             new AuditChanges("status").Add("status", before, revision.Status));
         context.AppendEvent(

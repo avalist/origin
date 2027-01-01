@@ -123,7 +123,8 @@ public sealed class DatabaseFixture : IAsyncLifetime
             DbAdapter = DbAdapter.Postgres,
             // Migrations fill these.
             TablesToIgnore = [new Table(ModuleDatabase.MigrationsHistoryTable), new Table("identity", "roles"),
-                new Table("catalogue", "terms"), new Table("catalogue", "term_history")]
+                new Table("catalogue", "terms"), new Table("catalogue", "term_history"),
+                new Table("catalogue", "search_words")]
         });
     }
 

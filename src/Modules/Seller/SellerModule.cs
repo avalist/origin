@@ -35,6 +35,7 @@ public sealed class SellerModule : IModule
         services.AddScoped<IBrandDirectory, BrandDirectory>();
         services.AddScoped<IVerifiedBrands, VerifiedBrands>();
         services.AddScoped<IRestrictions, Restrictions>();
+        services.AddScoped<IDiscoverableBrands, DiscoverableBrands>();
         services.AddScoped<IShopAddresses, ShopAddresses>();
         services.AddScoped<IBrandOwners, BrandOwners>();
         services.AddOptions<BrandInactivity>().Bind(builder.Configuration.GetSection(BrandInactivity.Section))

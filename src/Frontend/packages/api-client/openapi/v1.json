@@ -5858,6 +5858,57 @@
         }
       }
     },
+    "/api/v1/public/new-releases": {
+      "get": {
+        "tags": [
+          "Public"
+        ],
+        "operationId": "ListNewReleases",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NewReleasesResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/public/brands/{brandId}/storefront/images/{imageId}": {
       "get": {
         "tags": [
@@ -10539,6 +10590,74 @@
           }
         }
       },
+      "DiscoveredProductCard": {
+        "required": [
+          "id",
+          "brandId",
+          "slug",
+          "brandName",
+          "title",
+          "category",
+          "primaryTaste",
+          "coverImageId",
+          "availability",
+          "lowestPriceThb",
+          "pricesDiffer",
+          "firstPublishedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "brandId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "brandName": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string"
+          },
+          "primaryTaste": {
+            "type": "string"
+          },
+          "coverImageId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "availability": {
+            "type": "string"
+          },
+          "lowestPriceThb": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "pricesDiffer": {
+            "type": "boolean"
+          },
+          "firstPublishedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
       "DocumentResponse": {
         "required": [
           "fileId",
@@ -11745,6 +11864,35 @@
           },
           "liveAvailability": {
             "type": "string"
+          }
+        }
+      },
+      "NewReleasesResponse": {
+        "required": [
+          "items",
+          "total",
+          "page",
+          "pageCount"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DiscoveredProductCard"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "page": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "pageCount": {
+            "type": "integer",
+            "format": "int32"
           }
         }
       },
