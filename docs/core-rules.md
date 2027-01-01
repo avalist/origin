@@ -10,6 +10,7 @@ Coffee Collective is a Thai-first discovery and marketing platform for independe
 | --- | --- | --- |
 | PD-04 | Purchases go through the brand's own external channel. Owners add channels without an operator, and some are reviewed. Never call one verified. Merchandise checkout, orders, payments and fulfillment are deferred. | [Product 0.7 §§3, 7, 9](PRODUCT.md), BR-R1-06 in [BRD 1.3](BRD.md) |
 | PD-09 | Keep organic relevance independent of payment. Clearly label sponsored placement when campaigns are enabled. | [Product 0.7 §§4, 9](PRODUCT.md) |
+| PD-15, PD-16 | An operator approves every campaign, and approval reserves its days. Only the owner asks for one, once each calendar month. It stays off in real use until L3-M. Decided 2027-01-01. | [Release 2 campaign stories](plans/release-2-business-stories.md), [Product 0.7 §5](PRODUCT.md) |
 | PD-10 | Consumer access is free throughout the MVP. | [Product 0.7 §3](PRODUCT.md) |
 | PD-22 | Invite brands for onboarding, and approve brands and campaigns before they appear. An approved brand publishes its own listings. A listing in review is hidden until it passes. Decided 2026-12-31. [R1-FS07 §3](specs/slice-r1-fs07.md) has the rules. | [Product 0.7 §§7, 9, 11](PRODUCT.md), BR-R1-12 in [BRD 1.3](BRD.md) |
 | BR-05 | Keep complaint and remedy outcomes separate, with traceable decisions and controlled evidence access. | [Product 0.7 §§2, 9](PRODUCT.md) |

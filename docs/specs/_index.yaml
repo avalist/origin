@@ -1430,3 +1430,125 @@ issues:
     - '49'
     - '50'
     - '53'
+  "153":
+    title: TF-25 — Campaign Module and Activity Control
+    kind: technical
+    story_ref: github:#153
+    story_revision: 1
+    status: unrefined
+    spec: null
+    revision: null
+    depends_on:
+    - '85'
+    - '70'
+    planned_slice: R2-FS01
+  "154":
+    title: US-064 — Owner Requests a Campaign
+    kind: story
+    story_ref: github:#154
+    story_revision: 1
+    status: unrefined
+    spec: null
+    revision: null
+    depends_on:
+    - '153'
+    - '20'
+    - '23'
+    planned_slice: R2-FS01
+  "155":
+    title: US-065 — Operator Decides on a Campaign Request
+    kind: story
+    story_ref: github:#155
+    story_revision: 1
+    status: unrefined
+    spec: null
+    revision: null
+    depends_on:
+    - '154'
+    - '76'
+    planned_slice: R2-FS01
+  "156":
+    title: US-066 — Owner Corrects or Cancels a Campaign
+    kind: story
+    story_ref: github:#156
+    story_revision: 1
+    status: unrefined
+    spec: null
+    revision: null
+    depends_on:
+    - '155'
+    planned_slice: R2-FS01
+  "157":
+    title: US-067 — Visitor Sees Approved Campaigns on the Home Page
+    kind: story
+    story_ref: github:#157
+    story_revision: 1
+    status: unrefined
+    spec: null
+    revision: null
+    depends_on:
+    - '155'
+    - '29'
+    - '57'
+    planned_slice: R2-FS02
+  "158":
+    title: US-068 — Campaigns Stop When They Must
+    kind: story
+    story_ref: github:#158
+    story_revision: 1
+    status: unrefined
+    spec: null
+    revision: null
+    depends_on:
+    - '157'
+    - '32'
+    - '33'
+    planned_slice: R2-FS02
+  "159":
+    title: US-069 — Operator Prepares a Seasonal Collection
+    kind: story
+    story_ref: github:#159
+    story_revision: 1
+    status: unrefined
+    spec: null
+    revision: null
+    depends_on:
+    - '153'
+    planned_slice: R2-FS03
+  "160":
+    title: US-070 — Brand Joins a Seasonal Collection
+    kind: story
+    story_ref: github:#160
+    story_revision: 1
+    status: unrefined
+    spec: null
+    revision: null
+    depends_on:
+    - '159'
+    - '156'
+    - '158'
+    planned_slice: R2-FS03
+  "161":
+    title: TF-26 — Campaign Counts
+    kind: technical
+    story_ref: github:#161
+    story_revision: 1
+    status: unrefined
+    spec: null
+    revision: null
+    depends_on:
+    - '158'
+    - '79'
+    - '30'
+    planned_slice: R2-FS04
+  "162":
+    title: US-071 — Owner and Operator See Campaign Results
+    kind: story
+    story_ref: github:#162
+    story_revision: 1
+    status: unrefined
+    spec: null
+    revision: null
+    depends_on:
+    - '161'
+    planned_slice: R2-FS04
