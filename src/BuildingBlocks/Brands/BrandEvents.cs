@@ -57,6 +57,21 @@ public sealed record ListingDecided(
     public static string EventType => "catalogue.listing_decided.v1";
 }
 
+/// <summary>An owner sent a campaign, and an operator must decide. Raised each time it is sent.</summary>
+/// <param name="AggregateId">The campaign.</param>
+public sealed record CampaignSubmitted(
+    Guid AggregateId, int AggregateVersion, Guid BrandId, DateTimeOffset SubmittedAt) : IIntegrationEvent
+{
+    public static string EventType => "campaigns.campaign_submitted.v1";
+}
+
+/// <summary>An operator approved, returned or refused a campaign.</summary>
+/// <param name="AggregateId">The campaign.</param>
+public sealed record CampaignDecided(Guid AggregateId, int AggregateVersion, Guid BrandId) : IIntegrationEvent
+{
+    public static string EventType => "campaigns.campaign_decided.v1";
+}
+
 /// <summary>An operator warned a brand, hid something of it, or lifted such an action.</summary>
 /// <param name="AggregateId">The action.</param>
 /// <param name="AggregateVersion">1 for the action itself and 2 when it is lifted.</param>

@@ -7,8 +7,9 @@ namespace Origin.BuildingBlocks.Brands;
 /// <param name="RevisionId">The version that the other facts come from.</param>
 /// <param name="PrimaryTaste">The code of the taste, such as <c>bright</c>.</param>
 /// <param name="HasCover">Whether <see cref="IPublishedProducts.OpenCoverAsync"/> has an image to open.</param>
+/// <param name="Notes">The tasting notes, as the brand wrote them. Null without any.</param>
 public sealed record PublishedProduct(
-    Guid Id, Guid RevisionId, string Title, string Category, string PrimaryTaste, bool HasCover);
+    Guid Id, Guid RevisionId, string Title, string Category, string PrimaryTaste, bool HasCover, string? Notes);
 
 /// <summary>A product as a card on a public page, with the price and availability that count now.</summary>
 /// <param name="Id">The product.</param>

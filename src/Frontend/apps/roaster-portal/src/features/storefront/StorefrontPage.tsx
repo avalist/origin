@@ -1,16 +1,19 @@
 import { LoadState } from '@origin/account'
 import { ProblemDetailsError } from '@origin/api-client'
-import { Alert, Button, ConfirmDialog, PageHeader } from '@origin/ui'
+import { Alert, Button, Choices, ConfirmDialog, PageHeader } from '@origin/ui'
+import { useIsWide } from '@origin/ui/use-is-wide'
 import { useOpenForm } from '@origin/ui/use-open-form'
 import { headerPart } from '@origin/storefront-view'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { LayoutTemplate, Monitor, Pencil, Smartphone, Store, Undo2 } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useLostAccess } from '../../shared/access'
 import { api } from '../../shared/api'
+import type { EditablePart, FramePage } from '../../shared/frame-messages'
 import { HiddenNotice } from '../../shared/HiddenNotice'
 import { InactiveNotice } from '../../shared/InactiveNotice'
 import { SaveBar } from '../../shared/SaveBar'
+import { StorefrontFrame } from '../../shared/StorefrontFrame'
 import {
   countLeftOut,
   countUnfinished,
@@ -35,7 +38,6 @@ import {
   type StorefrontValues,
   type TemplateCode,
 } from './content-values'
-import type { EditablePart, FramePage } from './frame-messages'
 import {
   fieldErrors,
   partActions,
@@ -57,9 +59,7 @@ import {
 } from './queries'
 import { SectionList } from './SectionList'
 import { ShopBar } from './ShopBar'
-import { StorefrontFrame } from './StorefrontFrame'
 import { TemplateChoice } from './TemplateChoice'
-import { useIsWide } from './use-is-wide'
 
 /** The server can first wait for another save of the same brand. */
 const saveTimeoutMs = 30_000
@@ -507,7 +507,9 @@ function Editor({
             </div>
             <div className="h-[max(24rem,calc(100dvh-15rem))] overflow-clip rounded-plate border bg-ivory-cream-floor">
               <StorefrontFrame
+                title="หน้าร้านของคุณ"
                 page={page}
+                queryKey={storefrontKey}
                 device={isWide ? device : 'phone'}
                 onPress={openFromPage}
               />
@@ -570,37 +572,5 @@ function refusedFields(error: Error, content: Content): Problems {
       const field = toField(name, content)
       return field ? [[field, fieldErrors[first?.code ?? ''] ?? 'ตรวจสอบช่องนี้']] : []
     }),
-  )
-}
-
-/** One of a few, where each has a picture and a name. */
-function Choices<Value extends string>({
-  label,
-  className,
-  value,
-  onChange,
-  options,
-}: {
-  label: string
-  className: string
-  value: Value
-  onChange: (value: Value) => void
-  options: { value: Value; name: string; icon: ReactNode }[]
-}) {
-  return (
-    <div role="group" aria-label={label} className={`rounded-pill bg-ivory-cream p-1 ${className}`}>
-      {options.map((option) => (
-        <button
-          key={option.value}
-          type="button"
-          aria-pressed={option.value === value}
-          className="flex min-h-8 flex-1 items-center justify-center gap-1.5 rounded-pill px-3.5 whitespace-nowrap hover:bg-foreground/5 aria-pressed:bg-primary aria-pressed:font-medium aria-pressed:text-primary-foreground pointer-coarse:min-h-11 [&_svg]:size-4"
-          onClick={() => onChange(option.value)}
-        >
-          {option.icon}
-          {option.name}
-        </button>
-      ))}
-    </div>
   )
 }

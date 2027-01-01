@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>Origin.Modules.Campaigns</RootNamespace>
+    <AssemblyName>Origin.Modules.Campaigns</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" PrivateAssets="all" />
+    <ProjectReference Include="../../BuildingBlocks/BuildingBlocks.csproj" />
+    <InternalsVisibleTo Include="Origin.Modules.UnitTests" />
+  </ItemGroup>
+</Project>

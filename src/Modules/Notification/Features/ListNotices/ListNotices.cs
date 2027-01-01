@@ -18,9 +18,10 @@ internal sealed record ListNoticesQuery(string? Cursor, int? Limit) : IQuery<Res
 /// <summary>
 /// Title and body are Thai text. A blank line separates paragraphs. <c>BrandId</c> is the brand to review, or null if
 /// the notice asks for no review. <c>ProductId</c> is its product to review, or null if the review is not about one.
+/// <c>Activity</c> is the code of the activity, such as <c>campaigns</c> for a campaign to review.
 /// </summary>
 internal sealed record NoticeResponse(
-    Guid Id, string Title, string Body, Guid? BrandId, Guid? ProductId, DateTimeOffset OccurredAt,
+    Guid Id, string Title, string Body, string Activity, Guid? BrandId, Guid? ProductId, DateTimeOffset OccurredAt,
     DateTimeOffset? ReadAt);
 
 internal sealed record NoticePage(IReadOnlyList<NoticeResponse> Items, string? NextCursor);
@@ -63,7 +64,7 @@ internal sealed class ListNoticesQueryHandler(NotificationDbContext context, IAc
     {
         var text = templates.Write(notice);
         return new NoticeResponse(
-            notice.Id, text.Title, string.Join("\n\n", text.Paragraphs), notice.BrandId, notice.ProductId,
+            notice.Id, text.Title, string.Join("\n\n", text.Paragraphs), notice.Activity, notice.BrandId, notice.ProductId,
             notice.OccurredAt, notice.ReadAt);
     }
 }

@@ -1,0 +1,207 @@
+/*
+ * The places that brands pay for. The home page, the page for brands and the previews in the portals use them. Import
+ * after `styles.css`, whose rules these build on.
+ */
+@layer components {
+  /* A full bag is `--pack` high, and everything else is smaller beside it. */
+  .pack {
+    height: calc(var(--pack) * var(--scale, 1));
+    max-width: 100%;
+    object-position: bottom;
+  }
+  /* The whole card can be pressed, and only the title names the link. */
+  .stretched {
+    text-decoration: 1px;
+    text-underline-offset: 0.3em;
+    &::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: var(--radius-plate);
+    }
+    &:hover {
+      text-decoration-line: underline;
+    }
+  }
+
+  /*
+   * The open day of a launch. The product stands on the floor, and its facts on the ground below. The storefront puts
+   * seven of these on one stage, and changes only where they stand.
+   */
+  .launch-scene {
+    --floor: 12.25rem;
+    --pack: 17.5rem;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    min-height: calc(var(--pack) + var(--floor));
+    align-items: center;
+    justify-content: end;
+    overflow: clip;
+    padding: 1.25rem var(--pad) 0;
+    border-radius: var(--radius-panel);
+    background: linear-gradient(
+      to top,
+      var(--ground) var(--floor),
+      var(--wall) calc(var(--floor) + 0.5px)
+    );
+    @media (width >= 72rem) {
+      --pack: 30rem;
+      align-items: start;
+      padding: 0 1.5rem;
+    }
+  }
+  /* A cut-out stands on the floor at its own scale. */
+  .launch-cover {
+    height: var(--pack);
+    max-width: 100%;
+    object-position: bottom;
+  }
+  .launch-cover[data-fit='photo'] {
+    object-fit: cover;
+    object-position: center;
+  }
+  /* Other images become the wall, down to the floor. */
+  .launch-scene .launch-cover:is([data-fit='plain'], [data-fit='photo']) {
+    position: absolute;
+    inset: 0 0 auto;
+    width: 100%;
+    max-width: none;
+    height: calc(100% - var(--floor) + 1px);
+    border-radius: 0;
+    background: var(--mat);
+    filter: none;
+  }
+  .launch-facts {
+    align-self: stretch;
+    height: calc(var(--floor) - 1.5rem);
+    padding-top: 0.9rem;
+    color: var(--color-espresso-ink);
+    font-size: 1rem;
+    line-height: 1.55;
+
+    h2 {
+      font-size: 1.35rem;
+    }
+    p {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+  }
+  .launch-link {
+    margin-top: 0.7rem;
+  }
+  .launch-scene[data-taste='intense'] {
+    --ring: var(--word);
+    .launch-facts {
+      color: var(--word);
+    }
+    .launch-link {
+      /* Over the utilities of the button. */
+      background: var(--color-ivory-cream) !important;
+      color: var(--color-espresso-ink) !important;
+    }
+  }
+
+  /* One paid product on the wall of its taste. */
+  .featured {
+    --pack: clamp(13rem, 20vw, 17rem);
+    display: grid;
+    grid-template-columns: minmax(6rem, 2fr) 5fr;
+    align-items: center;
+    gap: clamp(1.25rem, 4vw, 4rem);
+    position: relative;
+    min-height: clamp(14rem, 20vw, 17rem);
+    overflow: clip;
+    padding-inline: var(--pad);
+    border-radius: var(--radius-panel);
+    color: var(--word);
+    --ring: var(--word);
+  }
+  .featured-pack {
+    display: flex;
+    align-self: end;
+    justify-content: center;
+    padding-block: 1.5rem;
+  }
+  .featured-text {
+    min-width: 0;
+    padding-block: 1.5rem;
+    h3 {
+      margin-block: 0.25rem;
+      font-size: clamp(1.75rem, 4vw, 3.25rem);
+      font-weight: 500;
+      line-height: 1.35;
+    }
+    a {
+      text-decoration: underline 1px;
+      text-underline-offset: 0.2em;
+      &:hover {
+        text-decoration: none;
+      }
+      &::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+      }
+    }
+  }
+
+  /* The name of the brand stands in the empty sky of its picture, and its products on the edge below. */
+  .spotlight {
+    position: relative;
+  }
+  .spotlight-photo {
+    width: 100%;
+    height: clamp(25rem, 46vw, 41rem);
+    border-radius: var(--radius-panel);
+    object-fit: cover;
+    object-position: 50% 34%;
+  }
+  .spotlight-name {
+    position: absolute;
+    top: clamp(1.25rem, 3.5vw, 3.5rem);
+    left: var(--pad);
+    color: var(--color-taste-smooth-fg);
+    h2 {
+      font-size: clamp(3.25rem, 9vw, 6rem);
+      font-weight: 500;
+      line-height: 1.25;
+    }
+    p {
+      font-size: 1.125rem;
+    }
+  }
+  .spotlight-floor {
+    display: grid;
+    gap: 2rem clamp(2rem, 5vw, 5rem);
+    padding-inline: var(--pad);
+
+    > div {
+      padding-top: 2rem;
+    }
+    ul {
+      --pack: clamp(13rem, 28vw, 26rem);
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: clamp(1rem, 3vw, 3rem);
+    }
+    @media (width >= 60rem) {
+      grid-template-columns: 5fr 7fr;
+      ul {
+        margin-top: -11rem;
+      }
+    }
+  }
+
+  /* One place alone in a portal, with the edge that it has on the home page. */
+  .campaign-preview {
+    padding: var(--inset);
+    /* About the width of the open day on the stage. */
+    > .launch-scene {
+      max-width: 27rem;
+      margin-inline: auto;
+    }
+  }
+}

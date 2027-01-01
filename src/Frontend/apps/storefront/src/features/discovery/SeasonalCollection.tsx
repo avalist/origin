@@ -1,8 +1,6 @@
-import { categoryName } from '@origin/storefront-view'
+import { categoryName, Pack, Sponsored } from '@origin/storefront-view'
 import { formatDay } from '../../shared/day'
-import { Pack } from '../../shared/Pack'
 import { season } from '../../shared/sample-campaigns'
-import { Sponsored } from '../../shared/Sponsored'
 import type { Campaigns } from './load-campaigns'
 
 /** Products of several brands for one occasion, until the day it ends. */
@@ -35,7 +33,7 @@ export const SeasonalCollection = ({
               {product.title}
             </a>
           </h3>
-          <p>{product.brand.name}</p>
+          <p>{product.brandName}</p>
           <p>{categoryName(product.category)}</p>
         </li>
       ))}

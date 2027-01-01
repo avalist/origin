@@ -14,6 +14,7 @@ using Origin.BuildingBlocks.Messaging;
 using Origin.BuildingBlocks.Modules;
 using Origin.BuildingBlocks.Security;
 using Origin.Modules.Audit;
+using Origin.Modules.Campaigns;
 using Origin.Modules.Catalogue;
 using Origin.Modules.Content;
 using Origin.Modules.Identity;
@@ -216,9 +217,13 @@ public sealed class BrandAccessTests(DatabaseFixture database) : DatabaseTest(da
             real.Where(item => !item.HasRule).Select(item => $"{item.Method} {item.Route}").Order(StringComparer.Ordinal));
         Assert.All(reference, item => Assert.True(item.HasRule, item.Route));
 
-        // Every one here needs a test with two brands, here, in TeamTests, VerificationTests, ChannelTests or Catalogue.
+        // Every one here needs a test with two brands, here, in TeamTests, VerificationTests, ChannelTests, Catalogue or Campaigns.
         Assert.Equal(
             [
+                "/api/v1/brand/campaigns/images/{imageId:guid}",
+                "/api/v1/brand/campaigns/{id:guid}", "/api/v1/brand/campaigns/{id:guid}",
+                "/api/v1/brand/campaigns/{id:guid}", "/api/v1/brand/campaigns/{id:guid}/cancel",
+                "/api/v1/brand/campaigns/{id:guid}/send", "/api/v1/brand/campaigns/{id:guid}/take-back",
                 "/api/v1/brand/channels/{id:guid}", "/api/v1/brand/channels/{id:guid}",
                 "/api/v1/brand/products/{id:guid}", "/api/v1/brand/products/{id:guid}",
                 "/api/v1/brand/products/{id:guid}/images",
@@ -311,7 +316,7 @@ public sealed class BrandAccessTests(DatabaseFixture database) : DatabaseTest(da
             IModule[] modules =
             [
                 new IdentityModule(), new AuditModule(), new OperationsModule(), new NotificationModule(), new SellerModule(),
-                new CatalogueModule(), new ContentModule(), new ReportingModule(), new ReferenceTestModule()
+                new CatalogueModule(), new ContentModule(), new ReportingModule(), new CampaignsModule(), new ReferenceTestModule()
             ];
             foreach (var module in modules)
                 module.Register(builder);

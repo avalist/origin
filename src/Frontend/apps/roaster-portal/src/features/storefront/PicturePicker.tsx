@@ -5,7 +5,7 @@ import { Images, Trash2, Upload, X } from 'lucide-react'
 import { useEffect, useEffectEvent, useId, useRef, useState, type ReactNode } from 'react'
 import { api } from '../../shared/api'
 import { imageFileProblem } from '../../shared/image-file'
-import { imageUrl } from './frame-messages'
+import { imageUrl } from '../../shared/frame-messages'
 import { storefrontErrors } from './labels'
 import { libraryQuery } from './queries'
 

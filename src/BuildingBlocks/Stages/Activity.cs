@@ -2,12 +2,15 @@ namespace Origin.BuildingBlocks.Stages;
 
 /// <summary>
 /// A real activity that stays off until its approval is recorded. This list is complete: an activity that is not
-/// here, such as a campaign or a sale, has no code and cannot be approved.
+/// here, such as a sale, has no code and cannot be approved.
 /// </summary>
 public sealed class Activity
 {
     public static readonly Activity BrandOnboarding = new("brand_onboarding", hasBrandScope: true);
     public static readonly Activity PublicPublishing = new("public_publishing", hasBrandScope: true);
+
+    /// <summary>Requesting and approving campaigns. Showing one also needs <see cref="PublicPublishing"/>.</summary>
+    public static readonly Activity Campaigns = new("campaigns", hasBrandScope: true);
     public static readonly Activity VisitorEvents = new("visitor_events");
     public static readonly Activity ConsumerAccounts = new("consumer_accounts");
     public static readonly Activity ComplaintAccess = new("complaint_access", isCaseAccess: true);
@@ -21,7 +24,7 @@ public sealed class Activity
     }
 
     public static IReadOnlyList<Activity> All { get; } =
-        [BrandOnboarding, PublicPublishing, VisitorEvents, ConsumerAccounts, ComplaintAccess, AppealAccess];
+        [BrandOnboarding, PublicPublishing, Campaigns, VisitorEvents, ConsumerAccounts, ComplaintAccess, AppealAccess];
 
     public string Code { get; }
 

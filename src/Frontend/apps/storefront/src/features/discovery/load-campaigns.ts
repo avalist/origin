@@ -53,6 +53,7 @@ const toProduct = ({
   notes: product.notes,
   href: `/${slug}/products/${product.id}`,
   cover: coverUrl({ ...product, brandId }),
+  brandName: seller.publicName,
   brand: {
     slug,
     name: seller.publicName,

@@ -19,7 +19,7 @@ internal static partial class Rules
     ];
 
     private static readonly string[] OutOfScopeModules =
-        ["Commerce", "Campaign", "Membership", "Cart", "Checkout", "Order", "Payment"];
+        ["Commerce", "Membership", "Cart", "Checkout", "Order", "Payment"];
 
     /// <summary>Reads the project file, because an unused project reference leaves no trace in the assembly.</summary>
     public static IReadOnlyList<string> ModuleReferences(XDocument project) =>

@@ -1,6 +1,7 @@
+import { Spotlight } from '@origin/storefront-view'
 import { buttonVariants } from '@origin/ui'
 import { ProductGrid } from '../../shared/ProductGrid'
-import { BrandSpotlight } from './BrandSpotlight'
+import { spotlight } from '../../shared/sample-campaigns'
 import { FeaturedProducts } from './FeaturedProducts'
 import type { Launch } from './launches'
 import { LaunchWeek } from './LaunchWeek'
@@ -37,6 +38,7 @@ export const HomePage = ({
   campaigns: Campaigns
   now: Date
 }) => {
+  const [spotlit] = campaigns.spotlight
   const launched = days.flatMap(({ product }) => product?.id ?? [])
   const row =
     launched.length < rowLength
@@ -56,7 +58,14 @@ export const HomePage = ({
           {campaigns.featured.length > 0 && <FeaturedProducts products={campaigns.featured} />}
         </div>
       </div>
-      <BrandSpotlight products={campaigns.spotlight} />
+      {spotlit && (
+        <Spotlight
+          brand={spotlit.brand}
+          image={spotlight.image}
+          text={spotlight.text}
+          products={campaigns.spotlight}
+        />
+      )}
       {row.length > 0 && (
         <section aria-labelledby="newest-heading" className="px-(--pad)">
           <h2 id="newest-heading" className="mb-[clamp(1.5rem,3vw,2.5rem)] text-headline">

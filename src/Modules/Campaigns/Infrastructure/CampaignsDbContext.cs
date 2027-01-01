@@ -1,0 +1,112 @@
+using Microsoft.EntityFrameworkCore;
+using Origin.BuildingBlocks.Outbox;
+using Origin.Modules.Campaigns.Domain;
+
+namespace Origin.Modules.Campaigns.Infrastructure;
+
+internal sealed class CampaignsDbContext(DbContextOptions<CampaignsDbContext> options) : DbContext(options)
+{
+    internal const string Schema = "campaigns";
+
+    public DbSet<Campaign> Campaigns => Set<Campaign>();
+    public DbSet<CampaignDecision> Decisions => Set<CampaignDecision>();
+
+    /// <summary>A copy to check before the lock. Null for a campaign of another brand.</summary>
+    public Task<Campaign?> ReadAsync(Guid brandId, Guid id, CancellationToken cancellationToken) =>
+        Campaigns.AsNoTracking().Include(row => row.Products)
+            .SingleOrDefaultAsync(row => row.BrandId == brandId && row.Id == id, cancellationToken);
+
+    /// <summary>A copy for an operator. Null also for a request that was never sent.</summary>
+    public async Task<Campaign?> ReadSentAsync(Guid brandId, Guid id, CancellationToken cancellationToken) =>
+        await ReadAsync(brandId, id, cancellationToken) is { FirstSentAt: not null } campaign ? campaign : null;
+
+    /// <summary>Everything that changes one campaign starts here, in a transaction.</summary>
+    public async Task<Campaign?> LockAsync(Guid brandId, Guid id, CancellationToken cancellationToken)
+    {
+        var campaign = await Campaigns
+            .FromSql($"SELECT * FROM campaigns.campaigns WHERE brand_id = {brandId} AND id = {id} FOR UPDATE")
+            .SingleOrDefaultAsync(cancellationToken);
+        if (campaign is not null)
+            await Entry(campaign).Collection(row => row.Products).LoadAsync(cancellationToken);
+        return campaign;
+    }
+
+    /// <summary>
+    /// Locks every campaign of the brand, always in the same order. Read them afterwards and not with the lock: only a
+    /// later statement sees what those before it in the queue saved.
+    /// </summary>
+    public Task LockAllAsync(Guid brandId, CancellationToken cancellationToken) =>
+        Database.ExecuteSqlAsync(
+            $"SELECT id FROM campaigns.campaigns WHERE brand_id = {brandId} ORDER BY id FOR UPDATE", cancellationToken);
+
+    /// <summary>How many campaigns count towards the limit of the brand.</summary>
+    public async Task<int> CountOpenAsync(Guid brandId, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        var today = CampaignSettings.DayOf(now);
+        var candidates = await Campaigns.AsNoTracking()
+            .Where(row => row.BrandId == brandId && (row.Status == CampaignStatus.Submitted
+                || (row.Status == CampaignStatus.Approved && row.FirstDay > today.AddDays(-CampaignType.LongestPeriod))))
+            .ToListAsync(cancellationToken);
+        return candidates.Count(row => row.IsOpen(now));
+    }
+
+    /// <summary>Approved campaigns of other brands that can have a day between these two. Names no brand.</summary>
+    public Task<List<Booking>> FindBookingsOfOthersAsync(
+        Guid brandId, DateOnly from, DateOnly to, CancellationToken cancellationToken)
+    {
+        var earliest = from.AddDays(1 - CampaignType.LongestPeriod);
+        var featured = CampaignType.FeaturedProduct.Code;
+        return (
+            from campaign in Campaigns
+            where campaign.BrandId != brandId && campaign.Status == CampaignStatus.Approved
+                && campaign.FirstDay >= earliest && campaign.FirstDay <= to
+            let taste = campaign.Type == featured ? campaign.Products.Select(row => row.Taste).FirstOrDefault() : null
+            group campaign by new { campaign.Type, Taste = taste, campaign.FirstDay, campaign.Days } into same
+            select new Booking(same.Key.Type, same.Key.Taste, same.Key.FirstDay!.Value, same.Key.Days!.Value, same.Count()))
+            .ToListAsync(cancellationToken);
+    }
+
+    /// <summary>The migration also takes away the right to change decisions.</summary>
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        modelBuilder.HasDefaultSchema(Schema).MapOutbox().MapHandlerReceipts();
+
+        modelBuilder.Entity<Campaign>(campaign =>
+        {
+            campaign.ToTable("campaigns", table =>
+            {
+                table.HasCheckConstraint("ck_campaigns_type",
+                    "type IN ('product_launch', 'featured_product', 'brand_spotlight')");
+                table.HasCheckConstraint("ck_campaigns_status",
+                    "status IN ('draft', 'submitted', 'returned', 'taken_back', 'approved', 'refused', 'cancelled')");
+            });
+            campaign.HasKey(row => new { row.BrandId, row.Id });
+            campaign.Property(row => row.Type).HasMaxLength(32);
+            campaign.Property(row => row.Status).HasMaxLength(16);
+            campaign.Property(row => row.Version).IsConcurrencyToken();
+            campaign.Property(row => row.Text).HasMaxLength(CampaignContent.MaxText);
+            campaign.Property(row => row.ImageAlt).HasMaxLength(300);
+            campaign.HasMany(row => row.Products).WithOne().HasForeignKey(row => new { row.BrandId, row.CampaignId })
+                .OnDelete(DeleteBehavior.Cascade);
+            campaign.HasIndex(row => new { row.Status, row.FirstDay });
+        });
+
+        modelBuilder.Entity<CampaignProduct>(product =>
+        {
+            product.ToTable("campaign_products");
+            product.HasKey(row => new { row.BrandId, row.CampaignId, row.ProductId });
+            product.Property(row => row.Category).HasMaxLength(64);
+            product.Property(row => row.Taste).HasMaxLength(64);
+        });
+
+        modelBuilder.Entity<CampaignDecision>(decision =>
+        {
+            decision.ToTable("decisions");
+            decision.HasKey(row => new { row.BrandId, row.Id });
+            decision.Property(row => row.Decision).HasMaxLength(16);
+            decision.Property(row => row.Reason).HasMaxLength(CampaignDecision.LongestReason);
+            decision.HasOne<Campaign>().WithMany().HasForeignKey(row => new { row.BrandId, row.CampaignId })
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+    }
+}

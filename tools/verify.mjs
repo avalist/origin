@@ -24,17 +24,18 @@ const python = process.platform === 'win32' ? 'python' : 'python3';
 // because they use its contracts, events or test helpers. A folder that is not listed runs every .NET test. Identity
 // and Audit are left out on purpose: every module depends on them.
 const alsoTest = {
-  Catalogue: ['Content', 'Notification'],
-  Content: ['Catalogue'],
+  Campaigns: ['Notification'],
+  Catalogue: ['Campaigns', 'Content', 'Notification'],
+  Content: ['Campaigns', 'Catalogue'],
   Files: [],
   Hosting: [],
   Http: [],
   Notification: ['Seller'],
-  Operations: ['Catalogue', 'Content', 'Notification', 'Outbox', 'Reporting', 'Seller'],
+  Operations: ['Campaigns', 'Catalogue', 'Content', 'Notification', 'Outbox', 'Reporting', 'Seller'],
   Outbox: ['Catalogue', 'Notification', 'Reporting', 'Seller'],
   Persistence: [],
   Reporting: ['Catalogue', 'Content'],
-  Seller: ['Catalogue', 'Content', 'Notification', 'Operations'],
+  Seller: ['Campaigns', 'Catalogue', 'Content', 'Notification', 'Operations'],
   Telemetry: ['Identity', 'Notification', 'Seller'],
 };
 // These look at every module together: its routes and their access rules, the API document and the migrations.

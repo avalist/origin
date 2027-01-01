@@ -9,6 +9,7 @@ internal static class OwnerTemplates
     public const string VerificationResult = "verification_result";
     public const string ChannelResult = "channel_result";
     public const string ListingResult = "listing_result";
+    public const string CampaignResult = "campaign_result";
     public const string EnforcementNews = "enforcement_news";
     public const string InactivityNews = "inactivity_news";
 
@@ -25,6 +26,9 @@ internal static class OwnerTemplates
         ListingResult => new NoticeText(
             "มีข่าวเกี่ยวกับสินค้าของแบรนด์คุณ",
             ["มีข่าวเกี่ยวกับสินค้าของแบรนด์คุณบน Coffee Collective", SignInV1]),
+        CampaignResult => new NoticeText(
+            "มีข่าวเกี่ยวกับแคมเปญของแบรนด์คุณ",
+            ["มีข่าวเกี่ยวกับแคมเปญของแบรนด์คุณบน Coffee Collective", SignInV1]),
         EnforcementNews or InactivityNews => new NoticeText(
             "มีข่าวเกี่ยวกับแบรนด์ของคุณ",
             ["มีข่าวเกี่ยวกับแบรนด์ของคุณบน Coffee Collective", SignInV1]),

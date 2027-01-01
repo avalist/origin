@@ -1,5 +1,7 @@
 import { EndSessionButton, SessionGate as AccountGate } from '@origin/account'
 import { Navigate, Route, Routes } from 'react-router'
+import { CampaignPage } from '../features/campaigns/CampaignPage'
+import { CampaignsPage } from '../features/campaigns/CampaignsPage'
 import { ChannelsPage } from '../features/channels/ChannelsPage'
 import { AcceptInvitation } from '../features/invitation/AcceptInvitation'
 import { InvitationEntry } from '../features/invitation/InvitationEntry'
@@ -44,6 +46,9 @@ export function SessionGate() {
               element={<AcceptInvitation token={token} email={session.email} forget={forget} />}
             />
             <Route path="verification" element={<VerificationPage />} />
+            <Route path="campaigns" element={<CampaignsPage />} />
+            {/* Also for `new`, so that the form stays as it is when the first save gives the request its ID. */}
+            <Route path="campaigns/:id" element={<CampaignPage />} />
             <Route path="channels" element={<ChannelsPage />} />
             <Route path="products" element={<ProductsPage />} />
             <Route path="products/:id" element={<ProductPage />} />

@@ -20,6 +20,9 @@ public static class Permissions
     public const string ListingRead = "listing.read";
     public const string ListingDecide = "listing.decide";
 
+    /// <summary>Reads the campaigns that brands sent, and decides them.</summary>
+    public const string CampaignDecide = "campaign.decide";
+
     /// <summary>Warns a brand, hides it, a product or its storefront, and shows them again.</summary>
     public const string EnforcementManage = "enforcement.manage";
 
@@ -29,7 +32,7 @@ public static class Permissions
     public static IReadOnlyList<string> All { get; } = 
         [AuditRead, StageRead, StageManage, WorkRead, WorkReplay, NoticeRead, BrandRead, BrandManage, VerificationRead,
             VerificationDecide, EvidenceRead, TaxonomyManage, ListingRead, ListingDecide,
-            EnforcementManage];
+            CampaignDecide, EnforcementManage];
 
     /// <summary>The claim type that carries a held permission.</summary>
     public const string ClaimType = "origin:permission";

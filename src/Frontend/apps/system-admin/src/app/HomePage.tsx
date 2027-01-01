@@ -2,6 +2,8 @@ import { Button, PageHeader, Panel, Spinner, Status, Table } from '@origin/ui'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router'
 import { useBrands } from '../features/brands/queries'
+import { typeName } from '../features/campaigns/labels'
+import { useCampaigns } from '../features/campaigns/queries'
 import { useFailedWork } from '../features/failed-work/queries'
 import { useListings } from '../features/listings/queries'
 import { useNotices } from '../features/notices/queries'
@@ -35,6 +37,7 @@ function useWork() {
   const notices = useNotices()
   const reviews = useReviews('waiting')
   const listings = useListings('review')
+  const campaigns = useCampaigns('submitted')
 
   const paused = controls.data?.activities.flatMap((control) => [
     ...(control.pause ? [activityName(control.activity)] : []),
@@ -47,6 +50,7 @@ function useWork() {
     .filter(({ ownerState }) => ownerState === 'expired')
   const waiting = reviews.data?.pages.flatMap((page) => page.items)
   const products = listings.data?.pages.flatMap((page) => page.items)
+  const requests = campaigns.data?.pages.flatMap((page) => page.items)
   const work: Work[] = [
     {
       to: '/reviews',
@@ -64,6 +68,14 @@ function useWork() {
       names: products?.map(({ title }) => title) ?? [],
       count: products?.length ?? 0,
       hasMore: listings.hasNextPage,
+    },
+    {
+      to: '/campaigns',
+      name: 'แคมเปญที่รอตรวจสอบ',
+      query: campaigns,
+      names: [...new Set(requests?.map(({ brandName, type }) => brandName ?? typeName(type)))],
+      count: requests?.length ?? 0,
+      hasMore: campaigns.hasNextPage,
     },
     {
       to: '/stage-controls',

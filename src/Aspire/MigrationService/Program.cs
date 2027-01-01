@@ -5,6 +5,7 @@ using Origin.BuildingBlocks.Modules;
 using Origin.BuildingBlocks.Persistence;
 using Origin.MigrationService;
 using Origin.Modules.Audit;
+using Origin.Modules.Campaigns;
 using Origin.Modules.Catalogue;
 using Origin.Modules.Content;
 using Origin.Modules.Identity;
@@ -18,7 +19,7 @@ var builder = Host.CreateApplicationBuilder(args);
 builder.AddServiceDefaults();
 
 // Keep this list the same as the API. ModuleListTests enforces it.
-IModule[] modules = [new IdentityModule(), new AuditModule(), new OperationsModule(), new NotificationModule(), new SellerModule(), new CatalogueModule(), new ContentModule(), new ReportingModule()];
+IModule[] modules = [new IdentityModule(), new AuditModule(), new OperationsModule(), new NotificationModule(), new SellerModule(), new CatalogueModule(), new ContentModule(), new ReportingModule(), new CampaignsModule()];
 var connectionString = builder.Configuration.GetRequiredConnectionString(ModuleDatabase.MigrationsConnectionName);
 
 using var host = builder.Build();

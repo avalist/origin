@@ -1,6 +1,6 @@
 import { Button } from '@origin/ui'
 import { useState } from 'react'
-import { imageUrl } from './frame-messages'
+import { imageUrl } from '../../shared/frame-messages'
 
 /** A picture of the library. It loads once it comes near the screen, because a library can hold many large files. */
 export function StorefrontImage({

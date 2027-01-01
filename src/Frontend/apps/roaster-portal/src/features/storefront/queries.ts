@@ -1,13 +1,14 @@
 import type { components } from '@origin/api-client'
 import { queryOptions } from '@tanstack/react-query'
 import { api } from '../../shared/api'
+import { listPublishedProducts } from '../../shared/published-products'
 
 type Schemas = components['schemas']
 export type StorefrontDraft = Schemas['StorefrontResponse']
 export type ShopAddress = Schemas['ShopAddressResponse']
 export type Content = Schemas['StorefrontContent']
 export type LibraryImage = Schemas['StorefrontImageResponse']
-export type Product = Schemas['PublishedProduct']
+export type { PublishedProduct as Product } from '../../shared/published-products'
 export type Channel = Schemas['PublicBrandChannel']
 
 /** The first part of every key here, so that all of it can be dropped together. */
@@ -39,22 +40,10 @@ export const libraryQuery = queryOptions({
   queryFn: ({ signal }) => api.get('/api/v1/brand/storefront/images', { signal }),
 })
 
-const pageSize = 100
-
 /** Every product that can be shown now. All of them are needed to tell which ones in the draft no longer qualify. */
 export const productsQuery = queryOptions({
   queryKey: [...storefrontKey, 'products'],
-  queryFn: async ({ signal }) => {
-    const products: Product[] = []
-    for (;;) {
-      const page = await api.get('/api/v1/brand/storefront/products', {
-        query: { offset: products.length, limit: pageSize },
-        signal,
-      })
-      products.push(...page)
-      if (page.length < pageSize) return products
-    }
-  },
+  queryFn: ({ signal }) => listPublishedProducts(signal),
 })
 
 export const channelsQuery = queryOptions({

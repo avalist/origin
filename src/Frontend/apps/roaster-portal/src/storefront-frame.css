@@ -1,5 +1,6 @@
 @import '@origin/ui/styles.css';
 @import '@origin/storefront-view/styles.css';
+@import '@origin/storefront-view/campaigns.css';
 
 /* What the editor adds to a part. It is sized for the reader, whatever the scale of the page behind it. */
 @layer components {

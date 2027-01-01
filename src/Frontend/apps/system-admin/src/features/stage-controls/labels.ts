@@ -6,6 +6,7 @@ export { formatDate, today } from '../../shared/time'
 const activities: Record<string, string> = {
   brand_onboarding: 'การรับแบรนด์เข้าร่วม',
   public_publishing: 'การเผยแพร่ต่อสาธารณะ',
+  campaigns: 'แคมเปญ',
   visitor_events: 'การเก็บข้อมูลการใช้งานของผู้เยี่ยมชม',
   consumer_accounts: 'บัญชีผู้บริโภค',
   complaint_access: 'ช่องทางร้องเรียน',

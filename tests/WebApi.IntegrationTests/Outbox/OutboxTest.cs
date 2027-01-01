@@ -7,6 +7,7 @@ using Origin.BackgroundJobs.TestWorker;
 using Origin.BuildingBlocks.Outbox;
 using Origin.BuildingBlocks.Stages;
 using Origin.Modules.Audit;
+using Origin.Modules.Campaigns;
 using Origin.Modules.Catalogue;
 using Origin.Modules.Content;
 using Origin.Modules.Identity;
@@ -28,7 +29,7 @@ public abstract class OutboxTest(DatabaseFixture database) : DatabaseTest(databa
     {
         var builder = WorkerHost.CreateBuilder((settings ?? new WorkerSettings()).Arguments(Database.Worker),
             [new IdentityModule(), new AuditModule(), new OperationsModule(), new NotificationModule(), new SellerModule(),
-                new CatalogueModule(), new ContentModule(), new ReportingModule(), new JobsModule()]);
+                new CatalogueModule(), new ContentModule(), new ReportingModule(), new CampaignsModule(), new JobsModule()]);
         configure?.Invoke(builder);
         return builder.BuildWorker();
     }
