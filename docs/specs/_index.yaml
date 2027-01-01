@@ -362,24 +362,29 @@ issues:
     kind: story
     story_ref: github:#27
     story_revision: 1
-    status: unrefined
-    spec: null
-    revision: null
+    status: ready
+    spec: slice-r1-fs13.md
+    revision: 1
     depends_on:
     - '78'
     - '79'
     planned_slice: R1-FS13
+    dependency_revisions:
+      '78': 1
+      '79': 1
   "28":
     title: US-028 — Consumer Searches & Filters Products
     kind: story
     story_ref: github:#28
     story_revision: 1
-    status: unrefined
-    spec: null
-    revision: null
+    status: ready
+    spec: slice-r1-fs13.md
+    revision: 1
     depends_on:
     - '27'
     planned_slice: R1-FS13
+    dependency_revisions:
+      '27': 1
   "29":
     title: US-029 — Consumer Views Product Details
     kind: story
@@ -730,25 +735,31 @@ issues:
     kind: story
     story_ref: github:#56
     story_revision: 1
-    status: unrefined
-    spec: null
-    revision: null
+    status: ready
+    spec: slice-r1-fs13.md
+    revision: 1
     depends_on:
     - '28'
     - '29'
     planned_slice: R1-FS13
+    dependency_revisions:
+      '28': 1
+      '29': 1
   "57":
     title: US-057 — Consumer Discovers New Releases
     kind: story
     story_ref: github:#57
     story_revision: 1
-    status: unrefined
-    spec: null
-    revision: null
+    status: ready
+    spec: slice-r1-fs13.md
+    revision: 1
     depends_on:
     - '28'
     - '29'
     planned_slice: R1-FS13
+    dependency_revisions:
+      '28': 1
+      '29': 1
   "58":
     title: US-058 — Brand Publishes Short Brand Updates & Restock Announcements
     kind: story
@@ -1034,12 +1045,14 @@ issues:
     kind: technical
     story_ref: github:#78
     story_revision: 1
-    status: unrefined
-    spec: null
-    revision: null
+    status: ready
+    spec: slice-r1-fs13.md
+    revision: 1
     depends_on:
     - '55'
     planned_slice: R1-FS13
+    dependency_revisions:
+      '55': 1
   "79":
     title: TF-16 — First-party Usage Event & Qualified Metric Contract Foundation
     kind: technical
