@@ -52,6 +52,7 @@ const campaign = (values: Partial<Campaign> = {}): Campaign => ({
   updatedAt: '2027-01-01T03:00:00Z',
   sentAt: null,
   endedAt: null,
+  problems: [],
   decisions: [],
   ...values,
 })

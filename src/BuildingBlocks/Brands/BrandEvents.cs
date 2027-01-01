@@ -57,6 +57,17 @@ public sealed record ListingDecided(
     public static string EventType => "catalogue.listing_decided.v1";
 }
 
+/// <summary>
+/// A version of a product became the published one: when the brand published it, or when it passed a review, also
+/// unchanged. Not raised for a new price or availability.
+/// </summary>
+/// <param name="AggregateId">The version.</param>
+public sealed record ListingPublished(
+    Guid AggregateId, int AggregateVersion, Guid BrandId, Guid ProductId, DateTimeOffset PublishedAt) : IIntegrationEvent
+{
+    public static string EventType => "catalogue.listing_published.v1";
+}
+
 /// <summary>An owner sent a campaign, and an operator must decide. Raised each time it is sent.</summary>
 /// <param name="AggregateId">The campaign.</param>
 public sealed record CampaignSubmitted(
@@ -65,11 +76,23 @@ public sealed record CampaignSubmitted(
     public static string EventType => "campaigns.campaign_submitted.v1";
 }
 
-/// <summary>An operator approved, returned or refused a campaign.</summary>
+/// <summary>An operator approved, returned, refused or stopped a campaign.</summary>
 /// <param name="AggregateId">The campaign.</param>
 public sealed record CampaignDecided(Guid AggregateId, int AggregateVersion, Guid BrandId) : IIntegrationEvent
 {
     public static string EventType => "campaigns.campaign_decided.v1";
+}
+
+/// <summary>
+/// An approved campaign is hidden until an operator approves it again, because a product has a new version. Only a
+/// message: what visitors see never depends on it.
+/// </summary>
+/// <param name="AggregateId">The campaign.</param>
+/// <param name="OutdatedAt">When the new version was published.</param>
+public sealed record CampaignOutdated(
+    Guid AggregateId, int AggregateVersion, Guid BrandId, DateTimeOffset OutdatedAt) : IIntegrationEvent
+{
+    public static string EventType => "campaigns.campaign_outdated.v1";
 }
 
 /// <summary>An operator warned a brand, hid something of it, or lifted such an action.</summary>

@@ -23,8 +23,10 @@ namespace Origin.Modules.Campaigns.Features.DecideCampaign;
 internal sealed record SeenProduct([property: JsonRequired] Guid Id, [property: JsonRequired] Guid RevisionId);
 
 /// <summary>
-/// <c>Version</c> is the one that the operator saw. <c>Decision</c> is <c>approved</c>, <c>returned</c> or <c>refused</c>.
-/// Returning and refusing need <c>Reason</c>, which the owner reads. An approval needs <c>Products</c> and has no reason.
+/// <c>Version</c> is the one that the operator saw. <c>Decision</c> is <c>approved</c>, <c>returned</c> or <c>refused</c> for
+/// a waiting request. An approved campaign that is not over can be <c>stopped</c> for good, or <c>approved</c> again once a
+/// product has another version. An approval needs <c>Products</c> and has no reason. The others need <c>Reason</c>, which
+/// the owner reads.
 /// </summary>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 [JsonNumberHandling(JsonNumberHandling.Strict)]
@@ -40,8 +42,9 @@ internal sealed class DecideCampaignValidator : AbstractValidator<DecideCampaign
     public DecideCampaignValidator()
     {
         RuleFor(command => command.Decision)
-            .Must(value => value is CampaignStatus.Approved or CampaignStatus.Returned or CampaignStatus.Refused)
-            .WithErrorCode("decision_invalid").WithMessage("Choose approved, returned or refused.");
+            .Must(value => value is CampaignStatus.Approved or CampaignStatus.Returned or CampaignStatus.Refused
+                or CampaignStatus.Stopped)
+            .WithErrorCode("decision_invalid").WithMessage("Choose approved, returned, refused or stopped.");
         When(command => command.Decision == CampaignStatus.Approved, () =>
             {
                 // Refused rather than ignored, so that nobody believes that the owner saw the note.
@@ -65,7 +68,7 @@ internal sealed class DecideCampaignValidator : AbstractValidator<DecideCampaign
         && !value.Any(character => char.IsControl(character) && character is not ('\r' or '\n'));
 }
 
-/// <summary>Only an approval stops while campaigns are off.</summary>
+/// <summary>While campaigns are off, everything but an approval works.</summary>
 internal sealed class DecideCampaignHandler(CampaignsDbContext context, ShownParts parts, IActivityGate gate,
     IActorContext actor, RecoverySettings recovery, TimeProvider time) : ICommandHandler<DecideCampaignCommand, Result>
 {
@@ -81,7 +84,7 @@ internal sealed class DecideCampaignHandler(CampaignsDbContext context, ShownPar
             // Asked before the lock, like sending. The version says that the content is still the same under the lock.
             if (await context.ReadSentAsync(request.BrandId, request.Id, cancellationToken) is not { } copy)
                 return CampaignError.Unknown();
-            if (copy.CheckDecide(request.Version) is { } early)
+            if (copy.CheckDecide(request.Version, request.Decision, now) is { } early)
                 return early;
             shown = await parts.FindAsync(request.BrandId, copy.ReadContent(), cancellationToken);
         }
@@ -89,7 +92,7 @@ internal sealed class DecideCampaignHandler(CampaignsDbContext context, ShownPar
         await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
         if (await context.LockAsync(request.BrandId, request.Id, cancellationToken) is not { FirstSentAt: not null } campaign)
             return CampaignError.Unknown();
-        if (campaign.CheckDecide(request.Version) is { } refusal)
+        if (campaign.CheckDecide(request.Version, request.Decision, now) is { } refusal)
             return refusal;
 
         var before = campaign.Status;
@@ -103,8 +106,12 @@ internal sealed class DecideCampaignHandler(CampaignsDbContext context, ShownPar
         {
             if (shown.Products.Any(product => !request.Products!.Contains(new SeenProduct(product.Id, product.RevisionId))))
                 return CampaignError.Changed();
-            if (CampaignProblem.Find(campaign, shown, now).Count > 0)
+            var problems = CampaignProblem.Find(campaign, shown, now);
+            // A new version is the reason to approve again, and never in the way of it.
+            if (problems.Any(problem => problem.Code != CampaignProblem.ProductChanged))
                 return CampaignError.NotShowable();
+            if (before == CampaignStatus.Approved && problems.Count == 0)
+                return CampaignError.StateInvalid();
             decision = campaign.Approve(
                 [.. shown.Products.Select(row => new ApprovedProduct(row.Id, row.RevisionId, row.Category, row.Taste))],
                 operatorId, now);

@@ -29,8 +29,8 @@ internal sealed record ReviewedBrandResponse(string Name, string Province, strin
 /// <summary>
 /// <c>Brand</c> is null while the brand is hidden or not approved. <c>Sharing</c> is the highest number of approved
 /// campaigns of other brands in the same place on any one of the days. It is null unless the request waits or is approved,
-/// and while the place is unknown because the product is hidden. <c>Problems</c> is empty unless the request waits.
-/// <c>Decisions</c> has the latest first. The other fields are those that the owner reads.
+/// and while the place is unknown because the product is hidden. <c>Problems</c> is empty unless the request waits or is
+/// approved and not over. <c>Decisions</c> has the latest first. The other fields are those that the owner reads.
 /// </summary>
 internal sealed record ReviewedCampaignResponse(
     Guid Id, Guid BrandId, ReviewedBrandResponse? Brand, string Type, string Status, string? Phase, int Version,
@@ -52,13 +52,11 @@ internal sealed class ReviewCampaignHandler(CampaignsDbContext context, Campaign
         var facts = (await brands.FindAsync(campaign.BrandId, cancellationToken))?.Facts;
         var brand = facts is null ? null : new ReviewedBrandResponse(
             facts.PublicName, facts.Province, await addresses.FindSlugAsync(campaign.BrandId, cancellationToken));
-        var isWaiting = campaign.Status == CampaignStatus.Submitted;
-        var read = await reader.DescribeAsync(campaign, cancellationToken);
+        var read = await reader.DescribeAsync(campaign, cancellationToken, shown);
         return new ReviewedCampaignResponse(read.Id, campaign.BrandId, brand, read.Type, read.Status, read.Phase, read.Version,
             [.. read.Products.Select(product => Describe(product, shown))], read.Text, read.ImageId, read.ImageAlt,
             read.FirstDay, read.Days, read.LastDay, read.SentAt, read.EndedAt,
-            await CountSharingAsync(campaign, shown, cancellationToken),
-            isWaiting ? CampaignProblem.Find(campaign, shown, time.GetUtcNow()) : [], read.Decisions);
+            await CountSharingAsync(campaign, shown, cancellationToken), read.Problems, read.Decisions);
     }
 
     private static ReviewedProductResponse Describe(CampaignProductResponse product, ShownCampaign shown)
@@ -75,8 +73,9 @@ internal sealed class ReviewCampaignHandler(CampaignsDbContext context, Campaign
         string? taste = null;
         if (campaign.Type == CampaignType.FeaturedProduct.Code)
         {
-            // An approval fixed the place.
-            taste = campaign.Products[0].Taste ?? shown.Products.FirstOrDefault()?.Taste;
+            // An approval fixed the place, but approving a new version again would move it to the taste of that version.
+            var taken = campaign.Products[0].Taste;
+            taste = campaign.IsOpen(time.GetUtcNow()) ? shown.Products.FirstOrDefault()?.Taste ?? taken : taken;
             if (taste is null)
                 return null;
         }

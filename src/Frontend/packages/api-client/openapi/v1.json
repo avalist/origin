@@ -6378,6 +6378,67 @@
         }
       }
     },
+    "/api/v1/brand/products/{productId}/campaign-use": {
+      "get": {
+        "tags": [
+          "Brand"
+        ],
+        "operationId": "GetCampaignUse",
+        "parameters": [
+          {
+            "name": "productId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampaignUseResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/brand/products": {
       "post": {
         "tags": [
@@ -12169,6 +12230,7 @@
           "updatedAt",
           "sentAt",
           "endedAt",
+          "problems",
           "decisions"
         ],
         "type": "object",
@@ -12256,6 +12318,12 @@
               "string"
             ],
             "format": "date-time"
+          },
+          "problems": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CampaignProblem"
+            }
           },
           "decisions": {
             "type": "array",
@@ -12349,6 +12417,17 @@
               "type": "integer",
               "format": "int32"
             }
+          }
+        }
+      },
+      "CampaignUseResponse": {
+        "required": [
+          "stopsCampaign"
+        ],
+        "type": "object",
+        "properties": {
+          "stopsCampaign": {
+            "type": "boolean"
           }
         }
       },

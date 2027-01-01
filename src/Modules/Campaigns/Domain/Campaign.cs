@@ -19,6 +19,9 @@ internal static class CampaignStatus
     public const string Approved = "approved";
     public const string Refused = "refused";
     public const string Cancelled = "cancelled";
+
+    /// <summary>An operator ended an approved one for good.</summary>
+    public const string Stopped = "stopped";
 }
 
 /// <summary>
@@ -49,7 +52,7 @@ internal sealed class Campaign
     public DateTimeOffset? FirstSentAt { get; private set; }
     public DateTimeOffset? SentAt { get; private set; }
 
-    /// <summary>When it was cancelled.</summary>
+    /// <summary>When it was cancelled or stopped.</summary>
     public DateTimeOffset? EndedAt { get; private set; }
     public required DateTimeOffset CreatedAt { get; init; }
     public DateTimeOffset UpdatedAt { get; private set; }
@@ -114,8 +117,19 @@ internal sealed class Campaign
     /// <summary>Null if the owner can delete it, which only a request that was never sent allows.</summary>
     public Error? CheckDelete(int version) => Check(version, Status == CampaignStatus.Draft);
 
-    /// <summary>Whether an operator can decide exactly the version that they saw.</summary>
-    public Error? CheckDecide(int version) => Check(version, Status == CampaignStatus.Submitted);
+    /// <summary>
+    /// Whether an operator can decide this about exactly the version that they saw. Approving again also needs
+    /// <see cref="IsOutdatedBy"/>, which the caller asks.
+    /// </summary>
+    /// <param name="version">The version that the operator saw.</param>
+    /// <param name="decision">The status that it would get.</param>
+    /// <param name="now">The time of the decision.</param>
+    public Error? CheckDecide(int version, string decision, DateTimeOffset now) => Check(version, decision switch
+    {
+        CampaignStatus.Stopped => IsApprovedAndNotOver(now),
+        CampaignStatus.Approved => Status == CampaignStatus.Submitted || IsApprovedAndNotOver(now),
+        _ => Status == CampaignStatus.Submitted
+    });
 
     /// <summary>Whether it still waits, and did so for so long that it can no longer start on its first day.</summary>
     public bool HasFirstDayPassed(DateTimeOffset now) =>
@@ -129,8 +143,8 @@ internal sealed class Campaign
         && Products.Any(row => row.ProductId == productId && row.RevisionId != revisionId);
 
     /// <summary>
-    /// Keeps which version of each product was approved. The caller has asked <see cref="CheckDecide"/> and what visitors
-    /// can see now.
+    /// Keeps which version of each product was approved, also when it is approved again. The caller has asked
+    /// <see cref="CheckDecide"/> and what visitors can see now.
     /// </summary>
     public CampaignDecision Approve(IReadOnlyCollection<ApprovedProduct> products, Guid operatorId, DateTimeOffset now)
     {
@@ -139,13 +153,21 @@ internal sealed class Campaign
         return Decide(CampaignStatus.Approved, null, operatorId, now);
     }
 
-    /// <summary>Returns or refuses it. The caller has asked <see cref="CheckDecide"/>.</summary>
-    /// <param name="status"><see cref="CampaignStatus.Returned"/> or <see cref="CampaignStatus.Refused"/>.</param>
+    /// <summary>
+    /// Returns, refuses or stops it. What was approved stays on record. The caller has asked <see cref="CheckDecide"/>.
+    /// </summary>
+    /// <param name="status">
+    /// <see cref="CampaignStatus.Returned"/>, <see cref="CampaignStatus.Refused"/> or <see cref="CampaignStatus.Stopped"/>.
+    /// </param>
     /// <param name="reason">For the owner.</param>
     /// <param name="operatorId">Who decided.</param>
     /// <param name="now">The time of the decision.</param>
-    public CampaignDecision Decline(string status, string reason, Guid operatorId, DateTimeOffset now) =>
-        Decide(status, reason.Trim(), operatorId, now);
+    public CampaignDecision Decline(string status, string reason, Guid operatorId, DateTimeOffset now)
+    {
+        if (status == CampaignStatus.Stopped)
+            EndedAt = now;
+        return Decide(status, reason.Trim(), operatorId, now);
+    }
 
     /// <summary>Lets the owner change it again, which ends an approval at once. Not once an approved one has started.</summary>
     public Result TakeBack(int version, DateTimeOffset now)
@@ -163,7 +185,7 @@ internal sealed class Campaign
     public Result Cancel(int version, DateTimeOffset now)
     {
         var isAllowed = Status is CampaignStatus.Submitted or CampaignStatus.Returned or CampaignStatus.TakenBack
-            || PhaseOn(CampaignSettings.DayOf(now)) is "upcoming" or "running";
+            || IsApprovedAndNotOver(now);
         if (Check(version, isAllowed) is { } refusal)
             return refusal;
         MoveTo(CampaignStatus.Cancelled, now);
@@ -176,8 +198,10 @@ internal sealed class Campaign
     /// also after its first day has come.
     /// </summary>
     public bool IsOpen(DateTimeOffset now) =>
-        Status == CampaignStatus.Submitted
-        || (Status == CampaignStatus.Approved && LastDay >= CampaignSettings.DayOf(now));
+        Status == CampaignStatus.Submitted || IsApprovedAndNotOver(now);
+
+    /// <summary>Whether it still has approved days, today or later.</summary>
+    public bool IsApprovedAndNotOver(DateTimeOffset now) => PhaseOn(CampaignSettings.DayOf(now)) is "upcoming" or "running";
 
     /// <summary><c>upcoming</c>, <c>running</c> or <c>ended</c> if it is approved.</summary>
     public string? PhaseOn(DateOnly today)
@@ -272,7 +296,7 @@ internal sealed record CampaignDecision
     public required Guid CampaignId { get; init; }
     public required int CampaignVersion { get; init; }
 
-    /// <summary><c>approved</c>, <c>returned</c> or <c>refused</c>.</summary>
+    /// <summary><c>approved</c>, <c>returned</c>, <c>refused</c> or <c>stopped</c>.</summary>
     public required string Decision { get; init; }
 
     /// <summary>For the owner. Null for an approval.</summary>

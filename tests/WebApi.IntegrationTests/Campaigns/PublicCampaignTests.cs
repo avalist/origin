@@ -181,6 +181,119 @@ public sealed class PublicCampaignTests(DatabaseFixture server) : OutboxTest(ser
         Assert.Equal("", Describe(await ReadAsync()));
     }
 
+    /// <summary>US-068-AC03 and AC04. The email is in ReviewNoticeTests.</summary>
+    [Fact]
+    public async Task ANewVersionIsShownOnlyOnceAnOperatorApprovedIt()
+    {
+        var campaign = await ApprovedAsync(Featured);
+        await StartTodayAsync(campaign);
+        Assert.Equal("fresh", Assert.Single(await TastesAsync()));
+        await ApproveAgainAsync(3, _revision, HttpStatusCode.Conflict, "campaign_state_invalid");
+
+        var second = await PublishNextAsync("ชาฉบับสอง");
+
+        Assert.Empty(await TastesAsync());
+        string[] changed = [$"product_changed {_product}"];
+        Assert.Equal(changed, Problems(await _owner.GetAsync($"campaigns/{campaign}")));
+        var page = await _operator.GetAsync(ReviewPath(_brand, campaign));
+        Assert.Equal(changed, Problems(page));
+        Assert.Equal(("approved", "ชาฉบับสอง"), (page.Text("status"), page.GetProperty("products")[0].Text("title")));
+        Assert.Equal([campaign], await OutdatedAsync());
+
+        // Nothing complete is left to approve while the product is hidden.
+        var action = await _operator.EnforceAsync(_brand, "restriction", "product", _product);
+        Assert.Empty(await OutdatedAsync());
+        await ApproveAgainAsync(3, second, HttpStatusCode.Conflict, "campaign_not_showable");
+        await _operator.LiftAsync(_brand, action).ExpectAsync(HttpStatusCode.NoContent);
+
+        // Another version is published after the operator opened the page.
+        var third = await PublishNextAsync("ชาฉบับสาม");
+        await ApproveAgainAsync(3, second, HttpStatusCode.Conflict, "campaign_changed");
+        Assert.Empty(await TastesAsync());
+        await _operator.PauseAsync("campaigns", _brand);
+        await ApproveAgainAsync(3, third, HttpStatusCode.Forbidden, "activity_unavailable");
+        await _operator.ReopenAsync("campaigns", 2, _brand);
+        await _operator.DecideCampaignAsync(_brand, campaign, "approved", version: 3, products: [new(_product, third)])
+            .ExpectAsync(HttpStatusCode.NoContent);
+
+        var shown = Assert.Single((await ReadAsync()).GetProperty("featured").EnumerateArray());
+        Assert.Equal("ชาฉบับสาม", shown.Text("title"));
+        // The new main taste moved it to another place, and the days stayed.
+        Assert.NotEqual("fresh", shown.Text("primaryTaste"));
+        Assert.Equal([$"{third} {shown.Text("primaryTaste")} {_api.Day(0):yyyy-MM-dd} 7"], await QueryAsync($"""
+            SELECT concat_ws(' ', p.revision_id, p.taste, c.first_day, c.days) FROM campaigns.campaigns c
+            JOIN campaigns.campaign_products p ON p.campaign_id = c.id WHERE c.id = '{campaign}'
+            """));
+        Assert.Empty(await OutdatedAsync());
+
+        await _operator.DecideCampaignAsync(_brand, campaign, "stopped", Reason, version: 4).ExpectAsync(HttpStatusCode.NoContent);
+        Assert.Empty(await TastesAsync());
+
+        Task ApproveAgainAsync(int version, Guid revision, HttpStatusCode status, string code) =>
+            _operator.DecideCampaignAsync(_brand, campaign, "approved", version: version, products: [new(_product, revision)])
+                .ExpectAsync(status, code);
+
+        async Task<IEnumerable<string?>> TastesAsync() =>
+            (await ReadAsync()).GetProperty("featured").EnumerateArray().Select(product => product.Text("primaryTaste"));
+
+        async Task<IEnumerable<Guid>> OutdatedAsync()
+        {
+            var list = await _operator.GetAsync("campaigns?filter=outdated");
+            Assert.Null(list.Text("nextCursor"));
+            return list.GetProperty("items").EnumerateArray().Select(row => row.GetProperty("id").GetGuid());
+        }
+
+        static IEnumerable<string> Problems(JsonElement page) => page.GetProperty("problems").EnumerateArray()
+            .Select(row => $"{row.Text("code")} {row.Text("productId")}");
+    }
+
+    /// <summary>US-068-AC03: a late event does not report a campaign that was approved again.</summary>
+    [Fact]
+    public async Task OnlyAVersionThatHidesACampaignIsReported()
+    {
+        var campaign = await ApprovedAsync(Featured);
+        var second = await PublishNextAsync("ชาฉบับสอง");
+        await _operator.DecideCampaignAsync(_brand, campaign, "approved", version: 3, products: [new(_product, second)])
+            .ExpectAsync(HttpStatusCode.NoContent);
+        // A review that the version passes unchanged publishes it again.
+        var review = Listings.ReviewPath(_brand, _complete);
+        await _operator.ReviewListingAsync(review, second, 1, Reason).ExpectAsync(HttpStatusCode.NoContent);
+        await _operator.DecideListingAsync(review, second, "passed", version: 2).ExpectAsync(HttpStatusCode.NoContent);
+        await RunWorkerAsync();
+        Assert.Empty(await ReportsAsync());
+
+        await PublishNextAsync("ชาฉบับสาม");
+        await RunWorkerAsync();
+        Assert.Equal([$"{campaign} {_brand}"], await ReportsAsync());
+
+        // The same events arrive a second time.
+        await ExecuteAsync("UPDATE catalogue.outbox_messages SET processed_at = NULL WHERE type LIKE 'catalogue.listing%'");
+        await RunWorkerAsync();
+        Assert.Single(await ReportsAsync());
+
+        Task<IReadOnlyList<string>> ReportsAsync() => QueryAsync("""
+            SELECT concat_ws(' ', aggregate_id, payload->>'brandId') FROM campaigns.outbox_messages
+            WHERE type = 'campaigns.campaign_outdated.v1'
+            """);
+
+        async Task RunWorkerAsync()
+        {
+            await using var worker = BuildWorker();
+            await worker.StartAsync(CancellationToken);
+            await UntilAsync("SELECT 'done' WHERE NOT EXISTS (SELECT FROM catalogue.outbox_messages WHERE type LIKE 'catalogue.listing%' AND processed_at IS NULL)");
+            await worker.StopAsync(CancellationToken);
+        }
+    }
+
+    /// <summary>Publishes a new version with another main taste than the first one.</summary>
+    private async Task<Guid> PublishNextAsync(string title)
+    {
+        var version = (await _owner.GetAsync(_complete.Path)).GetProperty("version").GetInt32();
+        var edit = _complete.Edit with { Version = version, Title = title, PrimaryTaste = _complete.Edit.Tastes[1] };
+        await _owner.PutAsync(_complete.Path, edit).ExpectAsync(HttpStatusCode.OK);
+        return await _owner.PublishListingAsync(_complete with { Edit = edit with { Version = version + 1 } });
+    }
+
     private async Task<Guid> ApprovedAsync(string type, int days = 7)
     {
         var campaign = await _owner.SentCampaignAsync(type, _product, _api.Day(1), days);

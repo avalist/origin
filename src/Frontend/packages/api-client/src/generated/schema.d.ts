@@ -1249,6 +1249,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/brand/products/{productId}/campaign-use": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetCampaignUse"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/brand/products": {
         parameters: {
             query?: never;
@@ -2245,6 +2261,7 @@ export interface components {
             sentAt: null | string;
             /** Format: date-time */
             endedAt: null | string;
+            problems: components["schemas"]["CampaignProblem"][];
             decisions: components["schemas"]["CampaignDecisionResponse"][];
         };
         CampaignSummary: {
@@ -2268,6 +2285,9 @@ export interface components {
         CampaignTypeOption: {
             type: string;
             periods: number[];
+        };
+        CampaignUseResponse: {
+            stopsCampaign: boolean;
         };
         CategoryTotal: {
             category: string;
@@ -8736,6 +8756,55 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PublicCampaignsResponse"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
+    GetCampaignUse: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                productId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CampaignUseResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
                 };
             };
             /** @description Internal Server Error */

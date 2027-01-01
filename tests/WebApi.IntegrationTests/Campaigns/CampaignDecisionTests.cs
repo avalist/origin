@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.Json;
+using Origin.BuildingBlocks.Security;
 using Origin.WebApi.IntegrationTests.Catalogue;
 using Origin.WebApi.IntegrationTests.Common;
 using Origin.WebApi.IntegrationTests.Identity;
@@ -9,7 +10,7 @@ using static Origin.WebApi.IntegrationTests.Campaigns.CampaignRequests;
 
 namespace Origin.WebApi.IntegrationTests.Campaigns;
 
-/// <summary>US-065, US-066 and TF-25-TC04: an operator decides, and the owner takes back or cancels.</summary>
+/// <summary>US-065, US-066, US-068 and TF-25-TC04: an operator decides or stops, and the owner takes back or cancels.</summary>
 public sealed class CampaignDecisionTests(DatabaseFixture server) : DatabaseTest(server), IAsyncLifetime
 {
     private const string Reason = "Synthetic reason for the owner";
@@ -279,6 +280,92 @@ public sealed class CampaignDecisionTests(DatabaseFixture server) : DatabaseTest
         await _owner.WithdrawAsync(sent[2], "cancel", 3).ExpectAsync(HttpStatusCode.OK);
     }
 
+    /// <summary>US-068-AC06, also while campaigns are off. The home page is in <see cref="PublicCampaignTests"/>.</summary>
+    [Fact]
+    public async Task AnOperatorStopsAnApprovedCampaignForGood()
+    {
+        var campaign = await _owner.SentCampaignAsync(Featured, _product, _api.Day(1));
+        await _operator.DecideCampaignAsync(_brand, campaign, "stopped", Reason)
+            .ExpectAsync(HttpStatusCode.Conflict, "campaign_state_invalid");
+        await _operator.ApproveCampaignAsync(_brand, campaign);
+        await _operator.PauseAsync("campaigns", _brand);
+        using (var silent = await _operator.DecideCampaignAsync(_brand, campaign, "stopped", version: 3))
+            Assert.Contains("reason_invalid", (await silent.ExpectAsync(HttpStatusCode.BadRequest)).GetRawText(), StringComparison.Ordinal);
+
+        await _operator.DecideCampaignAsync(_brand, campaign, "stopped", Reason, version: 3).ExpectAsync(HttpStatusCode.NoContent);
+
+        var read = await _owner.GetAsync($"campaigns/{campaign}");
+        Assert.Equal(("stopped", null), (read.Text("status"), read.Text("phase")));
+        Assert.NotNull(read.Text("endedAt"));
+        Assert.Empty(read.GetProperty("problems").EnumerateArray());
+        var decisions = read.GetProperty("decisions");
+        Assert.Equal(("stopped", Reason), (decisions[0].Text("decision"), decisions[0].Text("reason")));
+        Assert.Equal([$"{_revision} tea fresh"], await ApprovedFactsAsync(campaign));
+        Assert.Equal([$"operator approved stopped {Reason}"], await QueryAsync($"""
+            SELECT concat_ws(' ', actor_type, changes->'status'->>'from', changes->'status'->>'to', reason)
+            FROM audit.records WHERE action = 'campaign.decided' AND target_id = '{campaign}' AND reason IS NOT NULL
+            """));
+        Assert.Equal(["2 2 2"], await RecordsAsync(campaign));
+        await _operator.ReopenAsync("campaigns", 2, _brand);
+        await AssertOverAsync(campaign, 4);
+    }
+
+    /// <summary>US-068-AC06: an operator and the owner act on an approved campaign at the same moment.</summary>
+    [Fact]
+    public async Task OnlyTheFirstOfStoppingAndWithdrawingCounts()
+    {
+        foreach (var action in (string[])["cancel", "take-back", "cancel", "take-back"])
+        {
+            var campaign = await _owner.SentCampaignAsync(Featured, _product, _api.Day(1));
+            await _operator.ApproveCampaignAsync(_brand, campaign);
+
+            var answers = await Task.WhenAll(
+                _operator.DecideCampaignAsync(_brand, campaign, "stopped", Reason, version: 3),
+                _owner.WithdrawAsync(campaign, action, 3));
+
+            var refused = await Assert.Single(answers, row => !row.IsSuccessStatusCode).ExpectAsync(HttpStatusCode.Conflict);
+            Assert.Equal("campaign_changed", refused.Text("code"));
+            var isStopped = answers[0].IsSuccessStatusCode;
+            Assert.Equal(isStopped, (await _owner.GetAsync($"campaigns/{campaign}")).Text("status") == "stopped");
+            Assert.Equal([isStopped ? "2 2 2" : "1 1 1"], await RecordsAsync(campaign));
+        }
+    }
+
+    /// <summary>US-068-AC05: who can publish a product learns only whether that stops a campaign.</summary>
+    [Fact]
+    public async Task WhoeverPublishesAProductLearnsWhetherACampaignStops()
+    {
+        var editor = await StaffAsync("editor@example.test", BrandRights.ProductsManage);
+        var designer = await StaffAsync("designer@example.test", BrandRights.StorefrontManage);
+        var (_, _, other) = await _api.ApprovedSellerAsync(Database, _operator, "other@example.test");
+        var path = $"products/{_product}/campaign-use";
+        var campaign = await _owner.SentCampaignAsync(Featured, _product, _api.Day(1));
+        Assert.False(await StopsAsync(_owner, path));
+
+        await _operator.ApproveCampaignAsync(_brand, campaign);
+
+        Assert.True(await StopsAsync(_owner, path));
+        Assert.True(await StopsAsync(editor, path));
+        Assert.Equal(HttpStatusCode.Forbidden, await designer.StatusAsync(path));
+        Assert.False(await StopsAsync(other, path));
+        Assert.False(await StopsAsync(_owner, $"products/{Guid.CreateVersion7()}/campaign-use"));
+        await StartOnAsync(campaign, -6);
+        Assert.True(await StopsAsync(editor, path));
+        await StartOnAsync(campaign, -7);
+        Assert.False(await StopsAsync(editor, path));
+
+        // Nothing but the answer itself.
+        static async Task<bool> StopsAsync(AdminBrowser caller, string path) =>
+            Assert.Single((await caller.GetAsync(path)).EnumerateObject(), field => field.Name == "stopsCampaign").Value.GetBoolean();
+
+        async Task<AdminBrowser> StaffAsync(string email, string right)
+        {
+            var account = await _api.EnrolledAsync(email, Area.Brand);
+            await Database.JoinBrandAsync(_brand, email, "staff", right);
+            return await _api.SignedInAsync(account);
+        }
+    }
+
     /// <summary>Operators never see a draft, and nobody reaches the campaign of another brand.</summary>
     [Fact]
     public async Task OnlyTheRightPeopleReachASentRequest()
@@ -300,7 +387,11 @@ public sealed class CampaignDecisionTests(DatabaseFixture server) : DatabaseTest
         await DatabaseFixture.ExecuteAsync(Database.App, "DELETE FROM identity.user_roles");
         foreach (var path in (string[])["campaigns", ReviewPath(_brand, sent), $"{ReviewPath(_brand, sent)}/products/{_product}/cover"])
             await _operator.RawGetAsync(path).ExpectAsync(HttpStatusCode.Forbidden, "permission_denied");
-        await _operator.DecideCampaignAsync(_brand, sent, "refused", Reason).ExpectAsync(HttpStatusCode.Forbidden, "permission_denied");
+        foreach (var decision in (string[])["refused", "stopped", "approved"])
+        {
+            await _operator.DecideCampaignAsync(_brand, sent, decision, decision == "approved" ? null : Reason, products: Seen(_revision))
+                .ExpectAsync(HttpStatusCode.Forbidden, "permission_denied");
+        }
         Assert.Equal("submitted", (await _owner.GetAsync($"campaigns/{sent}")).Text("status"));
     }
 

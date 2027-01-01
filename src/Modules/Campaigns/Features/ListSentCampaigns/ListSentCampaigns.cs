@@ -8,13 +8,15 @@ using Origin.BuildingBlocks.Http;
 using Origin.BuildingBlocks.Messaging;
 using Origin.BuildingBlocks.Results;
 using Origin.Modules.Campaigns.Domain;
+using Origin.Modules.Campaigns.Features.Shared;
 using Origin.Modules.Campaigns.Infrastructure;
 
 namespace Origin.Modules.Campaigns.Features.ListSentCampaigns;
 
 /// <summary>
-/// <c>Filter</c> is <c>submitted</c> for what an operator must decide, oldest sent first, or <c>approved</c>, newest sent
-/// first. Without one it is <c>submitted</c>.
+/// <c>Filter</c> is <c>submitted</c> for what an operator must decide, oldest sent first, <c>approved</c>, newest sent first,
+/// or <c>outdated</c> for approved campaigns that stay hidden until an operator approves a new version of a product, earliest
+/// first day first and all at once. Without one it is <c>submitted</c>.
 /// </summary>
 internal sealed record ListSentCampaignsQuery(string? Filter, string? Cursor, int? Limit) : IQuery<Result<SentCampaignPage>>;
 
@@ -30,11 +32,13 @@ internal sealed record SentCampaignPage(IReadOnlyList<SentCampaignResponse> Item
 
 internal sealed class ListSentCampaignsValidator : AbstractValidator<ListSentCampaignsQuery>
 {
+    public const string Outdated = "outdated";
+
     public ListSentCampaignsValidator()
     {
         RuleFor(query => query.Filter)
-            .Must(value => value is null or CampaignStatus.Submitted or CampaignStatus.Approved)
-            .WithErrorCode("filter_invalid").WithMessage("Choose submitted or approved.");
+            .Must(value => value is null or CampaignStatus.Submitted or CampaignStatus.Approved or Outdated)
+            .WithErrorCode("filter_invalid").WithMessage("Choose submitted, approved or outdated.");
         RuleFor(query => query.Limit).InclusiveBetween(1, 100)
             .WithErrorCode("limit_invalid").WithMessage("Ask for 1 to 100 campaigns.");
         RuleFor(query => query.Cursor).Must(cursor => cursor is null || PageCursor.TryRead(cursor, out _))
@@ -42,13 +46,18 @@ internal sealed class ListSentCampaignsValidator : AbstractValidator<ListSentCam
     }
 }
 
-internal sealed class ListSentCampaignsHandler(CampaignsDbContext context, IDiscoverableBrands brands, TimeProvider time)
+internal sealed class ListSentCampaignsHandler(
+    CampaignsDbContext context, ShownParts parts, IDiscoverableBrands brands, TimeProvider time)
     : IQueryHandler<ListSentCampaignsQuery, Result<SentCampaignPage>>
 {
     private const int DefaultLimit = 50;
 
     public async Task<Result<SentCampaignPage>> Handle(ListSentCampaignsQuery request, CancellationToken cancellationToken)
     {
+        var now = time.GetUtcNow();
+        if (request.Filter == ListSentCampaignsValidator.Outdated)
+            return new SentCampaignPage(await DescribeAsync(await ListOutdatedAsync(now, cancellationToken), now, cancellationToken), null);
+
         var limit = request.Limit ?? DefaultLimit;
         var status = request.Filter ?? CampaignStatus.Submitted;
         var campaigns = context.Campaigns.AsNoTracking().Where(row => row.Status == status);
@@ -58,15 +67,37 @@ internal sealed class ListSentCampaignsHandler(CampaignsDbContext context, IDisc
         // One more than asked for shows whether another page exists.
         var found = await campaigns.Take(limit + 1).ToListAsync(cancellationToken);
         var page = found.Take(limit).ToList();
-        var names = page.Count == 0 ? [] : (await brands.ListAsync(cancellationToken))
-            .ToDictionary(brand => brand.Id, brand => brand.PublicName);
-        var today = CampaignSettings.DayOf(time.GetUtcNow());
-        return new SentCampaignPage(
-            [
-                .. page.Select(row => new SentCampaignResponse(row.Id, row.BrandId, names.GetValueOrDefault(row.BrandId),
-                    row.Type, row.Status, row.PhaseOn(today), row.FirstDay, row.Days, row.LastDay, row.SentAt!.Value))
-            ],
+        return new SentCampaignPage(await DescribeAsync(page, now, cancellationToken),
             found.Count > limit ? new PageCursor(page[^1].SentAt!.Value, page[^1].Id).Write() : null);
+    }
+
+    private async Task<IReadOnlyList<SentCampaignResponse>> DescribeAsync(
+        IReadOnlyList<Campaign> campaigns, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        var names = campaigns.Count == 0 ? [] : (await brands.ListAsync(cancellationToken))
+            .ToDictionary(brand => brand.Id, brand => brand.PublicName);
+        var today = CampaignSettings.DayOf(now);
+        return
+        [
+            .. campaigns.Select(row => new SentCampaignResponse(row.Id, row.BrandId, names.GetValueOrDefault(row.BrandId),
+                row.Type, row.Status, row.PhaseOn(today), row.FirstDay, row.Days, row.LastDay, row.SentAt!.Value))
+        ];
+    }
+
+    /// <summary>Asked each time and not kept, so that it is right even if a notice was lost.</summary>
+    private async Task<IReadOnlyList<Campaign>> ListOutdatedAsync(DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        var outdated = new List<Campaign>();
+        foreach (var campaign in (await context.ListNotOverAsync(now, cancellationToken))
+            .OrderBy(row => row.FirstDay).ThenBy(row => row.Id))
+        {
+            var shown = await parts.FindAsync(campaign.BrandId, campaign.ReadContent(), cancellationToken);
+            var codes = CampaignProblem.Find(campaign, shown, now).Select(problem => problem.Code).ToList();
+            // Without every product there is nothing complete to approve again.
+            if (codes.Contains(CampaignProblem.ProductChanged) && !codes.Contains(CampaignProblem.ProductNotShown))
+                outdated.Add(campaign);
+        }
+        return outdated;
     }
 
     private static IQueryable<Campaign> OldestFirst(IQueryable<Campaign> campaigns, PageCursor? after)

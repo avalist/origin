@@ -4,7 +4,7 @@ using Origin.Modules.Campaigns.Domain;
 
 namespace Origin.Modules.UnitTests.Campaigns;
 
-/// <summary>US-064, US-066 and US-067: what an owner can ask for, when it can be sent, taken back or cancelled, and who is shown. A day in Bangkok starts at 17:00 UTC.</summary>
+/// <summary>US-064 and US-066 to US-068: what an owner can ask for, when it can be sent, taken back, cancelled or stopped, and who is shown. A day in Bangkok starts at 17:00 UTC.</summary>
 public sealed class CampaignTests
 {
     private const string Launch = "product_launch";
@@ -120,6 +120,35 @@ public sealed class CampaignTests
         Assert.Equal(status == "approved", cancelled.Products[0].RevisionId is not null);
     }
 
+    /// <summary>US-068-AC03 and AC06. It runs from 11 to 17 January.</summary>
+    [Theory]
+    [InlineData("submitted", "2027-01-10T03:00:00Z", "approved returned refused")]
+    [InlineData("approved", "2027-01-10T16:59:59Z", "approved stopped")]
+    [InlineData("approved", "2027-01-17T16:59:59Z", "approved stopped")]
+    [InlineData("approved", "2027-01-17T17:00:00Z", "")]
+    [InlineData("returned", "2027-01-10T03:00:00Z", "")]
+    [InlineData("stopped", "2027-01-12T03:00:00Z", "")]
+    public void TheStateAndTheDayDecideWhatAnOperatorCanDo(string status, string now, string allowed)
+    {
+        var campaign = In(status);
+
+        Assert.Equal(allowed, string.Join(' ', ((string[])["approved", "returned", "refused", "stopped"])
+            .Where(decision => campaign.CheckDecide(campaign.Version, decision, At(now)) is null)));
+        Assert.Equal("campaign_changed", campaign.CheckDecide(campaign.Version - 1, "approved", At(now))?.Code);
+    }
+
+    [Fact]
+    public void AStoppedCampaignIsOverButKeepsWhatWasApproved()
+    {
+        var campaign = In("stopped");
+
+        Assert.False(campaign.IsOpen(Now));
+        Assert.Equal(Now, campaign.EndedAt);
+        Assert.NotNull(campaign.Products[0].RevisionId);
+        Assert.Equal(["campaign_state_invalid "], Describe(campaign.TakeBack(campaign.Version, Now).Errors));
+        Assert.Equal(["campaign_state_invalid "], Describe(campaign.Cancel(campaign.Version, Now).Errors));
+    }
+
     /// <summary>The highest number on any one day, and for launches only those that start on the same day.</summary>
     [Fact]
     public void TheSharingNumberIsTheHighestOfOneDay()
@@ -171,9 +200,9 @@ public sealed class CampaignTests
         if (status == "draft")
             return campaign;
         campaign.Send(null, Now);
-        if (status == "approved")
+        if (status is "approved" or "stopped")
             campaign.Approve([new ApprovedProduct(product, Guid.NewGuid(), "tea", "bright")], Guid.NewGuid(), Now);
-        else if (status != "submitted")
+        if (status is not ("approved" or "submitted"))
             campaign.Decline(status, "Synthetic reason", Guid.NewGuid(), Now);
         return campaign;
     }

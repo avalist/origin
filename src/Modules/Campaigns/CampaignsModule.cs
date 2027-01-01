@@ -7,6 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
+using Origin.BuildingBlocks.Brands;
 using Origin.BuildingBlocks.Http;
 using Origin.BuildingBlocks.Modules;
 using Origin.BuildingBlocks.Outbox;
@@ -15,6 +16,7 @@ using Origin.BuildingBlocks.Security;
 using Origin.BuildingBlocks.Stages;
 using Origin.Modules.Campaigns.Domain;
 using Origin.Modules.Campaigns.Features.CampaignOptions;
+using Origin.Modules.Campaigns.Features.CampaignUse;
 using Origin.Modules.Campaigns.Features.ChangeCampaign;
 using Origin.Modules.Campaigns.Features.CreateCampaign;
 using Origin.Modules.Campaigns.Features.DecideCampaign;
@@ -23,6 +25,7 @@ using Origin.Modules.Campaigns.Features.GetCampaign;
 using Origin.Modules.Campaigns.Features.ListCampaigns;
 using Origin.Modules.Campaigns.Features.ListSentCampaigns;
 using Origin.Modules.Campaigns.Features.PublicCampaigns;
+using Origin.Modules.Campaigns.Features.ReportOutdated;
 using Origin.Modules.Campaigns.Features.ReviewCampaign;
 using Origin.Modules.Campaigns.Features.SendCampaign;
 using Origin.Modules.Campaigns.Features.Shared;
@@ -50,7 +53,8 @@ public sealed class CampaignsModule : IModule
         services.AddScoped<CampaignAccess>();
         services.AddScoped<CampaignReader>();
         services.AddScoped<ShownParts>();
-        services.AddOutbox<CampaignsDbContext>();
+        services.AddOutbox<CampaignsDbContext>()
+            .AddEventHandler<ListingPublished, ListingPublishedHandler, CampaignsDbContext>("outdated-campaigns");
     }
 
     public void MapEndpoints(IEndpointRouteBuilder endpoints)
@@ -72,6 +76,8 @@ public sealed class CampaignsModule : IModule
         DeleteCampaignEndpoint.MapEndpoint(campaigns);
         SendCampaignEndpoint.MapEndpoint(campaigns);
         WithdrawCampaignEndpoints.MapEndpoint(campaigns);
+
+        GetCampaignUseEndpoint.MapEndpoint(endpoints);
 
         var sent = endpoints.MapGroup("/admin")
             .RequirePermission(Permissions.CampaignDecide)
