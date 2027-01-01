@@ -195,6 +195,20 @@ public sealed class ProductDiscoveryTests(DatabaseFixture server) : DatabaseTest
         Assert.DoesNotContain("secretword", body, StringComparison.Ordinal);
     }
 
+    /// <summary>TF-15-TC03: one character can be several words in the normalized form, and a word can have many parts.</summary>
+    [Fact]
+    public async Task TheSizeOfASearchIsLimitedAfterItIsNormalized()
+    {
+        using var refused = await _api.PublicGetAsync("products?q=" + Uri.EscapeDataString(new string('\uFDFA', 100)));
+        var body = await refused.Content.ReadAsStringAsync(CancellationToken);
+        var parts = string.Concat(Enumerable.Range(0, 33).Select(i => "ชา" + (char)('ก' + i)));
+        using var split = await _api.PublicGetAsync("products?q=" + Uri.EscapeDataString(parts));
+
+        Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
+        Assert.Contains("search_invalid", body, StringComparison.Ordinal);
+        Assert.Equal(HttpStatusCode.OK, split.StatusCode);
+    }
+
     /// <summary>US-056-AC01 and AC02. Each product is newer than the one before.</summary>
     [Fact]
     public async Task RelatedProductsAreTheMostSimilarOnesThatCanBeBoughtNow()

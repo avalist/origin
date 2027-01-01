@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Origin.BuildingBlocks.Results;
 using Origin.Modules.Catalogue.Domain;
 using Origin.Modules.Catalogue.Infrastructure;
 
@@ -7,6 +8,8 @@ namespace Origin.Modules.Catalogue.Features.DiscoverProducts;
 /// <summary>A search that was read against the current terms and the brands that can be shown now.</summary>
 internal sealed class ProductSearch
 {
+    public const string Invalid = "search_invalid";
+
     private readonly string _search;
     private readonly IReadOnlyDictionary<Guid, string> _brands;
     private IReadOnlyList<SearchedWord> _words;
@@ -14,16 +17,23 @@ internal sealed class ProductSearch
     private ProductSearch(string search, IReadOnlyDictionary<Guid, string> brands, IReadOnlyList<SearchedWord> words) =>
         (_search, _brands, _words) = (search, brands, words);
 
-    /// <summary>Null if there is nothing to search for, also if the text has only punctuation.</summary>
-    public static async Task<ProductSearch?> ReadAsync(CatalogueDbContext context, DiscoverableProducts.Snapshot snapshot,
+    public static string TooLong => $"Search with at most {SearchText.Length} characters and {SearchText.Words} words.";
+
+    /// <summary>
+    /// Null if there is nothing to search for, also if the text has only punctuation. Fails if the normalized text has too
+    /// many words: one character can become several, and each word makes the query deeper, up to a stack overflow.
+    /// </summary>
+    public static async Task<Result<ProductSearch?>> ReadAsync(CatalogueDbContext context, DiscoverableProducts.Snapshot snapshot,
         string? text, CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(text))
-            return null;
+            return Result<ProductSearch?>.Success(null);
         var search = await context.Database.SqlQuery<string>($"""SELECT catalogue.search_form({text}) AS "Value" """)
             .SingleAsync(cancellationToken);
         if (search.Length == 0)
-            return null;
+            return Result<ProductSearch?>.Success(null);
+        if (search.Split(' ').Length > SearchText.Words)
+            return Error.Validation(Invalid, TooLong, "q");
 
         var vocabulary = await context.Database.SqlQuery<KnownWord>($"""
             SELECT category, id AS term_id, catalogue.search_form(label) AS form FROM catalogue.terms WHERE field <> 'grind'
@@ -68,7 +78,10 @@ internal sealed class ProductSearch
         });
     }
 
-    /// <summary>Replaces words that no product has as a whole by the known words inside them.</summary>
+    /// <summary>
+    /// Replaces words that no product has as a whole by the known words inside them. A repeated word is kept once, because
+    /// it would only make the query deeper.
+    /// </summary>
     private async Task SplitAsync(IQueryable<DiscoverableProduct> products, CancellationToken cancellationToken)
     {
         List<SearchedWord> words = [];
@@ -79,7 +92,7 @@ internal sealed class ProductSearch
             else
                 words.AddRange(word.Parts);
         }
-        _words = words;
+        _words = [.. words.DistinctBy(word => word.Text)];
     }
 
     private IQueryable<DiscoverableProduct> Match(IQueryable<DiscoverableProduct> products, SearchedWord word, bool inNotes)

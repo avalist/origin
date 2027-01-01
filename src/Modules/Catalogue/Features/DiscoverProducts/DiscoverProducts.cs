@@ -68,12 +68,12 @@ internal sealed record ProductFilterOption(string Value, string Label, int Count
 internal sealed class DiscoverProductsValidator : AbstractValidator<DiscoverProductsQuery>
 {
     private const int Values = 20;
-    private const string Invalid = "search_invalid";
+    private const string Invalid = ProductSearch.Invalid;
 
     public DiscoverProductsValidator()
     {
         RuleFor(query => query.Q).Must(IsSearch).WithErrorCode(Invalid)
-            .WithMessage($"Search with at most {SearchText.Length} characters and {SearchText.Words} words.");
+            .WithMessage(ProductSearch.TooLong);
         RuleFor(query => query.Taste).Must(Fits).WithErrorCode(Invalid).WithMessage(TooMany);
         RuleFor(query => query.Tag).Must(Fits).WithErrorCode(Invalid).WithMessage(TooMany);
         RuleFor(query => query.Brand).Must(Fits).WithErrorCode(Invalid).WithMessage(TooMany);
@@ -123,7 +123,9 @@ internal sealed class DiscoverProductsHandler(CatalogueDbContext context, Discov
         DiscoverProductsQuery request, CancellationToken cancellationToken)
     {
         await using var snapshot = await products.ReadAsync(cancellationToken);
-        var search = await ProductSearch.ReadAsync(context, snapshot, request.Q, cancellationToken);
+        var read = await ProductSearch.ReadAsync(context, snapshot, request.Q, cancellationToken);
+        if (!read.TryGetValue(out var search))
+            return Result<DiscoveredProductsResponse>.Failure(read.Errors);
         var selection = await ProductSelection.ReadAsync(context, snapshot, search, request, cancellationToken);
 
         var found = await selection.FindAsync(cancellationToken);
