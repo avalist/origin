@@ -13,6 +13,7 @@ export const typeName = (type: string) => types[type] ?? type
 
 export const filterNames: Record<CampaignFilter, string> = {
   submitted: 'รอการตรวจสอบ',
+  outdated: 'ต้องอนุมัติอีกครั้ง',
   approved: 'อนุมัติแล้ว',
 }
 
@@ -25,6 +26,7 @@ const states: Record<string, [name: string, tone: StatusTone]> = {
   ended: ['จบแล้ว', 'idle'],
   refused: ['ไม่อนุมัติ', 'stop'],
   cancelled: ['แบรนด์ยกเลิกแล้ว', 'stop'],
+  stopped: ['ผู้ดูแลหยุดแล้ว', 'stop'],
 }
 
 /** An approved campaign is told by its days. */
@@ -33,10 +35,17 @@ export function campaignState({ status, phase }: { status: string; phase: string
   return { name, tone }
 }
 
+/** Whether it is approved and still has days left. */
+export const isApprovedNow = ({ phase }: Campaign) => phase === 'upcoming' || phase === 'running'
+
+/** A new version of a product hides the campaign, and is the reason to approve it again. */
+export const isNewVersion = ({ code }: Problem) => code === 'product_changed'
+
 const decisions: Record<string, string> = {
   approved: 'อนุมัติ',
   returned: 'ขอให้แก้ไข',
   refused: 'ไม่อนุมัติ',
+  stopped: 'หยุดแคมเปญ',
 }
 export const decisionName = (code: string) => decisions[code] ?? code
 
@@ -53,18 +62,21 @@ const problems: Record<string, string> = {
   first_day_passed: 'ถึงวันเริ่มแล้ว แบรนด์ต้องเลือกวันใหม่',
 }
 
-export function problemText({ code, productId }: Problem, { products }: Campaign) {
-  if (code !== 'product_not_shown') return problems[code] ?? code
+export function problemText(problem: Problem, { products }: Campaign) {
+  const { code, productId } = problem
   const product = products.find(({ id }) => id === productId)
-  return `ลูกค้าไม่เห็นสินค้า ${product ? productTitle(product) : ''} ตอนนี้`
+  const title = product ? productTitle(product) : ''
+  if (isNewVersion(problem)) return `สินค้า ${title} มีฉบับใหม่ที่ยังไม่ได้อนุมัติ`
+  if (code === 'product_not_shown') return `ลูกค้าไม่เห็นสินค้า ${title} ตอนนี้`
+  return problems[code] ?? code
 }
 
 export const campaignErrors: Record<string, string> = {
   activity_unavailable:
-    'ตอนนี้อนุมัติไม่ได้ เพราะกิจกรรมแคมเปญไม่ได้เปิดให้แบรนด์นี้ แต่ยังขอให้แก้ไขหรือไม่อนุมัติได้ ตรวจสอบได้ที่หน้าควบคุมกิจกรรม',
+    'ตอนนี้อนุมัติไม่ได้ เพราะกิจกรรมแคมเปญไม่ได้เปิดให้แบรนด์นี้ แต่ผลอื่นยังบันทึกได้ ตรวจสอบได้ที่หน้าควบคุมกิจกรรม',
   campaign_unknown: 'ไม่พบแคมเปญนี้',
   campaign_changed: 'คำขอหรือสินค้าเปลี่ยนไปหลังจากที่เปิดดู จึงยังไม่ได้บันทึก หน้านี้แสดงข้อมูลล่าสุดแล้ว',
   campaign_state_invalid:
-    'คำขอนี้ไม่รอผลแล้ว อาจมีผู้ดูแลคนอื่นบันทึกก่อน หรือแบรนด์นำกลับไปแก้หรือยกเลิก จึงยังไม่ได้บันทึก',
+    'สถานะของแคมเปญเปลี่ยนไปแล้ว อาจมีผู้ดูแลคนอื่นบันทึกก่อน แบรนด์นำกลับไปแก้หรือยกเลิก หรือครบทุกวันแล้ว จึงยังไม่ได้บันทึก',
   campaign_not_showable: 'อนุมัติไม่ได้ เพราะมีสิ่งที่ลูกค้าไม่เห็นตอนนี้ หรือถึงวันเริ่มแล้ว ดูสาเหตุด้านล่าง',
 }

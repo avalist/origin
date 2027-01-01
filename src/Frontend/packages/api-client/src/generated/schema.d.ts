@@ -2729,6 +2729,7 @@ export interface components {
             title: string;
             body: string;
             activity: string;
+            template: string;
             /** Format: uuid */
             brandId: null | string;
             /** Format: uuid */

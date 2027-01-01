@@ -13,6 +13,8 @@ import {
   decisionName,
   formatDays,
   hiddenBrand,
+  isApprovedNow,
+  isNewVersion,
   problemText,
   productTitle,
   typeName,
@@ -82,14 +84,21 @@ function Sections({
   // The form keeps the request as the operator saw it when opening the form.
   const form = useOpenForm<Campaign>(() => decisionHeading.current?.focus())
   const { brandId, decisions, problems } = campaign
-  const isWaiting = campaign.status === 'submitted'
+  const isApproved = isApprovedNow(campaign)
+  const openName = !isApproved
+    ? 'บันทึกผลการตรวจสอบ'
+    : problems.some(isNewVersion)
+      ? 'อนุมัติอีกครั้งหรือหยุดแคมเปญ'
+      : 'หยุดแคมเปญ'
 
   return (
     <div className="grid items-start gap-4 lg:grid-cols-[22rem_minmax(0,1fr)] lg:grid-rows-[auto_1fr] xl:grid-cols-[26rem_minmax(0,1fr)]">
       <div className="min-w-0 space-y-4">
         {problems.length > 0 && (
           <Alert>
-            <p className="font-medium">ยังอนุมัติไม่ได้</p>
+            <p className="font-medium">
+              {isApproved ? 'แคมเปญนี้แสดงบนหน้าแรกไม่ได้ตอนนี้' : 'ยังอนุมัติไม่ได้'}
+            </p>
             <ul className="list-disc pl-5">
               {problems.map((problem) => (
                 <li key={`${problem.code} ${problem.productId}`}>
@@ -111,7 +120,7 @@ function Sections({
         title="การตรวจสอบ"
         headingRef={decisionHeading}
         aside={
-          isWaiting &&
+          (campaign.status === 'submitted' || isApproved) &&
           !form.editing && (
             <Button
               size="small"
@@ -120,7 +129,7 @@ function Sections({
                 form.open(campaign)
               }}
             >
-              บันทึกผลการตรวจสอบ
+              {openName}
             </Button>
           )
         }
@@ -190,6 +199,16 @@ function CampaignFacts({ campaign }: { campaign: Campaign }) {
         ))}
       </ul>,
     ],
+    ...(isApprovedNow(campaign)
+      ? [
+          [
+            'การแสดง',
+            campaign.problems.length > 0
+              ? 'แสดงไม่ได้ตอนนี้'
+              : 'แสดงได้ในช่วงวันของแคมเปญ ขณะที่กิจกรรมแคมเปญเปิดให้แบรนด์นี้',
+          ] satisfies [string, ReactNode],
+        ]
+      : []),
     ...(type === 'brand_spotlight' ? [['ข้อความ', text] satisfies [string, ReactNode]] : []),
     ['ช่วงวัน', `${formatDays(firstDay, lastDay)}${days ? ` (${days} วัน)` : ''}`],
     ...(status === 'submitted' || status === 'approved'
@@ -199,7 +218,12 @@ function CampaignFacts({ campaign }: { campaign: Campaign }) {
       ? [['ส่งเมื่อ', formatTime(campaign.sentAt)] satisfies [string, ReactNode]]
       : []),
     ...(campaign.endedAt
-      ? [['ยกเลิกเมื่อ', formatTime(campaign.endedAt)] satisfies [string, ReactNode]]
+      ? [
+          [status === 'stopped' ? 'หยุดเมื่อ' : 'ยกเลิกเมื่อ', formatTime(campaign.endedAt)] satisfies [
+            string,
+            ReactNode,
+          ],
+        ]
       : []),
   ]
   return <Facts items={items} />

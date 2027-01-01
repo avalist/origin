@@ -373,3 +373,58 @@ test('takes the draft off the screen once access is lost', async () => {
     expect(within(menu).queryByRole('link', { name: 'สินค้า' })).not.toBeInTheDocument()
   })
 })
+
+const use = `GET ${base}/p1/campaign-use`
+const publish = `POST ${base}/p1/publish`
+
+/** A published product with a changed draft that is ready to publish. */
+function openPublished() {
+  const opened = open({
+    version: 7,
+    missing: [],
+    canPublish: true,
+    review: {
+      id: 'r1',
+      number: 1,
+      status: 'published',
+      reviewCause: null,
+      reviewReason: null,
+      decisionReason: null,
+    },
+  })
+  opened.api.answer(`GET ${base}/p1/revisions`, () => [])
+  opened.api.answer(publish, () => ({ number: 2, status: 'published', reviewCause: null }))
+  return opened
+}
+
+test('warns before a new version stops a campaign, each time', async () => {
+  const { api, user } = openPublished()
+  api.answer(use, () => ({ stopsCampaign: true }))
+  await user.click(await button('เผยแพร่ฉบับใหม่'))
+  expect(await screen.findByText(/^แคมเปญที่มีสินค้านี้จะไม่แสดง/)).toBeVisible()
+  await user.click(await button('กลับ'))
+  expect(api.calls(publish)).toHaveLength(0)
+
+  await user.click(await button('เผยแพร่ฉบับใหม่'))
+  await user.click(await button('ยืนยันเผยแพร่'))
+  expect(await screen.findByText('เผยแพร่ฉบับที่ 2 แล้ว')).toBeVisible()
+  expect(api.calls(use)).toHaveLength(2)
+  expect(api.bodies(publish)).toEqual([{ version: 7 }])
+})
+
+test('publishes without a question if no campaign stops', async () => {
+  const { api, user } = openPublished()
+  api.answer(use, () => ({ stopsCampaign: false }))
+  await user.click(await button('เผยแพร่ฉบับใหม่'))
+  expect(await screen.findByText('เผยแพร่ฉบับที่ 2 แล้ว')).toBeVisible()
+  expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+})
+
+test('can publish when it is unknown whether a campaign stops', async () => {
+  const { api, user } = openPublished()
+  api.refuse(use, 500, 'unexpected')
+  await user.click(await button('เผยแพร่ฉบับใหม่'))
+  expect(await screen.findByText(/^ตอนนี้ตรวจสอบไม่ได้/)).toBeVisible()
+  await user.click(await button('ยืนยันเผยแพร่'))
+  expect(await screen.findByText('เผยแพร่ฉบับที่ 2 แล้ว')).toBeVisible()
+})

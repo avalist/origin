@@ -48,7 +48,7 @@ function Campaigns({ filter }: { filter: CampaignFilter }) {
   const campaigns = useCampaigns(filter)
   const data = isLost(campaigns.error) ? undefined : campaigns.data
   const items = data?.pages.flatMap((page) => page.items)
-  const isApproved = filter === 'approved'
+  const isApproved = filter !== 'submitted'
   return (
     <>
       <LoadState query={{ ...campaigns, data }} loading="กำลังโหลดรายการ" texts={campaignErrors} />

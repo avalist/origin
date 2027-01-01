@@ -14117,6 +14117,7 @@
           "title",
           "body",
           "activity",
+          "template",
           "brandId",
           "productId",
           "occurredAt",
@@ -14135,6 +14136,9 @@
             "type": "string"
           },
           "activity": {
+            "type": "string"
+          },
+          "template": {
             "type": "string"
           },
           "brandId": {

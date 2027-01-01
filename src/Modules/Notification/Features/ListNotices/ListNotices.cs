@@ -18,11 +18,12 @@ internal sealed record ListNoticesQuery(string? Cursor, int? Limit) : IQuery<Res
 /// <summary>
 /// Title and body are Thai text. A blank line separates paragraphs. <c>BrandId</c> is the brand to review, or null if
 /// the notice asks for no review. <c>ProductId</c> is its product to review, or null if the review is not about one.
-/// <c>Activity</c> is the code of the activity, such as <c>campaigns</c> for a campaign to review.
+/// <c>Activity</c> is the code of the activity, such as <c>campaigns</c> for a campaign to review. <c>Template</c> is the kind
+/// of notice, such as <c>campaign_outdated</c> for a campaign that needs another approval.
 /// </summary>
 internal sealed record NoticeResponse(
-    Guid Id, string Title, string Body, string Activity, Guid? BrandId, Guid? ProductId, DateTimeOffset OccurredAt,
-    DateTimeOffset? ReadAt);
+    Guid Id, string Title, string Body, string Activity, string Template, Guid? BrandId, Guid? ProductId,
+    DateTimeOffset OccurredAt, DateTimeOffset? ReadAt);
 
 internal sealed record NoticePage(IReadOnlyList<NoticeResponse> Items, string? NextCursor);
 
@@ -64,8 +65,8 @@ internal sealed class ListNoticesQueryHandler(NotificationDbContext context, IAc
     {
         var text = templates.Write(notice);
         return new NoticeResponse(
-            notice.Id, text.Title, string.Join("\n\n", text.Paragraphs), notice.Activity, notice.BrandId, notice.ProductId,
-            notice.OccurredAt, notice.ReadAt);
+            notice.Id, text.Title, string.Join("\n\n", text.Paragraphs), notice.Activity, notice.TemplateKey,
+            notice.BrandId, notice.ProductId, notice.OccurredAt, notice.ReadAt);
     }
 }
 

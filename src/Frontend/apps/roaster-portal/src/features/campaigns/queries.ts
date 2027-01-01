@@ -7,6 +7,7 @@ type Schemas = components['schemas']
 export type Campaign = Schemas['CampaignResponse']
 export type CampaignSummary = Schemas['CampaignSummary']
 export type CampaignOptions = Schemas['CampaignOptionsResponse']
+export type Problem = Schemas['CampaignProblem']
 export type Decision = Schemas['CampaignDecisionResponse']
 
 /** The first part of every key here, so that all of it can be dropped together. */

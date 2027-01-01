@@ -244,7 +244,7 @@ One migration in schema `campaigns`: the check on `status` also allows `stopped`
 - The handler asks `IPublishedProducts` for the version, so that a late or repeated event does not report a campaign that was approved again.
 - The notice is only a message. A lost one never shows or hides a campaign, and the list stays right without it.
 - Thai notice: title `มีแคมเปญต้องอนุมัติอีกครั้ง`, text `สินค้าในแคมเปญมีฉบับใหม่เมื่อ {เวลา} แคมเปญจึงไม่แสดงจนกว่าจะอนุมัติอีกครั้ง`. It names no brand or product.
-- Notices of this kind lead to `/campaigns?filter=outdated`. The others still lead to `/campaigns`.
+- Notices of this kind lead to `/campaigns?filter=outdated`. The others still lead to `/campaigns`. To tell them apart, `GET /admin/notices` also answers `template`, the code of the notice template, such as `campaign_outdated`.
 
 ### 5.8 Storefront
 
@@ -372,6 +372,10 @@ Approved with this spec:
 7. An operator can stop a campaign before it starts too. Stopping works while campaigns are off.
 8. The season leaves the home page until R2-FS03.
 9. The new texts of `/for-brands` in §5.8.
+
+Approved by the project developer during C04, on 2027-01-01:
+
+10. `GET /admin/notices` also answers `template` (§5.7). The field is new and changes nothing that existed.
 
 The project developer approved the draft on 2027-01-01: the business rules in §3 as business owner or with the Founder's agreement, and the technical design, chunks C01 to C04 and verification as technical owner. This covers synthetic data only.
 

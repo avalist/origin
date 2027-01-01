@@ -202,7 +202,8 @@ public sealed class ReviewNoticeTests(DatabaseFixture server) : OutboxTest(serve
         Assert.Single(await SubjectsAsync(First, details), subject => subject == CampaignOutdated);
         var notice = (await _operator.GetAsync("notices")).GetProperty("items").EnumerateArray()
             .Single(row => row.Text("title") == CampaignOutdated);
-        Assert.Equal(("campaigns", _brand), (notice.Text("activity"), notice.GetProperty("brandId").GetGuid()));
+        Assert.Equal(("campaigns", "campaign_outdated", _brand),
+            (notice.Text("activity"), notice.Text("template"), notice.GetProperty("brandId").GetGuid()));
         AssertHoldsNone(details, notice.Text("body")!);
     }
 

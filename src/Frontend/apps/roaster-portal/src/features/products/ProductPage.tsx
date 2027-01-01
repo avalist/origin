@@ -34,6 +34,7 @@ import {
   revisionQuery,
   revisionsQuery,
   useLostProducts,
+  type CampaignUse,
   type Draft,
   type Term,
 } from './queries'
@@ -288,6 +289,20 @@ function Editor({
     },
   })
 
+  /** What to warn about before publishing. `isKnown` is false if the server could not say whether a campaign stops. */
+  const [warning, setWarning] = useState<{ version: number; isKnown: boolean }>()
+  // Not a query, because every press must ask again.
+  const askCampaign = useMutation<CampaignUse, Error, number>({
+    mutationFn: () =>
+      api.get('/api/v1/brand/products/{productId}/campaign-use', { path: { productId: id } }),
+    onMutate: () => onNotice(''),
+    onSuccess: ({ stopsCampaign }, version) => {
+      if (stopsCampaign) setWarning({ version, isKnown: true })
+      else publish.mutate(version)
+    },
+    onError: (_, version) => setWarning({ version, isKnown: false }),
+  })
+
   const changeOffers = useMutation({
     mutationFn: ({ revisionId, offers }: { revisionId: string; offers: Offers }) =>
       api.put('/api/v1/brand/products/{id}/revisions/{revisionId}/offers', {
@@ -331,6 +346,7 @@ function Editor({
     save.isPending ||
     attach.isPending ||
     detach.isPending ||
+    askCampaign.isPending ||
     publish.isPending ||
     changeOffers.isPending
   const isStale = !isBusy && draft.version !== base.version
@@ -380,8 +396,9 @@ function Editor({
 
   /** Only a complete draft can be published, and what was just saved may still lack something. */
   const saveAndPublish = () =>
-    afterSaving(({ version, canPublish }) => {
-      if (canPublish) publish.mutate(version)
+    afterSaving(({ version, canPublish, review }) => {
+      // A product that was never published cannot be in a campaign.
+      if (canPublish) (review ? askCampaign : publish).mutate(version)
       else {
         onNotice('บันทึกแบบร่างแล้ว แต่ยังเผยแพร่ไม่ได้เพราะข้อมูลยังไม่ครบ')
         missing.current?.focus()
@@ -556,6 +573,25 @@ function Editor({
           </div>
         )}
       </div>
+      <ConfirmDialog
+        open={!!warning}
+        title={
+          warning?.isKnown === false ? 'ไม่รู้ว่าจะมีแคมเปญหยุดแสดงหรือไม่' : 'เผยแพร่แล้วแคมเปญจะหยุดแสดง'
+        }
+        action="ยืนยันเผยแพร่"
+        cancel="กลับ"
+        loading={publish.isPending}
+        onCancel={() => setWarning(undefined)}
+        onConfirm={() =>
+          warning && publish.mutate(warning.version, { onSettled: () => setWarning(undefined) })
+        }
+        onClosed={() => statusHeading.current?.focus()}
+      >
+        <p>
+          {warning?.isKnown === false && 'ตอนนี้ตรวจสอบไม่ได้ว่าสินค้านี้อยู่ในแคมเปญที่อนุมัติแล้วหรือไม่ ถ้าอยู่ '}
+          แคมเปญที่มีสินค้านี้จะไม่แสดง จนกว่าผู้ดูแลระบบจะอนุมัติอีกครั้ง วันที่เสียไปจะไม่ได้คืน
+        </p>
+      </ConfirmDialog>
       <ConfirmDialog {...guard.discard} onClosed={focusTop}>
         <p>
           สิ่งที่แก้ไขใน
