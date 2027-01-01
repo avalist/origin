@@ -6,6 +6,7 @@ using Origin.BuildingBlocks.Brands;
 using Origin.BuildingBlocks.Http;
 using Origin.BuildingBlocks.Messaging;
 using Origin.BuildingBlocks.Results;
+using Origin.Modules.Catalogue.Domain;
 using Origin.Modules.Catalogue.Features.PublicProduct;
 using Origin.Modules.Catalogue.Features.Shared;
 using Origin.Modules.Catalogue.Infrastructure;
@@ -22,7 +23,7 @@ internal sealed record ListRelatedProductsQuery(string Slug, Guid ProductId) : I
 internal sealed record RelatedProductsResponse(IReadOnlyList<DiscoveredProductCard> Items);
 
 internal sealed class ListRelatedProductsHandler(
-    IShopAddresses addresses, PublicProducts shownProducts, DiscoverableProducts products)
+    CatalogueDbContext context, IShopAddresses addresses, PublicProducts shownProducts, DiscoverableProducts products)
     : IQueryHandler<ListRelatedProductsQuery, Result<RelatedProductsResponse>>
 {
     private const int Limit = 4;
@@ -37,23 +38,27 @@ internal sealed class ListRelatedProductsHandler(
             || await shownProducts.FindAsync(brandId, request.ProductId, cancellationToken) is not { Content: var content })
             return PublicPageError.Unknown();
 
-        var tastes = content.Terms.Where(term => term.Field == "taste").Select(term => term.Id).ToArray();
-        var tags = content.Terms.Where(term => term.Field == "tag").Select(term => term.Id).ToArray();
+        var tastes = content.Terms.Where(term => term.Field == "taste").Select(term => term.Id).ToHashSet();
+        var wanted = content.Terms.Where(term => term.Field is "taste" or "tag").Select(term => term.Id).ToArray();
 
         await using var snapshot = await products.ReadAsync(cancellationToken);
-        var similar = await snapshot.Products
-            .Where(row => row.Revision.Category == content.Category && row.Product.Id != request.ProductId
-                && row.Revision.Variants.Any(size =>
-                    (size.Offer == null ? size.Availability : size.Offer.Availability) == "available"))
+        // Counted here, because counting in the query for the products reads the terms of each one by one.
+        var shared = (await context.Set<RevisionTerm>().Where(used => wanted.Contains(used.TermId))
+                .Select(used => new { used.RevisionId, used.TermId }).ToListAsync(cancellationToken))
+            .ToLookup(used => used.RevisionId, used => tastes.Contains(used.TermId));
+        var buyable = await snapshot.Products(content.Category)
+            .Where(row => row.Product.Id != request.ProductId && row.Lowest != null)
             .Select(row => new
             {
-                row.Product.Id, row.Product.BrandId, row.Product.FirstPublishedAt,
-                SameMainTaste = row.Revision.PrimaryTaste == content.PrimaryTaste,
-                Tastes = row.Revision.Terms.Count(used => tastes.Contains(used.TermId)),
-                Tags = row.Revision.Terms.Count(used => tags.Contains(used.TermId))
+                row.Product.Id, row.Product.BrandId, row.Product.FirstPublishedAt, RevisionId = row.Revision.Id,
+                SameMainTaste = row.Revision.PrimaryTaste == content.PrimaryTaste
             })
-            .Where(row => row.Tastes > 0 || row.Tags > 0)
             .ToListAsync(cancellationToken);
+        var similar = buyable.Where(row => shared.Contains(row.RevisionId)).Select(row => new
+        {
+            row.Id, row.BrandId, row.FirstPublishedAt, row.SameMainTaste,
+            Tastes = shared[row.RevisionId].Count(isTaste => isTaste), Tags = shared[row.RevisionId].Count(isTaste => !isTaste)
+        });
 
         // Which two of a brand count depends on the order of all of them.
         var ordered = similar

@@ -31,12 +31,15 @@ internal sealed class ListNewReleasesHandler(DiscoverableProducts products, Time
     {
         var since = time.GetUtcNow().AddDays(-Days);
         await using var snapshot = await products.ReadAsync(cancellationToken);
-        var releases = snapshot.Products.Where(row => row.Product.FirstPublishedAt >= since);
-        var total = await releases.CountAsync(cancellationToken);
+        // All of them, because the total needs the same query as the page.
+        var releases = await snapshot.Products()
+            .Where(row => row.Product.FirstPublishedAt >= since)
+            .OrderByDescending(row => row.Product.FirstPublishedAt).ThenBy(row => row.Product.Id)
+            .Select(row => new { row.Product.Id, row.Product.FirstPublishedAt })
+            .ToListAsync(cancellationToken);
         var items = await snapshot.FindCardsAsync(
-            releases.OrderByDescending(row => row.Product.FirstPublishedAt).ThenBy(row => row.Product.Id)
-                .Page(request.Page), cancellationToken);
-        return new NewReleasesResponse(items, total, request.Page, ProductPages.CountOf(total));
+            [.. releases.Page(request.Page).Select(row => (row.Id, row.FirstPublishedAt))], cancellationToken);
+        return new NewReleasesResponse(items, releases.Count, request.Page, ProductPages.CountOf(releases.Count));
     }
 }
 

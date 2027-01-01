@@ -10,12 +10,14 @@ internal sealed class ProductSearch
 {
     public const string Invalid = "search_invalid";
 
+    private readonly CatalogueDbContext _context;
     private readonly string _search;
     private readonly IReadOnlyDictionary<Guid, string> _brands;
     private IReadOnlyList<SearchedWord> _words;
 
-    private ProductSearch(string search, IReadOnlyDictionary<Guid, string> brands, IReadOnlyList<SearchedWord> words) =>
-        (_search, _brands, _words) = (search, brands, words);
+    private ProductSearch(CatalogueDbContext context, string search, IReadOnlyDictionary<Guid, string> brands,
+        IReadOnlyList<SearchedWord> words) =>
+        (_context, _search, _brands, _words) = (context, search, brands, words);
 
     public static string TooLong => $"Search with at most {SearchText.Length} characters and {SearchText.Words} words.";
 
@@ -50,21 +52,23 @@ internal sealed class ProductSearch
             SELECT id, catalogue.search_form(name) AS form FROM unnest({ids}, {names}) AS brand (id, name)
             """).ToDictionaryAsync(brand => brand.Id, brand => brand.Form, cancellationToken);
 
-        var found = new ProductSearch(search, brands, SearchText.Read(search, vocabulary));
-        await found.SplitAsync(snapshot.Products, cancellationToken);
+        var found = new ProductSearch(context, search, brands, SearchText.Read(search, vocabulary));
+        await found.SplitAsync(snapshot.Versions(), cancellationToken);
         return found;
     }
 
-    public IQueryable<DiscoverableProduct> Match(IQueryable<DiscoverableProduct> products) =>
-        _words.Aggregate(products, (rows, word) => Match(rows, word, inNotes: true));
+    public IQueryable<ListingRevision> Match(IQueryable<ListingRevision> versions) =>
+        _words.Aggregate(versions, (rows, word) => Match(rows, word, inNotes: true));
 
     /// <summary>How well each product matches. 1 is the best.</summary>
-    /// <param name="chosen">The same products as <paramref name="found"/>.</param>
-    public async Task<IReadOnlyDictionary<Guid, int>> RankAsync(IQueryable<DiscoverableProduct> chosen,
+    public async Task<IReadOnlyDictionary<Guid, int>> RankAsync(
         IReadOnlyCollection<FoundProduct> found, CancellationToken cancellationToken)
     {
-        var withoutNotes = await _words.Aggregate(chosen, (rows, word) => Match(rows, word, inNotes: false))
-            .Select(row => row.Product.Id).ToHashSetAsync(cancellationToken);
+        // Also those that cannot be listed, because only the found ones are looked up.
+        var withoutNotes = await _words.Aggregate(
+                _context.ListingRevisions.AsNoTracking().Where(row => row.Status == RevisionStatus.Published),
+                (rows, word) => Match(rows, word, inNotes: false))
+            .Select(row => row.Id).ToHashSetAsync(cancellationToken);
         var gap = GapOf(_search);
         var search = Close(_search, gap);
         return found.ToDictionary(row => row.Id, row => Close(row.SearchTitle, gap) switch
@@ -73,7 +77,7 @@ internal sealed class ProductSearch
             var title when title.StartsWith(search, StringComparison.Ordinal) => 2,
             var title when title.Contains(search, StringComparison.Ordinal) => 3,
             _ when Close(_brands[row.BrandId], gap).StartsWith(search, StringComparison.Ordinal) => 4,
-            _ when withoutNotes.Contains(row.Id) => 5,
+            _ when withoutNotes.Contains(row.RevisionId) => 5,
             _ => 6
         });
     }
@@ -82,12 +86,12 @@ internal sealed class ProductSearch
     /// Replaces words that no product has as a whole by the known words inside them. A repeated word is kept once, because
     /// it would only make the query deeper.
     /// </summary>
-    private async Task SplitAsync(IQueryable<DiscoverableProduct> products, CancellationToken cancellationToken)
+    private async Task SplitAsync(IQueryable<ListingRevision> versions, CancellationToken cancellationToken)
     {
         List<SearchedWord> words = [];
         foreach (var word in _words)
         {
-            if (word.Parts.Count == 0 || await Match(products, word, inNotes: true).AnyAsync(cancellationToken))
+            if (word.Parts.Count == 0 || await Match(versions, word, inNotes: true).AnyAsync(cancellationToken))
                 words.Add(word);
             else
                 words.AddRange(word.Parts);
@@ -95,7 +99,7 @@ internal sealed class ProductSearch
         _words = [.. words.DistinctBy(word => word.Text)];
     }
 
-    private IQueryable<DiscoverableProduct> Match(IQueryable<DiscoverableProduct> products, SearchedWord word, bool inNotes)
+    private IQueryable<ListingRevision> Match(IQueryable<ListingRevision> versions, SearchedWord word, bool inNotes)
     {
         var gap = GapOf(word.Text);
         var text = Close(word.Text, gap);
@@ -103,12 +107,14 @@ internal sealed class ProductSearch
             .Select(brand => brand.Key).ToArray();
         var terms = word.Known.Select(known => known.TermId).OfType<Guid>().ToArray();
         var categories = word.Known.Where(known => known.TermId is null).Select(known => known.Category).ToArray();
-        return products.Where(row =>
-            EF.Property<string>(row.Revision, ListingMapping.SearchTitle).Replace(gap, "").Contains(text)
-            || (inNotes && EF.Property<string>(row.Revision, ListingMapping.SearchNotes).Replace(gap, "").Contains(text))
-            || brands.Contains(row.Revision.BrandId)
-            || categories.Contains(row.Revision.Category)
-            || row.Revision.Terms.Any(used => terms.Contains(used.TermId)));
+        // By ID, because PostgreSQL overrates a condition on each version so much that it compiles the query first.
+        var withTerm = _context.Set<RevisionTerm>().Where(used => terms.Contains(used.TermId)).Select(used => used.RevisionId);
+        return versions.Where(row =>
+            EF.Property<string>(row, ListingMapping.SearchTitle).Replace(gap, "").Contains(text)
+            || (inNotes && EF.Property<string>(row, ListingMapping.SearchNotes).Replace(gap, "").Contains(text))
+            || brands.Contains(row.BrandId)
+            || categories.Contains(row.Category)
+            || withTerm.Contains(row.Id));
     }
 
     /// <summary>

@@ -1,9 +1,10 @@
 namespace Origin.Modules.Catalogue.Features.DiscoverProducts;
 
 /// <summary>What the order of a list needs to know about a product.</summary>
+/// <param name="RevisionId">Its published version.</param>
 /// <param name="Lowest">The price on the card, in satang. Null if no size is available.</param>
-/// <param name="SearchTitle">The normalized title.</param>
-internal sealed record FoundProduct(Guid Id, Guid BrandId, string Category, Guid PrimaryTaste,
+/// <param name="SearchTitle">The normalized title. Empty without a search.</param>
+internal sealed record FoundProduct(Guid Id, Guid BrandId, Guid RevisionId, string Category, Guid PrimaryTaste,
     DateTimeOffset? FirstPublishedAt, long? Lowest, string SearchTitle)
 {
     public bool Buyable => Lowest is not null;

@@ -10,8 +10,7 @@ internal static class ProductPages
 
     public static int CountOf(int total) => (total + Size - 1) / Size;
 
-    /// <summary>The query must have a complete order.</summary>
-    public static IQueryable<T> Page<T>(this IQueryable<T> ordered, int page) => ordered.Skip((page - 1) * Size).Take(Size);
+    public static IEnumerable<T> Page<T>(this IEnumerable<T> ordered, int page) => ordered.Skip((page - 1) * Size).Take(Size);
 
     public static void ListPage<T>(this IRuleBuilder<T, int> rule) =>
         rule.InclusiveBetween(1, Last).WithErrorCode("search_invalid").WithMessage($"Ask for page 1 to {Last}.");

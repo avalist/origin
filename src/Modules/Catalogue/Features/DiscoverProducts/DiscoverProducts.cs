@@ -134,12 +134,11 @@ internal sealed class DiscoverProductsHandler(CatalogueDbContext context, Discov
             ProductSort.Newest => ProductOrder.Newest(found),
             ProductSort.Price => ProductOrder.Price(found),
             _ when search is not null => ProductOrder.BestMatch(
-                found, await search.RankAsync(selection.Chosen, found, cancellationToken)),
+                found, await search.RankAsync(found, cancellationToken)),
             _ => ProductOrder.Turns(found, selection.ChosenTastes)
         };
         var items = await snapshot.FindCardsAsync(
-            [.. ordered.Skip((request.Page - 1) * ProductPages.Size).Take(ProductPages.Size)
-                .Select(row => (row.Id, row.FirstPublishedAt))], cancellationToken);
+            [.. ordered.Page(request.Page).Select(row => (row.Id, row.FirstPublishedAt))], cancellationToken);
         return new DiscoveredProductsResponse(items, found.Count, request.Page, ProductPages.CountOf(found.Count),
             await selection.ListFiltersAsync(found, cancellationToken));
     }

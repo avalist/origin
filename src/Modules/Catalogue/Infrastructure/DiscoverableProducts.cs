@@ -12,6 +12,9 @@ internal sealed record DiscoverableProduct
 {
     public required ListingRevision Revision { get; init; }
     public required Product Product { get; init; }
+
+    /// <summary>The price of <see cref="CardOffer"/>, in satang. Null if no size is available.</summary>
+    public required long? Lowest { get; init; }
 }
 
 /// <summary>A card in a list of several brands, with the price and availability that count now.</summary>
@@ -62,27 +65,52 @@ internal sealed class DiscoverableProducts(CatalogueDbContext context, IDiscover
         /// <summary>The brands that can be shown now, by ID.</summary>
         public IReadOnlyDictionary<Guid, DiscoverableBrand> Brands => brands;
 
-        /// <summary>In no particular order.</summary>
-        public IQueryable<DiscoverableProduct> Products { get; } =
-            from revision in context.PublishedIn(
-                brands.Values.SelectMany(brand => brand.Categories.Select(category => (brand.Id, category))),
-                brands.Values.SelectMany(brand => brand.HiddenProducts))
-            join product in context.Products.AsNoTracking()
-                on new { revision.BrandId, revision.ProductId } equals new { product.BrandId, ProductId = product.Id }
-            where revision.Variants.Any(size =>
-                (size.Offer == null ? size.Availability : size.Offer.Availability) != "discontinued")
-            select new DiscoverableProduct { Revision = revision, Product = product };
+        /// <summary>
+        /// The published version of every product that can be listed, in no particular order.
+        /// <para>PostgreSQL takes the columns of a key for independent. If several of them are compared, it expects one row
+        /// instead of thousands, and a query then takes seconds. So name the category here instead of filtering by it, compare
+        /// versions by their own ID alone, and add the product only where its date is needed.</para>
+        /// </summary>
+        /// <param name="category">Null is all of them.</param>
+        public IQueryable<ListingRevision> Versions(string? category = null) =>
+            Published(category).Where(version => context.Set<RevisionVariant>().Any(size => size.RevisionId == version.Id
+                && (size.Offer == null ? size.Availability : size.Offer.Availability) != "discontinued"));
 
-        /// <summary>The cards of an ordered page of <see cref="Products"/>, in the same order.</summary>
-        public async Task<IReadOnlyList<DiscoveredProductCard>> FindCardsAsync(
-            IQueryable<DiscoverableProduct> page, CancellationToken cancellationToken)
+        /// <summary>
+        /// The same products as <see cref="Versions"/>, with their dates and prices. It reads the sizes once for both the
+        /// rule and the price.
+        /// </summary>
+        /// <param name="narrow">Leaves out versions, and adds none.</param>
+        public IQueryable<DiscoverableProduct> Products(
+            string? category = null, Func<IQueryable<ListingRevision>, IQueryable<ListingRevision>>? narrow = null)
         {
-            var found = await page.Select(row => new { row.Product.Id, row.Product.FirstPublishedAt })
-                .ToListAsync(cancellationToken);
-            return await FindCardsAsync([.. found.Select(row => (row.Id, row.FirstPublishedAt))], cancellationToken);
+            var offers = context.Set<RevisionVariant>()
+                .Select(size => new
+                {
+                    size.RevisionId,
+                    Satang = size.Offer == null ? size.Satang : size.Offer.Satang,
+                    Availability = size.Offer == null ? size.Availability : size.Offer.Availability
+                })
+                .Where(size => size.Availability != "discontinued")
+                .GroupBy(size => size.RevisionId)
+                .Select(sizes => new
+                {
+                    RevisionId = sizes.Key,
+                    Lowest = sizes.Min(size => size.Availability == "available" ? (long?)size.Satang : null)
+                });
+            var versions = Published(category);
+            return
+                from revision in narrow is null ? versions : narrow(versions)
+                join product in context.Products.AsNoTracking()
+                    on new { revision.BrandId, revision.ProductId } equals new { product.BrandId, ProductId = product.Id }
+                join offer in offers on revision.Id equals offer.RevisionId
+                select new DiscoverableProduct { Revision = revision, Product = product, Lowest = offer.Lowest };
         }
 
-        /// <summary>The cards of a page that was read from <see cref="Products"/> before, in the same order.</summary>
+        /// <summary>
+        /// The cards of products that were read from here before, in the same order. It does not check them again, because
+        /// nothing changes within a snapshot.
+        /// </summary>
         public async Task<IReadOnlyList<DiscoveredProductCard>> FindCardsAsync(
             IReadOnlyList<(Guid Id, DateTimeOffset? FirstPublishedAt)> found, CancellationToken cancellationToken)
         {
@@ -90,7 +118,9 @@ internal sealed class DiscoverableProducts(CatalogueDbContext context, IDiscover
                 return [];
             var ids = found.Select(row => row.Id).ToArray();
             var cards = (await context.FindCardsAsync(
-                    Products.Select(row => row.Revision).Where(row => ids.Contains(row.ProductId)), cancellationToken))
+                    context.ListingRevisions.AsNoTracking()
+                        .Where(row => row.Status == RevisionStatus.Published && ids.Contains(row.ProductId)),
+                    cancellationToken))
                 .ToDictionary(row => row.Card.Id);
             return
             [
@@ -102,6 +132,13 @@ internal sealed class DiscoverableProducts(CatalogueDbContext context, IDiscover
                     row.FirstPublishedAt)
             ];
         }
+
+        /// <summary>Also products whose sizes are all discontinued. They cannot be listed, so this stays in here.</summary>
+        private IQueryable<ListingRevision> Published(string? category) =>
+            context.PublishedIn(
+                brands.Values.SelectMany(brand => brand.Categories
+                    .Where(approved => category is null || approved == category).Select(approved => (brand.Id, approved))),
+                brands.Values.SelectMany(brand => brand.HiddenProducts));
 
         public ValueTask DisposeAsync() => transaction.DisposeAsync();
     }
