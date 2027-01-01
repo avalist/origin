@@ -2,7 +2,17 @@ using System.Text.Json.Serialization;
 
 namespace Origin.Modules.Catalogue.Domain;
 
-internal sealed record Product(Guid BrandId, Guid Id, string Category);
+internal sealed record Product(Guid BrandId, Guid Id, string Category)
+{
+    /// <summary>
+    /// When a version was <c>published</c> for the first time, so after the review if there was one. It never changes
+    /// again. Null until then.
+    /// </summary>
+    public DateTimeOffset? FirstPublishedAt { get; private set; }
+
+    /// <summary>Call it in the transaction that publishes a version. Only the first call counts.</summary>
+    public void WasPublished(DateTimeOffset at) => FirstPublishedAt ??= at;
+}
 
 internal sealed record DraftTaste(Guid BrandId, Guid ProductId, Guid TermId);
 internal sealed record DraftTag(Guid BrandId, Guid ProductId, Guid TermId);

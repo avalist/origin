@@ -18,10 +18,13 @@ public sealed class ApiAccessTests(DatabaseFixture database) : DatabaseTest(data
         "GET /api/v1/admin/auth/csrf", "GET /api/v1/brand/auth/csrf", "GET /api/v1/platform/status",
         "GET /api/v1/public/brands/{brandId:guid}/products/{productId:guid}/images/{imageId:guid}",
         "GET /api/v1/public/brands/{brandId:guid}/storefront/images/{imageId:guid}",
+        "GET /api/v1/public/new-releases",
+        "GET /api/v1/public/products",
         "GET /api/v1/public/shops/{slug}",
         "GET /api/v1/public/shops/{slug}/channels/{channelId:guid}/visit",
         "GET /api/v1/public/shops/{slug}/products/{productId:guid}",
         "GET /api/v1/public/shops/{slug}/products/{productId:guid}/channels/{channelId:guid}/visit",
+        "GET /api/v1/public/shops/{slug}/products/{productId:guid}/related",
         "POST /api/v1/admin/auth/setup", "POST /api/v1/admin/auth/sign-in",
         "POST /api/v1/brand/auth/setup", "POST /api/v1/brand/auth/sign-in",
         "POST /api/v1/brand/invitations/open", "POST /api/v1/brand/invitations/start-setup"

@@ -4,7 +4,85 @@
 /* Tailwind skips node_modules, where npm links this package. */
 @source '.';
 
+@layer base {
+  :root {
+    /* The edge of the text, the inset of large panels, and the padding that lines text in a panel up with the edge. */
+    --gut: clamp(1.25rem, 5vw, 5rem);
+    --inset: clamp(0.6rem, 1.3vw, 1.25rem);
+    --pad: max(1.25rem, calc(var(--gut) - var(--inset)));
+  }
+}
+
 @layer components {
+  /* A picture that stands on the floor of a scene. Cut out or not, the shadow follows its outline. */
+  .standing {
+    width: auto;
+    height: auto;
+    object-fit: contain;
+    border-radius: var(--radius-thumb);
+    filter: drop-shadow(0.2rem 0.35rem 0.5rem rgb(26 14 7 / 0.28));
+  }
+
+  /* `fitCovers` says what kind of image a cover is. */
+  .standing[data-fit='cut-out'] {
+    border-radius: 0;
+    transform: var(--fit);
+    transform-origin: bottom;
+  }
+  /* In a card, a picture with its own background fills the scene. The dot below still tells the taste. */
+  .card-cover {
+    position: absolute;
+    bottom: 11%;
+    left: 50%;
+    max-width: 72%;
+    max-height: 72%;
+    translate: -50%;
+    &:is([data-fit='plain'], [data-fit='photo']) {
+      inset: 0;
+      width: 100%;
+      max-width: none;
+      height: 100%;
+      max-height: none;
+      border-radius: 0;
+      background: var(--mat);
+      filter: none;
+      translate: none;
+    }
+    &[data-fit='photo'] {
+      object-fit: cover;
+    }
+  }
+  /* A light wall is almost the page, so a line keeps the edge of the card. */
+  .taste-plate:has(:is(.card-cover, .stage-cover)[data-fit='plain'][data-mat='light'])::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border: 1px solid rgb(44 28 20 / 0.1);
+    border-radius: inherit;
+  }
+
+  /* The colour of a taste, always beside its name. */
+  .taste-dot {
+    display: inline-block;
+    width: 0.75rem;
+    height: 0.75rem;
+    border: 1px solid currentColor;
+    border-radius: 50%;
+    background: var(--main);
+  }
+  [data-taste='fresh'] > .taste-dot {
+    --main: var(--color-taste-bright);
+  }
+  [data-taste='sweet'] > .taste-dot {
+    --main: var(--color-taste-sweet);
+  }
+  [data-taste='smooth'] > .taste-dot {
+    --main: var(--color-taste-smooth);
+  }
+  [data-taste='intense'] > .taste-dot {
+    --main: var(--color-taste-bold);
+  }
+
   /*
    * The scene behind a product. Its colours always come from the taste, never from the palette. `--word` is for text on
    * the wall.

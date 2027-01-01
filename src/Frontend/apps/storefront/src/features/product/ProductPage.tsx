@@ -1,25 +1,22 @@
 import { availabilityName, categoryName, formatPrice } from '@origin/storefront-view'
+import { attributeName } from '../../shared/attribute-name'
 import { ClosedChannelAlert } from '../../shared/ClosedChannelAlert'
+import { ProductGrid } from '../../shared/ProductGrid'
 import { SellerPanel } from '../../shared/SellerPanel'
 import { BuyPanel } from './BuyPanel'
-import { productImageUrl, type ProductAnswer } from './load-product'
+import { productImageUrl, type ProductAnswer, type RelatedProducts } from './load-product'
 
-const attributeNames: Record<string, string> = {
-  origin: 'แหล่งปลูก',
-  process: 'กระบวนการแปรรูป',
-  roast: 'ระดับการคั่ว',
-  type: 'ประเภท',
-  processing: 'วิธีผลิต',
-  intended_use: 'การใช้งาน',
-  cacao_origin: 'แหล่งปลูกโกโก้',
-}
-
-/** @param isChannelClosed Whether the visitor comes back from a link out that is no longer allowed. */
+/**
+ * @param related Without any, the section is absent.
+ * @param isChannelClosed Whether the visitor comes back from a link out that is no longer allowed.
+ */
 export function ProductPage({
   answer,
+  related,
   isChannelClosed,
 }: {
   answer: ProductAnswer
+  related: RelatedProducts
   isChannelClosed: boolean
 }) {
   const { product, seller, sizes } = answer
@@ -28,14 +25,28 @@ export function ProductPage({
     <main
       id="content"
       tabIndex={-1}
-      className="mx-auto max-w-[90rem] space-y-[clamp(2.5rem,6vw,5rem)] p-[clamp(0.5rem,1.2vw,1rem)] outline-none"
+      className="mx-auto max-w-[120rem] space-y-[clamp(4rem,9vw,8rem)] px-(--inset) pb-[clamp(3.5rem,8vw,7.5rem)] outline-none"
     >
       <article className="grid items-start min-[60rem]:grid-cols-[1.05fr_1fr]">
         <Stage answer={answer} />
-        <div className="min-w-0 space-y-7 px-[clamp(0.75rem,4vw,5rem)] py-[clamp(1.75rem,3vw,2.5rem)]">
+        <div className="min-w-0 space-y-7 px-(--pad) pt-[clamp(1.75rem,3vw,2.5rem)] min-[60rem]:pl-[clamp(2rem,5vw,5rem)]">
           {isChannelClosed && <ClosedChannelAlert />}
           <header className="space-y-3">
             <h1 className="text-[clamp(2.2rem,4.2vw,3.6rem)]">{product.title}</h1>
+            <p>
+              ขายโดย{' '}
+              {answer.storefrontShown ? (
+                <a
+                  href={`/${answer.slug}`}
+                  className="inline-flex min-h-11 items-center font-medium underline underline-offset-4 hover:no-underline"
+                >
+                  {seller.publicName}
+                </a>
+              ) : (
+                <span className="font-medium">{seller.publicName}</span>
+              )}{' '}
+              {seller.province}
+            </p>
             <Words
               words={[product.primaryTasteLabel, ...product.otherTastes, ...product.tags]}
               className="text-[1.25rem] leading-[1.6] min-[60rem]:text-[1.5rem]"
@@ -45,25 +56,11 @@ export function ProductPage({
           <Sizes sizes={sizes} />
           <BuyPanel answer={answer} />
           <Facts answer={answer} />
-          <p>
-            ขายโดย{' '}
-            {answer.storefrontShown ? (
-              <a
-                href={`/${answer.slug}`}
-                className="font-medium underline underline-offset-4 hover:no-underline"
-              >
-                {seller.publicName}
-              </a>
-            ) : (
-              <span className="font-medium">{seller.publicName}</span>
-            )}{' '}
-            {seller.province}
-          </p>
         </div>
       </article>
       {otherImageIds.length > 0 && (
         <section aria-label="ภาพอื่นของสินค้า">
-          <ul className="grid grid-cols-2 gap-[clamp(0.5rem,1.2vw,1rem)] md:grid-cols-3">
+          <ul className="grid grid-cols-2 gap-(--inset) md:grid-cols-3">
             {otherImageIds.map((imageId, index) => (
               <li key={imageId}>
                 <img
@@ -78,6 +75,14 @@ export function ProductPage({
         </section>
       )}
       <SellerPanel seller={seller} />
+      {related.length > 0 && (
+        <section aria-labelledby="related-heading" className="px-(--pad)">
+          <h2 id="related-heading" className="mb-8 text-headline">
+            รสใกล้เคียงกัน
+          </h2>
+          <ProductGrid products={related} className="grid-cols-2 lg:grid-cols-4" />
+        </section>
+      )}
     </main>
   )
 }
@@ -86,9 +91,9 @@ export function ProductPage({
 const Stage = ({ answer }: { answer: ProductAnswer }) => (
   <div
     data-taste={answer.product.primaryTaste}
-    className="taste-plate flex h-[26rem] flex-col gap-4 rounded-panel px-5 pt-4 pb-10 min-[60rem]:sticky min-[60rem]:top-[clamp(0.5rem,1.2vw,1rem)] min-[60rem]:h-[calc(100dvh-5.5rem)] min-[60rem]:max-h-[56rem] min-[60rem]:min-h-[30rem] min-[60rem]:px-[clamp(1.25rem,5vw,5rem)] min-[60rem]:pt-6 min-[60rem]:pb-20"
+    className="taste-plate stage relative flex h-[26rem] overflow-clip flex-col gap-4 rounded-panel px-(--pad) pt-4 pb-10 min-[60rem]:sticky min-[60rem]:top-(--inset) min-[60rem]:h-[calc(100dvh-4.75rem-var(--inset))] min-[60rem]:max-h-[56rem] min-[60rem]:min-h-[30rem] min-[60rem]:pt-6 min-[60rem]:pb-20"
   >
-    <p className="text-[1.75rem] leading-[1.4] font-medium text-(--word) min-[60rem]:text-[clamp(2.5rem,4vw,3.75rem)]">
+    <p className="relative z-1 text-[1.75rem] leading-[1.4] font-medium text-(--word) min-[60rem]:text-[clamp(2.5rem,4vw,3.75rem)]">
       {answer.product.primaryTasteLabel}
     </p>
     <div className="flex min-h-0 grow items-end justify-center">
@@ -96,7 +101,9 @@ const Stage = ({ answer }: { answer: ProductAnswer }) => (
         src={productImageUrl(answer, answer.product.coverImageId)}
         alt={answer.product.title}
         fetchPriority="high"
-        className="max-h-full max-w-full rounded-thumb object-contain"
+        data-cover=""
+        suppressHydrationWarning
+        className="standing stage-cover"
       />
     </div>
   </div>
@@ -145,7 +152,7 @@ type Fact = [name: string | undefined, value: string | null | undefined]
 function Facts({ answer: { product } }: { answer: ProductAnswer }) {
   const facts: Fact[] = [
     ['หมวดสินค้า', categoryName(product.category)],
-    ...product.attributes.map(({ field, label }): Fact => [attributeNames[field], label]),
+    ...product.attributes.map(({ field, label }): Fact => [attributeName(field), label]),
     ['โกโก้', product.cacaoPercentage === null ? null : `${product.cacaoPercentage}%`],
     ['คำบอกรสเพิ่มเติม', product.notes],
     ['คำกล่าวอ้างของร้าน', product.claims],

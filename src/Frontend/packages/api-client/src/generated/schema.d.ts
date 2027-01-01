@@ -1137,6 +1137,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/public/products": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["DiscoverProducts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/public/new-releases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListNewReleases"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/public/shops/{slug}/products/{productId}/related": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListRelatedProducts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/public/brands/{brandId}/storefront/images/{imageId}": {
         parameters: {
             query?: never;
@@ -1974,6 +2022,34 @@ export interface components {
             /** Format: date-time */
             decidedAt: string;
         };
+        DiscoveredProductCard: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            brandId: string;
+            slug: string;
+            brandName: string;
+            title: string;
+            category: string;
+            primaryTaste: string;
+            /** Format: uuid */
+            coverImageId: null | string;
+            availability: string;
+            lowestPriceThb: null | string;
+            pricesDiffer: boolean;
+            /** Format: date-time */
+            firstPublishedAt: null | string;
+        };
+        DiscoveredProductsResponse: {
+            items: components["schemas"]["DiscoveredProductCard"][];
+            /** Format: int32 */
+            total: number;
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            pageCount: number;
+            filters: components["schemas"]["ProductFilter"][];
+        };
         DocumentResponse: {
             /** Format: uuid */
             fileId: string;
@@ -2284,6 +2360,15 @@ export interface components {
             livePriceThb: string;
             liveAvailability: string;
         };
+        NewReleasesResponse: {
+            items: components["schemas"]["DiscoveredProductCard"][];
+            /** Format: int32 */
+            total: number;
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            pageCount: number;
+        };
         NoticePage: {
             items: components["schemas"]["NoticeResponse"][];
             nextCursor: null | string;
@@ -2401,6 +2486,17 @@ export interface components {
         PlatformStatusResponse: {
             name: string;
             apiVersion: string;
+        };
+        ProductFilter: {
+            field: string;
+            options: components["schemas"]["ProductFilterOption"][];
+        };
+        ProductFilterOption: {
+            value: string;
+            label: string;
+            /** Format: int32 */
+            count: number;
+            chosen: boolean;
         };
         ProductOptions: {
             categories: string[];
@@ -2587,6 +2683,9 @@ export interface components {
         RegisterBrandCommand: {
             name: string;
             categories: string[];
+        };
+        RelatedProductsResponse: {
+            items: components["schemas"]["DiscoveredProductCard"][];
         };
         ReopenStageCommand: {
             /** Format: uuid */
@@ -7877,6 +7976,144 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
+    DiscoverProducts: {
+        parameters: {
+            query?: {
+                q?: string;
+                category?: string;
+                taste?: string[];
+                tag?: string[];
+                brand?: string[];
+                origin?: string[];
+                process?: string[];
+                roast?: string[];
+                type?: string[];
+                processing?: string[];
+                intendedUse?: string[];
+                cacaoOrigin?: string[];
+                format?: string[];
+                minPrice?: string;
+                maxPrice?: string;
+                available?: boolean;
+                sort?: string;
+                page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiscoveredProductsResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
+    ListNewReleases: {
+        parameters: {
+            query?: {
+                page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NewReleasesResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
+    ListRelatedProducts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+                productId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RelatedProductsResponse"];
+                };
             };
             /** @description Not Found */
             404: {

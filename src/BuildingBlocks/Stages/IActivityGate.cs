@@ -13,6 +13,16 @@ public interface IActivityGate
     /// <param name="brandId">The brand it is for. Only an activity with a brand scope takes one.</param>
     /// <param name="cancellationToken">Stops the read.</param>
     Task<Result> CheckAsync(Activity activity, Guid? brandId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The brands among <paramref name="brandIds"/> for which <see cref="CheckAsync"/> would succeed, with one read for
+    /// a list of many brands. A failed read allows none. Keep the answer no longer than the request.
+    /// </summary>
+    /// <param name="activity">An activity with a brand scope.</param>
+    /// <param name="brandIds">The brands to ask for.</param>
+    /// <param name="cancellationToken">Stops the read.</param>
+    Task<IReadOnlySet<Guid>> FindAllowedAsync(
+        Activity activity, IReadOnlyCollection<Guid> brandIds, CancellationToken cancellationToken);
 }
 
 public static class ActivityError

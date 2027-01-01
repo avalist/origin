@@ -1,19 +1,35 @@
-import { Card } from '@origin/ui'
-import { PlatformStatus } from '../features/platform-status/PlatformStatus'
-import { PlainPage } from '../shared/PlainPage'
+import type { Metadata } from 'next'
+import { HomePage } from '../features/discovery/HomePage'
+import { pickLaunches } from '../features/discovery/launches'
+import { loadCampaigns } from '../features/discovery/load-campaigns'
+import { loadNewest, loadShops, loadTastes } from '../features/discovery/load-products'
+import { pickVaried } from '../features/discovery/variety'
 
-// Do not add loading.tsx or Suspense around main content. Streamed content stays hidden without JavaScript.
-export default function HomePage() {
+export const metadata: Metadata = {
+  title: { absolute: 'Coffee Collective' },
+  description: 'ค้นพบกาแฟ ชา มัทฉะ และคราฟต์ช็อกโกแลตเปิดตัวใหม่จากแบรนด์อิสระ เลือกจากรสที่ชอบ',
+}
+
+// Do not add a cache, loading.tsx or Suspense here. Streamed content stays hidden without JavaScript, and a product can
+// be hidden at any moment.
+export default async function Page() {
+  const now = new Date()
+  const [found, newest, campaigns] = await Promise.all([
+    loadTastes(),
+    loadNewest(now),
+    loadCampaigns(),
+  ])
+  const days = pickLaunches(newest, now)
+  const { scenes, shops } = pickVaried(found, days, campaigns)
   return (
-    <PlainPage>
-      <div className="space-y-8">
-        <h1>หน้าร้าน</h1>
-        <PlatformStatus />
-        <Card aria-labelledby="coffees-heading">
-          <h2 id="coffees-heading">กาแฟ</h2>
-          <p className="mt-2">ยังไม่มีกาแฟให้เลือก</p>
-        </Card>
-      </div>
-    </PlainPage>
+    <HomePage
+      scenes={scenes}
+      shops={await loadShops(shops)}
+      shopTotal={found.brands.length}
+      days={days}
+      newest={newest}
+      campaigns={campaigns}
+      now={now}
+    />
   )
 }

@@ -24,6 +24,34 @@ internal sealed partial class ActivityGate(
         return ActivityError.Unavailable();
     }
 
+    public async Task<IReadOnlySet<Guid>> FindAllowedAsync(
+        Activity activity, IReadOnlyCollection<Guid> brandIds, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(activity);
+        ArgumentNullException.ThrowIfNull(brandIds);
+        if (!activity.HasBrandScope)
+            throw new ArgumentException($"Activity '{activity.Code}' has no brand scope.", nameof(activity));
+
+        try
+        {
+            var states = await context.StageStates.AsNoTracking()
+                .Where(row => row.Activity == activity.Code && (row.BrandId == null || brandIds.Contains(row.BrandId.Value)))
+                .ToListAsync(cancellationToken);
+            var whole = states.Find(row => row.BrandId is null);
+            var brands = states.Where(row => row.BrandId is not null).ToDictionary(row => row.BrandId!.Value);
+            var today = StageDecision.Today(time.GetUtcNow());
+            // Left out of the metric, because a brand that is not listed is no attempt to do anything.
+            return brandIds.Where(id =>
+                StageDecision.Evaluate(activity, whole, brands.GetValueOrDefault(id), recovery, today) is null).ToHashSet();
+        }
+        catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
+        {
+            LogCheckFailed(logger, activity.Code, exception.GetType().FullName);
+            metrics.Denied(activity, StageDenial.CheckFailed);
+            return new HashSet<Guid>();
+        }
+    }
+
     private async Task<StageDenial?> DenialAsync(Activity activity, Guid? brandId, CancellationToken cancellationToken)
     {
         try

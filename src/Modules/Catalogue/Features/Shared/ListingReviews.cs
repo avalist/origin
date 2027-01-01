@@ -44,6 +44,15 @@ internal static class ListingReviews
             $"SELECT * FROM catalogue.drafts WHERE brand_id = {brandId} AND product_id = {productId} FOR UPDATE")
             .SingleOrDefaultAsync(cancellationToken);
 
+    /// <summary>Keeps the date if this is the first version that is published. The lock on the draft must be held.</summary>
+    public static async Task RecordPublicationAsync(
+        this CatalogueDbContext context, ListingRevision revision, DateTimeOffset at, CancellationToken cancellationToken)
+    {
+        var product = await context.Products.SingleAsync(
+            row => row.BrandId == revision.BrandId && row.Id == revision.ProductId, cancellationToken);
+        product.WasPublished(at);
+    }
+
     /// <summary>The record holds no content and no reason.</summary>
     public static void AuditByOperator(this CatalogueDbContext context, string action, ListingRevision revision,
         IActorContext actor, TimeProvider time, AuditChanges? changes = null) =>

@@ -16,7 +16,7 @@ partial class CatalogueDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261231110622_LiveOffers";
+    public override string LastMigrationId => "20270101052654_ProductDiscovery";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -370,6 +370,18 @@ partial class CatalogueDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character varying(1000)")
                     .HasColumnName("review_reason");
 
+                b.Property<string>("SearchNotes")
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("text")
+                    .HasColumnName("search_notes")
+                    .HasComputedColumnSql("catalogue.search_form(notes)", true);
+
+                b.Property<string>("SearchTitle")
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("text")
+                    .HasColumnName("search_title")
+                    .HasComputedColumnSql("catalogue.search_form(title)", true);
+
                 b.Property<string>("Status")
                     .IsRequired()
                     .HasMaxLength(40)
@@ -442,6 +454,10 @@ partial class CatalogueDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(40)
                     .HasColumnType("character varying(40)")
                     .HasColumnName("category");
+
+                b.Property<DateTimeOffset?>("FirstPublishedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("first_published_at");
 
                 b.HasKey("BrandId", "Id")
                     .HasName("pk_products");
@@ -771,6 +787,34 @@ partial class CatalogueDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("ix_revision_variants_grind");
 
                 b.ToTable("revision_variants", "catalogue");
+            });
+
+        modelBuilder.Entity("Origin.Modules.Catalogue.Domain.SearchWord", b =>
+            {
+                b.Property<string>("Category")
+                    .HasMaxLength(40)
+                    .HasColumnType("character varying(40)")
+                    .HasColumnName("category");
+
+                b.Property<string>("Field")
+                    .HasMaxLength(40)
+                    .HasColumnType("character varying(40)")
+                    .HasColumnName("field");
+
+                b.Property<string>("Code")
+                    .HasMaxLength(40)
+                    .HasColumnType("character varying(40)")
+                    .HasColumnName("code");
+
+                b.Property<string>("Word")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("word");
+
+                b.HasKey("Category", "Field", "Code", "Word")
+                    .HasName("pk_search_words");
+
+                b.ToTable("search_words", "catalogue");
             });
 
         modelBuilder.Entity("Origin.Modules.Catalogue.Domain.TaxonomyTerm", b =>

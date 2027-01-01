@@ -2,8 +2,7 @@ import type { components } from '@origin/api-client'
 import { categoryName } from '@origin/storefront-view'
 import { VerifiedBadge } from '@origin/ui'
 import type { ReactNode } from 'react'
-
-const day = new Intl.DateTimeFormat('th-TH', { dateStyle: 'medium', timeZone: 'Asia/Bangkok' })
+import { formatDay } from './day'
 
 const roleNames: Record<string, string> = {
   maker: 'ผู้ผลิต',
@@ -54,7 +53,7 @@ export function SellerPanel({ seller }: { seller: components['schemas']['PublicS
   return (
     <section
       aria-labelledby="seller-heading"
-      className="grid gap-x-[clamp(2.5rem,6vw,6rem)] gap-y-7 rounded-panel bg-card px-[clamp(1.25rem,5vw,5rem)] py-[clamp(2.75rem,6vw,5.5rem)] text-foreground lg:grid-cols-[5fr_7fr]"
+      className="grid gap-x-[clamp(2.5rem,6vw,6rem)] gap-y-7 rounded-panel bg-card px-(--pad) py-[clamp(2.75rem,6vw,5.5rem)] text-foreground lg:grid-cols-[5fr_7fr]"
     >
       <div className="space-y-5">
         <h2
@@ -63,10 +62,7 @@ export function SellerPanel({ seller }: { seller: components['schemas']['PublicS
         >
           ใครอยู่หลังร้านนี้
         </h2>
-        <VerifiedBadge
-          checkedOn={day.format(new Date(seller.checkedAt))}
-          className="m-0 bg-transparent p-0"
-        />
+        <VerifiedBadge checkedOn={formatDay(seller.checkedAt)} className="m-0 bg-transparent p-0" />
       </div>
       <dl className="divide-y">
         {facts

@@ -15,6 +15,8 @@ export default {
         destination: `${process.env.API_HTTP ?? 'http://localhost:5018'}/api/v1/public/:path*`,
       },
     ]),
+  // What visitors search for can be personal, and it is in the address. Only `next dev` logs requests.
+  logging: { incomingRequests: { ignore: [/^\/products\?/] } },
   // Otherwise `next dev` writes its own instructions into an AGENTS.md file.
   agentRules: false,
   experimental: { agentUpgrade: false },

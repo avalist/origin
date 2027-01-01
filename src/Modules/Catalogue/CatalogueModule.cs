@@ -19,6 +19,7 @@ using Origin.Modules.Catalogue.Features.ChangeOffers;
 using Origin.Modules.Catalogue.Features.CreateProduct;
 using Origin.Modules.Catalogue.Features.CreateTaxonomyTerm;
 using Origin.Modules.Catalogue.Features.DecideListing;
+using Origin.Modules.Catalogue.Features.DiscoverProducts;
 using Origin.Modules.Catalogue.Features.EditProduct;
 using Origin.Modules.Catalogue.Features.GetListing;
 using Origin.Modules.Catalogue.Features.GetProduct;
@@ -26,7 +27,9 @@ using Origin.Modules.Catalogue.Features.GetProductOptions;
 using Origin.Modules.Catalogue.Features.GetReviewedRevision;
 using Origin.Modules.Catalogue.Features.GetRevision;
 using Origin.Modules.Catalogue.Features.ListListings;
+using Origin.Modules.Catalogue.Features.ListNewReleases;
 using Origin.Modules.Catalogue.Features.ListProducts;
+using Origin.Modules.Catalogue.Features.ListRelatedProducts;
 using Origin.Modules.Catalogue.Features.ListRevisions;
 using Origin.Modules.Catalogue.Features.ListTaxonomy;
 using Origin.Modules.Catalogue.Features.PublicProduct;
@@ -52,6 +55,7 @@ public sealed class CatalogueModule : IModule
         builder.Services.AddScoped<ProductAccess>();
         builder.Services.AddScoped<IPublishedProducts, PublishedProducts>();
         builder.Services.AddScoped<PublicProducts>();
+        builder.Services.AddScoped<DiscoverableProducts>();
         builder.Services.AddProductImages(builder.Configuration);
         builder.Services.AddOutbox<CatalogueDbContext>()
             .AddEventHandler<ReservationExpired, ReservationExpiredHandler, CatalogueDbContext>("expire-product-image")
@@ -104,6 +108,9 @@ public sealed class CatalogueModule : IModule
         OpenPublicImageEndpoint.MapEndpoint(endpoints);
         GetPublicProductEndpoint.MapEndpoint(endpoints);
         VisitProductChannelEndpoint.MapEndpoint(endpoints);
+        DiscoverProductsEndpoint.MapEndpoint(endpoints);
+        ListNewReleasesEndpoint.MapEndpoint(endpoints);
+        ListRelatedProductsEndpoint.MapEndpoint(endpoints);
     }
 
     public Task MigrateAsync(string connectionString, CancellationToken cancellationToken) =>

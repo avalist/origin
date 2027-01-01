@@ -7,6 +7,12 @@ internal static partial class TaxonomySchema
     internal const int CodeLength = 40;
     internal const int LabelLength = 100;
 
+    /// <summary>What visitors read. Categories are not terms, so operators cannot change them.</summary>
+    internal static IReadOnlyDictionary<string, string> CategoryLabels { get; } = new Dictionary<string, string>
+    {
+        ["coffee"] = "กาแฟ", ["tea"] = "ชา", ["matcha"] = "มัทฉะ", ["craft_chocolate"] = "คราฟต์ช็อกโกแลต"
+    };
+
     // These are the seller category codes. The catalogue owns the fields allowed within each category.
     internal static bool AllowsField(string? category, string? field) => category switch
     {

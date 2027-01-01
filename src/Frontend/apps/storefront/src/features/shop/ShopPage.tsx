@@ -14,7 +14,7 @@ export function ShopPage({ shop, isChannelClosed }: { shop: Shop; isChannelClose
   return (
     <div id="content" tabIndex={-1} className="outline-none">
       {isChannelClosed && (
-        <div className="mx-auto max-w-[90rem] px-[clamp(1.25rem,5vw,5rem)] py-4">
+        <div className="mx-auto max-w-[120rem] px-(--gut) py-4">
           <ClosedChannelAlert />
         </div>
       )}
