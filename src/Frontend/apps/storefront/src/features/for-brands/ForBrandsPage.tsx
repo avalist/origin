@@ -1,7 +1,6 @@
+import { Pack, Sponsored } from '@origin/storefront-view'
 import { buttonVariants } from '@origin/ui'
 import type { ReactNode } from 'react'
-import { Pack } from '../../shared/Pack'
-import { Sponsored } from '../../shared/Sponsored'
 
 /** Drawn packs of made-up products. They only show what a place looks like, so they have no link. */
 const packs = {

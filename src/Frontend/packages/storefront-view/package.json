@@ -5,11 +5,15 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./campaigns.css": "./src/campaigns.css",
     "./palettes.css": "./src/palettes.css",
     "./styles.css": "./src/styles.css"
   },
   "scripts": {
     "typecheck": "tsc"
+  },
+  "dependencies": {
+    "@origin/ui": "0.0.0"
   },
   "peerDependencies": {
     "react": "19.3.1",

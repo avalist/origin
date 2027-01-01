@@ -326,7 +326,7 @@ The Content module keeps each saved version as JSONB, and `src/Modules/Content/D
 - Add only optional fields, and deploy what reads them before what writes them.
 - Do not change how the content hash is made, because every read checks it.
 
-`@origin/storefront-view` renders a storefront for the live page of the editor and for the public shop page. Keep it free of browser-only code, because the public storefront uses it on the server. Its palettes must match [DESIGN.md](DESIGN.md).
+`@origin/storefront-view` renders a storefront for the live page of the editor and for the public shop page. Keep it free of browser-only code, because the public storefront uses it on the server. Its palettes must match [DESIGN.md](DESIGN.md). It also holds the places that brands pay for: the launch of one day, the featured product and the brand spotlight. A page that shows them imports `campaigns.css` of the package after its `styles.css`.
 
 The templates are in the brand portal, in `features/storefront/content-values.ts`. The API knows only their codes, which are permanent. The editor sends the page to `storefront-frame.html`, which reads nothing itself, so that the styles of the portal do not reach it. The admin portal has a page with the same name for reading a published storefront. The sample photos in `public/samples` are stock photos. Replace them before launch.
 
@@ -389,7 +389,7 @@ This rewrites the pages in `site/`. Set `OUT` to write them to another directory
 | `src/Frontend/packages/api-client` | OpenAPI snapshot, generated types and the typed fetch client |
 | `src/Frontend/packages/ui` | Design tokens and shared components |
 | `src/Frontend/packages/account` | Sign-in and account setup screens of both portals |
-| `src/Frontend/packages/storefront-view` | Shows a brand's storefront, in the editor and on the public shop page |
+| `src/Frontend/packages/storefront-view` | Shows a brand's storefront, in the editor and on the public shop page, and the places for campaigns |
 | `src/Frontend/apps/storefront` | Next.js storefront for customers |
 | `src/Frontend/apps/roaster-portal` | Portal for brand owners and staff (`@origin/roaster-portal`) |
 | `src/Frontend/apps/system-admin` | Portal for platform administrators |

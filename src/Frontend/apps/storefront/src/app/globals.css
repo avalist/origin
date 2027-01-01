@@ -1,5 +1,6 @@
 @import '@origin/ui/styles.css';
 @import '@origin/storefront-view/styles.css';
+@import '@origin/storefront-view/campaigns.css';
 @import './campaigns.css';
 
 @layer components {

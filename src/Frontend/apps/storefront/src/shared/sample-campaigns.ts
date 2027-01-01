@@ -25,6 +25,7 @@ export const featured = [
 /** Brand Spotlight. The products are of one shop. */
 export const spotlight = {
   text: 'คนเก็บชามักหยุดที่ใบที่สอง เราเก็บใบที่สามมาทำด้วย เพราะให้ความหวานที่อยู่นานกว่า ชาทุกตัวจึงรินซ้ำได้อย่างน้อยสามน้ำ',
+  image: { src: '/home/tea-leaf.webp', alt: 'มือกำลังเด็ดยอดชาอ่อนในสวน' },
   products: [product('bai-thi-sam', 5, 3), product('bai-thi-sam', 5, 11)],
 }
 

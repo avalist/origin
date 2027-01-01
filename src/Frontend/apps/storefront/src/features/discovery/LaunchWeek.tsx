@@ -1,4 +1,4 @@
-import { categoryName, tasteName } from '@origin/storefront-view'
+import { categoryName, LaunchScene, type CampaignProduct } from '@origin/storefront-view'
 import { buttonVariants } from '@origin/ui'
 import type { CSSProperties } from 'react'
 import { coverUrl } from '../../shared/ProductGrid'
@@ -14,7 +14,7 @@ const fullDate = inThailand({ weekday: 'long', day: 'numeric', month: 'long' })
  * Seven days on one floor. Each product stands on the day it was first published. Real radio buttons and CSS open a
  * day, so it needs no JavaScript. It opens on the latest launch.
  *
- * Nobody pays for these, so there is no label. Paid launches of Release 2 need one.
+ * Nobody pays for these, so there is no label. Paid launches of Release 2 need `isSponsored`.
  */
 export function LaunchWeek({ days }: { days: readonly Launch[] }) {
   const latest = days.filter(({ product }) => product).at(-1)
@@ -48,30 +48,19 @@ export function LaunchWeek({ days }: { days: readonly Launch[] }) {
                     <span className="sr-only">
                       {fullDate.format(day)} {product.title} {categoryName(product.category)}
                     </span>
-                    <Cover product={product} />
+                    <img
+                      src={coverUrl(product)}
+                      alt=""
+                      data-cover=""
+                      suppressHydrationWarning
+                      className="standing launch-cover"
+                    />
                     <span aria-hidden="true" className="launch-name">
                       <b>{product.title}</b>
                       <span>{categoryName(product.category)}</span>
                     </span>
                   </label>
-                  <div data-taste={product.primaryTaste} className="taste-plate launch-scene">
-                    <Cover product={product} />
-                    <div className="launch-facts">
-                      <h2>{product.title}</h2>
-                      <p>{product.brandName}</p>
-                      <p>
-                        {[tasteName(product.primaryTaste), categoryName(product.category)]
-                          .filter(Boolean)
-                          .join(' · ')}
-                      </p>
-                      <a
-                        href={`/${product.slug}/products/${product.id}`}
-                        className={buttonVariants({ className: 'launch-link' })}
-                      >
-                        ดูสินค้า<span className="sr-only"> {product.title}</span>
-                      </a>
-                    </div>
-                  </div>
+                  <LaunchScene product={toCampaignProduct(product)} />
                 </>
               )}
               <p className="launch-date" aria-hidden="true">
@@ -92,12 +81,12 @@ export function LaunchWeek({ days }: { days: readonly Launch[] }) {
   )
 }
 
-const Cover = ({ product }: { product: NonNullable<Launch['product']> }) => (
-  <img
-    src={coverUrl(product)}
-    alt=""
-    data-cover=""
-    suppressHydrationWarning
-    className="standing launch-cover"
-  />
-)
+const toCampaignProduct = (product: NonNullable<Launch['product']>): CampaignProduct => ({
+  id: product.id,
+  title: product.title,
+  category: product.category,
+  taste: product.primaryTaste,
+  href: `/${product.slug}/products/${product.id}`,
+  cover: coverUrl(product),
+  brandName: product.brandName,
+})
