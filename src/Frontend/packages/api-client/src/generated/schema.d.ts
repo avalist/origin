@@ -1137,6 +1137,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/public/products": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["DiscoverProducts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/public/new-releases": {
         parameters: {
             query?: never;
@@ -2008,6 +2024,16 @@ export interface components {
             /** Format: date-time */
             firstPublishedAt: null | string;
         };
+        DiscoveredProductsResponse: {
+            items: components["schemas"]["DiscoveredProductCard"][];
+            /** Format: int32 */
+            total: number;
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            pageCount: number;
+            filters: components["schemas"]["ProductFilter"][];
+        };
         DocumentResponse: {
             /** Format: uuid */
             fileId: string;
@@ -2444,6 +2470,17 @@ export interface components {
         PlatformStatusResponse: {
             name: string;
             apiVersion: string;
+        };
+        ProductFilter: {
+            field: string;
+            options: components["schemas"]["ProductFilterOption"][];
+        };
+        ProductFilterOption: {
+            value: string;
+            label: string;
+            /** Format: int32 */
+            count: number;
+            chosen: boolean;
         };
         ProductOptions: {
             categories: string[];
@@ -7923,6 +7960,63 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
+    DiscoverProducts: {
+        parameters: {
+            query?: {
+                q?: string;
+                category?: string;
+                taste?: string[];
+                tag?: string[];
+                brand?: string[];
+                origin?: string[];
+                process?: string[];
+                roast?: string[];
+                type?: string[];
+                processing?: string[];
+                intendedUse?: string[];
+                cacaoOrigin?: string[];
+                format?: string[];
+                minPrice?: string;
+                maxPrice?: string;
+                available?: boolean;
+                sort?: string;
+                page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiscoveredProductsResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
                 headers: {
                     [name: string]: unknown;
                 };

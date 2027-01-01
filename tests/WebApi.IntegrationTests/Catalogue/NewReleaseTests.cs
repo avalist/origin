@@ -142,6 +142,7 @@ public sealed class NewReleaseTests(DatabaseFixture server) : DatabaseTest(serve
             WHERE revision_id = '{revision}'
             """);
         Assert.Empty(await ListedAsync());
+        await DiscoveredAsync(product, false);
         Assert.Equal(HttpStatusCode.OK, await ProductPageAsync(product));
     }
 
@@ -155,7 +156,22 @@ public sealed class NewReleaseTests(DatabaseFixture server) : DatabaseTest(serve
     private async Task ShownAsync(CompleteProduct product, bool expected)
     {
         Assert.Equal(expected ? [IdOf(product)] : [], await ListedAsync());
+        await DiscoveredAsync(product, expected);
         Assert.Equal(expected ? HttpStatusCode.OK : HttpStatusCode.NotFound, await ProductPageAsync(product));
+    }
+
+    /// <summary>US-027-AC03: the product list, its total and every option agree.</summary>
+    private async Task DiscoveredAsync(CompleteProduct product, bool expected)
+    {
+        using var response = await _api.PublicGetAsync("products");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var page = JsonElement.Parse(await response.Content.ReadAsStringAsync(CancellationToken));
+        Assert.Equal(expected ? [IdOf(product)] : [], Ids(page));
+        Assert.Equal(expected ? 1 : 0, Number(page, "total"));
+        var filters = page.GetProperty("filters").EnumerateArray().ToList();
+        Assert.Equal(expected ? ["category", "taste", "brand", "available"] : [], filters.Select(filter => filter.Text("field")));
+        Assert.All(filters.SelectMany(filter => filter.GetProperty("options").EnumerateArray()),
+            option => Assert.Equal(1, Number(option, "count")));
     }
 
     private async Task<HttpStatusCode> ProductPageAsync(CompleteProduct product)

@@ -59,6 +59,9 @@ internal sealed class DiscoverableProducts(CatalogueDbContext context, IDiscover
     internal sealed class Snapshot(CatalogueDbContext context, IDbContextTransaction transaction,
         IReadOnlyDictionary<Guid, DiscoverableBrand> brands) : IAsyncDisposable
     {
+        /// <summary>The brands that can be shown now, by ID.</summary>
+        public IReadOnlyDictionary<Guid, DiscoverableBrand> Brands => brands;
+
         /// <summary>In no particular order.</summary>
         public IQueryable<DiscoverableProduct> Products { get; } =
             from revision in context.PublishedIn(
@@ -76,6 +79,15 @@ internal sealed class DiscoverableProducts(CatalogueDbContext context, IDiscover
         {
             var found = await page.Select(row => new { row.Product.Id, row.Product.FirstPublishedAt })
                 .ToListAsync(cancellationToken);
+            return await FindCardsAsync([.. found.Select(row => (row.Id, row.FirstPublishedAt))], cancellationToken);
+        }
+
+        /// <summary>The cards of a page that was read from <see cref="Products"/> before, in the same order.</summary>
+        public async Task<IReadOnlyList<DiscoveredProductCard>> FindCardsAsync(
+            IReadOnlyList<(Guid Id, DateTimeOffset? FirstPublishedAt)> found, CancellationToken cancellationToken)
+        {
+            if (found.Count == 0)
+                return [];
             var ids = found.Select(row => row.Id).ToArray();
             var cards = (await context.FindCardsAsync(
                     Products.Select(row => row.Revision).Where(row => ids.Contains(row.ProductId)), cancellationToken))

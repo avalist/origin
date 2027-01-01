@@ -19,6 +19,7 @@ using Origin.Modules.Catalogue.Features.ChangeOffers;
 using Origin.Modules.Catalogue.Features.CreateProduct;
 using Origin.Modules.Catalogue.Features.CreateTaxonomyTerm;
 using Origin.Modules.Catalogue.Features.DecideListing;
+using Origin.Modules.Catalogue.Features.DiscoverProducts;
 using Origin.Modules.Catalogue.Features.EditProduct;
 using Origin.Modules.Catalogue.Features.GetListing;
 using Origin.Modules.Catalogue.Features.GetProduct;
@@ -106,6 +107,7 @@ public sealed class CatalogueModule : IModule
         OpenPublicImageEndpoint.MapEndpoint(endpoints);
         GetPublicProductEndpoint.MapEndpoint(endpoints);
         VisitProductChannelEndpoint.MapEndpoint(endpoints);
+        DiscoverProductsEndpoint.MapEndpoint(endpoints);
         ListNewReleasesEndpoint.MapEndpoint(endpoints);
     }
 
