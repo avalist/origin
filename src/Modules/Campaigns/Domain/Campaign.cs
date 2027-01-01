@@ -117,8 +117,16 @@ internal sealed class Campaign
     /// <summary>Whether an operator can decide exactly the version that they saw.</summary>
     public Error? CheckDecide(int version) => Check(version, Status == CampaignStatus.Submitted);
 
-    /// <summary>Whether it waited so long that it can no longer start on its first day.</summary>
-    public bool HasFirstDayPassed(DateTimeOffset now) => FirstDay < CampaignSettings.EarliestFirstDay(now);
+    /// <summary>Whether it still waits, and did so for so long that it can no longer start on its first day.</summary>
+    public bool HasFirstDayPassed(DateTimeOffset now) =>
+        Status == CampaignStatus.Submitted && FirstDay < CampaignSettings.EarliestFirstDay(now);
+
+    /// <summary>Whether this day is one of its approved days.</summary>
+    public bool IsRunningOn(DateOnly day) => PhaseOn(day) == "running";
+
+    /// <summary>Whether it is approved, but with another version of this product than the given one.</summary>
+    public bool IsOutdatedBy(Guid productId, Guid revisionId) => Status == CampaignStatus.Approved
+        && Products.Any(row => row.ProductId == productId && row.RevisionId != revisionId);
 
     /// <summary>
     /// Keeps which version of each product was approved. The caller has asked <see cref="CheckDecide"/> and what visitors

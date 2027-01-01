@@ -4,7 +4,7 @@ using Origin.Modules.Campaigns.Domain;
 
 namespace Origin.Modules.UnitTests.Campaigns;
 
-/// <summary>US-064 and US-066: what an owner can ask for, when it can be sent, and when it can be taken back or cancelled. A day in Bangkok starts at 17:00 UTC.</summary>
+/// <summary>US-064, US-066 and US-067: what an owner can ask for, when it can be sent, taken back or cancelled, and who is shown. A day in Bangkok starts at 17:00 UTC.</summary>
 public sealed class CampaignTests
 {
     private const string Launch = "product_launch";
@@ -106,6 +106,7 @@ public sealed class CampaignTests
         string status, string now, string? phase, bool canTakeBack, bool canCancel)
     {
         Assert.Equal(phase, In(status).PhaseOn(CampaignSettings.DayOf(At(now))));
+        Assert.Equal(phase == "running", In(status).IsRunningOn(CampaignSettings.DayOf(At(now))));
 
         var (takenBack, cancelled) = (In(status), In(status));
         var (wasTakenBack, wasCancelled) =
@@ -133,6 +134,33 @@ public sealed class CampaignTests
         Assert.Equal(3, SharedDay.Highest(others, new Booking(Featured, "bright", Tomorrow, 14, 1)));
         Assert.Equal(1, SharedDay.Highest(others, new Booking(Launch, null, Tomorrow, 7, 1)));
         Assert.Equal(0, SharedDay.Highest(others, new Booking(Spotlight, null, Tomorrow, 7, 1)));
+    }
+
+    /// <summary>US-067-AC02. A campaign that cannot be shown takes no turn from the others.</summary>
+    [Fact]
+    public void EveryBrandThatCanBeShownHasTheSameChance()
+    {
+        const int openings = 10_000;
+        var (busy, quiet, hidden) = (Of(Guid.NewGuid(), 3), Of(Guid.NewGuid(), 1), Of(Guid.NewGuid(), 2));
+        // One campaign of the busy brand is hidden too.
+        var unseen = hidden.Append(busy[0]).ToHashSet();
+        Campaign[] sharing = [.. busy, .. quiet, .. hidden];
+        var random = new Random(1);
+
+        var shown = Enumerable.Range(0, openings)
+            .Select(_ => Turns.Order(sharing, random).First(campaign => !unseen.Contains(campaign)))
+            .CountBy(campaign => campaign).ToDictionary();
+
+        Assert.Equal(3, shown.Count);
+        Assert.InRange(shown[quiet[0]], openings * 0.48, openings * 0.52);
+        Assert.InRange(shown[busy[1]], openings * 0.23, openings * 0.27);
+
+        static Campaign[] Of(Guid brand, int count) =>
+            [.. Enumerable.Range(0, count).Select(_ =>
+            {
+                Assert.True(Campaign.Create(brand, Featured, Empty, Settings, Now).TryGetValue(out var campaign));
+                return campaign;
+            })];
     }
 
     /// <summary>A Featured Product that reached this state before its first day.</summary>

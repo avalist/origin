@@ -50,6 +50,16 @@ internal sealed class CampaignsDbContext(DbContextOptions<CampaignsDbContext> op
         return candidates.Count(row => row.IsOpen(now));
     }
 
+    /// <summary>Copies of the approved campaigns of all brands that have this day.</summary>
+    public async Task<IReadOnlyList<Campaign>> ListRunningAsync(DateOnly day, CancellationToken cancellationToken)
+    {
+        var earliest = day.AddDays(1 - CampaignType.LongestPeriod);
+        var candidates = await Campaigns.AsNoTracking().Include(row => row.Products)
+            .Where(row => row.Status == CampaignStatus.Approved && row.FirstDay >= earliest && row.FirstDay <= day)
+            .ToListAsync(cancellationToken);
+        return [.. candidates.Where(row => row.IsRunningOn(day))];
+    }
+
     /// <summary>Approved campaigns of other brands that can have a day between these two. Names no brand.</summary>
     public Task<List<Booking>> FindBookingsOfOthersAsync(
         Guid brandId, DateOnly from, DateOnly to, CancellationToken cancellationToken)

@@ -22,6 +22,7 @@ using Origin.Modules.Campaigns.Features.DeleteCampaign;
 using Origin.Modules.Campaigns.Features.GetCampaign;
 using Origin.Modules.Campaigns.Features.ListCampaigns;
 using Origin.Modules.Campaigns.Features.ListSentCampaigns;
+using Origin.Modules.Campaigns.Features.PublicCampaigns;
 using Origin.Modules.Campaigns.Features.ReviewCampaign;
 using Origin.Modules.Campaigns.Features.SendCampaign;
 using Origin.Modules.Campaigns.Features.Shared;
@@ -57,6 +58,8 @@ public sealed class CampaignsModule : IModule
         ArgumentNullException.ThrowIfNull(endpoints);
         if (!endpoints.ServiceProvider.GetRequiredService<IHostEnvironment>().IsDevelopment())
             return;
+
+        GetPublicCampaignsEndpoint.MapEndpoint(endpoints);
 
         var campaigns = endpoints.MapGroup("/brand/campaigns")
             .RequireBrandOwner()

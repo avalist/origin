@@ -6348,6 +6348,36 @@
         }
       }
     },
+    "/api/v1/public/campaigns": {
+      "get": {
+        "tags": [
+          "Public"
+        ],
+        "operationId": "GetPublicCampaigns",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicCampaignsResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/brand/products": {
       "post": {
         "tags": [
@@ -14749,6 +14779,87 @@
           }
         }
       },
+      "PublicCampaignProduct": {
+        "required": [
+          "id",
+          "brandId",
+          "slug",
+          "brandName",
+          "title",
+          "category",
+          "primaryTaste",
+          "notes",
+          "coverImageId"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "brandId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "brandName": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string"
+          },
+          "primaryTaste": {
+            "type": "string"
+          },
+          "notes": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "coverImageId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "PublicCampaignsResponse": {
+        "required": [
+          "launches",
+          "featured",
+          "spotlight"
+        ],
+        "type": "object",
+        "properties": {
+          "launches": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PublicLaunch"
+            }
+          },
+          "featured": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PublicCampaignProduct"
+            }
+          },
+          "spotlight": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PublicSpotlight"
+              }
+            ]
+          }
+        }
+      },
       "PublicChannelLink": {
         "required": [
           "id",
@@ -14766,6 +14877,22 @@
           },
           "host": {
             "type": "string"
+          }
+        }
+      },
+      "PublicLaunch": {
+        "required": [
+          "firstDay",
+          "product"
+        ],
+        "type": "object",
+        "properties": {
+          "firstDay": {
+            "type": "string",
+            "format": "date"
+          },
+          "product": {
+            "$ref": "#/components/schemas/PublicCampaignProduct"
           }
         }
       },
@@ -15138,6 +15265,56 @@
             "items": {
               "$ref": "#/components/schemas/PublicShopBlock"
             }
+          }
+        }
+      },
+      "PublicSpotlight": {
+        "required": [
+          "brand",
+          "imageId",
+          "imageAlt",
+          "text",
+          "products"
+        ],
+        "type": "object",
+        "properties": {
+          "brand": {
+            "$ref": "#/components/schemas/PublicSpotlightBrand"
+          },
+          "imageId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "imageAlt": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "products": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PublicCampaignProduct"
+            }
+          }
+        }
+      },
+      "PublicSpotlightBrand": {
+        "required": [
+          "slug",
+          "name",
+          "province"
+        ],
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "province": {
+            "type": "string"
           }
         }
       },

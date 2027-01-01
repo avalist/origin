@@ -1233,6 +1233,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/public/campaigns": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetPublicCampaigns"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/brand/products": {
         parameters: {
             query?: never;
@@ -2873,11 +2889,35 @@ export interface components {
             checkedAt: string;
             channels: components["schemas"]["PublicBrandChannel"][];
         };
+        PublicCampaignProduct: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            brandId: string;
+            slug: string;
+            brandName: string;
+            title: string;
+            category: string;
+            primaryTaste: string;
+            notes: null | string;
+            /** Format: uuid */
+            coverImageId: string;
+        };
+        PublicCampaignsResponse: {
+            launches: components["schemas"]["PublicLaunch"][];
+            featured: components["schemas"]["PublicCampaignProduct"][];
+            spotlight: null | components["schemas"]["PublicSpotlight"];
+        };
         PublicChannelLink: {
             /** Format: uuid */
             id: string;
             type: string;
             host: string;
+        };
+        PublicLaunch: {
+            /** Format: date */
+            firstDay: string;
+            product: components["schemas"]["PublicCampaignProduct"];
         };
         PublicPreviewResponse: {
             facts: null | components["schemas"]["PublicBrandFacts"];
@@ -2958,6 +2998,19 @@ export interface components {
             seller: components["schemas"]["PublicSeller"];
             theme: components["schemas"]["StorefrontTheme"];
             blocks: components["schemas"]["PublicShopBlock"][];
+        };
+        PublicSpotlight: {
+            brand: components["schemas"]["PublicSpotlightBrand"];
+            /** Format: uuid */
+            imageId: string;
+            imageAlt: string;
+            text: string;
+            products: components["schemas"]["PublicCampaignProduct"][];
+        };
+        PublicSpotlightBrand: {
+            slug: string;
+            name: string;
+            province: string;
         };
         PublishedProduct: {
             /** Format: uuid */
@@ -8654,6 +8707,35 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
+    GetPublicCampaigns: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicCampaignsResponse"];
                 };
             };
             /** @description Internal Server Error */
