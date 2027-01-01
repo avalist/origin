@@ -27,4 +27,4 @@ Approved on 2027-01-01. It covers [US-064 to US-071, TF-25 and TF-26](release-2-
 
 R2-FS03 and R2-FS04 can run at the same time after R2-FS02.
 
-R2-FS01 has an [approved spec](../specs/slice-r2-fs01.md). Next: `cp-implement-spec R2-FS01 C01`.
+R2-FS01 is delivered ([spec](../specs/slice-r2-fs01.md)). R2-FS02 has an [approved spec](../specs/slice-r2-fs02.md). Next: `cp-implement-spec R2-FS02 C01`.
