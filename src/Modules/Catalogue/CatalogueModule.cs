@@ -29,6 +29,7 @@ using Origin.Modules.Catalogue.Features.GetRevision;
 using Origin.Modules.Catalogue.Features.ListListings;
 using Origin.Modules.Catalogue.Features.ListNewReleases;
 using Origin.Modules.Catalogue.Features.ListProducts;
+using Origin.Modules.Catalogue.Features.ListRelatedProducts;
 using Origin.Modules.Catalogue.Features.ListRevisions;
 using Origin.Modules.Catalogue.Features.ListTaxonomy;
 using Origin.Modules.Catalogue.Features.PublicProduct;
@@ -109,6 +110,7 @@ public sealed class CatalogueModule : IModule
         VisitProductChannelEndpoint.MapEndpoint(endpoints);
         DiscoverProductsEndpoint.MapEndpoint(endpoints);
         ListNewReleasesEndpoint.MapEndpoint(endpoints);
+        ListRelatedProductsEndpoint.MapEndpoint(endpoints);
     }
 
     public Task MigrateAsync(string connectionString, CancellationToken cancellationToken) =>

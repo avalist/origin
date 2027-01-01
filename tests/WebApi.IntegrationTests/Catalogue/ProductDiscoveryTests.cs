@@ -8,7 +8,8 @@ using Origin.WebApi.IntegrationTests.Seller;
 namespace Origin.WebApi.IntegrationTests.Catalogue;
 
 /// <summary>
-/// US-027, US-028 and TF-15-TC04: search, filters, counts and orders over five products of two brands in all categories.
+/// US-027, US-028, US-056 and TF-15-TC04: search, filters, counts, orders and related products over five products of two
+/// brands in all categories.
 /// From the newest: bar, uji, alpine, night, doi.
 /// </summary>
 public sealed class ProductDiscoveryTests(DatabaseFixture server) : DatabaseTest(server), IAsyncLifetime
@@ -18,29 +19,32 @@ public sealed class ProductDiscoveryTests(DatabaseFixture server) : DatabaseTest
     private AdminApi _api = null!;
     private Guid _mok;
     private Guid _quiet;
+    private AdminBrowser _admin = null!;
+    private AdminBrowser _mokOwner = null!;
     private AdminBrowser _quietOwner = null!;
+    private (string Path, Guid Revision) _doi;
     private (string Path, Guid Revision) _night;
 
     async ValueTask IAsyncLifetime.InitializeAsync()
     {
         await InitializeAsync();
         _api = Database.ApiWithFiles(_server);
-        var admin = await _api.SignedInAsync(await _api.EnrolledAsync());
-        (_mok, _, var mokOwner) = await _api.ApprovedSellerAsync(Database, admin);
-        (_quiet, _, _quietOwner) = await _api.ApprovedSellerAsync(Database, admin, "quiet@example.test");
+        _admin = await _api.SignedInAsync(await _api.EnrolledAsync());
+        (_mok, _, _mokOwner) = await _api.ApprovedSellerAsync(Database, _admin);
+        (_quiet, _, _quietOwner) = await _api.ApprovedSellerAsync(Database, _admin, "quiet@example.test");
         await ExecuteAsync($$"""
             UPDATE seller.submissions SET categories = '{coffee,tea,matcha,craft_chocolate}',
                 public_name = CASE brand_id WHEN '{{_mok}}' THEN 'ดอยหมอก' ELSE 'Quiet Leaf' END
             """);
         // The first product of a brand needs a review. After that, the brand publishes by itself.
-        foreach (var (brand, owner) in new[] { (_mok, mokOwner), (_quiet, _quietOwner) })
+        foreach (var (brand, owner) in new[] { (_mok, _mokOwner), (_quiet, _quietOwner) })
         {
-            var (first, _) = await owner.PassedProductAsync(admin, brand);
+            var (first, _) = await owner.PassedProductAsync(_admin, brand);
             await owner.PostAsync(first.Path + "/unpublish").ExpectAsync(HttpStatusCode.NoContent);
         }
-        await admin.ApproveAsync("public_publishing");
+        await _admin.ApproveAsync("public_publishing");
 
-        await PublishAsync(mokOwner, "doi", "coffee", "ดอยช้าง เบลนด์", "ส้ม น้ำตาลทรายแดง",
+        _doi = await PublishAsync(_mokOwner, "doi", "coffee", "ดอยช้าง เบลนด์", "ส้ม น้ำตาลทรายแดง",
             ["fresh", "sweet"], "fruity", [("origin", "chiang_rai"), ("process", "washed"), ("roast", "light")],
             ("whole_bean", "250.00", "available"));
         _night = await PublishAsync(_quietOwner, "night", "coffee", "Night Train 100%", "molasses",
@@ -49,7 +53,7 @@ public sealed class ProductDiscoveryTests(DatabaseFixture server) : DatabaseTest
         await PublishAsync(_quietOwner, "alpine", "tea", "Alpine Oolong", "orchid",
             ["smooth"], "floral", [("origin", "chiang_rai"), ("type", "oolong"), ("processing", "oxidized")],
             ("loose_leaf", "320.00", "available"), ("tea_bag", "90.00", "sold_out"));
-        await PublishAsync(mokOwner, "uji", "matcha", "เช้าใหม่", "ถั่วเขียว",
+        await PublishAsync(_mokOwner, "uji", "matcha", "เช้าใหม่", "ถั่วเขียว",
             ["sweet"], "umami", [("origin", "uji"), ("intended_use", "latte")], ("powder", "590.00", "available"));
         await PublishAsync(_quietOwner, "bar", "craft_chocolate", "Dark Bar 70", "raisin",
             ["intense"], "fruity", [("cacao_origin", "chumphon"), ("type", "dark")], ("bar", "180.00", "available"));
@@ -191,6 +195,50 @@ public sealed class ProductDiscoveryTests(DatabaseFixture server) : DatabaseTest
         Assert.DoesNotContain("secretword", body, StringComparison.Ordinal);
     }
 
+    /// <summary>US-056-AC01 and AC02. Each product is newer than the one before.</summary>
+    [Fact]
+    public async Task RelatedProductsAreTheMostSimilarOnesThatCanBeBoughtNow()
+    {
+        Assert.Equal("night", await RelatedAsync(_mok, _doi));
+        var twin = await PublishCoffeeAsync(_quietOwner, "twin", ["fresh", "sweet"], "floral");
+        var fruity = await PublishCoffeeAsync(_quietOwner, "fruity", ["fresh"], "fruity");
+        await PublishCoffeeAsync(_quietOwner, "plain", ["fresh"], "floral");
+        var older = await PublishCoffeeAsync(_mokOwner, "older", ["sweet"], "floral");
+        var newer = await PublishCoffeeAsync(_mokOwner, "newer", ["sweet"], "floral");
+        await PublishCoffeeAsync(_mokOwner, "tagged", ["smooth"], "fruity");
+        await PublishCoffeeAsync(_mokOwner, "stranger", ["smooth"], "floral");
+
+        // Two of each brand, although plain has the same main taste too.
+        Assert.Equal("twin fruity newer older", await RelatedAsync(_mok, _doi));
+
+        var size = (await _quietOwner.GetAsync(twin.Path)).GetProperty("variants")[0].GetProperty("id").GetGuid();
+        await _quietOwner.PutAsync($"{twin.Path}/revisions/{twin.Revision}/offers", new
+        {
+            offersVersion = 1, variants = (object[])[new { id = size, priceThb = "250.00", availability = "sold_out" }]
+        }).ExpectAsync(HttpStatusCode.OK);
+        Assert.Equal("fruity plain newer older", await RelatedAsync(_mok, _doi));
+        await _quietOwner.PostAsync(fruity.Path + "/unpublish").ExpectAsync(HttpStatusCode.NoContent);
+        Assert.Equal("plain newer older night", await RelatedAsync(_mok, _doi));
+        // One shared tag is enough, but the stranger shares nothing.
+        await _mokOwner.PostAsync(newer.Path + "/unpublish").ExpectAsync(HttpStatusCode.NoContent);
+        await _mokOwner.PostAsync(older.Path + "/unpublish").ExpectAsync(HttpStatusCode.NoContent);
+        Assert.Equal("plain night tagged", await RelatedAsync(_mok, _doi));
+
+        await _admin.EnforceAsync(_quiet, "restriction", "brand", null);
+        Assert.Equal("tagged", await RelatedAsync(_mok, _doi));
+        await _api.PublicGetAsync(RelatedPath(_quiet, _night)).ExpectAsync(HttpStatusCode.NotFound, "page_unknown");
+    }
+
+    private Task<(string Path, Guid Revision)> PublishCoffeeAsync(AdminBrowser owner, string name, string[] tastes, string tag) =>
+        PublishAsync(owner, name, "coffee", name, "note", tastes, tag,
+            [("origin", "nan"), ("process", "natural"), ("roast", "dark")], ("whole_bean", "250.00", "available"));
+
+    private static string RelatedPath(Guid brand, (string Path, Guid Revision) product) =>
+        $"shops/shop-{brand:N}/{product.Path}/related";
+
+    private async Task<string> RelatedAsync(Guid brand, (string Path, Guid Revision) product) =>
+        Names(await AnswerAsync(RelatedPath(brand, product)));
+
     /// <summary>Publishes a product a minute after the one before, and gives it a short name for the assertions.</summary>
     private async Task<(string Path, Guid Revision)> PublishAsync(AdminBrowser owner, string name, string category,
         string title, string notes, string[] tastes, string tag, (string Field, string Code)[] attributes,
@@ -227,9 +275,11 @@ public sealed class ProductDiscoveryTests(DatabaseFixture server) : DatabaseTest
 
     private async Task<string> ListAsync(string query) => Names(await PageAsync(query));
 
-    private async Task<JsonElement> PageAsync(string query)
+    private Task<JsonElement> PageAsync(string query) => AnswerAsync("products?" + query);
+
+    private async Task<JsonElement> AnswerAsync(string path)
     {
-        using var response = await _api.PublicGetAsync("products?" + query);
+        using var response = await _api.PublicGetAsync(path);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.True(response.Headers.CacheControl?.NoStore);
         return JsonElement.Parse(await response.Content.ReadAsStringAsync(CancellationToken));

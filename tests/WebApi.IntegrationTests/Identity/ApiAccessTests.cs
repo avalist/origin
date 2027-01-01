@@ -24,6 +24,7 @@ public sealed class ApiAccessTests(DatabaseFixture database) : DatabaseTest(data
         "GET /api/v1/public/shops/{slug}/channels/{channelId:guid}/visit",
         "GET /api/v1/public/shops/{slug}/products/{productId:guid}",
         "GET /api/v1/public/shops/{slug}/products/{productId:guid}/channels/{channelId:guid}/visit",
+        "GET /api/v1/public/shops/{slug}/products/{productId:guid}/related",
         "POST /api/v1/admin/auth/setup", "POST /api/v1/admin/auth/sign-in",
         "POST /api/v1/brand/auth/setup", "POST /api/v1/brand/auth/sign-in",
         "POST /api/v1/brand/invitations/open", "POST /api/v1/brand/invitations/start-setup"
