@@ -33,6 +33,20 @@ export function ProductPage({
           {isChannelClosed && <ClosedChannelAlert />}
           <header className="space-y-3">
             <h1 className="text-[clamp(2.2rem,4.2vw,3.6rem)]">{product.title}</h1>
+            <p>
+              ขายโดย{' '}
+              {answer.storefrontShown ? (
+                <a
+                  href={`/${answer.slug}`}
+                  className="inline-flex min-h-11 items-center font-medium underline underline-offset-4 hover:no-underline"
+                >
+                  {seller.publicName}
+                </a>
+              ) : (
+                <span className="font-medium">{seller.publicName}</span>
+              )}{' '}
+              {seller.province}
+            </p>
             <Words
               words={[product.primaryTasteLabel, ...product.otherTastes, ...product.tags]}
               className="text-[1.25rem] leading-[1.6] min-[60rem]:text-[1.5rem]"
@@ -42,20 +56,6 @@ export function ProductPage({
           <Sizes sizes={sizes} />
           <BuyPanel answer={answer} />
           <Facts answer={answer} />
-          <p>
-            ขายโดย{' '}
-            {answer.storefrontShown ? (
-              <a
-                href={`/${answer.slug}`}
-                className="font-medium underline underline-offset-4 hover:no-underline"
-              >
-                {seller.publicName}
-              </a>
-            ) : (
-              <span className="font-medium">{seller.publicName}</span>
-            )}{' '}
-            {seller.province}
-          </p>
         </div>
       </article>
       {otherImageIds.length > 0 && (
@@ -91,9 +91,9 @@ export function ProductPage({
 const Stage = ({ answer }: { answer: ProductAnswer }) => (
   <div
     data-taste={answer.product.primaryTaste}
-    className="taste-plate flex h-[26rem] flex-col gap-4 rounded-panel px-(--pad) pt-4 pb-10 min-[60rem]:sticky min-[60rem]:top-(--inset) min-[60rem]:h-[calc(100dvh-4.75rem-var(--inset))] min-[60rem]:max-h-[56rem] min-[60rem]:min-h-[30rem] min-[60rem]:pt-6 min-[60rem]:pb-20"
+    className="taste-plate stage relative flex h-[26rem] overflow-clip flex-col gap-4 rounded-panel px-(--pad) pt-4 pb-10 min-[60rem]:sticky min-[60rem]:top-(--inset) min-[60rem]:h-[calc(100dvh-4.75rem-var(--inset))] min-[60rem]:max-h-[56rem] min-[60rem]:min-h-[30rem] min-[60rem]:pt-6 min-[60rem]:pb-20"
   >
-    <p className="text-[1.75rem] leading-[1.4] font-medium text-(--word) min-[60rem]:text-[clamp(2.5rem,4vw,3.75rem)]">
+    <p className="relative z-1 text-[1.75rem] leading-[1.4] font-medium text-(--word) min-[60rem]:text-[clamp(2.5rem,4vw,3.75rem)]">
       {answer.product.primaryTasteLabel}
     </p>
     <div className="flex min-h-0 grow items-end justify-center">
@@ -101,7 +101,9 @@ const Stage = ({ answer }: { answer: ProductAnswer }) => (
         src={productImageUrl(answer, answer.product.coverImageId)}
         alt={answer.product.title}
         fetchPriority="high"
-        className="standing max-h-full max-w-full"
+        data-cover=""
+        suppressHydrationWarning
+        className="standing stage-cover"
       />
     </div>
   </div>

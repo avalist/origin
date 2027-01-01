@@ -1,12 +1,14 @@
+import { fitCovers } from '@origin/storefront-view'
 import { Input } from '@origin/ui'
 import type { Metadata, Viewport } from 'next'
 import type { ReactNode } from 'react'
+import { SiteFooter } from '../shared/SiteFooter'
 import { SiteMenu } from '../shared/SiteMenu'
 import './globals.css'
 
 export const metadata: Metadata = {
   title: { default: 'Coffee Collective', template: '%s | Coffee Collective' },
-  description: 'หน้าร้าน Coffee Collective',
+  description: 'พื้นที่ค้นพบแบรนด์กาแฟ ชา มัทฉะ และคราฟต์ช็อกโกแลตอิสระ',
   // Until R1-FS14 decides about indexing.
   robots: { index: false, follow: false },
 }
@@ -18,6 +20,8 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="th">
       <body className="flex min-h-dvh flex-col">
+        {/* Before any image, so that a cover does not change after it is shown. */}
+        <script dangerouslySetInnerHTML={{ __html: `(${fitCovers.toString()})()` }} />
         <a
           href="#content"
           className="sr-only z-10 rounded-pill bg-primary px-5 py-3 text-primary-foreground focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:px-5 focus:py-3"
@@ -42,7 +46,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
               type="search"
               name="q"
               aria-label="ค้นหาสินค้า"
-              placeholder="ชื่อหรือรส"
+              placeholder="ชื่อ รส หรือแบรนด์"
               maxLength={100}
               autoComplete="off"
               enterKeyHint="search"
@@ -64,27 +68,16 @@ export default function RootLayout({ children }: { children: ReactNode }) {
               </svg>
             </button>
           </form>
+          <a
+            href="/for-brands"
+            className="hidden min-h-11 items-center whitespace-nowrap decoration-1 underline-offset-[0.45em] hover:underline lg:inline-flex"
+          >
+            สำหรับแบรนด์
+          </a>
         </header>
         <div className="grow">{children}</div>
         <div className="mx-auto w-full max-w-[120rem] px-(--inset) pb-(--inset)">
-          <footer className="space-y-6 rounded-panel bg-primary [--ring:var(--color-page-ivory)] px-(--pad) pt-[clamp(3rem,6vw,5.5rem)] pb-10 text-sage-mist">
-            <p
-              aria-hidden="true"
-              className="text-[clamp(1.9rem,10.5vw,6rem)] leading-[1.2] font-medium tracking-[-0.02em] whitespace-nowrap text-page-ivory"
-            >
-              Coffee Collective
-            </p>
-            <p className="max-w-[46rem]">
-              <strong className="font-medium text-page-ivory">ทุกร้านในเว็บไซต์นี้เป็นตัวอย่าง</strong> ชื่อร้าน
-              สินค้า ราคา ภาพ และข้อมูลผู้ขายเป็นข้อมูลสมมติ ยังสั่งซื้อจริงไม่ได้ ภาพประกอบชั่วคราวจาก{' '}
-              <a
-                href="https://www.pexels.com"
-                className="underline decoration-1 underline-offset-[0.3em] hover:no-underline"
-              >
-                Pexels
-              </a>
-            </p>
-          </footer>
+          <SiteFooter />
         </div>
       </body>
     </html>

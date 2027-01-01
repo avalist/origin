@@ -1,14 +1,12 @@
 import type { components } from '@origin/api-client'
-import { Button, Field, Input, Select } from '@origin/ui'
+import { Button, Field, Input } from '@origin/ui'
 import { attributeName } from '../../shared/attribute-name'
-import type { ProductQuery } from './product-query'
+import { productsAddress, type ProductQuery } from './product-query'
 
 type Filter = components['schemas']['ProductFilter']
 
-/** The controls of one form stand in several places of the page and name it. */
-const form = 'product-filters'
-
 const names: Record<string, string> = {
+  taste: 'รส',
   category: 'หมวด',
   brand: 'ร้าน',
   available: 'สถานะขาย',
@@ -16,7 +14,7 @@ const names: Record<string, string> = {
   format: 'รูปแบบ',
 }
 /** Parameters are written like `intendedUse`, and attributes like `intended_use`. */
-const nameOf = (field: string) =>
+export const nameOf = (field: string) =>
   names[field] ?? attributeName(field.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`))
 
 /**
@@ -44,23 +42,24 @@ export function ProductFilters({
   const isSearchUnusable = unusable.includes('q')
   return (
     <details className="filters" open={unusable.length > 0}>
-      <summary className="flex min-h-12 cursor-pointer items-center rounded-pill border border-input px-5 font-medium">
-        ตัวกรอง{chosenCount > 0 && ` (เลือกอยู่ ${chosenCount})`}
+      <summary className="flex min-h-12 w-fit cursor-pointer items-center rounded-pill border border-input px-5 font-medium">
+        ตัวกรอง
+        {chosenCount > 0 && (
+          <span>
+            &nbsp;(<span className="sr-only">เลือกอยู่ </span>
+            {chosenCount})
+          </span>
+        )}
         <svg
           viewBox="0 0 24 24"
           aria-hidden="true"
-          className="ml-auto size-5 fill-none stroke-current stroke-[1.75] in-open:rotate-180"
+          className="ml-2 size-5 fill-none stroke-current stroke-[1.75] in-open:rotate-180"
         >
           <path d="m6 9 6 6 6-6" />
         </svg>
       </summary>
       {/* The browser must not put back choices that the address does not have. */}
-      <form
-        id={form}
-        action="/products"
-        autoComplete="off"
-        className="space-y-7 pt-5 min-[60rem]:pt-0"
-      >
+      <form action="/products" autoComplete="off" className="space-y-7 pt-5 min-[60rem]:pt-0">
         {isSearchUnusable ? (
           <Field label="คำค้น">
             {(control) => (
@@ -184,66 +183,83 @@ const PriceInput = ({
 /** The message about what cannot be used. */
 export const unusableId = 'unusable'
 
-/**
- * The tastes as large choices, each in its own colours.
- *
- * @param allHref The same list without a chosen taste.
- */
-export const TasteChoices = ({
-  filter: { options },
-  allHref,
-}: {
-  filter: Filter
-  allHref: string
-}) => (
-  <fieldset className="min-w-0">
-    <legend className="sr-only">รส</legend>
-    <div className="flex flex-wrap items-center gap-2">
-      <a
-        href={allHref}
-        aria-current={options.some(({ chosen }) => chosen) ? undefined : 'true'}
-        className="inline-flex min-h-12 items-center rounded-pill border border-input px-[1.15rem] hover:border-foreground aria-[current]:border-foreground aria-[current]:bg-foreground aria-[current]:text-background"
-      >
-        ทุกรส
-      </a>
-      {options.map(({ value, label, count, chosen }) => (
-        <label key={value} data-taste={value} className="taste-choice">
-          <input
-            form={form}
-            type="checkbox"
-            name="taste"
-            value={value}
-            defaultChecked={chosen}
-            className="sr-only"
-          />
-          <span aria-hidden="true" className="taste-dot" />
-          {label} <span>({count.toLocaleString('en-US')})</span>
-        </label>
-      ))}
-      <Button form={form} type="submit" variant="quiet">
-        เลือกรส
-      </Button>
-    </div>
-  </fieldset>
+const X = () => (
+  <svg viewBox="0 0 24 24" aria-hidden="true" className="size-4 fill-none stroke-current stroke-2">
+    <path d="m6 6 12 12M18 6 6 18" />
+  </svg>
 )
 
-export const SortChoice = ({ query: { q, sort } }: { query: ProductQuery }) => (
-  <div className="flex flex-wrap items-center gap-2">
-    <label htmlFor="sort">เรียง</label>
-    <Select
-      id="sort"
-      form={form}
-      name="sort"
-      autoComplete="off"
-      defaultValue={sort === 'newest' || sort === 'price' ? sort : ''}
-      className="w-44"
+/**
+ * The tastes as large choices, each in its own colours. Each is a link that adds the taste or takes it away, so one
+ * press is enough, also without JavaScript. Phones show them in one row, without the link to every taste.
+ */
+export function TasteChoices({
+  query,
+  filter: { options },
+}: {
+  query: ProductQuery
+  filter: Filter
+}) {
+  const chosenTastes = query.taste ?? []
+  return (
+    <ul
+      aria-label="รส"
+      className="grid auto-cols-[minmax(max-content,1fr)] grid-flow-col gap-1.5 md:flex md:flex-wrap md:gap-2"
     >
-      <option value="">{q ? 'ตรงที่สุด' : 'สลับร้าน'}</option>
-      <option value="newest">มาใหม่</option>
-      <option value="price">ราคาต่ำไปสูง</option>
-    </Select>
-    <Button form={form} type="submit" variant="quiet">
-      เรียงใหม่
-    </Button>
+      <li className="max-md:hidden">
+        <a
+          href={productsAddress({ ...query, taste: undefined })}
+          aria-current={chosenTastes.length > 0 ? undefined : 'true'}
+          className="inline-flex min-h-12 items-center rounded-pill border border-input px-[1.15rem] hover:border-foreground aria-[current]:border-foreground aria-[current]:bg-foreground aria-[current]:text-background"
+        >
+          ทุกรส
+        </a>
+      </li>
+      {options.map(({ value, label, count, chosen }) => (
+        <li key={value} className="max-md:max-w-48">
+          <a
+            href={productsAddress({
+              ...query,
+              taste: chosen
+                ? chosenTastes.filter((taste) => taste !== value)
+                : [...chosenTastes, value],
+            })}
+            aria-current={chosen ? 'true' : undefined}
+            data-taste={value}
+            className="taste-choice"
+          >
+            {chosen ? <X /> : <span aria-hidden="true" className="taste-dot" />}
+            {chosen && <span className="sr-only">เอาออก</span>}
+            {label} <span className="max-md:hidden">({count.toLocaleString('en-US')})</span>
+          </a>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+/** Links, so that one press sorts the list, also without JavaScript. */
+export const SortChoice = ({ query }: { query: ProductQuery }) => (
+  <div className="flex items-center gap-x-[clamp(0.75rem,4vw,1.25rem)]">
+    <span id="sort" className="text-muted-foreground">
+      เรียง
+    </span>
+    <ul aria-labelledby="sort" className="flex flex-wrap gap-x-[clamp(0.75rem,4vw,1.25rem)]">
+      {[
+        { sort: undefined, name: query.q ? 'ตรงที่สุด' : 'สลับร้าน' },
+        { sort: 'newest', name: 'มาใหม่' },
+        { sort: 'price', name: 'ราคาต่ำไปสูง' },
+      ].map(({ sort, name }) => (
+        <li key={name}>
+          <a
+            href={productsAddress({ ...query, sort })}
+            aria-current={query.sort === sort ? 'true' : undefined}
+            className="inline-flex min-h-11 items-center whitespace-nowrap decoration-1 underline-offset-[0.45em] hover:underline aria-[current]:font-medium aria-[current]:underline"
+          >
+            {name}
+          </a>
+        </li>
+      ))}
+    </ul>
   </div>
 )

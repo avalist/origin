@@ -1,4 +1,4 @@
-import { Storefront } from '@origin/storefront-view'
+import { fitCovers, Storefront } from '@origin/storefront-view'
 import { Pencil } from 'lucide-react'
 import { useEffect, useRef, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
@@ -16,6 +16,7 @@ import './storefront-frame.css'
 
 // A page of its own, so that the storefront gets its own styles and screen width instead of those of the portal. It
 // reads nothing itself, and shows only what the page around it sends.
+fitCovers()
 const root = createRoot(document.getElementById('root')!)
 const report = (message: FrameReport) => sendMessage(window.parent, message)
 

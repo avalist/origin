@@ -1,85 +1,88 @@
-import { tasteName } from '@origin/storefront-view'
+import { categoryName } from '@origin/storefront-view'
 import { buttonVariants } from '@origin/ui'
 import { coverUrl } from '../../shared/ProductGrid'
-import type { loadHome } from './load-products'
+import type { HomeShop } from './load-products'
 
-const shown = 5
-
-/** Who makes what stands above: one product beside a picture of the work, then a few shops by name, without a rank. */
+/**
+ * Who makes what stands above: a few shops, without a rank. Each tells what it sells, where it is, what it says itself
+ * and how its products look, as far as it is known. A name leads to the shop, if it has a page.
+ */
 export function Shops({
   shops,
-  scenes,
-  products,
-}: Pick<Awaited<ReturnType<typeof loadHome>>, 'shops' | 'scenes' | 'products'>) {
-  const featured = products.find(({ coverImageId }) => coverImageId !== null)
+  shopTotal,
+}: {
+  shops: readonly HomeShop[]
+  /** How many brands have products now. */
+  shopTotal: number
+}) {
   return (
     <section aria-labelledby="shops-heading" className="px-(--pad)">
       <h2 id="shops-heading" className="text-headline">
-        ทุกถุงมีคนทำ
+        ทุกชิ้นมีคนทำ
       </h2>
-      <div className="mt-[clamp(2rem,4vw,4rem)] grid grid-cols-[3fr_2fr] gap-(--inset) min-[60rem]:grid-cols-[2fr_1fr]">
-        <img
-          src="/home/hands.webp"
-          alt="มือกำลังคัดเมล็ดในถาดพักของเครื่องคั่ว"
-          loading="lazy"
-          className={`h-[clamp(19rem,46vw,42rem)] w-full rounded-panel object-cover object-[50%_85%] ${featured ? '' : 'col-span-2'}`}
-        />
-        {featured && (
-          <a
-            href={`/${featured.slug}/products/${featured.id}`}
-            data-taste={featured.primaryTaste}
-            className="taste-plate group relative block overflow-clip rounded-panel text-(--word) [--ring:var(--color-espresso-ink)]"
-          >
-            <span className="absolute inset-x-[8%] top-[5%] text-center leading-[1.5]">
-              <b className="line-clamp-2 text-[clamp(1.05rem,2vw,1.6rem)] leading-[1.4] font-semibold decoration-1 underline-offset-[0.3em] group-hover:underline">
-                {featured.title}
-              </b>
-              <span className="block truncate">{featured.brandName}</span>
-            </span>
-            <img
-              src={coverUrl(featured)}
-              alt=""
-              loading="lazy"
-              className="standing absolute bottom-[9%] left-1/2 max-h-[66%] max-w-[76%] -translate-x-1/2"
-            />
-          </a>
-        )}
-      </div>
-      <ul className="mt-[clamp(2.5rem,5vw,4.5rem)] divide-y border-y">
-        {shops.slice(0, shown).map(({ slug, name, count }) => (
-          <li
-            key={slug}
-            className="relative grid items-baseline gap-x-10 gap-y-1 py-5 md:grid-cols-[minmax(0,1fr)_22rem_8rem] md:py-7"
-          >
-            <h3 className="text-[1.3rem] leading-[1.4] font-semibold min-[60rem]:text-[1.75rem]">
-              <a
-                href={`/products?${new URLSearchParams({ brand: slug })}`}
-                className="decoration-1 underline-offset-[0.25em] after:absolute after:inset-0 hover:underline"
-              >
-                {name}
-              </a>
-            </h3>
-            <ul aria-label="รสที่มี" className="flex flex-wrap gap-x-4">
-              {scenes
-                .filter((scene) => scene.shops.includes(slug))
-                .map(({ taste }) => (
-                  <li key={taste} data-taste={taste} className="flex items-center gap-2">
-                    <span aria-hidden="true" className="taste-dot" />
-                    {tasteName(taste)}
-                  </li>
-                ))}
-            </ul>
-            <p className="text-muted-foreground md:text-right">
-              {count.toLocaleString('en-US')} รายการ
-            </p>
-          </li>
+      <ul className="mt-[clamp(1.5rem,3vw,2.5rem)] divide-y border-y">
+        {shops.map((shop) => (
+          <ShopRow key={shop.slug} shop={shop} />
         ))}
       </ul>
-      {shops.length > shown && (
-        <a href="/products" className={buttonVariants({ variant: 'quiet', className: 'mt-8' })}>
-          ดูสินค้าจากทั้งหมด {shops.length.toLocaleString('en-US')} ร้าน
+      {shopTotal > shops.length && (
+        <a href="/brands" className={buttonVariants({ variant: 'quiet', className: 'mt-8' })}>
+          ดูทั้งหมด {shopTotal.toLocaleString('en-US')} แบรนด์
         </a>
       )}
     </section>
   )
 }
+
+/** One brand in a list, here and on the page of all brands. */
+export const ShopRow = ({
+  shop: { slug, name, categories, province, opening, products, hasPage },
+}: {
+  shop: HomeShop
+}) => {
+  const sells = list.format(categories.flatMap((code) => categoryName(code) ?? []))
+  return (
+    <li className="relative flex items-center justify-between gap-x-5 py-4 md:gap-x-10 md:py-5">
+      <div className="min-w-0 grow items-baseline gap-x-10 lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
+        <div>
+          <h3 className="text-[1.3rem] leading-[1.4] font-semibold wrap-anywhere min-[60rem]:text-[1.75rem]">
+            <a
+              href={hasPage ? `/${slug}` : `/products?${new URLSearchParams({ brand: slug })}`}
+              className="decoration-1 underline-offset-[0.25em] after:absolute after:inset-0 hover:underline"
+            >
+              {name}
+            </a>
+          </h3>
+          <p>{[sells, province && `จาก${province}`].filter(Boolean).join(' ')}</p>
+        </div>
+        {opening && (
+          <p className="mt-1 line-clamp-2 max-w-[30rem] text-balance text-muted-foreground lg:mt-0">
+            {opening}
+          </p>
+        )}
+      </div>
+      {/* The name already leads to the shop, and its page names the products. Small screens have room for one.
+      On others the list is as wide as three, so that the rows line up. */}
+      <ul aria-hidden="true" className="flex shrink-0 gap-x-3 md:w-[16.5rem]">
+        {products.map((product) => (
+          <li
+            key={product.id}
+            data-taste={product.primaryTaste}
+            className="taste-plate relative aspect-[4/5] w-20 overflow-clip rounded-thumb max-md:not-first:hidden"
+          >
+            <img
+              src={coverUrl(product)}
+              alt=""
+              loading="lazy"
+              data-cover=""
+              suppressHydrationWarning
+              className="standing card-cover"
+            />
+          </li>
+        ))}
+      </ul>
+    </li>
+  )
+}
+
+const list = new Intl.ListFormat('th')

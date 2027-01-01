@@ -115,9 +115,11 @@ To run one web app alone, use `npm run dev --workspace @origin/storefront` in `s
 
 ### Local data
 
-With the default Development AppHost running, kept volumes, and public publishing approved locally for all brands, run `node tools/seed-storefront.mjs` from the repository root. It needs local Docker, curl with AWS SigV4 and the installed frontend dependencies. It writes synthetic published data directly to PostgreSQL and the product image bucket, without creating portal accounts. Run it again to skip the existing set. A conflicting shop address or partial set stops the import.
+With the default Development AppHost running, kept volumes, and public publishing approved locally for all brands, run `node tools/seed-storefront.mjs` from the repository root. It needs local Docker, curl with AWS SigV4 and the installed frontend dependencies. It writes synthetic published data directly to PostgreSQL and the two image buckets, without creating portal accounts. Run it again to add only the shops that are missing, and to give shops that still show an earlier page of the seed the current one. A shop whose page was changed since stays as it is. A conflicting shop address or a shop without all its products stops the import.
 
-The five shops have 25 coffees each, with 200 g and 500 g packs. Try [Thai search](http://localhost:3000/products?q=ดอยเช้าแดง), [page two of one shop](http://localhost:3000/products?brand=doi-mok&page=2) and [a published shop](http://localhost:3000/ban-tawan-sai). Publication dates span 125 days. Like other local brands, the shops become inactive after 90 days.
+The 11 shops have 25 products each, in two sizes, and one link to buy on the reserved name `example.com`: five shops for coffee, and two each for tea, matcha and craft chocolate. Each shop has its own logo, photos, story and colours, from `tools/seed-shops.mjs` and `tools/seed-shops`. The photos there come from Pexels, as `sources.json` lists. Covers mix cut-outs, packs on solid backgrounds and AI-generated product photos in `tools/seed-photos`. Try [Thai search](http://localhost:3000/products?q=ดอยเช้าแดง), [tea](http://localhost:3000/products?category=tea), [page two of one shop](http://localhost:3000/products?brand=doi-mok&page=2) and [a published shop](http://localhost:3000/ban-tawan-sai). Publication dates span 125 days. Like other local brands, the shops become inactive after 90 days.
+
+To update an existing local seed, run `node tools/seed-storefront.mjs --refresh-images`. This requires all 275 original published covers and unedited drafts. Each run uploads new files and leaves the previous files in local storage.
 
 | To | Do |
 | --- | --- |
@@ -255,13 +257,15 @@ A brand cannot take its storefront down. It can publish a smaller version, or as
 
 | Page | Address on the storefront | Shown while |
 | --- | --- | --- |
-| Home | `/` | Always. The newest products are left out if there are none or the API fails. |
+| Home | `/` | Always. The stage at the top shows one product for each of the last seven days, by the day it was first published, and a link to `/new-releases` if there is none. Local demo products leave the stage a week after seeding. The row of newest products is left out if there are none or the API fails. The places with the label สปอนเซอร์ show made-up campaigns from `src/shared/sample-campaigns.ts` of the storefront, with products of the local demo shops. A product that cannot be opened is left out, and so is a place without any. |
+| For brands | `/for-brands` | Always. It explains the four campaigns. |
 | Product list and search | `/products` | Always. It lists the products whose own page is shown and that have a size that is not discontinued. |
+| Brands | `/brands` | Always. The brands with a product on `/products`, by name, 12 on a page. `?category=` keeps those of one category. A brand without an open shop leads to its products. |
 | New releases | `/new-releases` | Always. The same products, if they were first published in the last 90 days. |
 | Shop | `/{address}` | The brand is approved and not hidden, `public_publishing` is approved, and a published storefront is not hidden |
 | Product | `/{address}/products/{product ID}` | The same for the brand, and the product is published and not hidden. The storefront does not matter. |
 
-Everything else gets the same 404 page. If the API fails, every page except the home page has status 500 and shows no facts. A product page leaves out related products if only those fail. No page lists shops yet, so open a shop from one of its products, by its address or with ดูหน้าร้าน in the brand portal. All pages ask search engines not to index them.
+Everything else gets the same 404 page. If the API fails, every page except the home page has status 500 and shows no facts. A product page leaves out related products if only those fail. Open a shop from `/brands`, from one of its products, by its address or with ดูหน้าร้าน in the brand portal. All pages ask search engines not to index them.
 
 Links to a brand's channel go through `/api/v1/public/…/visit`, which checks everything again and then redirects. If the channel is no longer allowed, the visitor comes back to the page with a message.
 

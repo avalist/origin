@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import { findProducts } from '../../features/discovery/load-products'
+import { loadWaysOn } from '../../features/discovery/load-ways-on'
 import { readProductQuery, type SearchParams } from '../../features/discovery/product-query'
 import { ProductListPage } from '../../features/discovery/ProductListPage'
 
@@ -10,5 +11,13 @@ export const metadata: Metadata = { title: 'สินค้าทั้งหม
 // not show or count it.
 export default async function Page({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const query = readProductQuery(await searchParams)
-  return <ProductListPage query={query} answer={await findProducts(query)} />
+  const answer = await findProducts(query)
+  const isEmpty = 'found' in answer && answer.found.total === 0
+  return (
+    <ProductListPage
+      query={query}
+      answer={answer}
+      waysOn={isEmpty ? await loadWaysOn(query) : undefined}
+    />
+  )
 }

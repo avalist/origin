@@ -1,8 +1,12 @@
 @import '@origin/ui/styles.css';
 @import '@origin/storefront-view/styles.css';
+@import './campaigns.css';
 
 @layer components {
-  /* One press on the whole label. A chosen taste takes the colours of its scene, and its word always stays. */
+  /*
+   * A chosen taste takes the colours of its scene, and its word always stays. On phones the dot stands above the word, so
+   * that all four fit in one row.
+   */
   .taste-choice {
     --main: var(--color-edge);
     position: relative;
@@ -13,71 +17,61 @@
     padding: 0.4rem 1.15rem;
     border: 1px solid var(--color-edge);
     border-radius: var(--radius-pill);
-    cursor: pointer;
 
     &:hover {
       border-color: currentColor;
     }
-    &:has(:focus-visible) {
-      outline: 2px solid var(--ring);
-      outline-offset: 3px;
-    }
-    &:has(:checked) {
+    &[aria-current] {
       border-color: currentColor;
       box-shadow: inset 0 0 0 1px currentColor;
       font-weight: 500;
     }
+    @media (width < 48rem) {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 0.1rem;
+      min-height: 3.75rem;
+      padding: 0.4rem 0.25rem;
+      border-radius: 1rem;
+      white-space: nowrap;
+
+      > .taste-dot {
+        margin-block: 0.15rem;
+      }
+    }
     &[data-taste='fresh'] {
       --main: var(--color-taste-bright);
-      &:has(:checked) {
+      &[aria-current] {
         background: var(--color-taste-bright-bg);
         color: var(--color-taste-bright-fg);
       }
     }
     &[data-taste='sweet'] {
       --main: var(--color-taste-sweet);
-      &:has(:checked) {
+      &[aria-current] {
         background: var(--color-taste-sweet-bg);
         color: var(--color-taste-sweet-fg);
       }
     }
     &[data-taste='smooth'] {
       --main: var(--color-taste-smooth);
-      &:has(:checked) {
+      &[aria-current] {
         background: var(--color-taste-smooth-bg);
         color: var(--color-taste-smooth-fg);
       }
     }
     &[data-taste='intense'] {
       --main: var(--color-taste-bold);
-      &:has(:checked) {
+      &[aria-current] {
         background: var(--color-taste-bold-bg);
         color: var(--color-taste-bold-fg);
       }
     }
   }
-  .taste-dot {
-    width: 0.75rem;
-    height: 0.75rem;
-    border: 1px solid currentColor;
-    border-radius: 50%;
-    background: var(--main);
-  }
-  [data-taste='fresh'] > .taste-dot {
-    --main: var(--color-taste-bright);
-  }
-  [data-taste='sweet'] > .taste-dot {
-    --main: var(--color-taste-sweet);
-  }
-  [data-taste='smooth'] > .taste-dot {
-    --main: var(--color-taste-smooth);
-  }
-  [data-taste='intense'] > .taste-dot {
-    --main: var(--color-taste-bold);
-  }
 
   /*
-   * The first view of the home page: four words, and the scenes on top of each other. Only the chosen scene shows. A new
+   * Choosing a taste on the home page: four words, and the scenes on top of each other. Only the chosen scene shows. A new
    * one unrolls over the old one like paper in a studio, so the old one stays until that is done.
    */
   .tastes {
@@ -105,7 +99,9 @@
     color: var(--word);
     transition: color 0.5s;
 
-    h1 {
+    h2 {
+      font-weight: 500;
+      line-height: 1.35;
       font-size: clamp(1.45rem, 6.6vw, 2.5rem);
     }
   }
@@ -267,6 +263,15 @@
       max-height: 100%;
     }
   }
+  /* Cut out or not, products share one wall here. So photos stand on the floor as prints of one size. */
+  .taste-stand img:is([data-fit='plain'], [data-fit='photo']) {
+    width: 100%;
+    aspect-ratio: 4 / 5;
+    background: var(--mat);
+  }
+  .taste-stand img[data-fit='photo'] {
+    object-fit: cover;
+  }
   /* The product stands below the seam, and its name on the floor. Small text is ink, for contrast. */
   .taste-caption {
     display: block;
@@ -312,6 +317,28 @@
   [data-taste='intense'] :is(.taste-caption, .taste-all) {
     color: var(--word);
   }
+  /* On the page of a product a photo stays whole, and a plain background becomes the wall behind the word. */
+  .stage-cover {
+    max-width: 100%;
+    max-height: 100%;
+    &[data-fit='plain'] {
+      position: absolute;
+      inset: 0 0 auto;
+      width: 100%;
+      height: calc(81% + 1px);
+      max-height: none;
+      padding: 4.5rem var(--pad) 0;
+      border-radius: 0;
+      background: var(--mat);
+      filter: none;
+    }
+  }
+  .stage:has([data-fit='plain'][data-mat='light']) {
+    --word: var(--color-espresso-ink);
+  }
+  .stage:has([data-fit='plain'][data-mat='dark']) {
+    --word: var(--color-page-ivory);
+  }
   .taste-none {
     align-self: center;
     padding-bottom: var(--ground-height);
@@ -352,7 +379,7 @@
       > * {
         pointer-events: auto;
       }
-      h1 {
+      h2 {
         font-size: clamp(1.75rem, 2.4vw, 2.4rem);
       }
     }

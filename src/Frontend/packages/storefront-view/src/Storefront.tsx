@@ -130,12 +130,13 @@ function Block({
         <PlainSection heading={heading ?? 'บรรยากาศของร้าน'}>
           <ul className="grid grid-cols-2 gap-[clamp(0.5rem,1.2vw,1rem)] md:grid-cols-3">
             {images?.map((image) => (
-              <li key={image.imageId}>
+              // In two columns, an image that is left alone at the end takes the whole row.
+              <li key={image.imageId} className="group max-md:last:odd:col-span-2">
                 <img
                   src={imageUrl(image.imageId)}
                   alt={image.alt}
                   loading="lazy"
-                  className="aspect-square size-full rounded-plate bg-(--surface) object-cover"
+                  className="aspect-square size-full rounded-plate bg-(--surface) object-cover max-md:group-odd:group-last:aspect-[2/1]"
                 />
               </li>
             ))}
@@ -227,7 +228,9 @@ export function ProductCard({
             src={coverUrl(id)}
             alt=""
             loading="lazy"
-            className={`standing absolute bottom-[11%] left-1/2 max-h-[72%] max-w-[72%] -translate-x-1/2 ${availability === 'sold_out' ? 'opacity-50' : ''}`}
+            data-cover=""
+            suppressHydrationWarning
+            className={`standing card-cover ${availability === 'sold_out' ? 'opacity-50' : ''}`}
           />
         )}
       </div>
@@ -245,7 +248,8 @@ export function ProductCard({
         )}
       </h3>
       {brandName && <p className="font-medium">{brandName}</p>}
-      <p className="text-soft-ink">
+      <p data-taste={primaryTaste} className="text-soft-ink">
+        {tasteName(primaryTaste) && <span aria-hidden="true" className="taste-dot mr-2" />}
         {[tasteName(primaryTaste), categoryName(category)].filter(Boolean).join(' · ')}
       </p>
       {offer && <p className="mt-1 font-medium">{offer}</p>}

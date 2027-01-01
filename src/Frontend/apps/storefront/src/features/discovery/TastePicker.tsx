@@ -6,19 +6,21 @@ const descriptions: Record<string, string> = {
   fresh: 'ผลไม้ เปรี้ยวสว่าง',
   sweet: 'ดอกไม้ น้ำผึ้ง',
   smooth: 'ถั่ว ช็อกโกแลต',
-  intense: 'คั่วเข้ม ดาร์ก',
+  intense: 'คั่วเข้ม โกโก้เข้ม',
 }
 
 /**
  * Four words, and the scene of the chosen one. Real radio buttons and CSS do the work, so it needs no JavaScript. It
- * opens on the first taste that has products.
+ * opens on a taste that has products, if
+ * possible not the first, whose orange is already the colour of the stage above.
  */
 export function TastePicker({ scenes }: { scenes: readonly TasteScene[] }) {
-  const first = scenes.find(({ products }) => products.length > 0) ?? scenes[0]
+  const filled = scenes.filter(({ products }) => products.length > 0)
+  const first = filled.find(({ taste }) => taste === 'sweet') ?? filled[0] ?? scenes[0]
   return (
     <section aria-labelledby="taste-heading" className="tastes">
       <div className="taste-pick">
-        <h1 id="taste-heading">วันนี้อยากได้รสไหน</h1>
+        <h2 id="taste-heading">วันนี้อยากได้รสไหน</h2>
         <fieldset className="taste-words">
           <legend className="sr-only">เลือกรส</legend>
           {scenes.map(({ taste }) => (
@@ -37,19 +39,13 @@ export function TastePicker({ scenes }: { scenes: readonly TasteScene[] }) {
         </fieldset>
       </div>
       {scenes.map((scene) => (
-        <Scene key={scene.taste} scene={scene} isFirst={scene === first} />
+        <Scene key={scene.taste} scene={scene} />
       ))}
     </section>
   )
 }
 
-const Scene = ({
-  scene: { taste, products, total },
-  isFirst,
-}: {
-  scene: TasteScene
-  isFirst: boolean
-}) => (
+const Scene = ({ scene: { taste, products, total } }: { scene: TasteScene }) => (
   <div data-taste={taste} className="taste-plate taste-scene">
     {products.length > 0 ? (
       <ul>
@@ -61,7 +57,9 @@ const Scene = ({
                   <img
                     src={coverUrl({ id, brandId, coverImageId })}
                     alt=""
-                    loading={isFirst ? 'eager' : 'lazy'}
+                    loading="lazy"
+                    data-cover=""
+                    suppressHydrationWarning
                     className="standing"
                   />
                 )}
