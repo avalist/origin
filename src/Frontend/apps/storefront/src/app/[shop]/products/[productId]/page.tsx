@@ -1,5 +1,5 @@
 import type { Metadata } from 'next'
-import { loadProduct } from '../../../../features/product/load-product'
+import { loadProduct, loadRelated } from '../../../../features/product/load-product'
 import { productMetadata } from '../../../../features/product/product-metadata'
 import { ProductPage } from '../../../../features/product/ProductPage'
 
@@ -17,6 +17,15 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function Page({ params, searchParams }: Props) {
   const { shop, productId } = await params
-  const answer = await loadProduct(shop, productId)
-  return <ProductPage answer={answer} isChannelClosed={(await searchParams).channel === 'closed'} />
+  const [answer, related] = await Promise.all([
+    loadProduct(shop, productId),
+    loadRelated(shop, productId),
+  ])
+  return (
+    <ProductPage
+      answer={answer}
+      related={related}
+      isChannelClosed={(await searchParams).channel === 'closed'}
+    />
+  )
 }

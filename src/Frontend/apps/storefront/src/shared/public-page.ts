@@ -1,5 +1,5 @@
 import 'server-only'
-import { ProblemDetailsError } from '@origin/api-client'
+import { ApiConnectionError, ProblemDetailsError } from '@origin/api-client'
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 
@@ -17,6 +17,20 @@ export async function findPage<T>(answer: Promise<T>): Promise<T> {
   } catch (error) {
     if (error instanceof ProblemDetailsError && error.code === 'page_unknown') notFound()
     throw error
+  }
+}
+
+/** Waits for something that the page can do without. If the API fails, there is nothing of it. */
+export async function findExtra<T>(answer: Promise<T[]>): Promise<T[]> {
+  try {
+    return await answer
+  } catch (error) {
+    const isApiFailure = error instanceof ApiConnectionError || error instanceof ProblemDetailsError
+    if (!isApiFailure) throw error
+    // The page still renders, so this log is the only sign of the failure on the server.
+    if (!(error instanceof ProblemDetailsError && error.code === 'page_unknown'))
+      console.error('A part of a page could not be loaded.', error)
+    return []
   }
 }
 

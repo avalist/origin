@@ -134,7 +134,7 @@ function Block({
         <PlainSection heading={heading ?? 'สินค้าของเรา'}>
           <ul className="grid grid-cols-2 gap-x-[clamp(0.75rem,1.6vw,1.5rem)] gap-y-8 md:grid-cols-3 lg:grid-cols-4">
             {products.map((product) => (
-              <Product key={product.id} product={product} coverUrl={coverUrl} />
+              <ProductCard key={product.id} product={product} coverUrl={coverUrl} />
             ))}
           </ul>
         </PlainSection>
@@ -182,8 +182,20 @@ const Text = ({ className, children }: { className: string; children: ReactNode 
   <p className={`max-w-[36rem] whitespace-pre-line ${className}`}>{children}</p>
 )
 
-function Product({
-  product: { id, title, category, primaryTaste, hasCover, href, availability, price },
+/** One product in a list. Where products of several brands stand together, it also names the brand. */
+export function ProductCard({
+  product: {
+    id,
+    title,
+    category,
+    primaryTaste,
+    hasCover,
+    href,
+    availability,
+    price,
+    brandName,
+    note,
+  },
   coverUrl,
 }: { product: StorefrontProduct } & Pick<ImageAddresses, 'coverUrl'>) {
   const offer = price
@@ -215,10 +227,12 @@ function Product({
           title
         )}
       </h3>
+      {brandName && <p className="font-medium">{brandName}</p>}
       <p className="text-soft-ink">
         {[tasteName(primaryTaste), categoryName(category)].filter(Boolean).join(' · ')}
       </p>
       {offer && <p className="mt-1 font-medium">{offer}</p>}
+      {note && <p className="mt-1 text-soft-ink">{note}</p>}
     </li>
   )
 }

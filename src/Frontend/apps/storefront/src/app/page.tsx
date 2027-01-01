@@ -1,19 +1,14 @@
-import { Card } from '@origin/ui'
-import { PlatformStatus } from '../features/platform-status/PlatformStatus'
-import { PlainPage } from '../shared/PlainPage'
+import type { Metadata } from 'next'
+import { HomePage } from '../features/discovery/HomePage'
+import { loadNewest } from '../features/discovery/load-products'
 
-// Do not add loading.tsx or Suspense around main content. Streamed content stays hidden without JavaScript.
-export default function HomePage() {
-  return (
-    <PlainPage>
-      <div className="space-y-8">
-        <h1>หน้าร้าน</h1>
-        <PlatformStatus />
-        <Card aria-labelledby="coffees-heading">
-          <h2 id="coffees-heading">กาแฟ</h2>
-          <p className="mt-2">ยังไม่มีกาแฟให้เลือก</p>
-        </Card>
-      </div>
-    </PlainPage>
-  )
+export const metadata: Metadata = {
+  title: { absolute: 'Coffee Collective' },
+  description: 'เลือกกาแฟ ชา มัทฉะ และคราฟต์ช็อกโกแลตจากรสที่ชอบ',
+}
+
+// Do not add a cache, loading.tsx or Suspense here. Streamed content stays hidden without JavaScript, and a product can
+// be hidden at any moment.
+export default async function Page() {
+  return <HomePage newest={await loadNewest(4)} />
 }

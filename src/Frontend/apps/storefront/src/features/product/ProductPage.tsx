@@ -1,25 +1,22 @@
 import { availabilityName, categoryName, formatPrice } from '@origin/storefront-view'
+import { attributeName } from '../../shared/attribute-name'
 import { ClosedChannelAlert } from '../../shared/ClosedChannelAlert'
+import { ProductGrid } from '../../shared/ProductGrid'
 import { SellerPanel } from '../../shared/SellerPanel'
 import { BuyPanel } from './BuyPanel'
-import { productImageUrl, type ProductAnswer } from './load-product'
+import { productImageUrl, type ProductAnswer, type RelatedProducts } from './load-product'
 
-const attributeNames: Record<string, string> = {
-  origin: 'แหล่งปลูก',
-  process: 'กระบวนการแปรรูป',
-  roast: 'ระดับการคั่ว',
-  type: 'ประเภท',
-  processing: 'วิธีผลิต',
-  intended_use: 'การใช้งาน',
-  cacao_origin: 'แหล่งปลูกโกโก้',
-}
-
-/** @param isChannelClosed Whether the visitor comes back from a link out that is no longer allowed. */
+/**
+ * @param related Without any, the section is absent.
+ * @param isChannelClosed Whether the visitor comes back from a link out that is no longer allowed.
+ */
 export function ProductPage({
   answer,
+  related,
   isChannelClosed,
 }: {
   answer: ProductAnswer
+  related: RelatedProducts
   isChannelClosed: boolean
 }) {
   const { product, seller, sizes } = answer
@@ -78,6 +75,17 @@ export function ProductPage({
         </section>
       )}
       <SellerPanel seller={seller} />
+      {related.length > 0 && (
+        <section
+          aria-labelledby="related-heading"
+          className="px-[clamp(0.75rem,4vw,4rem)] pb-[clamp(0.5rem,2vw,2rem)]"
+        >
+          <h2 id="related-heading" className="mb-8 text-headline">
+            รสใกล้เคียงกัน
+          </h2>
+          <ProductGrid products={related} className="grid-cols-2 lg:grid-cols-4" />
+        </section>
+      )}
     </main>
   )
 }
@@ -145,7 +153,7 @@ type Fact = [name: string | undefined, value: string | null | undefined]
 function Facts({ answer: { product } }: { answer: ProductAnswer }) {
   const facts: Fact[] = [
     ['หมวดสินค้า', categoryName(product.category)],
-    ...product.attributes.map(({ field, label }): Fact => [attributeNames[field], label]),
+    ...product.attributes.map(({ field, label }): Fact => [attributeName(field), label]),
     ['โกโก้', product.cacaoPercentage === null ? null : `${product.cacaoPercentage}%`],
     ['คำบอกรสเพิ่มเติม', product.notes],
     ['คำกล่าวอ้างของร้าน', product.claims],

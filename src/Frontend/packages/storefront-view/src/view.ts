@@ -30,6 +30,10 @@ export interface StorefrontProduct {
   availability?: string
   /** The lowest price of an available size, and whether another one costs more. */
   price?: { lowestThb: string; differs: boolean } | null
+  /** Who sells it, where products of several brands stand together. */
+  brandName?: string
+  /** One more line, such as when it was first published. */
+  note?: string
 }
 
 export interface StorefrontChannel {

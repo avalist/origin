@@ -251,12 +251,19 @@ A brand cannot take its storefront down. It can publish a smaller version, or as
 
 | Page | Address on the storefront | Shown while |
 | --- | --- | --- |
+| Home | `/` | Always. The newest products are left out if there are none or the API fails. |
+| Product list and search | `/products` | Always. It lists the products whose own page is shown and that have a size that is not discontinued. |
+| New releases | `/new-releases` | Always. The same products, if they were first published in the last 90 days. |
 | Shop | `/{address}` | The brand is approved and not hidden, `public_publishing` is approved, and a published storefront is not hidden |
 | Product | `/{address}/products/{product ID}` | The same for the brand, and the product is published and not hidden. The storefront does not matter. |
 
-Everything else gets the same 404 page. If the API fails, the page has status 500 and shows no facts. There is no homepage with shops yet, so open a shop by its address or with ดูหน้าร้าน in the brand portal. Both pages ask search engines not to index them.
+Everything else gets the same 404 page. If the API fails, every page except the home page has status 500 and shows no facts. A product page leaves out related products if only those fail. No page lists shops yet, so open a shop from one of its products, by its address or with ดูหน้าร้าน in the brand portal. All pages ask search engines not to index them.
 
 Links to a brand's channel go through `/api/v1/public/…/visit`, which checks everything again and then redirects. If the channel is no longer allowed, the visitor comes back to the page with a message.
+
+### Change the words that a search knows
+
+A search finds terms by their Thai label and English code, and by the words in `catalogue.search_words`. Add or remove rows of that table in a migration. A term that an operator adds later has no such words until then. The function `catalogue.search_form` removes what does not count, such as tone marks and capital letters. After changing it, create the generated columns `search_title` and `search_notes` again in the same migration.
 
 ## Warn or hide a brand, product or storefront
 
@@ -285,7 +292,7 @@ Inside an app's `src`, `app` holds the shell and routes, `features` holds one fo
 
 The storefront must work without JavaScript. Get its API client from `getApi()` in a server component, which fetches for each request and never caches. Do not put main content behind `loading.tsx` or Suspense, because streamed content stays hidden without JavaScript.
 
-A shop or product can be hidden at any moment, and the next request must get the 404 page. So the public pages use no cache, plain `<a>` instead of `next/link`, and `<img>` instead of `next/image`. Load a page and its metadata with one call through React `cache()`, because the API counts each answer as a view. No automated test covers this. After changing a public route, `next.config.ts` or the Next.js version, repeat checks M2, M3 and M7 of [R1-FS12](docs/specs/slice-r1-fs12.md#7-verification).
+A shop or product can be hidden at any moment, and the next request must get the 404 page. So the public pages use no cache, plain `<a>` instead of `next/link`, and `<img>` instead of `next/image`. Load a page and its metadata with one call through React `cache()`, because the API counts each answer as a view. No automated test covers this. After changing a public route, `next.config.ts` or the Next.js version, repeat checks M2, M3 and M7 of [R1-FS12](docs/specs/slice-r1-fs12.md#7-verification) and M3 of [R1-FS13](docs/specs/slice-r1-fs13.md#8-verification).
 
 ## Change the API
 
@@ -388,4 +395,4 @@ This rewrites the pages in `site/`. Set `OUT` to write them to another directory
 | `site`, `tools` | Static demo and its generator, and `tools/verify.mjs` |
 | `docs` | Product, architecture and delivery documents |
 
-Package versions live in `Directory.Packages.props` and `src/Frontend/package-lock.json`. The current specifications are [R1-FS01](docs/specs/slice-r1-fs01.md) for the platform, [R1-FS02](docs/specs/slice-r1-fs02.md) for operator access and audit, [R1-FS03](docs/specs/slice-r1-fs03.md) for stage controls, background work and notices, [R1-FS04](docs/specs/slice-r1-fs04.md) for brand onboarding and team access, [R1-FS05](docs/specs/slice-r1-fs05.md) for brand verification and channels, [R1-FS06](docs/specs/slice-r1-fs06.md) for product terms and drafts, [R1-FS07](docs/specs/slice-r1-fs07.md) for product publishing and review, [R1-FS08](docs/specs/slice-r1-fs08.md) for storefront editing, [R1-FS09](docs/specs/slice-r1-fs09.md) for hiding brands, products and storefronts, and for public images, [R1-FS10](docs/specs/slice-r1-fs10.md) for inactive brands and live prices, and [R1-FS12](docs/specs/slice-r1-fs12.md) for the public shop and product pages.
+Package versions live in `Directory.Packages.props` and `src/Frontend/package-lock.json`. The current specifications are [R1-FS01](docs/specs/slice-r1-fs01.md) for the platform, [R1-FS02](docs/specs/slice-r1-fs02.md) for operator access and audit, [R1-FS03](docs/specs/slice-r1-fs03.md) for stage controls, background work and notices, [R1-FS04](docs/specs/slice-r1-fs04.md) for brand onboarding and team access, [R1-FS05](docs/specs/slice-r1-fs05.md) for brand verification and channels, [R1-FS06](docs/specs/slice-r1-fs06.md) for product terms and drafts, [R1-FS07](docs/specs/slice-r1-fs07.md) for product publishing and review, [R1-FS08](docs/specs/slice-r1-fs08.md) for storefront editing, [R1-FS09](docs/specs/slice-r1-fs09.md) for hiding brands, products and storefronts, and for public images, [R1-FS10](docs/specs/slice-r1-fs10.md) for inactive brands and live prices, [R1-FS12](docs/specs/slice-r1-fs12.md) for the public shop and product pages, and [R1-FS13](docs/specs/slice-r1-fs13.md) for search, related products and new releases.
