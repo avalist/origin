@@ -17,6 +17,7 @@ internal sealed class NoticeTemplates(IReadOnlyList<NoticeTemplate> templates)
     public const string VerificationSubmitted = "verification_submitted";
     public const string ChannelSubmitted = "channel_submitted";
     public const string ListingSubmitted = "listing_submitted";
+    public const string CampaignSubmitted = "campaign_submitted";
 
     private static readonly string[] Months =
     [
@@ -67,6 +68,12 @@ internal sealed class NoticeTemplates(IReadOnlyList<NoticeTemplate> templates)
             [
                 $"มีสินค้าเข้าสู่การตรวจสอบเมื่อ {TimeV1(notice.OccurredAt)} และจะไม่แสดงจนกว่าจะผ่าน",
                 "ดูรายละเอียดและตัดสินได้ในพอร์ทัลผู้ดูแลระบบ"
+            ])),
+        new(CampaignSubmitted, 1, notice => new NoticeText(
+            "มีแคมเปญรอการตรวจสอบ",
+            [
+                $"มีแบรนด์ส่งแคมเปญให้ตรวจสอบเมื่อ {TimeV1(notice.OccurredAt)}",
+                "ดูรายละเอียดและตัดสินได้ในพอร์ทัลผู้ดูแลระบบ"
             ]))
     ];
 
@@ -83,6 +90,7 @@ internal sealed class NoticeTemplates(IReadOnlyList<NoticeTemplate> templates)
         {
             "brand_onboarding" => "การรับแบรนด์เข้าร่วม",
             "public_publishing" => "การเผยแพร่ต่อสาธารณะ",
+            "campaigns" => "แคมเปญ",
             "visitor_events" => "การเก็บข้อมูลการใช้งานของผู้เยี่ยมชม",
             "consumer_accounts" => "บัญชีผู้บริโภค",
             "complaint_access" => "ช่องทางร้องเรียน",

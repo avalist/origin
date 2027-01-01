@@ -3,6 +3,7 @@ using System.Net;
 using System.Text.Json;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.Configuration;
+using Origin.WebApi.IntegrationTests.Campaigns;
 using Origin.WebApi.IntegrationTests.Catalogue;
 using Origin.WebApi.IntegrationTests.Common;
 using Origin.WebApi.IntegrationTests.Identity;
@@ -23,6 +24,7 @@ public sealed class ReviewNoticeTests(DatabaseFixture server) : OutboxTest(serve
     private const string Address = "https://shop.example.com/";
     private const string BrandResult = "มีผลใหม่เกี่ยวกับการตรวจสอบแบรนด์ของคุณ";
     private const string ChannelResult = "มีข่าวเกี่ยวกับช่องทางของแบรนด์คุณ";
+    private const string CampaignNews = "มีข่าวเกี่ยวกับแคมเปญของแบรนด์คุณ";
     private const string BrandNews = "มีข่าวเกี่ยวกับแบรนด์ของคุณ";
 
     // A check for inactivity waits for months, unless a test makes it due.
@@ -30,6 +32,7 @@ public sealed class ReviewNoticeTests(DatabaseFixture server) : OutboxTest(serve
         SELECT 'done' WHERE NOT EXISTS (
             SELECT 1 FROM seller.outbox_messages
             WHERE processed_at IS NULL AND failed_at IS NULL AND (type <> 'seller.brand_inactivity_check.v1' OR next_attempt_at <= now())
+            UNION ALL SELECT 1 FROM campaigns.outbox_messages WHERE processed_at IS NULL AND failed_at IS NULL
             UNION ALL SELECT 1 FROM notification.outbox_messages WHERE processed_at IS NULL AND failed_at IS NULL)
         """;
 
@@ -167,6 +170,27 @@ public sealed class ReviewNoticeTests(DatabaseFixture server) : OutboxTest(serve
         Assert.Empty(await SubjectsAsync(First));
         Assert.Equal(["1", "2"], await QueryAsync(
             $"SELECT aggregate_version::text FROM seller.outbox_messages WHERE aggregate_id = '{action}' ORDER BY 1"));
+    }
+
+    /// <summary>US-065-AC02 and AC06.</summary>
+    [Fact]
+    public async Task ADecisionOnACampaignReachesTheOwnerWithoutDetails()
+    {
+        await SubmittedAsync();
+        await _operator.DecideAsync(_brand, "approved").ExpectAsync(HttpStatusCode.NoContent);
+        await _owner.PutAsync("shop-address", new { slug = $"shop-{_brand:N}" }).ExpectAsync(HttpStatusCode.NoContent);
+        var product = CampaignRequests.IdOf((await _owner.PassedProductAsync(_operator, _brand)).Product);
+        await _operator.OpenCampaignsAsync(_brand);
+        var campaign = await _owner.SentCampaignAsync(CampaignRequests.Featured, product, _api.Day(1));
+        await _operator.DecideCampaignAsync(_brand, campaign, "returned", Reason).ExpectAsync(HttpStatusCode.NoContent);
+        await _owner.SendCampaignAsync(campaign, 3).ExpectAsync(HttpStatusCode.OK);
+        await _operator.ApproveCampaignAsync(_brand, campaign, 4);
+
+        await RunAsync();
+
+        var news = await SubjectsAsync(Owner, Reason, "Synthetic brand", "Synthetic Coffee", "ชาตัวอย่าง", "approved",
+            "returned", _brand.ToString(), campaign.ToString());
+        Assert.Equal([CampaignNews, CampaignNews], news.Where(subject => subject == CampaignNews));
     }
 
     /// <summary>US-055-AC02 and AC03, with checks that are made due early.</summary>

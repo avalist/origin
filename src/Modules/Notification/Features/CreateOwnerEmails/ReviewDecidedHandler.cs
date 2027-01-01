@@ -15,7 +15,7 @@ namespace Origin.Modules.Notification.Features.CreateOwnerEmails;
 internal sealed class ReviewDecidedHandler(
     NotificationDbContext context, EmailProvider email, RecoverySettings recovery, TimeProvider time)
     : IEventHandler<VerificationDecided>, IEventHandler<ChannelDecided>, IEventHandler<ListingDecided>,
-        IEventHandler<EnforcementChanged>, IEventHandler<BrandInactive>
+        IEventHandler<CampaignDecided>, IEventHandler<EnforcementChanged>, IEventHandler<BrandInactive>
 {
     public Task HandleAsync(VerificationDecided integrationEvent, EventDelivery delivery, CancellationToken cancellationToken) =>
         AddAsync(OwnerTemplates.VerificationResult, integrationEvent.BrandId, delivery.EventId);
@@ -25,6 +25,9 @@ internal sealed class ReviewDecidedHandler(
 
     public Task HandleAsync(ListingDecided integrationEvent, EventDelivery delivery, CancellationToken cancellationToken) =>
         AddAsync(OwnerTemplates.ListingResult, integrationEvent.BrandId, delivery.EventId);
+
+    public Task HandleAsync(CampaignDecided integrationEvent, EventDelivery delivery, CancellationToken cancellationToken) =>
+        AddAsync(OwnerTemplates.CampaignResult, integrationEvent.BrandId, delivery.EventId);
 
     public Task HandleAsync(EnforcementChanged integrationEvent, EventDelivery delivery, CancellationToken cancellationToken) =>
         AddAsync(OwnerTemplates.EnforcementNews, integrationEvent.BrandId, delivery.EventId);

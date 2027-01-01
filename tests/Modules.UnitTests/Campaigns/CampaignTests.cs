@@ -1,0 +1,168 @@
+using System.Globalization;
+using Origin.BuildingBlocks.Results;
+using Origin.Modules.Campaigns.Domain;
+
+namespace Origin.Modules.UnitTests.Campaigns;
+
+/// <summary>US-064 and US-066: what an owner can ask for, when it can be sent, and when it can be taken back or cancelled. A day in Bangkok starts at 17:00 UTC.</summary>
+public sealed class CampaignTests
+{
+    private const string Launch = "product_launch";
+    private const string Featured = "featured_product";
+    private const string Spotlight = "brand_spotlight";
+
+    private static readonly CampaignSettings Settings = new();
+    private static readonly DateTimeOffset Now = At("2027-01-10T03:00:00Z");
+    private static readonly DateOnly Tomorrow = new(2027, 1, 11);
+    private static readonly string Story = new('ช', CampaignContent.MinText);
+
+    /// <summary>US-064-AC03. 60 days after 10 January is 11 March.</summary>
+    [Theory]
+    [InlineData(Featured, "2027-01-11", 7, "2027-01-10T16:59:59Z", null)]
+    [InlineData(Featured, "2027-01-11", 7, "2027-01-10T17:00:00Z", "campaign_days_invalid firstDay")]
+    [InlineData(Featured, "2027-02-26", 14, "2027-01-10T03:00:00Z", null)]
+    [InlineData(Featured, "2027-02-27", 14, "2027-01-10T03:00:00Z", "campaign_days_invalid firstDay")]
+    [InlineData(Featured, "9999-12-31", 14, "2027-01-10T03:00:00Z", "campaign_days_invalid firstDay")]
+    [InlineData(Featured, "2027-01-11", 10, "2027-01-10T03:00:00Z", "campaign_period_invalid days")]
+    [InlineData(Launch, "2027-01-11", 14, "2027-01-10T03:00:00Z", "campaign_period_invalid days")]
+    public void TheDaysMustFitTheTypeAndTheCalendar(string type, string firstDay, int days, string now, string? refusal)
+    {
+        var content = new CampaignContent([], null, null, DateOnly.Parse(firstDay, CultureInfo.InvariantCulture), days);
+
+        var created = Campaign.Create(Guid.NewGuid(), type, content, Settings, At(now));
+
+        Assert.Equal(refusal is null ? [] : [refusal], Describe(created.Errors));
+    }
+
+    [Fact]
+    public void ALaunchAlwaysTakesSevenDays()
+    {
+        var campaign = Create(Launch, Empty with { FirstDay = Tomorrow });
+
+        Assert.Equal((7, new DateOnly(2027, 1, 17)), (campaign.Days, campaign.LastDay));
+    }
+
+    [Fact]
+    public void ContentThatTheTypeDoesNotHaveIsRefused()
+    {
+        var product = Guid.NewGuid();
+        Assert.Equal(["campaign_products_invalid productIds", "campaign_image_invalid imageId", "campaign_text_invalid text"],
+            Refusals(Featured, Empty with { ProductIds = [product, Guid.NewGuid()], ImageId = Guid.NewGuid(), Text = Story }));
+        Assert.Equal(["campaign_products_invalid productIds", "campaign_text_invalid text"],
+            Refusals(Spotlight, Empty with { ProductIds = [product, product], Text = $"{Story}\n{Story}" }));
+        Assert.Equal(["campaign_text_invalid text"],
+            Refusals(Spotlight, Empty with { Text = new string('ช', CampaignContent.MaxText + 1) }));
+        Assert.Equal(["campaign_type_invalid type"], Refusals("seasonal_collection", Empty));
+    }
+
+    [Fact]
+    public void AnUnfinishedRequestCanBeSavedButNotSent()
+    {
+        var campaign = Create(Spotlight, Empty with { Text = Story[1..] });
+
+        Assert.Equal(
+            [
+                "campaign_incomplete ", "campaign_products_invalid productIds", "campaign_image_invalid imageId",
+                "campaign_text_invalid text", "campaign_days_invalid firstDay", "campaign_period_invalid days"
+            ],
+            Describe(campaign.CheckSend(1, Settings, Now).Errors));
+
+        var complete = new CampaignContent([Guid.NewGuid()], Story, Guid.NewGuid(), Tomorrow, 14);
+        Assert.True(campaign.Change(1, complete, Settings, Now).IsSuccess);
+        Assert.Equal(["campaign_changed "], Describe(campaign.CheckSend(1, Settings, Now).Errors));
+        Assert.True(campaign.CheckSend(2, Settings, Now).IsSuccess);
+        // The first day comes while it waits in the drafts.
+        Assert.Equal(["campaign_days_invalid firstDay"], Describe(campaign.CheckSend(2, Settings, Now.AddDays(1)).Errors));
+    }
+
+    /// <summary>US-064-AC05. A waiting request counts even after its first day has come.</summary>
+    [Fact]
+    public void ASentRequestCountsAndCannotBeChangedOrDeleted()
+    {
+        var content = Empty with { ProductIds = [Guid.NewGuid()], FirstDay = Tomorrow, Days = 7 };
+        var campaign = Create(Featured, content);
+        Assert.False(campaign.IsOpen(Now));
+        Assert.Null(campaign.CheckDelete(1));
+
+        campaign.Send(null, Now);
+
+        Assert.True(campaign.IsOpen(Now.AddDays(30)));
+        Assert.Equal(["campaign_state_invalid "], Describe(campaign.Change(2, content, Settings, Now).Errors));
+        Assert.Equal(["campaign_state_invalid "], Describe(campaign.CheckSend(2, Settings, Now).Errors));
+        Assert.Equal("campaign_state_invalid", campaign.CheckDelete(2)?.Code);
+    }
+
+    /// <summary>US-066-AC02 to AC04. It runs from 11 to 17 January.</summary>
+    [Theory]
+    [InlineData("approved", "2027-01-10T16:59:59Z", "upcoming", true, true)]
+    [InlineData("approved", "2027-01-10T17:00:00Z", "running", false, true)]
+    [InlineData("approved", "2027-01-17T16:59:59Z", "running", false, true)]
+    [InlineData("approved", "2027-01-17T17:00:00Z", "ended", false, false)]
+    [InlineData("submitted", "2027-01-20T03:00:00Z", null, true, true)]
+    [InlineData("returned", "2027-01-10T03:00:00Z", null, false, true)]
+    [InlineData("refused", "2027-01-10T03:00:00Z", null, false, false)]
+    [InlineData("draft", "2027-01-10T03:00:00Z", null, false, false)]
+    public void TheStateAndTheDayDecideWhatTheOwnerCanDo(
+        string status, string now, string? phase, bool canTakeBack, bool canCancel)
+    {
+        Assert.Equal(phase, In(status).PhaseOn(CampaignSettings.DayOf(At(now))));
+
+        var (takenBack, cancelled) = (In(status), In(status));
+        var (wasTakenBack, wasCancelled) =
+            (takenBack.TakeBack(takenBack.Version, At(now)), cancelled.Cancel(cancelled.Version, At(now)));
+
+        Assert.Equal(canTakeBack ? [] : ["campaign_state_invalid "], Describe(wasTakenBack.Errors));
+        Assert.Equal(canCancel ? [] : ["campaign_state_invalid "], Describe(wasCancelled.Errors));
+        Assert.Equal((canTakeBack ? "taken_back" : status, canCancel ? "cancelled" : status), (takenBack.Status, cancelled.Status));
+        Assert.Equal(canTakeBack, takenBack.Products[0].RevisionId is null && takenBack.Status == "taken_back");
+        // What was approved stays on record.
+        Assert.Equal(status == "approved", cancelled.Products[0].RevisionId is not null);
+    }
+
+    /// <summary>The highest number on any one day, and for launches only those that start on the same day.</summary>
+    [Fact]
+    public void TheSharingNumberIsTheHighestOfOneDay()
+    {
+        Booking[] others =
+        [
+            new(Featured, "bright", Tomorrow, 7, 2), new(Featured, "bright", Tomorrow.AddDays(6), 7, 1),
+            new(Featured, "bright", Tomorrow.AddDays(7), 7, 1), new(Featured, "floral", Tomorrow, 14, 5),
+            new(Launch, null, Tomorrow, 7, 1), new(Launch, null, Tomorrow.AddDays(1), 7, 4)
+        ];
+
+        Assert.Equal(3, SharedDay.Highest(others, new Booking(Featured, "bright", Tomorrow, 14, 1)));
+        Assert.Equal(1, SharedDay.Highest(others, new Booking(Launch, null, Tomorrow, 7, 1)));
+        Assert.Equal(0, SharedDay.Highest(others, new Booking(Spotlight, null, Tomorrow, 7, 1)));
+    }
+
+    /// <summary>A Featured Product that reached this state before its first day.</summary>
+    private static Campaign In(string status)
+    {
+        var product = Guid.NewGuid();
+        var campaign = Create(Featured, Empty with { ProductIds = [product], FirstDay = Tomorrow, Days = 7 });
+        if (status == "draft")
+            return campaign;
+        campaign.Send(null, Now);
+        if (status == "approved")
+            campaign.Approve([new ApprovedProduct(product, Guid.NewGuid(), "tea", "bright")], Guid.NewGuid(), Now);
+        else if (status != "submitted")
+            campaign.Decline(status, "Synthetic reason", Guid.NewGuid(), Now);
+        return campaign;
+    }
+
+    private static CampaignContent Empty => new([], null, null, null, null);
+
+    private static Campaign Create(string type, CampaignContent content)
+    {
+        Assert.True(Campaign.Create(Guid.NewGuid(), type, content, Settings, Now).TryGetValue(out var campaign));
+        return campaign;
+    }
+
+    private static IEnumerable<string> Refusals(string type, CampaignContent content) =>
+        Describe(Campaign.Create(Guid.NewGuid(), type, content, Settings, Now).Errors);
+
+    private static IEnumerable<string> Describe(IEnumerable<Error> errors) =>
+        errors.Select(error => $"{error.Code} {error.Field}");
+
+    private static DateTimeOffset At(string value) => DateTimeOffset.Parse(value, CultureInfo.InvariantCulture);
+}

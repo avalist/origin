@@ -1,0 +1,134 @@
+using System.Text.Json.Serialization;
+using FluentValidation;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Routing;
+using Origin.BuildingBlocks.Auditing;
+using Origin.BuildingBlocks.Brands;
+using Origin.BuildingBlocks.Http;
+using Origin.BuildingBlocks.Messaging;
+using Origin.BuildingBlocks.Outbox;
+using Origin.BuildingBlocks.Results;
+using Origin.BuildingBlocks.Security;
+using Origin.BuildingBlocks.Stages;
+using Origin.Modules.Campaigns.Domain;
+using Origin.Modules.Campaigns.Features.ReviewCampaign;
+using Origin.Modules.Campaigns.Features.Shared;
+using Origin.Modules.Campaigns.Infrastructure;
+
+namespace Origin.Modules.Campaigns.Features.DecideCampaign;
+
+/// <summary>A product with the version that the operator saw.</summary>
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+internal sealed record SeenProduct([property: JsonRequired] Guid Id, [property: JsonRequired] Guid RevisionId);
+
+/// <summary>
+/// <c>Version</c> is the one that the operator saw. <c>Decision</c> is <c>approved</c>, <c>returned</c> or <c>refused</c>.
+/// Returning and refusing need <c>Reason</c>, which the owner reads. An approval needs <c>Products</c> and has no reason.
+/// </summary>
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+[JsonNumberHandling(JsonNumberHandling.Strict)]
+internal sealed record CampaignDecisionInput(
+    [property: JsonRequired] int Version, [property: JsonRequired] string Decision, string? Reason = null,
+    SeenProduct[]? Products = null);
+
+internal sealed record DecideCampaignCommand(
+    Guid BrandId, Guid Id, int Version, string Decision, string? Reason, SeenProduct[]? Products) : ICommand<Result>;
+
+internal sealed class DecideCampaignValidator : AbstractValidator<DecideCampaignCommand>
+{
+    public DecideCampaignValidator()
+    {
+        RuleFor(command => command.Decision)
+            .Must(value => value is CampaignStatus.Approved or CampaignStatus.Returned or CampaignStatus.Refused)
+            .WithErrorCode("decision_invalid").WithMessage("Choose approved, returned or refused.");
+        When(command => command.Decision == CampaignStatus.Approved, () =>
+            {
+                // Refused rather than ignored, so that nobody believes that the owner saw the note.
+                RuleFor(command => command.Reason).Null()
+                    .WithErrorCode("reason_invalid").WithMessage("An approval has no reason.");
+                RuleFor(command => command.Products).Must(AreDistinct)
+                    .WithErrorCode("decision_invalid").WithMessage("Name each product once, with the version that you saw.");
+            })
+            .Otherwise(() => RuleFor(command => command.Reason).Must(IsReason)
+                .WithErrorCode("reason_invalid")
+                .WithMessage($"Give a reason of {CampaignDecision.ShortestReason} to {CampaignDecision.LongestReason} characters."));
+    }
+
+    private static bool AreDistinct(SeenProduct[]? products) =>
+        products is not null && products.All(product => product is not null)
+        && products.Select(product => product.Id).Distinct().Count() == products.Length;
+
+    /// <summary>Can have several lines. PostgreSQL cannot store a null character.</summary>
+    private static bool IsReason(string? value) =>
+        value?.Trim().Length is >= CampaignDecision.ShortestReason and <= CampaignDecision.LongestReason
+        && !value.Any(character => char.IsControl(character) && character is not ('\r' or '\n'));
+}
+
+/// <summary>Only an approval stops while campaigns are off.</summary>
+internal sealed class DecideCampaignHandler(CampaignsDbContext context, ShownParts parts, IActivityGate gate,
+    IActorContext actor, RecoverySettings recovery, TimeProvider time) : ICommandHandler<DecideCampaignCommand, Result>
+{
+    public async Task<Result> Handle(DecideCampaignCommand request, CancellationToken cancellationToken)
+    {
+        var now = time.GetUtcNow();
+        ShownCampaign? shown = null;
+        if (request.Decision == CampaignStatus.Approved)
+        {
+            var open = await gate.CheckAsync(Activity.Campaigns, request.BrandId, cancellationToken);
+            if (open.IsFailure)
+                return open;
+            // Asked before the lock, like sending. The version says that the content is still the same under the lock.
+            if (await context.ReadSentAsync(request.BrandId, request.Id, cancellationToken) is not { } copy)
+                return CampaignError.Unknown();
+            if (copy.CheckDecide(request.Version) is { } early)
+                return early;
+            shown = await parts.FindAsync(request.BrandId, copy.ReadContent(), cancellationToken);
+        }
+
+        await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
+        if (await context.LockAsync(request.BrandId, request.Id, cancellationToken) is not { FirstSentAt: not null } campaign)
+            return CampaignError.Unknown();
+        if (campaign.CheckDecide(request.Version) is { } refusal)
+            return refusal;
+
+        var before = campaign.Status;
+        var operatorId = actor.AccountId!.Value;
+        CampaignDecision decision;
+        if (shown is null)
+        {
+            decision = campaign.Decline(request.Decision, request.Reason!, operatorId, now);
+        }
+        else
+        {
+            if (shown.Products.Any(product => !request.Products!.Contains(new SeenProduct(product.Id, product.RevisionId))))
+                return CampaignError.Changed();
+            if (CampaignProblem.Find(campaign, shown, now).Count > 0)
+                return CampaignError.NotShowable();
+            decision = campaign.Approve(
+                [.. shown.Products.Select(row => new ApprovedProduct(row.Id, row.RevisionId, row.Category, row.Taste))],
+                operatorId, now);
+        }
+
+        context.Add(decision);
+        context.AuditCampaign("campaign.decided", new AuditActor("operator", operatorId.ToString()), campaign, before, time,
+            decision.Reason);
+        context.AppendEvent(new CampaignDecided(campaign.Id, campaign.Version, campaign.BrandId), recovery, time);
+        await context.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return Result.Success();
+    }
+}
+
+internal static class DecideCampaignEndpoint
+{
+    public static void MapEndpoint(IEndpointRouteBuilder endpoints) =>
+        endpoints.MapPost(ReviewCampaignEndpoints.Path + "/decide",
+                async (Guid brandId, Guid id, CampaignDecisionInput body, ISender sender, CancellationToken cancellationToken) =>
+                    (await sender.Send(new DecideCampaignCommand(brandId, id, body.Version, body.Decision, body.Reason,
+                        body.Products), cancellationToken)).ToHttpResult(() => TypedResults.NoContent()))
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesProblems(StatusCodes.Status400BadRequest, StatusCodes.Status404NotFound, StatusCodes.Status409Conflict)
+            .WithName("DecideCampaign")
+            .WithTags("Admin");
+}

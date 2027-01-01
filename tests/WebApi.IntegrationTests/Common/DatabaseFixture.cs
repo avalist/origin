@@ -7,6 +7,7 @@ using Origin.BackgroundJobs.TestWorker;
 using Origin.BuildingBlocks.Modules;
 using Origin.BuildingBlocks.Persistence;
 using Origin.Modules.Audit;
+using Origin.Modules.Campaigns;
 using Origin.Modules.Catalogue;
 using Origin.Modules.Content;
 using Origin.Modules.Identity;
@@ -62,7 +63,7 @@ public sealed class DatabaseFixture : IAsyncLifetime
     internal IReadOnlyDictionary<string, string?> FileSettings { get; private set; } = null!;
 
     internal static IReadOnlyList<IModule> Modules { get; } = [new IdentityModule(), new AuditModule(), new OperationsModule(), new NotificationModule(),
-        new SellerModule(), new CatalogueModule(), new ContentModule(), new ReportingModule(), new ReferenceTestModule(), new JobsModule()];
+        new SellerModule(), new CatalogueModule(), new ContentModule(), new ReportingModule(), new CampaignsModule(), new ReferenceTestModule(), new JobsModule()];
 
     /// <summary>For every test that starts AppHost. The launch profile would otherwise open the developer's own data.</summary>
     internal static string[] AppHostArguments { get; } = ["--Postgres:KeepData=false"];

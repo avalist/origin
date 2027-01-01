@@ -8,6 +8,7 @@ using OpenTelemetry.Trace;
 using Origin.BackgroundJobs;
 using Origin.BuildingBlocks.Results;
 using Origin.Modules.Audit;
+using Origin.Modules.Campaigns;
 using Origin.Modules.Catalogue;
 using Origin.Modules.Content;
 using Origin.Modules.Identity;
@@ -128,7 +129,7 @@ public sealed class NoticeTests(DatabaseFixture database) : OutboxTest(database)
         Assert.Equal(3, mine.Select(Id).Distinct().Count());
         Assert.Equal(3, mine.Count);
         Assert.Empty(mine.Select(Id).Intersect(theirs.Select(Id)));
-        Assert.All(mine, item => Assert.Equal(["body", "brandId", "id", "occurredAt", "productId", "readAt", "title"],
+        Assert.All(mine, item => Assert.Equal(["activity", "body", "brandId", "id", "occurredAt", "productId", "readAt", "title"],
             item.EnumerateObject().Select(property => property.Name).Order(StringComparer.Ordinal)));
 
         await _operator.ExpectAsync(HttpStatusCode.NoContent, $"notices/{Id(mine[0])}/read");
@@ -345,7 +346,7 @@ public sealed class NoticeTests(DatabaseFixture database) : OutboxTest(database)
     {
         var builder = WorkerHost.CreateBuilder([.. new WorkerSettings().Arguments(Database.Worker), .. arguments],
             [new IdentityModule(), new AuditModule(), new OperationsModule(), new NotificationModule(), new SellerModule(),
-                new CatalogueModule(), new ContentModule(), new ReportingModule()]);
+                new CatalogueModule(), new ContentModule(), new ReportingModule(), new CampaignsModule()]);
         configure?.Invoke(builder);
         return builder.BuildWorker();
     }

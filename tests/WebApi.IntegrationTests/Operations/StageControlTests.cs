@@ -135,7 +135,7 @@ public sealed class StageControlTests(DatabaseFixture database) : DatabaseTest(d
     [Fact]
     public async Task AnUnknownActivityDoesNotExist()
     {
-        const string activity = "campaign";
+        const string activity = "no_such_activity";
         await _operator.RefusedAsync(HttpStatusCode.NotFound, "activity_unknown", Stages.Path(activity, "approve"), Stages.Approval());
         await _operator.RefusedAsync(HttpStatusCode.NotFound, "activity_unknown", Stages.Path(activity, "pause"), Stages.Pausing());
         await _operator.RefusedAsync(HttpStatusCode.NotFound, "activity_unknown", Stages.Path(activity, "reopen"), Stages.Reopening(0));

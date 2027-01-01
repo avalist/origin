@@ -74,5 +74,5 @@ internal sealed class PublishedProducts(CatalogueDbContext context, IVerifiedBra
         join taste in context.Terms on revision.PrimaryTaste equals taste.Id
         orderby revision.Title, revision.ProductId
         select new PublishedProduct(revision.ProductId, revision.Id, revision.Title, revision.Category, taste.Code,
-            revision.Images.Any(image => image.ImageId == revision.CoverImageId));
+            revision.Images.Any(image => image.ImageId == revision.CoverImageId), revision.Notes);
 }
