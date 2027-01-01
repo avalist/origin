@@ -1,4 +1,4 @@
-import type { StorefrontView } from '@origin/storefront-view'
+import type { CampaignView, StorefrontView } from '@origin/storefront-view'
 
 /** Marks a picture that comes with the portal, for a page that a shop has not filled in yet. */
 export const samplePrefix = 'sample-'
@@ -15,6 +15,11 @@ export interface FramePage {
   parts?: Readonly<Record<string, EditablePart>>
 }
 
+/** A campaign in its place on the home page. */
+export interface CampaignFramePage {
+  campaign: CampaignView
+}
+
 export interface EditablePart {
   /** The text of the button that opens the fields, such as `แก้เรื่องของร้าน`. */
   action: string
@@ -29,7 +34,7 @@ export interface EditablePart {
 /** To the frame. Without a page, the frame shows nothing. `scale` is how much smaller than life the frame is drawn. */
 export interface FrameUpdate {
   type: 'storefront-page'
-  page: FramePage | null
+  page: FramePage | CampaignFramePage | null
   scale: number
 }
 

@@ -194,4 +194,14 @@
       }
     }
   }
+
+  /* One place alone in a portal, with the edge that it has on the home page. */
+  .campaign-preview {
+    padding: var(--inset);
+    /* About the width of the open day on the stage. */
+    > .launch-scene {
+      max-width: 27rem;
+      margin-inline: auto;
+    }
+  }
 }

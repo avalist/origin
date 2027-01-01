@@ -1,5 +1,5 @@
 import type { StorefrontBlock, StorefrontView } from '@origin/storefront-view'
-import { samplePrefix } from './frame-messages'
+import { samplePrefix } from '../../shared/frame-messages'
 import { textProblems } from './labels'
 import type { Channel, Content, Product, StorefrontDraft } from './queries'
 

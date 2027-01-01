@@ -1,5 +1,5 @@
 import { ConsoleShell, navLinkClass } from '@origin/ui'
-import { BadgeCheck, House, Link2, Package, Store, UsersRound } from 'lucide-react'
+import { BadgeCheck, House, Link2, Megaphone, Package, Store, UsersRound } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Link, NavLink, Outlet } from 'react-router'
 import { useAccess } from '../shared/access'
@@ -61,6 +61,10 @@ function Menu() {
           <NavLink to="/verification" className={navLinkClass}>
             <BadgeCheck />
             ยืนยันแบรนด์
+          </NavLink>
+          <NavLink to="/campaigns" className={navLinkClass}>
+            <Megaphone />
+            แคมเปญ
           </NavLink>
           <NavLink to="/channels" className={navLinkClass}>
             <Link2 />

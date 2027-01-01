@@ -1,5 +1,6 @@
 import { Button, Status } from '@origin/ui'
 import { useMemo, type Ref } from 'react'
+import { StorefrontFrame } from '../../shared/StorefrontFrame'
 import {
   toView,
   withSamples,
@@ -8,8 +9,7 @@ import {
   type TemplateCode,
 } from './content-values'
 import { templateTexts } from './labels'
-import type { Channel, Product } from './queries'
-import { StorefrontFrame } from './StorefrontFrame'
+import { storefrontKey, type Channel, type Product } from './queries'
 
 /** The templates, each drawn with what this shop already has. */
 export function TemplateChoice({
@@ -106,7 +106,12 @@ function Template({
         inert
         className="h-72 w-full overflow-clip rounded-plate border bg-ivory-cream-floor lg:h-[26rem]"
       >
-        <StorefrontFrame page={page} device="desktop" />
+        <StorefrontFrame
+          title="หน้าร้านของคุณ"
+          page={page}
+          queryKey={storefrontKey}
+          device="desktop"
+        />
       </div>
       <div className="flex-1 space-y-1">
         <h3 className="flex flex-wrap items-center gap-2 font-semibold">

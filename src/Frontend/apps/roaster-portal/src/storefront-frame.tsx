@@ -1,4 +1,4 @@
-import { fitCovers, Storefront } from '@origin/storefront-view'
+import { CampaignPreview, fitCovers, Storefront } from '@origin/storefront-view'
 import { Pencil } from 'lucide-react'
 import { useEffect, useRef, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
@@ -11,7 +11,7 @@ import {
   type FramePage,
   type FrameReport,
   type FrameUpdate,
-} from './features/storefront/frame-messages'
+} from './shared/frame-messages'
 import './storefront-frame.css'
 
 // A page of its own, so that the storefront gets its own styles and screen width instead of those of the portal. It
@@ -100,7 +100,10 @@ window.addEventListener('message', (event) => {
   const message = readMessage<FrameUpdate>(event, window.parent)
   if (message?.type !== 'storefront-page') return
   document.documentElement.style.setProperty('--scale', String(message.scale))
-  root.render(message.page && <LivePage {...message.page} />)
+  const { page } = message
+  root.render(
+    page && ('campaign' in page ? <CampaignPreview {...page.campaign} /> : <LivePage {...page} />),
+  )
 })
 
 // The browser can bring this page back from memory after the person has signed out.

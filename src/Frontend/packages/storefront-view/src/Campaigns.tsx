@@ -154,3 +154,34 @@ export function Spotlight({
     </section>
   )
 }
+
+/** What a brand asks for, before visitors can see it. */
+export interface CampaignView {
+  type: string
+  /** In their order. Without any, the place stays empty. */
+  products: readonly Omit<CampaignProduct, 'href'>[]
+  /** What only a Brand Spotlight has. */
+  spotlight?: {
+    brand: { name: string; province: string }
+    image: { src: string; alt: string }
+    text: string
+  }
+}
+
+/** One campaign as the home page will show it. Its links lead nowhere yet, so nothing in it can be pressed. */
+export function CampaignPreview({ type, products, spotlight }: CampaignView) {
+  const shown = products.map((product) => ({ ...product, href: '#' }))
+  const [first] = shown
+  if (!first) return null
+  return (
+    <div inert className="campaign-preview">
+      {spotlight ? (
+        <Spotlight {...spotlight} brand={{ ...spotlight.brand, href: '#' }} products={shown} />
+      ) : type === 'product_launch' ? (
+        <LaunchScene product={first} isSponsored />
+      ) : (
+        <FeaturedPlate product={first} />
+      )}
+    </div>
+  )
+}
