@@ -3,11 +3,11 @@ import type { components } from '@origin/api-client'
 import { Facts, PageHeader, Panel, Status } from '@origin/ui'
 import { Storefront } from '@origin/storefront-view'
 import { useQuery } from '@tanstack/react-query'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { createPortal } from 'react-dom'
+import { useEffect, useRef, type ReactNode } from 'react'
 import { Link, useParams } from 'react-router'
 import { api } from '../../shared/api'
 import { enforcementQuery, isActive } from '../../shared/enforcement'
+import { StorefrontFrame } from '../../shared/StorefrontFrame'
 import { formatTime } from '../../shared/time'
 
 type Published = components['schemas']['PublishedStorefrontResponse']
@@ -49,7 +49,7 @@ export function StorefrontPage() {
           <Panel flush title="ฉบับที่เผยแพร่">
             <PublishedFacts brandId={id} storefront={storefront} />
           </Panel>
-          <Frame title={title}>
+          <StorefrontFrame title={title}>
             <Storefront
               // No route gives an operator the cover of a product by its ID.
               view={{
@@ -63,7 +63,7 @@ export function StorefrontPage() {
               imageUrl={(imageId) => `/api/v1/admin/brands/${id}/storefront/images/${imageId}`}
               coverUrl={() => ''}
             />
-          </Frame>
+          </StorefrontFrame>
         </>
       )}
     </div>
@@ -110,22 +110,4 @@ function PublishedFacts({
       : []),
   ]
   return <Facts items={items} />
-}
-
-/** A page of its own, so that the storefront gets its own styles and width instead of those of the portal. */
-function Frame({ title, children }: { title: string; children: ReactNode }) {
-  const [root, setRoot] = useState<HTMLElement | null>()
-  return (
-    <>
-      <iframe
-        src="/storefront-frame.html"
-        title={title}
-        className="block h-[80dvh] w-full rounded-plate border bg-background"
-        onLoad={({ currentTarget }) =>
-          setRoot(currentTarget.contentDocument?.getElementById('root'))
-        }
-      />
-      {root && createPortal(children, root)}
-    </>
-  )
 }

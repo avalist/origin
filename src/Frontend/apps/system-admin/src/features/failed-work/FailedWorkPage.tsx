@@ -33,6 +33,8 @@ const types: Record<string, string> = {
   'seller.evidence_removed.v1': 'ลบไฟล์เอกสารที่นำออกแล้ว',
   'catalogue.listing_submitted.v1': 'แจ้งผู้ดูแลเรื่องสินค้ารอการตรวจสอบ',
   'catalogue.listing_decided.v1': 'เตรียมอีเมลแจ้งข่าวเรื่องการตรวจสอบสินค้า',
+  'campaigns.campaign_submitted.v1': 'แจ้งผู้ดูแลเรื่องแคมเปญรอการตรวจสอบ',
+  'campaigns.campaign_decided.v1': 'เตรียมอีเมลแจ้งข่าวเรื่องการตรวจสอบแคมเปญ',
   'content.image_reservation_expired.v1': 'ลบภาพหน้าร้านที่อัปโหลดไม่เสร็จ',
   'content.image_removed.v1': 'ลบไฟล์ภาพหน้าร้านที่นำออกแล้ว',
   'content.storefront_publish_requested.v1': 'รับฉบับหน้าร้านที่ขอเผยแพร่',

@@ -2,10 +2,11 @@ import { LoadState } from '@origin/account'
 import { Button, PageHeader, Select, Table } from '@origin/ui'
 import { useEffect, useRef } from 'react'
 import { Link, useSearchParams } from 'react-router'
+import { isLost } from '../../shared/is-lost'
 import { categoryName } from '../../shared/labels'
 import { formatTime } from '../../shared/time'
 import { filterNames, listingErrors, reviewCauseName } from './labels'
-import { isLost, listingFilters, useListings, type ListingFilter } from './queries'
+import { listingFilters, useListings, type ListingFilter } from './queries'
 
 /** The filter is kept in the address, so that a reload or Back shows the same list. */
 export function ListingsPage() {

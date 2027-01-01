@@ -6,6 +6,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router'
 import { enforcementQuery, isActive } from '../../shared/enforcement'
 import type { EnforcementPart } from '../../shared/form-part'
+import { isLost } from '../../shared/is-lost'
 import { categoryName, fieldName } from '../../shared/labels'
 import type { FormProps } from '../../shared/ReviewForm'
 import { formatTime } from '../../shared/time'
@@ -14,7 +15,6 @@ import { DecisionForm } from './DecisionForm'
 import { comparedWith, latestOf, listingErrors, reviewCauseName, revisionState } from './labels'
 import {
   contentQuery,
-  isLost,
   listingBrandQuery,
   listingQuery,
   type Listing,

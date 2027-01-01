@@ -33,7 +33,7 @@ This runs the checks that your change can affect and names each one that fails. 
 | Anything | Static demo and spec registry, which take seconds |
 | A web app or a package in `src/Frontend` | Lint, format and browser tests, and the types, unit tests and builds of that workspace and those that use it |
 | `@origin/api-client`, or shared files in `src/Frontend` | The checks above for the workspaces affected, and the API contract |
-| Catalogue, Content, Notification, Operations, Reporting or Seller | Unit and architecture tests, the integration tests of that module, of the modules that use it and of rules that span modules, and the API contract |
+| Campaigns, Catalogue, Content, Notification, Operations, Reporting or Seller | Unit and architecture tests, the integration tests of that module, of the modules that use it and of rules that span modules, and the API contract |
 | Identity, Audit, `src/BuildingBlocks` or a .NET host | Every .NET test, the API contract and the browser tests |
 | `tools/verify.mjs`, package versions, or a file it does not recognise | Everything |
 
@@ -253,6 +253,17 @@ Changing the template keeps all content, but it can show parts again that were h
 
 A brand cannot take its storefront down. It can publish a smaller version, or ask an operator to hide the page.
 
+## Request and review campaigns
+
+Campaigns work only in Development, with synthetic data, and only while `campaigns` is approved for the brand (see below). The home page does not show them yet.
+
+1. In the brand portal, the owner opens แคมเปญ and asks for a Product Launch, a Featured Product or a Brand Spotlight. Only products and storefront images that visitors can see now can be chosen, so `public_publishing` must be approved too. The form shows a preview, and how many campaigns of other brands share the place.
+2. In the admin portal, open แคมเปญ from the menu, or the link in the notice. Approve the request, return it with a reason or refuse it with a reason. An approval counts only for the content and the product versions on the page. If one of them changed, close the form and look again.
+3. The owner gets an email that there is news, and reads the reason in the portal. A returned request can be changed and sent again. A refused one is over.
+4. The owner can take back a waiting request at any time, or an approved one before its first day. It then needs a new approval. Cancelling works until the last day ends.
+
+A brand has at most 3 campaigns that wait or are approved and not over. While `campaigns` is paused, saving, sending and approving stop, and everything else still works. Set `Campaigns:BookingDays` (60) and `Campaigns:OpenLimit` (3) for the API to change how far ahead a campaign can end and how many a brand can have.
+
 ## Open the public pages
 
 | Page | Address on the storefront | Shown while |
@@ -326,9 +337,9 @@ The Content module keeps each saved version as JSONB, and `src/Modules/Content/D
 - Add only optional fields, and deploy what reads them before what writes them.
 - Do not change how the content hash is made, because every read checks it.
 
-`@origin/storefront-view` renders a storefront for the live page of the editor and for the public shop page. Keep it free of browser-only code, because the public storefront uses it on the server. Its palettes must match [DESIGN.md](DESIGN.md). It also holds the places that brands pay for: the launch of one day, the featured product and the brand spotlight. A page that shows them imports `campaigns.css` of the package after its `styles.css`.
+`@origin/storefront-view` renders a storefront for the live page of the editor and for the public shop page. Keep it free of browser-only code, because the public storefront uses it on the server. Its palettes must match [DESIGN.md](DESIGN.md). It also holds the places that brands pay for: the launch of one day, the featured product and the brand spotlight. A page that shows them imports `campaigns.css` of the package after its `styles.css`. Both portals preview a campaign with `CampaignPreview`.
 
-The templates are in the brand portal, in `features/storefront/content-values.ts`. The API knows only their codes, which are permanent. The editor sends the page to `storefront-frame.html`, which reads nothing itself, so that the styles of the portal do not reach it. The admin portal has a page with the same name for reading a published storefront. The sample photos in `public/samples` are stock photos. Replace them before launch.
+The templates are in the brand portal, in `features/storefront/content-values.ts`. The API knows only their codes, which are permanent. The editor sends the page to `storefront-frame.html`, which reads nothing itself, so that the styles of the portal do not reach it. The admin portal has a page with the same name for reading a published storefront and for the preview of a campaign. The sample photos in `public/samples` are stock photos. Replace them before launch.
 
 ## Store private files
 
@@ -403,4 +414,4 @@ This rewrites the pages in `site/`. Set `OUT` to write them to another directory
 | `site`, `tools` | Static demo and its generator, and `tools/verify.mjs` |
 | `docs` | Product, architecture and delivery documents |
 
-Package versions live in `Directory.Packages.props` and `src/Frontend/package-lock.json`. The current specifications are [R1-FS01](docs/specs/slice-r1-fs01.md) for the platform, [R1-FS02](docs/specs/slice-r1-fs02.md) for operator access and audit, [R1-FS03](docs/specs/slice-r1-fs03.md) for stage controls, background work and notices, [R1-FS04](docs/specs/slice-r1-fs04.md) for brand onboarding and team access, [R1-FS05](docs/specs/slice-r1-fs05.md) for brand verification and channels, [R1-FS06](docs/specs/slice-r1-fs06.md) for product terms and drafts, [R1-FS07](docs/specs/slice-r1-fs07.md) for product publishing and review, [R1-FS08](docs/specs/slice-r1-fs08.md) for storefront editing, [R1-FS09](docs/specs/slice-r1-fs09.md) for hiding brands, products and storefronts, and for public images, [R1-FS10](docs/specs/slice-r1-fs10.md) for inactive brands and live prices, [R1-FS12](docs/specs/slice-r1-fs12.md) for the public shop and product pages, and [R1-FS13](docs/specs/slice-r1-fs13.md) for search, related products and new releases.
+Package versions live in `Directory.Packages.props` and `src/Frontend/package-lock.json`. The current specifications are [R1-FS01](docs/specs/slice-r1-fs01.md) for the platform, [R1-FS02](docs/specs/slice-r1-fs02.md) for operator access and audit, [R1-FS03](docs/specs/slice-r1-fs03.md) for stage controls, background work and notices, [R1-FS04](docs/specs/slice-r1-fs04.md) for brand onboarding and team access, [R1-FS05](docs/specs/slice-r1-fs05.md) for brand verification and channels, [R1-FS06](docs/specs/slice-r1-fs06.md) for product terms and drafts, [R1-FS07](docs/specs/slice-r1-fs07.md) for product publishing and review, [R1-FS08](docs/specs/slice-r1-fs08.md) for storefront editing, [R1-FS09](docs/specs/slice-r1-fs09.md) for hiding brands, products and storefronts, and for public images, [R1-FS10](docs/specs/slice-r1-fs10.md) for inactive brands and live prices, [R1-FS12](docs/specs/slice-r1-fs12.md) for the public shop and product pages, [R1-FS13](docs/specs/slice-r1-fs13.md) for search, related products and new releases, and [R2-FS01](docs/specs/slice-r2-fs01.md) for campaign requests and approval.

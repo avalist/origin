@@ -100,6 +100,7 @@ function NoticeText({ notice, onRead }: { notice: Notice; onRead: () => void }) 
     onSettled: () => client.invalidateQueries({ queryKey: noticesKey }),
     onSuccess: onRead,
   })
+  const link = linkOf(notice)
   return (
     <Panel title={notice.title} headingRef={heading} className="lg:sticky lg:top-5">
       <p className="text-sm text-muted-foreground">
@@ -114,19 +115,11 @@ function NoticeText({ notice, onRead }: { notice: Notice; onRead: () => void }) 
       ))}
       <ErrorAlert error={read.error} />
       <div className="flex flex-wrap gap-2">
-        {notice.brandId &&
-          (notice.productId ? (
-            <Link
-              to={`/listings/${notice.brandId}/${notice.productId}`}
-              className={buttonVariants()}
-            >
-              เปิดหน้าตรวจสอบสินค้า
-            </Link>
-          ) : (
-            <Link to={`/brands/${notice.brandId}/verification`} className={buttonVariants()}>
-              เปิดหน้าตรวจสอบแบรนด์
-            </Link>
-          ))}
+        {link && (
+          <Link to={link.to} className={buttonVariants()}>
+            {link.name}
+          </Link>
+        )}
         {!notice.readAt && (
           <Button variant="quiet" loading={read.isPending} onClick={() => read.mutate()}>
             ทำเครื่องหมายว่าอ่านแล้ว
@@ -135,4 +128,13 @@ function NoticeText({ notice, onRead }: { notice: Notice; onRead: () => void }) 
       </div>
     </Panel>
   )
+}
+
+/** Where the operator acts on it. A campaign notice does not say which campaign, so it leads to those that wait. */
+function linkOf({ activity, brandId, productId }: Notice) {
+  if (!brandId) return undefined
+  if (activity === 'campaigns') return { to: '/campaigns', name: 'เปิดรายการแคมเปญ' }
+  return productId
+    ? { to: `/listings/${brandId}/${productId}`, name: 'เปิดหน้าตรวจสอบสินค้า' }
+    : { to: `/brands/${brandId}/verification`, name: 'เปิดหน้าตรวจสอบแบรนด์' }
 }

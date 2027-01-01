@@ -1,11 +1,11 @@
 import { LoadState } from '@origin/account'
 import type { CampaignView } from '@origin/storefront-view'
+import { Choices } from '@origin/ui'
+import { useIsWide } from '@origin/ui/use-is-wide'
 import { useQuery } from '@tanstack/react-query'
 import { Monitor, Smartphone } from 'lucide-react'
 import { useMemo, useState } from 'react'
-import { Choices } from '../../shared/Choices'
 import { StorefrontFrame } from '../../shared/StorefrontFrame'
-import { useIsWide } from '../../shared/use-is-wide'
 import { hasStory, toContent, type CampaignValues } from './campaign-values'
 import {
   campaignImageUrl,

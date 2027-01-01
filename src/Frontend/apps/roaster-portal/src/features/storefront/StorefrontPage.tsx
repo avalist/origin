@@ -1,6 +1,7 @@
 import { LoadState } from '@origin/account'
 import { ProblemDetailsError } from '@origin/api-client'
-import { Alert, Button, ConfirmDialog, PageHeader } from '@origin/ui'
+import { Alert, Button, Choices, ConfirmDialog, PageHeader } from '@origin/ui'
+import { useIsWide } from '@origin/ui/use-is-wide'
 import { useOpenForm } from '@origin/ui/use-open-form'
 import { headerPart } from '@origin/storefront-view'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -8,13 +9,11 @@ import { LayoutTemplate, Monitor, Pencil, Smartphone, Store, Undo2 } from 'lucid
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useLostAccess } from '../../shared/access'
 import { api } from '../../shared/api'
-import { Choices } from '../../shared/Choices'
 import type { EditablePart, FramePage } from '../../shared/frame-messages'
 import { HiddenNotice } from '../../shared/HiddenNotice'
 import { InactiveNotice } from '../../shared/InactiveNotice'
 import { SaveBar } from '../../shared/SaveBar'
 import { StorefrontFrame } from '../../shared/StorefrontFrame'
-import { useIsWide } from '../../shared/use-is-wide'
 import {
   countLeftOut,
   countUnfinished,

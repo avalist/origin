@@ -3,6 +3,7 @@ import {
   BellRing,
   ClipboardCheck,
   House,
+  Megaphone,
   PackageCheck,
   ScrollText,
   SlidersHorizontal,
@@ -56,6 +57,10 @@ const Menu = () => (
       <NavLink to="/listings" className={navLinkClass}>
         <PackageCheck />
         สินค้า
+      </NavLink>
+      <NavLink to="/campaigns" className={navLinkClass}>
+        <Megaphone />
+        แคมเปญ
       </NavLink>
       <NavLink to="/taxonomy" className={navLinkClass}>
         <Tags />

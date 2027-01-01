@@ -1,4 +1,4 @@
-import { ProblemDetailsError, type components } from '@origin/api-client'
+import type { components } from '@origin/api-client'
 import { queryOptions, useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { api } from '../../shared/api'
 
@@ -84,10 +84,6 @@ export const imageQuery = (
     staleTime: Infinity,
     gcTime: 0,
   })
-
-/** True when the server no longer shows this to the operator, so what was read before must leave the screen. */
-export const isLost = (error: Error | null) =>
-  error instanceof ProblemDetailsError && (error.status === 403 || error.status === 404)
 
 /** Records a decision about a version, or puts it into review. `onSaved` runs once the page shows the result. */
 export function useListingDecision<Values>(

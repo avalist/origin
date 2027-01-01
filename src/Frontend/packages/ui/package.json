@@ -7,6 +7,7 @@
     ".": "./src/index.ts",
     "./styles.css": "./src/styles.css",
     "./console.css": "./src/console.css",
+    "./use-is-wide": "./src/use-is-wide.ts",
     "./use-open-form": "./src/use-open-form.ts"
   },
   "scripts": {

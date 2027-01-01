@@ -3,6 +3,8 @@ import { Navigate, Route, Routes } from 'react-router'
 import { AuditRecordsPage } from '../features/audit-records/AuditRecordsPage'
 import { BrandPage } from '../features/brands/BrandPage'
 import { BrandsPage } from '../features/brands/BrandsPage'
+import { CampaignPage } from '../features/campaigns/CampaignPage'
+import { CampaignsPage } from '../features/campaigns/CampaignsPage'
 import { EnforcementPanel } from '../features/enforcement/EnforcementPanel'
 import { FailedWorkPage } from '../features/failed-work/FailedWorkPage'
 import { ListingPage } from '../features/listings/ListingPage'
@@ -64,6 +66,8 @@ export function SessionGate() {
               path="listings/:brandId/:productId"
               element={<ListingPage Enforcement={EnforcementPanel} />}
             />
+            <Route path="campaigns" element={<CampaignsPage />} />
+            <Route path="campaigns/:brandId/:id" element={<CampaignPage />} />
             <Route path="taxonomy/:category?/:field?" element={<TaxonomyPage />} />
             <Route path="setup" element={<Navigate to="/" replace />} />
             <Route path="*" element={<NotFoundPage />} />

@@ -60,3 +60,14 @@ test('a notice about a brand leads to its verification', async () => {
     `/brands/${brandId}/verification`,
   )
 })
+
+test('a notice about a campaign leads to those that wait', async () => {
+  window.history.replaceState(null, '', '/notices?notice=notice-1')
+  const { server } = open()
+  server.notice = notice({ title: 'มีแคมเปญรอการตรวจสอบ', activity: 'campaigns', brandId })
+
+  expect(await screen.findByRole('link', { name: 'เปิดรายการแคมเปญ' })).toHaveAttribute(
+    'href',
+    '/campaigns',
+  )
+})
