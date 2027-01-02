@@ -35,6 +35,12 @@ internal sealed class ConsumerCode
     /// <summary>The code works only in the browser whose cookie holds the token with this hash.</summary>
     public byte[] BrowserHash { get; private init; } = null!;
 
+    /// <summary>
+    /// Whether the person asked for this code to go on with a provider. Only then does opening an account with it
+    /// connect that provider too.
+    /// </summary>
+    public bool WithProvider { get; private init; }
+
     public int Tries { get; init; }
     public DateTimeOffset CreatedAt { get; private init; }
 
@@ -43,7 +49,8 @@ internal sealed class ConsumerCode
 
     public DateTimeOffset? UsedAt { get; init; }
 
-    public static (string BrowserToken, ConsumerCode Code) Create(string email, string protectedCode, DateTimeOffset now)
+    public static (string BrowserToken, ConsumerCode Code) Create(
+        string email, string protectedCode, DateTimeOffset now, bool withProvider = false)
     {
         var token = SecretCode.Create(BrowserTokenBytes);
         return (token, new ConsumerCode
@@ -52,6 +59,7 @@ internal sealed class ConsumerCode
             Email = email,
             ProtectedCode = protectedCode,
             BrowserHash = SecretCode.Hash(token),
+            WithProvider = withProvider,
             CreatedAt = now,
             ExpiresAt = now + Lifetime
         });

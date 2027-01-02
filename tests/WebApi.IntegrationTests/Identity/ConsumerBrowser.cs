@@ -11,6 +11,7 @@ internal sealed class ConsumerBrowser(HttpClient client, CookieContainer cookies
     public const string Base = "/api/v1/consumer/";
     public const string SessionCookie = "__Host-origin-consumer";
     public const string CodeCookie = "__Host-origin-code";
+    public const string ProviderCookie = "__Host-origin-provider";
 
     private static readonly Uri Host = new("https://localhost/");
 
@@ -33,9 +34,22 @@ internal sealed class ConsumerBrowser(HttpClient client, CookieContainer cookies
         return await response.Content.ReadFromJsonAsync<JsonElement>(CancellationToken);
     }
 
-    public async Task<HttpResponseMessage> PostAsync(string path, object? body = null, string? origin = Origin)
+    /// <summary>Opens an address that leads elsewhere, and gives the address of the next page.</summary>
+    public async Task<string> FollowAsync(string path)
     {
-        using var request = new HttpRequestMessage(HttpMethod.Post, Base + path);
+        using var response = await RawGetAsync(path);
+        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+        return response.Headers.Location!.OriginalString;
+    }
+
+    public Task<HttpResponseMessage> PostAsync(string path, object? body = null, string? origin = Origin) =>
+        SendAsync(HttpMethod.Post, path, body, origin);
+
+    public Task<HttpResponseMessage> DeleteAsync(string path) => SendAsync(HttpMethod.Delete, path, null, Origin);
+
+    private async Task<HttpResponseMessage> SendAsync(HttpMethod method, string path, object? body, string? origin)
+    {
+        using var request = new HttpRequestMessage(method, Base + path);
         if (body is not null)
             request.Content = JsonContent.Create(body);
         if (origin is not null)
@@ -49,6 +63,15 @@ internal sealed class ConsumerBrowser(HttpClient client, CookieContainer cookies
         var text = await response.Content.ReadAsStringAsync(CancellationToken);
         Assert.True(response.StatusCode == expected, $"{path}: {(int)response.StatusCode} {text}");
         return text.Length == 0 ? default : JsonElement.Parse(text);
+    }
+
+    /// <summary>Disconnects a provider. Gives the error code, or null if it worked.</summary>
+    public async Task<string?> DisconnectAsync(string provider)
+    {
+        using var response = await DeleteAsync("providers/" + provider);
+        return response.StatusCode == HttpStatusCode.NoContent
+            ? null
+            : (await response.Content.ReadFromJsonAsync<JsonElement>(CancellationToken)).GetProperty("code").GetString();
     }
 
     public async Task RefusedAsync(HttpStatusCode expected, string code, string path, object? body = null) =>

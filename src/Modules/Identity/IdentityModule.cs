@@ -12,6 +12,7 @@ using Origin.BuildingBlocks.Security;
 using Origin.BuildingBlocks.Stages;
 using Origin.Modules.Identity.Features;
 using Origin.Modules.Identity.Features.DeleteConsumerMail;
+using Origin.Modules.Identity.Features.ReturnFromProvider;
 using Origin.Modules.Identity.Infrastructure;
 using Origin.Modules.Identity.Infrastructure.Persistence;
 
@@ -44,6 +45,7 @@ public sealed class IdentityModule : IModule
             .AddEntityFrameworkStores<IdentityDbContext>()
             .AddUserStore<EncryptedUserStore>();
         builder.Services.AddSessionSecurity();
+        builder.AddConsumerProviders(ProviderEvents.Set);
         builder.Services.AddScoped<IOperatorAdministration, OperatorAdministration>();
         builder.Services.AddScoped<IOperatorDirectory, OperatorDirectory>();
         builder.Services.AddScoped<IBrandAccounts, BrandAccounts>();

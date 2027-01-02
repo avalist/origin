@@ -23,19 +23,27 @@ internal sealed record VerifyConsumerCodeCommand(string? Code) : ICommand<Result
 }
 
 /// <summary>A class, so that no generated text shows the token.</summary>
-internal sealed class ConsumerSignedIn(string token, bool opened)
+/// <param name="connected">Whether the waiting provider was connected to the new account.</param>
+internal sealed class ConsumerSignedIn(string token, bool opened, bool canConnect, bool connected)
 {
     public string Token => token;
 
     public bool Opened => opened;
+
+    public bool CanConnect => canConnect;
+
+    public bool Connected => connected;
 }
 
 /// <param name="Opened">Whether the account is new.</param>
-internal sealed record ConsumerSignedInResponse(bool Opened);
+/// <param name="CanConnect">
+/// Whether a provider waits for the person to decide if it is connected to this existing account.
+/// </param>
+internal sealed record ConsumerSignedInResponse(bool Opened, bool CanConnect);
 
 internal sealed class VerifyConsumerCodeCommandHandler(
-    IdentityDbContext context, ConsumerCodes codes, IActivityGate activities, IHttpContextAccessor accessor,
-    SecurityMetrics metrics, TimeProvider time)
+    IdentityDbContext context, ConsumerCodes codes, PendingProviders pendings, IActivityGate activities,
+    IHttpContextAccessor accessor, SecurityMetrics metrics, TimeProvider time)
     : ICommandHandler<VerifyConsumerCodeCommand, Result<ConsumerSignedIn>>
 {
     public async Task<Result<ConsumerSignedIn>> Handle(VerifyConsumerCodeCommand request, CancellationToken cancellationToken)
@@ -70,6 +78,11 @@ internal sealed class VerifyConsumerCodeCommandHandler(
         if (consumerId is null)
             return Refused();
 
+        // Nothing is connected to an account that existed before. The person decides that on the next page.
+        var pending = code.WithProvider ? pendings.Find() : null;
+        var connected = opened && pending is not null
+            && await context.AddLoginAsync(consumerId.Value, pending, now, cancellationToken);
+
         var token = await context.StartConsumerSessionAsync(
             consumerId.Value, ConsumerCookie.Session.ReadHash(accessor.HttpContext!.Request), now, cancellationToken);
         await context.SaveChangesAsync(cancellationToken);
@@ -77,7 +90,7 @@ internal sealed class VerifyConsumerCodeCommandHandler(
         if (opened)
             metrics.Consumer(ConsumerStep.Opened);
         metrics.Consumer(ConsumerStep.SignedIn);
-        return new ConsumerSignedIn(token, opened);
+        return new ConsumerSignedIn(token, opened, canConnect: !opened && pending is not null, connected);
     }
 
     /// <summary>
@@ -118,7 +131,9 @@ internal sealed class VerifyConsumerCodeEndpoint : IEndpoint
                     {
                         ConsumerCookie.Session.Write(context.Response, signedIn.Token);
                         ConsumerCookie.Code.Delete(context.Response);
-                        return TypedResults.Ok(new ConsumerSignedInResponse(signedIn.Opened));
+                        if (signedIn.Connected)
+                            ConsumerCookie.Provider.Delete(context.Response);
+                        return TypedResults.Ok(new ConsumerSignedInResponse(signedIn.Opened, signedIn.CanConnect));
                     }))
             .AllowAnonymous()
             .RequireRateLimiting(AuthenticationSetup.ConsumerLimit)

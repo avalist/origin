@@ -14,7 +14,9 @@ using Origin.Modules.Identity.Infrastructure.Persistence;
 
 namespace Origin.Modules.Identity.Features.GetConsumerSession;
 
-internal sealed record ConsumerSessionResponse(string? Email, bool IsFresh, DateTimeOffset FreshUntil)
+/// <param name="Providers">The connected providers.</param>
+internal sealed record ConsumerSessionResponse(
+    string? Email, IReadOnlyList<string> Providers, bool IsFresh, DateTimeOffset FreshUntil)
 {
     // The generated text of a record would put the address into logs.
     public override string ToString() => nameof(ConsumerSessionResponse);
@@ -34,7 +36,10 @@ internal sealed class GetConsumerSessionQueryHandler(IdentityDbContext context, 
         if (consumer is null)
             return SignInError.SessionEnded();
 
-        return new ConsumerSessionResponse(consumer.Email, session.IsFresh(time.GetUtcNow()), session.FreshUntil);
+        var connected = await context.ConsumerLogins.Where(row => row.ConsumerId == consumer.Id)
+            .Select(row => row.Provider).ToListAsync(cancellationToken);
+        return new ConsumerSessionResponse(consumer.Email, [.. ConsumerProvider.All.Where(connected.Contains)],
+            session.IsFresh(time.GetUtcNow()), session.FreshUntil);
     }
 }
 

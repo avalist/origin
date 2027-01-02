@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Origin.BuildingBlocks.Results;
 using Origin.Modules.Identity.Domain;
 using Origin.Modules.Identity.Infrastructure.Persistence;
 
@@ -21,6 +22,44 @@ internal static class ConsumerSteps
         this IdentityDbContext context, Guid id, CancellationToken cancellationToken) =>
         (await context.Database.SqlQuery<Guid>($"""SELECT id AS "Value" FROM identity.consumers WHERE id = {id} FOR UPDATE""")
             .ToListAsync(cancellationToken)).Count == 1;
+
+    /// <summary>The same for the account to which a provider account is connected. Returns null if there is none.</summary>
+    public static async Task<Guid?> LockConsumerAsync(
+        this IdentityDbContext context, ProviderAccount account, CancellationToken cancellationToken)
+    {
+        var logins = context.ConsumerLogins.Where(row => row.Provider == account.Provider && row.Subject == account.Subject);
+        var id = await logins.Select(row => (Guid?)row.ConsumerId).SingleOrDefaultAsync(cancellationToken);
+        if (id is null || !await context.LockConsumerAsync(id.Value, cancellationToken))
+            return null;
+
+        // It can have been disconnected while this waited for the lock.
+        return await logins.AnyAsync(row => row.ConsumerId == id, cancellationToken) ? id : null;
+    }
+
+    /// <summary>
+    /// The same for a change that needs a fresh sign-in. Fails if the sign-in is too old, or if the session ended while
+    /// this waited for the lock.
+    /// </summary>
+    public static async Task<Result> LockFreshConsumerAsync(
+        this IdentityDbContext context, ConsumerSession session, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        if (!await context.LockConsumerAsync(session.ConsumerId, cancellationToken)
+            || !await context.ConsumerSessions.AnyAsync(row => row.Id == session.Id, cancellationToken))
+            return Result.Failure(SignInError.SessionEnded());
+
+        return session.IsFresh(now) ? Result.Success() : Result.Failure(ConsumerError.NotFresh());
+    }
+
+    /// <summary>Connects a provider account. Returns false if it, or another one of this provider, is already connected.</summary>
+    public static async Task<bool> AddLoginAsync(
+        this IdentityDbContext context, Guid consumerId, ProviderAccount account, DateTimeOffset now,
+        CancellationToken cancellationToken) =>
+        await context.Database.ExecuteSqlAsync(
+            $"""
+            INSERT INTO identity.consumer_logins (provider, subject, consumer_id, created_at)
+            VALUES ({account.Provider}, {account.Subject}, {consumerId}, {now})
+            ON CONFLICT DO NOTHING
+            """, cancellationToken) == 1;
 
     /// <summary>
     /// Ends the session of this browser, if there is one, and adds a new one. The caller saves it. The token goes only

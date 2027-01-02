@@ -15,7 +15,8 @@ public sealed class ApiAccessTests(DatabaseFixture database) : DatabaseTest(data
 {
     private static readonly string[] Public =
     [
-        "GET /api/v1/admin/auth/csrf", "GET /api/v1/brand/auth/csrf", "GET /api/v1/consumer/sign-in",
+        "GET /api/v1/admin/auth/csrf", "GET /api/v1/brand/auth/csrf",
+        "GET /api/v1/consumer/providers/{provider}/start", "GET /api/v1/consumer/sign-in",
         "GET /api/v1/platform/status",
         "GET /api/v1/public/brands/{brandId:guid}/products/{productId:guid}/images/{imageId:guid}",
         "GET /api/v1/public/brands/{brandId:guid}/storefront/images/{imageId:guid}",
@@ -30,7 +31,7 @@ public sealed class ApiAccessTests(DatabaseFixture database) : DatabaseTest(data
         "POST /api/v1/admin/auth/setup", "POST /api/v1/admin/auth/sign-in",
         "POST /api/v1/brand/auth/setup", "POST /api/v1/brand/auth/sign-in",
         "POST /api/v1/brand/invitations/open", "POST /api/v1/brand/invitations/start-setup",
-        "POST /api/v1/consumer/sign-in/code", "POST /api/v1/consumer/sign-in/verify"
+        "POST /api/v1/consumer/accounts", "POST /api/v1/consumer/sign-in/code", "POST /api/v1/consumer/sign-in/verify"
     ];
 
     [Fact]
@@ -47,14 +48,18 @@ public sealed class ApiAccessTests(DatabaseFixture database) : DatabaseTest(data
 
         Assert.Equal(Public, endpoints.Where(item => item.Open).Select(item => item.Name).Order(StringComparer.Ordinal));
         var closed = endpoints.Where(item => !item.Open).ToList();
-        Assert.Equal(133, closed.Count);
+        Assert.Equal(135, closed.Count);
         Assert.All(closed, item => Assert.True(item.Guarded, item.Name));
         foreach (var (name, _, _) in closed.Where(item => item.Name.Contains(ConsumerBrowser.Base, StringComparison.Ordinal)))
         {
-            var path = name[(name.IndexOf(ConsumerBrowser.Base, StringComparison.Ordinal) + ConsumerBrowser.Base.Length)..];
-            using var response = name.StartsWith("GET", StringComparison.Ordinal)
-                ? await api.Visitor().RawGetAsync(path)
-                : await api.Visitor().PostAsync(path);
+            var path = name[(name.IndexOf(ConsumerBrowser.Base, StringComparison.Ordinal) + ConsumerBrowser.Base.Length)..]
+                .Replace("{provider}", "google", StringComparison.Ordinal);
+            using var response = name.Split(' ')[0] switch
+            {
+                "GET" => await api.Visitor().RawGetAsync(path),
+                "DELETE" => await api.Visitor().DeleteAsync(path),
+                _ => await api.Visitor().PostAsync(path)
+            };
             Assert.True(response.StatusCode == HttpStatusCode.Unauthorized, $"{name}: {(int)response.StatusCode}");
             Assert.True(response.Headers.CacheControl!.NoStore, name);
         }

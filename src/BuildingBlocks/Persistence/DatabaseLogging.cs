@@ -12,6 +12,15 @@ public static class DatabaseLogging
     public static ILoggingBuilder HideDatabaseErrorMessages(this ILoggingBuilder logging)
     {
         ArgumentNullException.ThrowIfNull(logging);
+        return logging.HideCategories([.. ((string[])["Query", "Update", "Database.Command"])
+            .Select(category => $"Microsoft.EntityFrameworkCore.{category}")]);
+    }
+
+    /// <summary>Turns off categories that can repeat private values, at every level.</summary>
+    public static ILoggingBuilder HideCategories(this ILoggingBuilder logging, params string[] categories)
+    {
+        ArgumentNullException.ThrowIfNull(logging);
+        ArgumentNullException.ThrowIfNull(categories);
 
         // A rule for one provider outranks a general one, and Windows hosts add such a rule for the Event Log.
         // So this runs after all other configuration and covers every provider that has rules of its own.
@@ -19,11 +28,8 @@ public static class DatabaseLogging
         {
             foreach (var provider in options.Rules.Select(rule => rule.ProviderName).Append(null).Distinct().ToList())
             {
-                foreach (var category in (string[])["Query", "Update", "Database.Command"])
-                {
-                    options.Rules.Add(new LoggerFilterRule(
-                        provider, $"Microsoft.EntityFrameworkCore.{category}", LogLevel.None, filter: null));
-                }
+                foreach (var category in categories)
+                    options.Rules.Add(new LoggerFilterRule(provider, category, LogLevel.None, filter: null));
             }
         });
 

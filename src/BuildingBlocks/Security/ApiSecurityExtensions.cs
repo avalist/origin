@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Net;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authorization;
@@ -36,6 +37,8 @@ public static class ApiSecurityExtensions
 
     private const string ConsumerPath = ApiExtensions.BasePath + "/consumer";
 
+    private const string ProvidersPath = ConsumerPath + "/providers";
+
     /// <summary>Anyone can ask here. An operator can hide what it answers with, so nothing of it may be cached.</summary>
     private const string PublicPath = ApiExtensions.BasePath + "/public";
 
@@ -54,6 +57,14 @@ public static class ApiSecurityExtensions
     {
         ArgumentNullException.ThrowIfNull(request);
         return request.Path.StartsWithSegments(ConsumerPath, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>The address of the storefront. False if it is not set, or not an address of a website.</summary>
+    public static bool TryReadStorefront(IConfiguration configuration, [NotNullWhen(true)] out Uri? origin)
+    {
+        ArgumentNullException.ThrowIfNull(configuration);
+        return Uri.TryCreate(configuration[StorefrontOriginKey], UriKind.Absolute, out origin)
+            && (origin.Scheme == Uri.UriSchemeHttps || origin.Scheme == Uri.UriSchemeHttp);
     }
 
     /// <summary>
@@ -93,6 +104,22 @@ public static class ApiSecurityExtensions
 
             return next(context);
         });
+        if (TryReadStorefront(configuration, out var storefront))
+        {
+            // The address to which a provider returns is built from the request, and behind the storefront that names
+            // the API.
+            app.Use((context, next) =>
+            {
+                if (context.Request.Path.StartsWithSegments(ProvidersPath, StringComparison.OrdinalIgnoreCase))
+                {
+                    context.Request.Scheme = storefront.Scheme;
+                    context.Request.Host = HostString.FromUriComponent(storefront);
+                }
+
+                return next(context);
+            });
+        }
+
         app.UseCookiePolicy();
         app.UseRateLimiter();
         app.UseAuthentication();

@@ -16,7 +16,7 @@ partial class IdentityDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20270102092021_AddConsumerAccounts";
+    public override string LastMigrationId => "20270102094224_AddConsumerLogins";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -476,6 +476,10 @@ partial class IdentityDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("used_at");
 
+                b.Property<bool>("WithProvider")
+                    .HasColumnType("boolean")
+                    .HasColumnName("with_provider");
+
                 b.HasKey("Id")
                     .HasName("pk_consumer_codes");
 
@@ -487,6 +491,36 @@ partial class IdentityDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("ix_consumer_codes_email_created_at");
 
                 b.ToTable("consumer_codes", "identity");
+            });
+
+        modelBuilder.Entity("Origin.Modules.Identity.Domain.ConsumerLogin", b =>
+            {
+                b.Property<string>("Provider")
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)")
+                    .HasColumnName("provider");
+
+                b.Property<string>("Subject")
+                    .HasMaxLength(255)
+                    .HasColumnType("character varying(255)")
+                    .HasColumnName("subject");
+
+                b.Property<Guid>("ConsumerId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("consumer_id");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.HasKey("Provider", "Subject")
+                    .HasName("pk_consumer_logins");
+
+                b.HasIndex("ConsumerId", "Provider")
+                    .IsUnique()
+                    .HasDatabaseName("ix_consumer_logins_consumer_id_provider");
+
+                b.ToTable("consumer_logins", "identity");
             });
 
         modelBuilder.Entity("Origin.Modules.Identity.Domain.ConsumerSession", b =>
@@ -800,6 +834,16 @@ partial class IdentityDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired()
                     .HasConstraintName("fk_user_tokens_users_user_id");
+            });
+
+        modelBuilder.Entity("Origin.Modules.Identity.Domain.ConsumerLogin", b =>
+            {
+                b.HasOne("Origin.Modules.Identity.Domain.Consumer", null)
+                    .WithMany()
+                    .HasForeignKey("ConsumerId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_consumer_logins_consumers_consumer_id");
             });
 
         modelBuilder.Entity("Origin.Modules.Identity.Domain.ConsumerSession", b =>

@@ -291,6 +291,132 @@
         }
       }
     },
+    "/api/v1/consumer/providers": {
+      "post": {
+        "tags": [
+          "Consumer"
+        ],
+        "operationId": "ConnectConsumerProvider",
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/consumer/providers/{provider}": {
+      "delete": {
+        "tags": [
+          "Consumer"
+        ],
+        "operationId": "DisconnectConsumerProvider",
+        "parameters": [
+          {
+            "name": "provider",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/consumer/session": {
       "get": {
         "tags": [
@@ -501,6 +627,59 @@
         }
       }
     },
+    "/api/v1/consumer/accounts": {
+      "post": {
+        "tags": [
+          "Consumer"
+        ],
+        "operationId": "OpenConsumerAccount",
+        "responses": {
+          "201": {
+            "description": "Created"
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/consumer/sign-in/code": {
       "post": {
         "tags": [
@@ -533,6 +712,16 @@
           },
           "403": {
             "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -875,6 +1064,59 @@
           },
           "403": {
             "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/consumer/providers/{provider}/start": {
+      "get": {
+        "tags": [
+          "Consumer"
+        ],
+        "operationId": "StartConsumerProvider",
+        "parameters": [
+          {
+            "name": "provider",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "302": {
+            "description": "Found"
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -13613,6 +13855,7 @@
       "ConsumerSessionResponse": {
         "required": [
           "email",
+          "providers",
           "isFresh",
           "freshUntil"
         ],
@@ -13623,6 +13866,12 @@
               "null",
               "string"
             ]
+          },
+          "providers": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           },
           "isFresh": {
             "type": "boolean"
@@ -13635,11 +13884,15 @@
       },
       "ConsumerSignedInResponse": {
         "required": [
-          "opened"
+          "opened",
+          "canConnect"
         ],
         "type": "object",
         "properties": {
           "opened": {
+            "type": "boolean"
+          },
+          "canConnect": {
             "type": "boolean"
           }
         }
@@ -13647,12 +13900,20 @@
       "ConsumerSignInResponse": {
         "required": [
           "canOpenAccount",
-          "code"
+          "providers",
+          "code",
+          "pendingProvider"
         ],
         "type": "object",
         "properties": {
           "canOpenAccount": {
             "type": "boolean"
+          },
+          "providers": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           },
           "code": {
             "oneOf": [
@@ -13661,6 +13922,16 @@
               },
               {
                 "$ref": "#/components/schemas/SentCodeResponse"
+              }
+            ]
+          },
+          "pendingProvider": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PendingProviderResponse"
               }
             ]
           }
@@ -15661,6 +15932,28 @@
           }
         }
       },
+      "PendingProviderResponse": {
+        "required": [
+          "provider",
+          "email",
+          "emailHasAccount"
+        ],
+        "type": "object",
+        "properties": {
+          "provider": {
+            "type": "string"
+          },
+          "email": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "emailHasAccount": {
+            "type": "boolean"
+          }
+        }
+      },
       "PlatformStatusResponse": {
         "required": [
           "name",
@@ -16804,6 +17097,10 @@
         "properties": {
           "email": {
             "type": "string"
+          },
+          "withProvider": {
+            "type": "boolean",
+            "default": false
           }
         }
       },

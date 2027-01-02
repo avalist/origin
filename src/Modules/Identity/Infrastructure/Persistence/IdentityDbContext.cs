@@ -21,6 +21,8 @@ internal sealed class IdentityDbContext(DbContextOptions<IdentityDbContext> opti
 
     public DbSet<Consumer> Consumers => Set<Consumer>();
 
+    public DbSet<ConsumerLogin> ConsumerLogins => Set<ConsumerLogin>();
+
     public DbSet<ConsumerSession> ConsumerSessions => Set<ConsumerSession>();
 
     public DbSet<ConsumerCode> ConsumerCodes => Set<ConsumerCode>();
@@ -96,6 +98,15 @@ internal sealed class IdentityDbContext(DbContextOptions<IdentityDbContext> opti
             consumer.Property(row => row.Email).HasMaxLength(Consumer.EmailLength);
             // Decides which of two codes opens the account if both are entered at once.
             consumer.HasIndex(row => row.Email).IsUnique();
+        });
+        builder.Entity<ConsumerLogin>(login =>
+        {
+            login.ToTable("consumer_logins");
+            login.HasKey(row => new { row.Provider, row.Subject });
+            login.Property(row => row.Provider).HasMaxLength(ProviderAccount.ProviderLength);
+            login.Property(row => row.Subject).HasMaxLength(ProviderAccount.SubjectLength);
+            login.HasIndex(row => new { row.ConsumerId, row.Provider }).IsUnique();
+            login.HasOne<Consumer>().WithMany().HasForeignKey(row => row.ConsumerId).OnDelete(DeleteBehavior.Cascade);
         });
         builder.Entity<ConsumerSession>(session =>
         {

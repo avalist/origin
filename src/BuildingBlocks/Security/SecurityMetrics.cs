@@ -21,6 +21,7 @@ public enum ConsumerStep
     CodeRefused,
     CodeLimited,
     SignedIn,
+    ProviderFailed,
     Opened
 }
 
@@ -63,6 +64,7 @@ public sealed class SecurityMetrics
             ConsumerStep.CodeRefused => "code_refused",
             ConsumerStep.CodeLimited => "code_limited",
             ConsumerStep.SignedIn => "signed_in",
+            ConsumerStep.ProviderFailed => "provider_failed",
             ConsumerStep.Opened => "opened",
             _ => throw new ArgumentOutOfRangeException(nameof(step), step, "Unknown step.")
         }));

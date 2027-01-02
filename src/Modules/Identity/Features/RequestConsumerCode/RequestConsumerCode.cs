@@ -19,7 +19,11 @@ using Origin.Modules.Identity.Infrastructure.Persistence;
 
 namespace Origin.Modules.Identity.Features.RequestConsumerCode;
 
-internal sealed record RequestConsumerCodeCommand(string Email) : ICommand<Result<BrowserToken>>
+/// <param name="WithProvider">
+/// Whether the person goes on with the provider with which they came back. Otherwise that attempt ends, so that one left
+/// on a shared device never joins the account of somebody else.
+/// </param>
+internal sealed record RequestConsumerCodeCommand(string Email, bool WithProvider = false) : ICommand<Result<BrowserToken>>
 {
     // The generated text of a record would put the address into logs.
     public override string ToString() => nameof(RequestConsumerCodeCommand);
@@ -42,12 +46,15 @@ internal sealed class RequestConsumerCodeValidator : AbstractValidator<RequestCo
 /// goes out.
 /// </summary>
 internal sealed class RequestConsumerCodeCommandHandler(
-    IdentityDbContext context, ConsumerCodes codes, IHttpContextAccessor accessor, RecoverySettings recovery,
-    SecurityMetrics metrics, TimeProvider time)
+    IdentityDbContext context, ConsumerCodes codes, PendingProviders pendings, IHttpContextAccessor accessor,
+    RecoverySettings recovery, SecurityMetrics metrics, TimeProvider time)
     : ICommandHandler<RequestConsumerCodeCommand, Result<BrowserToken>>
 {
     public async Task<Result<BrowserToken>> Handle(RequestConsumerCodeCommand request, CancellationToken cancellationToken)
     {
+        if (request.WithProvider && pendings.Find() is null)
+            return ConsumerError.ProviderAttemptEnded();
+
         var email = Consumer.NormalizeEmail(request.Email);
         await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
         // Requests for one address run one after the other, so that none is missed by the count.
@@ -72,7 +79,7 @@ internal sealed class RequestConsumerCodeCommandHandler(
                 .ExecuteUpdateAsync(row => row.SetProperty(value => value.ExpiresAt, now), cancellationToken);
         }
 
-        var (token, code) = ConsumerCode.Create(email, codes.Create(), now);
+        var (token, code) = ConsumerCode.Create(email, codes.Create(), now, request.WithProvider);
         context.Add(code);
         context.AppendEvent(new ConsumerMailRequested(code.Id), recovery, time);
         context.AppendEvent(new ConsumerMailDue(code.Id), recovery, time, now + ConsumerCode.Retention);
@@ -91,12 +98,15 @@ internal sealed class RequestConsumerCodeEndpoint : IEndpoint
                     (await sender.Send(command, cancellationToken)).ToHttpResult(token =>
                     {
                         ConsumerCookie.Code.Write(context.Response, token.Value);
+                        if (!command.WithProvider)
+                            ConsumerCookie.Provider.DeleteIfSent(context);
                         return TypedResults.Accepted((string?)null);
                     }))
             .AllowAnonymous()
             .RequireRateLimiting(AuthenticationSetup.ConsumerLimit)
             .Produces(StatusCodes.Status202Accepted)
-            .ProducesProblems(StatusCodes.Status400BadRequest, StatusCodes.Status403Forbidden, StatusCodes.Status429TooManyRequests)
+            .ProducesProblems(StatusCodes.Status400BadRequest, StatusCodes.Status403Forbidden, StatusCodes.Status409Conflict,
+                StatusCodes.Status429TooManyRequests)
             .WithName("RequestConsumerCode")
             .WithTags(ConsumerEndpoints.Tag);
 }

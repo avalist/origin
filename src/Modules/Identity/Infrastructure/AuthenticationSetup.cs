@@ -22,7 +22,7 @@ internal static class AuthenticationSetup
     /// <summary>The rate limit of the requests that check a secret.</summary>
     public const string AuthLimit = ApiSecurityExtensions.SecretCheckLimit;
 
-    /// <summary>The rate limit of everything that sends or checks a code of a consumer.</summary>
+    /// <summary>The rate limit of everything that sends or checks a code of a consumer, or starts a provider.</summary>
     public const string ConsumerLimit = "consumer";
 
     public const string CsrfHeader = "X-CSRF-Token";
