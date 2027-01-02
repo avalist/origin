@@ -27,7 +27,7 @@ const alsoTest = {
   Campaigns: ['Notification'],
   Catalogue: ['Campaigns', 'Content', 'Engagement', 'Notification'],
   Content: ['Campaigns', 'Catalogue', 'Engagement'],
-  Engagement: [],
+  Engagement: ['Seller'],
   Files: [],
   Hosting: [],
   Http: [],

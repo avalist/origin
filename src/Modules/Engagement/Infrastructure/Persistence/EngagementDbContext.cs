@@ -10,6 +10,18 @@ internal sealed class EngagementDbContext(DbContextOptions<EngagementDbContext> 
 
     public DbSet<Favorite> Favorites => Set<Favorite>();
     public DbSet<Follow> Follows => Set<Follow>();
+    public DbSet<BrandUpdate> Updates => Set<BrandUpdate>();
+
+    /// <summary>What the brand wrote and did not delete. Operators may hide some of it.</summary>
+    public IQueryable<BrandUpdate> ExistingUpdates(Guid brandId) =>
+        Updates.AsNoTracking().Where(row => row.BrandId == brandId && row.DeletedAt == null);
+
+    /// <summary>How many the brand wrote on this day in Bangkok, also those that it deleted.</summary>
+    public Task<int> CountUpdatesOfDayAsync(Guid brandId, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        var start = BrandUpdate.StartOfDay(now);
+        return Updates.CountAsync(row => row.BrandId == brandId && row.PublishedAt >= start, cancellationToken);
+    }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -26,6 +38,15 @@ internal sealed class EngagementDbContext(DbContextOptions<EngagementDbContext> 
         {
             follow.ToTable("follows");
             follow.HasKey(row => new { row.ConsumerId, row.BrandId });
+        });
+
+        modelBuilder.Entity<BrandUpdate>(update =>
+        {
+            update.ToTable("updates");
+            update.Property(row => row.Id).ValueGeneratedNever();
+            update.Property(row => row.Text).HasMaxLength(BrandUpdate.TextLength);
+            update.Property(row => row.Version).IsConcurrencyToken();
+            update.HasIndex(row => new { row.BrandId, row.PublishedAt, row.Id });
         });
     }
 }

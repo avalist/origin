@@ -16,7 +16,7 @@ partial class EngagementDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20270102151131_Initial";
+    public override string LastMigrationId => "20270102152953_AddUpdates";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -217,6 +217,56 @@ partial class EngagementDbContextModelSnapshot : ModelSnapshot
                     .HasFilter("processed_at IS NULL AND failed_at IS NULL");
 
                 b.ToTable("outbox_messages", "engagement");
+            });
+
+        modelBuilder.Entity("Origin.Modules.Engagement.Domain.BrandUpdate", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<Guid>("BrandId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("brand_id");
+
+                b.Property<DateTimeOffset?>("DeletedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("deleted_at");
+
+                b.Property<DateTimeOffset?>("EditedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("edited_at");
+
+                b.Property<Guid?>("ProductId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("product_id");
+
+                b.Property<DateTimeOffset>("PublishedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("published_at");
+
+                b.Property<Guid>("PublishedBy")
+                    .HasColumnType("uuid")
+                    .HasColumnName("published_by");
+
+                b.Property<string>("Text")
+                    .IsRequired()
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)")
+                    .HasColumnName("text");
+
+                b.Property<int>("Version")
+                    .IsConcurrencyToken()
+                    .HasColumnType("integer")
+                    .HasColumnName("version");
+
+                b.HasKey("Id")
+                    .HasName("pk_updates");
+
+                b.HasIndex("BrandId", "PublishedAt", "Id")
+                    .HasDatabaseName("ix_updates_brand_id_published_at_id");
+
+                b.ToTable("updates", "engagement");
             });
 
         modelBuilder.Entity("Origin.Modules.Engagement.Domain.Favorite", b =>

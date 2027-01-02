@@ -17,9 +17,9 @@ internal sealed class DiscoverableBrands(SellerDbContext context, BrandInactivit
             select new { brand.Id, brand.Slug, brand.LastActiveOn, row.Submission.PublicName, row.Submission.Categories })
             .ToListAsync(cancellationToken);
         var hidden = (await context.EnforcementActions.Where(EnforcementAction.IsActive)
-            .Where(row => row.Target == EnforcementTarget.Product)
-            .Select(row => new { row.BrandId, row.ProductId }).ToListAsync(cancellationToken))
-            .ToLookup(row => row.BrandId, row => row.ProductId);
+            .Where(row => row.Target == EnforcementTarget.Product || row.Target == EnforcementTarget.Update)
+            .Select(row => new { row.BrandId, row.ProductId, row.UpdateId }).ToListAsync(cancellationToken))
+            .ToLookup(row => row.BrandId);
 
         var now = time.GetUtcNow();
         // A version cannot be submitted without a public name.
@@ -28,7 +28,8 @@ internal sealed class DiscoverableBrands(SellerDbContext context, BrandInactivit
             .. from row in approved
             where !inactivity.IsInactive(row.LastActiveOn, now)
             select new DiscoverableBrand(row.Id, row.Slug!, row.PublicName!, row.Categories,
-                hidden[row.Id].OfType<Guid>().ToHashSet())
+                hidden[row.Id].Select(action => action.ProductId).OfType<Guid>().ToHashSet(),
+                hidden[row.Id].Select(action => action.UpdateId).OfType<Guid>().ToHashSet())
         ];
     }
 }

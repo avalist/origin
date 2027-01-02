@@ -35,12 +35,13 @@ internal sealed record ListOwnEnforcementQuery : IQuery<IReadOnlyList<OwnerEnfor
 
 /// <summary>
 /// <c>Kind</c> is <c>warning</c>, <c>restriction</c> or <c>termination</c>, and <c>Target</c> is <c>brand</c>,
-/// <c>product</c> or <c>storefront</c>. All but a warning hide the target until <c>LiftedAt</c>. <c>ProductId</c> and
-/// <c>ProductTitle</c>, from that time, are null unless it is a product.
+/// <c>product</c>, <c>storefront</c> or <c>update</c>. All but a warning hide the target until <c>LiftedAt</c>.
+/// <c>ProductId</c> and <c>ProductTitle</c>, from that time, are null unless it is a product, and <c>UpdateId</c> and
+/// <c>UpdateText</c> unless it is an update.
 /// </summary>
 internal sealed record OwnerEnforcementResponse(
     Guid Id, string Kind, string Target, Guid? ProductId, string? ProductTitle, string Reason, DateTimeOffset CreatedAt,
-    DateTimeOffset? LiftedAt, string? LiftReason);
+    DateTimeOffset? LiftedAt, string? LiftReason, Guid? UpdateId, string? UpdateText);
 
 internal sealed class ListOwnEnforcementQueryHandler(SellerDbContext context, IBrandContext caller)
     : IQueryHandler<ListOwnEnforcementQuery, IReadOnlyList<OwnerEnforcementResponse>>
@@ -50,7 +51,7 @@ internal sealed class ListOwnEnforcementQueryHandler(SellerDbContext context, IB
         await context.EnforcementOf(caller.BrandId)
             .Select(row => new OwnerEnforcementResponse(
                 row.Id, row.Kind, row.Target, row.ProductId, row.ProductTitle, row.Reason, row.CreatedAt, row.LiftedAt,
-                row.LiftReason))
+                row.LiftReason, row.UpdateId, row.UpdateText))
             .ToListAsync(cancellationToken);
 }
 

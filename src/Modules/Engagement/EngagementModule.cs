@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
+using Origin.BuildingBlocks.Brands;
 using Origin.BuildingBlocks.Consumers;
 using Origin.BuildingBlocks.Modules;
 using Origin.BuildingBlocks.Outbox;
@@ -10,6 +11,7 @@ using Origin.BuildingBlocks.Persistence;
 using Origin.BuildingBlocks.Stages;
 using Origin.Modules.Engagement.Features.DeleteConsumerSaves;
 using Origin.Modules.Engagement.Features.Shared;
+using Origin.Modules.Engagement.Infrastructure;
 using Origin.Modules.Engagement.Infrastructure.Persistence;
 
 namespace Origin.Modules.Engagement;
@@ -26,6 +28,9 @@ public sealed class EngagementModule : IModule
         services.TryAddSingleton(TimeProvider.System);
         services.AddRecoverySettings();
         services.AddScoped<ShownBrands>();
+        services.AddScoped<UpdateAccess>();
+        services.AddScoped<UpdateReader>();
+        services.AddScoped<IBrandUpdates, BrandUpdates>();
         services.AddOutbox<EngagementDbContext>()
             .AddEventHandler<ConsumerDeleted, ConsumerDeletedHandler, EngagementDbContext>("delete-consumer-saves");
     }

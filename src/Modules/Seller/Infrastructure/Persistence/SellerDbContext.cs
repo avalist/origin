@@ -140,6 +140,8 @@ internal sealed class SellerDbContext(DbContextOptions<SellerDbContext> options)
                 table.HasCheckConstraint("ck_enforcement_actions_termination", "kind <> 'termination' OR target = 'brand'");
                 table.HasCheckConstraint("ck_enforcement_actions_product",
                     "num_nonnulls(product_id, product_title) = CASE target WHEN 'product' THEN 2 ELSE 0 END");
+                table.HasCheckConstraint("ck_enforcement_actions_update",
+                    "num_nonnulls(update_id, update_text) = CASE target WHEN 'update' THEN 2 ELSE 0 END");
                 table.HasCheckConstraint("ck_enforcement_actions_lifted",
                     "num_nonnulls(lifted_by, lifted_at, lift_reason) IN (0, 3) AND (kind <> 'warning' OR lifted_at IS NULL)");
             });
@@ -147,11 +149,13 @@ internal sealed class SellerDbContext(DbContextOptions<SellerDbContext> options)
             action.Property(row => row.Kind).HasMaxLength(16);
             action.Property(row => row.Target).HasMaxLength(16);
             action.Property(row => row.ProductTitle).HasMaxLength(EnforcementAction.ProductTitleLength);
+            action.Property(row => row.UpdateText).HasMaxLength(EnforcementAction.UpdateTextLength);
             action.Property(row => row.Reason).HasMaxLength(VerificationLimits.Reason);
             action.Property(row => row.Note).HasMaxLength(EnforcementAction.NoteLength);
             action.Property(row => row.LiftReason).HasMaxLength(VerificationLimits.Reason);
             // Also serves the question that every surface asks: what is hidden now.
-            action.HasIndex(row => new { row.BrandId, row.Kind, row.Target, row.ProductId }, "ix_enforcement_actions_active")
+            action.HasIndex(row => new { row.BrandId, row.Kind, row.Target, row.ProductId, row.UpdateId },
+                    "ix_enforcement_actions_active")
                 .IsUnique().AreNullsDistinct(false)
                 .HasFilter("lifted_at IS NULL AND kind <> 'warning'")
                 .HasDatabaseName("ix_enforcement_actions_active");

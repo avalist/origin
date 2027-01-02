@@ -16,7 +16,7 @@ partial class SellerDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261231143519_AddShopSlug";
+    public override string LastMigrationId => "20270102152953_EnforceUpdates";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -550,10 +550,19 @@ partial class SellerDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character varying(16)")
                     .HasColumnName("target");
 
+                b.Property<Guid?>("UpdateId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("update_id");
+
+                b.Property<string>("UpdateText")
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)")
+                    .HasColumnName("update_text");
+
                 b.HasKey("Id")
                     .HasName("pk_enforcement_actions");
 
-                var index = b.HasIndex(new[] { "BrandId", "Kind", "Target", "ProductId" }, "ix_enforcement_actions_active")
+                var index = b.HasIndex(new[] { "BrandId", "Kind", "Target", "ProductId", "UpdateId" }, "ix_enforcement_actions_active")
                     .IsUnique()
                     .HasDatabaseName("ix_enforcement_actions_active")
                     .HasFilter("lifted_at IS NULL AND kind <> 'warning'");
@@ -568,9 +577,11 @@ partial class SellerDbContextModelSnapshot : ModelSnapshot
 
                         t.HasCheckConstraint("ck_enforcement_actions_product", "num_nonnulls(product_id, product_title) = CASE target WHEN 'product' THEN 2 ELSE 0 END");
 
-                        t.HasCheckConstraint("ck_enforcement_actions_target", "target IN ('brand', 'product', 'storefront')");
+                        t.HasCheckConstraint("ck_enforcement_actions_target", "target IN ('brand', 'product', 'storefront', 'update')");
 
                         t.HasCheckConstraint("ck_enforcement_actions_termination", "kind <> 'termination' OR target = 'brand'");
+
+                        t.HasCheckConstraint("ck_enforcement_actions_update", "num_nonnulls(update_id, update_text) = CASE target WHEN 'update' THEN 2 ELSE 0 END");
                     });
             });
 
