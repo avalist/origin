@@ -79,7 +79,7 @@ function PublishedFacts({
 }) {
   const enforcement = useQuery(enforcementQuery(brandId))
   const isHidden = enforcement.data?.some(
-    (action) => isActive(action) && action.target !== 'product',
+    (action) => isActive(action) && ['brand', 'storefront'].includes(action.target),
   )
   const items: [string, ReactNode][] = [
     ['ฉบับ', `ฉบับที่ ${version} เผยแพร่เมื่อ ${formatTime(acknowledgedAt)}`],

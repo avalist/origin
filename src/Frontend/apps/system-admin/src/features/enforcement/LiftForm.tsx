@@ -30,7 +30,14 @@ export function LiftForm({ action, onSaved, ...props }: { action: Enforcement } 
     <ReviewForm
       {...props}
       title={`ยกเลิกมาตรการ: ${name}`}
-      description={<p>{consequence}</p>}
+      description={
+        <>
+          {action.updateText && (
+            <p className="wrap-anywhere whitespace-pre-line">ข่าวตอนบันทึก: {action.updateText}</p>
+          )}
+          <p>{consequence}</p>
+        </>
+      }
       action="ยกเลิกมาตรการ"
       form={form}
       decision={save}

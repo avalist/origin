@@ -25,18 +25,22 @@ type Values = z.infer<typeof schema>
 /** Warns, or hides something at once. Every action is asked about first, because the owner is told of it. */
 export function RecordForm({
   productId,
+  updateId,
   actions,
   onSaved,
   ...props
 }: {
-  /** The only possible target, or nothing to choose between the brand and its storefront. */
+  /** The only possible target. With neither, the choice is between the brand and its storefront. */
   productId?: string
+  updateId?: string
+  /** Those that can stand in the way of a new one. */
   actions: Enforcement[]
 } & FormProps) {
   const { brandId } = props
+  const only = productId ? 'product' : updateId ? 'update' : undefined
   const form = useForm<Values>({
     resolver: zodResolver(schema),
-    defaultValues: { target: productId ? 'product' : 'brand', kind: '', reason: '', note: '' },
+    defaultValues: { target: only ?? 'brand', kind: '', reason: '', note: '' },
   })
   const { errors } = form.formState
   const target = useWatch({ control: form.control, name: 'target' })
@@ -45,7 +49,7 @@ export function RecordForm({
     (values: Values) =>
       api.post('/api/v1/admin/brands/{id}/enforcement', {
         path: { id: brandId },
-        body: { ...values, productId: productId ?? null },
+        body: { ...values, productId: productId ?? null, updateId: updateId ?? null },
       }),
     (values) => onSaved(`บันทึกมาตรการแล้ว: ${actionName(values)}`),
   )
@@ -65,7 +69,7 @@ export function RecordForm({
         action: `ยืนยัน${actionName(values)}`,
       })}
     >
-      {!productId && (
+      {!only && (
         <Field label="ใช้กับ">
           {(control) => (
             <Select

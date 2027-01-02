@@ -6,6 +6,7 @@ import { BrandsPage } from '../features/brands/BrandsPage'
 import { CampaignPage } from '../features/campaigns/CampaignPage'
 import { CampaignsPage } from '../features/campaigns/CampaignsPage'
 import { EnforcementPanel } from '../features/enforcement/EnforcementPanel'
+import { RecordForm } from '../features/enforcement/RecordForm'
 import { FailedWorkPage } from '../features/failed-work/FailedWorkPage'
 import { ListingPage } from '../features/listings/ListingPage'
 import { ListingsPage } from '../features/listings/ListingsPage'
@@ -15,6 +16,7 @@ import { SeasonsPage } from '../features/seasons/SeasonsPage'
 import { ActivityPage } from '../features/stage-controls/ActivityPage'
 import { BrandActivities } from '../features/stage-controls/BrandActivities'
 import { StorefrontPage } from '../features/storefront/StorefrontPage'
+import { UpdatesPage } from '../features/updates/UpdatesPage'
 import { ReviewsPage } from '../features/verification/ReviewsPage'
 import { VerificationSummary } from '../features/verification/VerificationSummary'
 import { StageControls } from '../features/stage-controls/StageControls'
@@ -62,6 +64,7 @@ export function SessionGate() {
             />
             <Route path="brands/:id/verification" element={<BrandVerificationPage />} />
             <Route path="brands/:id/storefront" element={<StorefrontPage />} />
+            <Route path="brands/:id/updates" element={<UpdatesPage RecordForm={RecordForm} />} />
             <Route path="reviews" element={<ReviewsPage />} />
             <Route path="listings" element={<ListingsPage />} />
             <Route

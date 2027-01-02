@@ -256,6 +256,15 @@ Changing the template keeps all content, but it can show parts again that were h
 
 A brand cannot take its storefront down. It can publish a smaller version, or ask an operator to hide the page.
 
+## Write updates for followers
+
+1. The owner, or staff with the right หน้าร้านและข่าว (`storefront.manage`), opens ข่าวจากร้าน in the brand portal. The brand must be approved and have a shop address, and `public_publishing` must be allowed.
+2. An update is live at once for everybody who follows the brand. It has up to 500 characters of plain text and can name one published product. A brand can write 3 on one day in Bangkok, and deleted ones count.
+3. Editing keeps the date and marks the update as edited. Deleting cannot be undone, and also works while the brand cannot write.
+4. An operator opens ดูข่าวจากร้าน on the page of the brand to warn about an update or hide it. See [Warn or hide](#warn-or-hide-a-brand-product-storefront-or-update).
+
+Followers also read about new products and products that are back in stock. Nobody writes those. A product is back in stock if it was on sale, had no available size for 24 hours, and has one again, at most once in 7 days. To see it locally, sell a product out, move `off_sale_since` in `catalogue.products` back by a day with SQL, and make it available again.
+
 ## Request and review campaigns
 
 Campaigns work only in Development, with synthetic data, and only while `campaigns` is approved for the brand (see below). The home page shows approved ones on their days.
@@ -315,17 +324,19 @@ Codes by email are off. To try them, set the environment variable `ConsumerEmail
 | `/sign-in` | Sign in, or confirm who you are when signed in already |
 | `/account` | The email, the providers, and signing out here or on all devices |
 | `/account/email` | Add or change the email, with a code to the new address. The earlier one is told. Leads to `/account` while codes are off. |
-| `/account/delete` | Delete the account for good. The record of which brands the consumer engaged with follows within a minute. |
+| `/account/delete` | Delete the account for good. Favorites, follows and the record of which brands the consumer engaged with follow within a minute. |
+| `/following` | What followed brands did in the last 90 days: new products, products back in stock, and updates |
+| `/following/brands`, `/favorites` | Followed brands and saved products. The buttons to add one are on the pages of a product and a shop. |
 | `/privacy` | A draft of the privacy notice |
 
 Changing the email or a provider and deleting the account need a sign-in of the last 15 minutes. With codes on, one address gets at most 5 an hour and 10 a day. Safari refuses the cookies on `http://localhost`, so signing in works there only over HTTPS.
 
-## Warn or hide a brand, product or storefront
+## Warn or hide a brand, product, storefront or update
 
-1. In the admin portal, open the brand, or the product under สินค้า, and go to มาตรการ. Choose an action, then give a reason for the owner and an evidence note for operators only.
+1. In the admin portal, open the brand, or the product under สินค้า, and go to มาตรการ. For an update, open ดูข่าวจากร้าน there. Choose an action, then give a reason for the owner and an evidence note for operators only.
 2. A warning hides nothing. The other actions hide their target from the next request on, and work while onboarding or publishing is paused. Suspending and terminating a brand have the same effect.
 3. Only an operator can end an action, with a reason, on the same page. Each action stands alone, so something with a second active action stays hidden.
-4. The owner gets an email that there is news, and reads the actions on the home page of the brand portal. Staff see only that the product or storefront is hidden.
+4. The owner gets an email that there is news, and reads the actions on the home page of the brand portal. Staff see only that the product, storefront or update is hidden.
 
 ดูหน้าร้านที่เผยแพร่ on the brand's page shows the acknowledged storefront, also while it is hidden.
 
@@ -450,4 +461,4 @@ This rewrites the pages in `site/`. Set `OUT` to write them to another directory
 | `site`, `tools` | Static demo and its generator, and `tools/verify.mjs` |
 | `docs` | Product, architecture and delivery documents |
 
-Package versions live in `Directory.Packages.props` and `src/Frontend/package-lock.json`. The current specifications are [R1-FS01](docs/specs/slice-r1-fs01.md) for the platform, [R1-FS02](docs/specs/slice-r1-fs02.md) for operator access and audit, [R1-FS03](docs/specs/slice-r1-fs03.md) for stage controls, background work and notices, [R1-FS04](docs/specs/slice-r1-fs04.md) for brand onboarding and team access, [R1-FS05](docs/specs/slice-r1-fs05.md) for brand verification and channels, [R1-FS06](docs/specs/slice-r1-fs06.md) for product terms and drafts, [R1-FS07](docs/specs/slice-r1-fs07.md) for product publishing and review, [R1-FS08](docs/specs/slice-r1-fs08.md) for storefront editing, [R1-FS09](docs/specs/slice-r1-fs09.md) for hiding brands, products and storefronts, and for public images, [R1-FS10](docs/specs/slice-r1-fs10.md) for inactive brands and live prices, [R1-FS12](docs/specs/slice-r1-fs12.md) for the public shop and product pages, [R1-FS13](docs/specs/slice-r1-fs13.md) for search, related products and new releases, [R1-FS15](docs/specs/slice-r1-fs15.md) for consumer accounts, [R2-FS01](docs/specs/slice-r2-fs01.md) for campaign requests and approval, [R2-FS02](docs/specs/slice-r2-fs02.md) for campaigns on the home page, and [R2-FS03](docs/specs/slice-r2-fs03.md) for seasons.
+Package versions live in `Directory.Packages.props` and `src/Frontend/package-lock.json`. The current specifications are [R1-FS01](docs/specs/slice-r1-fs01.md) for the platform, [R1-FS02](docs/specs/slice-r1-fs02.md) for operator access and audit, [R1-FS03](docs/specs/slice-r1-fs03.md) for stage controls, background work and notices, [R1-FS04](docs/specs/slice-r1-fs04.md) for brand onboarding and team access, [R1-FS05](docs/specs/slice-r1-fs05.md) for brand verification and channels, [R1-FS06](docs/specs/slice-r1-fs06.md) for product terms and drafts, [R1-FS07](docs/specs/slice-r1-fs07.md) for product publishing and review, [R1-FS08](docs/specs/slice-r1-fs08.md) for storefront editing, [R1-FS09](docs/specs/slice-r1-fs09.md) for hiding brands, products and storefronts, and for public images, [R1-FS10](docs/specs/slice-r1-fs10.md) for inactive brands and live prices, [R1-FS12](docs/specs/slice-r1-fs12.md) for the public shop and product pages, [R1-FS13](docs/specs/slice-r1-fs13.md) for search, related products and new releases, [R1-FS15](docs/specs/slice-r1-fs15.md) for consumer accounts, [R1-FS16](docs/specs/slice-r1-fs16.md) for favorites, follows, updates and the feed, [R2-FS01](docs/specs/slice-r2-fs01.md) for campaign requests and approval, [R2-FS02](docs/specs/slice-r2-fs02.md) for campaigns on the home page, and [R2-FS03](docs/specs/slice-r2-fs03.md) for seasons.

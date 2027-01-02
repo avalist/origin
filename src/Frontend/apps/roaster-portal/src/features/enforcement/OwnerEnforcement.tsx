@@ -13,12 +13,14 @@ const targetNames: Record<string, string> = {
   brand: 'แบรนด์',
   product: 'สินค้า',
   storefront: 'หน้าร้าน',
+  update: 'ข่าว',
 }
 
 const restrictionNames: Record<string, string> = {
   brand: 'ระงับแบรนด์',
   product: 'ซ่อนสินค้า',
   storefront: 'ซ่อนหน้าร้าน',
+  update: 'ซ่อนข่าว',
 }
 
 // A value from a newer API is shown as it is, so that it is never hidden.
@@ -34,6 +36,7 @@ const effects: Record<string, string> = {
   brand: 'ข้อมูลและสินค้าทั้งหมดของแบรนด์ถูกซ่อน แก้ข้อมูลยืนยัน ช่องทาง และทีมงานได้ แต่แก้สินค้าและหน้าร้านไม่ได้',
   product: 'สินค้านี้ถูกซ่อน แม้เผยแพร่ฉบับใหม่ก็ยังไม่แสดง',
   storefront: 'หน้าร้านถูกซ่อน แม้เผยแพร่ใหม่ก็ยังไม่แสดง',
+  update: 'ข่าวนี้ถูกซ่อนจากผู้ติดตาม แม้แก้ไขก็ยังไม่แสดง',
 }
 
 /** What operators did about the brand, for its owner. Most brands have nothing here, so then nothing is shown. */
@@ -73,7 +76,7 @@ export function OwnerEnforcement() {
 }
 
 function Row({ action }: { action: Enforcement }) {
-  const { target, productTitle, reason, createdAt, liftedAt, liftReason } = action
+  const { target, productTitle, updateText, reason, createdAt, liftedAt, liftReason } = action
   return (
     <Table.Row>
       <Table.Head>
@@ -88,6 +91,12 @@ function Row({ action }: { action: Enforcement }) {
         )}
       </Table.Cell>
       <Table.Cell wide className="wrap-anywhere">
+        {/* As it was when the operator acted, because the brand can edit it afterwards. */}
+        {updateText && (
+          <span className="mb-2 block whitespace-pre-line text-muted-foreground">
+            ข่าว: {updateText}
+          </span>
+        )}
         <span className="block whitespace-pre-line">{reason}</span>
         {isActive(action) && (
           <span className="mt-1 block text-sm text-muted-foreground">{effects[target]}</span>
