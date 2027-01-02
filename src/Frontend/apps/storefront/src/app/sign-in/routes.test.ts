@@ -5,6 +5,7 @@ import { POST as signOut } from '../account/sign-out/route'
 import { POST as send } from './code/send/route'
 import { POST as verify } from './code/verify/route'
 import { GET as done } from './done/route'
+import { POST as openAccount } from './finish/open/route'
 import { POST as startProvider } from './provider/route'
 
 vi.mock('server-only', () => ({}))
@@ -86,6 +87,21 @@ test('a refused email comes back with a fixed code and without the email', async
   const response = await send(submit({ email: 'wrong@', withProvider: '1' }))
 
   expect(response.headers.get('Location')).toBe('/sign-in/finish?problem=email_invalid')
+})
+
+test('an account opens without the confirmed email only if the visitor asked for that', async () => {
+  const api = answerWith(201)
+  expect((await openAccount(submit({}))).headers.get('Location')).toBe('/sign-in/done')
+  await openAccount(submit({ withoutEmail: '1' }))
+  expect(api.mock.calls.map(([, init]) => init?.body)).toEqual([
+    '{"withoutEmail":false}',
+    '{"withoutEmail":true}',
+  ])
+
+  answerWith(409, problem(409, 'email_taken'))
+  expect((await openAccount(submit({}))).headers.get('Location')).toBe(
+    '/sign-in/finish?problem=email_taken',
+  )
 })
 
 test('a code without its spaces signs in, and a wrong one stays on the page', async () => {

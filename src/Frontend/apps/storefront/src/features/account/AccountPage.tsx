@@ -13,6 +13,8 @@ const results = new Map<unknown, string>([
   ['disconnected', 'เลิกเชื่อมแล้ว'],
 ])
 
+const cannotReturn = 'จะกลับเข้าบัญชีนี้ไม่ได้อีก และเราช่วยกู้ให้ไม่ได้'
+
 export const AccountPage = ({
   session,
   signIn: { canOpenAccount, providers },
@@ -28,6 +30,8 @@ export const AccountPage = ({
   const canAdd = session.isFresh && canOpenAccount
   // One that is connected stays in the list, also if it is no longer set up.
   const listed = [...new Set([...providers, ...session.providers])]
+  const names = session.providers.map(providerName).join(' หรือ ')
+  const { emailCodes } = session
   return (
     <ConsumerFrame title="บัญชีของฉัน">
       <ProblemAlert problem={problem} />
@@ -36,8 +40,19 @@ export const AccountPage = ({
           {result}
         </p>
       )}
-      {!session.isFresh && <ConfirmFirst page="/account" change="เปลี่ยนอีเมล ผู้ให้บริการ หรือลบบัญชี" />}
-      {!canOpenAccount && <p>ตอนนี้ยังเพิ่มหรือเปลี่ยนอีเมล และเชื่อมผู้ให้บริการเพิ่มไม่ได้</p>}
+      {!session.isFresh && (
+        <ConfirmFirst
+          page="/account"
+          change={emailCodes ? 'เปลี่ยนอีเมล ผู้ให้บริการ หรือลบบัญชี' : 'เปลี่ยนผู้ให้บริการหรือลบบัญชี'}
+        />
+      )}
+      {!canOpenAccount && (
+        <p>
+          {emailCodes
+            ? 'ตอนนี้ยังเพิ่มหรือเปลี่ยนอีเมล และเชื่อมผู้ให้บริการเพิ่มไม่ได้'
+            : 'ตอนนี้ยังเชื่อมผู้ให้บริการเพิ่มไม่ได้'}
+        </p>
+      )}
 
       <section className="space-y-3 border-t pt-6">
         <h2 className="text-title font-semibold">อีเมล</h2>
@@ -45,12 +60,11 @@ export const AccountPage = ({
           <p className="font-medium break-words">{session.email}</p>
         ) : (
           <p>
-            <strong className="font-semibold">บัญชีนี้ไม่มีอีเมล</strong> ถ้าวันหนึ่งใช้{' '}
-            {session.providers.map(providerName).join(' หรือ ')} ไม่ได้ จะกลับเข้าบัญชีนี้ไม่ได้อีก
-            และเราช่วยกู้ให้ไม่ได้
+            <strong className="font-semibold">บัญชีนี้ไม่มีอีเมล</strong>
+            {emailCodes && ` ถ้าวันหนึ่งใช้ ${names} ไม่ได้ ${cannotReturn}`}
           </p>
         )}
-        {canAdd && (
+        {emailCodes && canAdd && (
           <p>
             <a href="/account/email" className={textLink}>
               {session.email ? 'เปลี่ยนอีเมล' : 'เพิ่มอีเมล'}
@@ -62,6 +76,13 @@ export const AccountPage = ({
       {listed.length > 0 && (
         <section className="space-y-3 border-t pt-6">
           <h2 className="text-title font-semibold">เข้าสู่ระบบด้วยบัญชีอื่น</h2>
+          {!emailCodes && session.providers.length === 1 && (
+            <p>
+              <strong className="font-semibold">บัญชีนี้เข้าได้ด้วย {names} ทางเดียว</strong> ถ้าวันหนึ่งใช้ไม่ได้{' '}
+              {cannotReturn}
+              {canOpenAccount && listed.length > 1 && ' เชื่อมผู้ให้บริการอื่นไว้ด้วยจะปลอดภัยกว่า'}
+            </p>
+          )}
           <ul className="divide-y">
             {listed.map((provider) => {
               const isConnected = session.providers.includes(provider)

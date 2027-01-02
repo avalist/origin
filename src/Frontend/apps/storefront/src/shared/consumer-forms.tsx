@@ -55,12 +55,18 @@ export const ActionForm = ({
   action,
   label,
   variant = 'primary',
+  fields = {},
 }: {
   action: string
   label: string
   variant?: 'primary' | 'quiet'
+  /** Sent along, without being shown. */
+  fields?: Record<string, string>
 }) => (
   <form action={action} method="post">
+    {Object.entries(fields).map(([name, value]) => (
+      <input key={name} type="hidden" name={name} value={value} />
+    ))}
     <Button type="submit" variant={variant} className="w-full">
       {label}
     </Button>

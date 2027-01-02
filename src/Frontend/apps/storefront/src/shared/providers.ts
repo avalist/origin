@@ -1,4 +1,4 @@
-const names = { google: 'Google', line: 'LINE', facebook: 'Facebook', microsoft: 'Microsoft' }
+const names = { line: 'LINE', facebook: 'Facebook', google: 'Google', microsoft: 'Microsoft' }
 
 export const isProvider = (code: string) => Object.hasOwn(names, code)
 

@@ -27,6 +27,7 @@ const answerWith = (
       return Promise.resolve(
         Response.json({
           canOpenAccount: true,
+          emailCodes: true,
           providers: ['google', 'line'],
           code: null,
           pendingProvider: null,
@@ -38,6 +39,7 @@ const answerWith = (
         Response.json({
           email: 'a@example.test',
           providers: ['line'],
+          emailCodes: true,
           isFresh: true,
           freshUntil: '',
           ...session,
@@ -82,6 +84,28 @@ test('an account without an email warns that it cannot be recovered without its 
   expect(screen.getByText(noEmail)).toHaveTextContent('LINE')
   expect(link('เพิ่มอีเมล')).toBeVisible()
   expect(screen.getByRole('alert')).toHaveTextContent('นี่เป็นทางเดียวที่เข้าบัญชีนี้ได้')
+})
+
+test('with codes off, the email cannot be changed, and one provider alone gives a warning', async () => {
+  answerWith({ emailCodes: false })
+  const { unmount } = await open(AccountPage)
+  expect(screen.getByText('a@example.test')).toBeVisible()
+  expect(link('เปลี่ยนอีเมล')).not.toBeInTheDocument()
+  expect(screen.getByText(noEmail)).toHaveTextContent(/LINE.*เชื่อมผู้ให้บริการอื่น/)
+  unmount()
+
+  answerWith({ emailCodes: false, email: null, providers: ['line', 'google'] })
+  await open(AccountPage)
+  expect(link('เพิ่มอีเมล')).not.toBeInTheDocument()
+  expect(screen.queryByText(noEmail)).not.toBeInTheDocument()
+})
+
+test('with codes off, the page for the email leads to the account', async () => {
+  answerWith({ emailCodes: false })
+
+  await expect(load(EmailPage)).rejects.toMatchObject({
+    digest: expect.stringContaining(';/account;') as string,
+  })
 })
 
 test('while accounts are paused, a provider can only be disconnected', async () => {

@@ -1,6 +1,7 @@
 import type { components } from '@origin/api-client'
 import { render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import PrivacyPage from '../privacy/page'
 import CodePage from './code/page'
 import FinishPage from './finish/page'
 import SignInPage from './page'
@@ -27,7 +28,7 @@ afterEach(() => vi.unstubAllGlobals())
 const guest: Schemas['ConsumerSignInResponse'] = {
   canOpenAccount: true,
   emailCodes: true,
-  providers: ['google', 'line'],
+  providers: ['line', 'google'],
   code: null,
   pendingProvider: null,
 }
@@ -47,19 +48,15 @@ const answerWith = (
     return Promise.resolve(Response.json(problem, { status: 401 }))
   })
 
-const open = async (
-  page: (props: {
-    params: Promise<object>
-    searchParams: Promise<Record<string, string>>
-  }) => Promise<unknown>,
-  query: Record<string, string> = {},
-) =>
-  render(
-    (await page({
-      params: Promise.resolve({}),
-      searchParams: Promise.resolve(query),
-    })) as React.ReactElement,
-  )
+type Page = (props: {
+  params: Promise<object>
+  searchParams: Promise<Record<string, string>>
+}) => Promise<unknown>
+
+const load = (page: Page, query: Record<string, string> = {}) =>
+  page({ params: Promise.resolve({}), searchParams: Promise.resolve(query) })
+const open = async (page: Page, query?: Record<string, string>) =>
+  render((await load(page, query)) as React.ReactElement)
 
 const button = (name: string) => screen.queryByRole('button', { name })
 const returnField = () => document.querySelector<HTMLInputElement>('[name="return"]')?.value
@@ -183,3 +180,84 @@ test.each([
     expect(screen.queryAllByRole('button').map((item) => item.textContent)).toEqual(names)
   },
 )
+
+const codesOff = { emailCodes: false }
+const buttons = () => screen.queryAllByRole('button').map((item) => item.textContent)
+
+test('with codes off, a visitor signs in only with a provider', async () => {
+  answerWith({ ...codesOff, providers: ['line', 'facebook', 'google', 'microsoft'] })
+  const { unmount } = await open(SignInPage)
+  expect(buttons()).toEqual(['LINE', 'Facebook', 'Google', 'Microsoft'])
+  expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
+  expect(screen.queryByText(/รหัส 6 หลัก|หรือใช้บัญชี/)).not.toBeInTheDocument()
+  unmount()
+
+  answerWith({ ...codesOff, providers: [] })
+  await open(SignInPage)
+  expect(buttons()).toEqual([])
+  expect(screen.getByText(/ตอนนี้ยังเข้าสู่ระบบไม่ได้/)).toBeVisible()
+})
+
+test('with codes off, a consumer who is signed in confirms with a provider of the account', async () => {
+  answerWith(codesOff, { email: 'a@example.test', providers: ['line'] })
+  await open(SignInPage)
+
+  expect(buttons()).toEqual(['LINE', 'ออกจากระบบ'])
+})
+
+test('with codes off, the code page leads to signing in and keeps the reason', async () => {
+  answerWith(codesOff)
+
+  await expect(load(CodePage)).rejects.toMatchObject({
+    digest: expect.stringContaining(';/sign-in;') as string,
+  })
+  await expect(load(CodePage, { problem: 'email_codes_off' })).rejects.toMatchObject({
+    digest: expect.stringContaining(';/sign-in?problem=email_codes_off;') as string,
+  })
+})
+
+const noWayBack = /จะกลับเข้าบัญชีนี้ไม่ได้อีก/
+
+test.each([
+  ['a confirmed email', pending, true, ['เปิดบัญชี'], false],
+  ['no email', { ...pending, email: null }, true, ['เปิดบัญชี'], true],
+  [
+    'an email that has an account',
+    { ...pending, emailHasAccount: true },
+    true,
+    ['เปิดบัญชีใหม่โดยไม่ใช้อีเมล'],
+    true,
+  ],
+  [
+    'an email that has an account, and accounts paused',
+    { ...pending, emailHasAccount: true },
+    false,
+    [],
+    false,
+  ],
+])(
+  'with codes off, after returning with %s, the choices are %4$j',
+  async (_, pendingProvider, canOpenAccount, names, warns) => {
+    answerWith({ ...codesOff, pendingProvider, canOpenAccount })
+    await open(FinishPage)
+
+    expect(buttons()).toEqual(names)
+    expect(screen.queryAllByText(noWayBack)).toHaveLength(warns ? 1 : 0)
+    expect(screen.getByRole('link', { name: /บัญชีอยู่แล้ว|บัญชีเดิม|วิธีอื่น/ })).toHaveAttribute(
+      'href',
+      '/sign-in',
+    )
+    expect(screen.queryByText(/รหัส/)).not.toBeInTheDocument()
+  },
+)
+
+test('the privacy notice mentions codes only while they are on', async () => {
+  answerWith({})
+  const { unmount } = await open(PrivacyPage)
+  expect(screen.getByText(/รหัสยืนยัน/)).toBeVisible()
+  unmount()
+
+  answerWith(codesOff)
+  await open(PrivacyPage)
+  expect(screen.queryByText(/รหัสยืนยัน|ขอรหัส/)).not.toBeInTheDocument()
+})

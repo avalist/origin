@@ -115,7 +115,8 @@ test.describe('without JavaScript', () => {
     await page.getByRole('link', { name: signIn }).click()
 
     await expect(page.getByRole('heading', { level: 1, name: signIn })).toBeVisible()
-    await expect(page.getByRole('button', { name: 'ส่งรหัส' })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Google' })).toBeVisible()
+    // Codes by email are off unless somebody turns them on.
+    await expect(page.getByRole('textbox')).toHaveCount(0)
   })
 })

@@ -14,7 +14,7 @@ const appLists: Record<string, string> = {
 }
 
 export const DeletePage = ({
-  session: { email, providers, isFresh },
+  session: { email, emailCodes, providers, isFresh },
   problem,
 }: {
   session: components['schemas']['ConsumerSessionResponse']
@@ -38,7 +38,7 @@ export const DeletePage = ({
     <Part title="สิ่งที่ยังอยู่">
       <li>จำนวนรวมที่แบรนด์เห็น ซึ่งไม่บอกว่าเป็นใคร</li>
       {email && <li>อีเมลของคุณ จนกว่าเราจะส่งอีเมลแจ้งฉบับสุดท้าย ไม่เกิน 24 ชั่วโมง</li>}
-      <li>จำนวนครั้งที่ขอรหัส ไม่เกิน 24 ชั่วโมง เพื่อกันการส่งรหัสรบกวน โดยไม่เก็บตัวอีเมลไว้</li>
+      {emailCodes && <li>จำนวนครั้งที่ขอรหัส ไม่เกิน 24 ชั่วโมง เพื่อกันการส่งรหัสรบกวน โดยไม่เก็บตัวอีเมลไว้</li>}
     </Part>
     {providers.length > 0 && (
       <Part

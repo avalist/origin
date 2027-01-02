@@ -8,10 +8,12 @@ export const metadata: Metadata = { title: 'เข้าสู่ระบบ' }
 
 export default async function Page({ searchParams }: PageProps<'/sign-in/finish'>) {
   const { problem } = await searchParams
-  const [{ pendingProvider, canOpenAccount }, session] = await Promise.all([
+  const [{ pendingProvider, canOpenAccount, emailCodes }, session] = await Promise.all([
     loadSignIn(),
     findSession(),
   ])
   if (!pendingProvider) redirect(stepPath('start', 'provider_attempt_ended'))
-  return <FinishPage pending={pendingProvider} {...{ canOpenAccount, session, problem }} />
+  return (
+    <FinishPage pending={pendingProvider} {...{ canOpenAccount, emailCodes, session, problem }} />
+  )
 }

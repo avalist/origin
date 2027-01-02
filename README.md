@@ -173,6 +173,7 @@ The API and the background worker need the `Operations` settings with the same v
 | `Brand:Origin` | The brand portal's origin, for the API and the worker. AppHost sets it for local use. Without it, the API refuses every brand request that changes something, and invitation emails fail with `brand_origin_missing`. |
 | `Storefront:Origin` | The public address of the storefront, for the API, with the same rules as `Brand:Origin`. AppHost sets it for local use. Without it, the brand portal shows the path of a shop without a link, the API refuses every consumer request that changes something, and it does not start if a provider is set up. |
 | `ConsumerProviders:{Google, Line, Facebook, Microsoft}:ClientId` and `:ClientSecret` | For the API: the app registered with each provider. Set both or neither. A provider without them is not offered. |
+| `ConsumerEmailCodes:Enabled` | Optional, for the API: `true` lets consumers sign in and change their email with a code by email. Off by default. The API does not start with any other value than `true` or `false`. |
 | `ConsumerProviders:{name}:Authority` | The address of a simulated provider, accepted only in Development. AppHost sets it for Google, LINE and Microsoft. |
 | `BrandInactivity:HideAfterDays` and `BrandInactivity:WarnDaysBefore` | Optional, for the API and the worker, with the same values. After how many full days without a sign-in all products of a brand are hidden (90), and how long before that its owner is warned (14). Neither starts if they are not positive or the warning is not shorter. |
 | `DataProtection:CertificatePath` and `DataProtection:CertificatePassword` | A PKCS #12 certificate that encrypts the keys behind sessions and stored authenticator secrets. Outside Development, the API does not start without it. |
@@ -302,21 +303,22 @@ A search finds terms by their Thai label and English code, and by the words in `
 
 Opening an account works only while `consumer_accounts` is approved (see below). Use synthetic data only.
 
-1. Open `http://localhost:3000/sign-in`, enter an email and read the code in Mailpit. The worker sends it. One code signs in, and opens the account if there is none.
-2. Or press Google, LINE or Microsoft. AppHost runs a simulated provider for them ([mock-oauth2-server](https://github.com/navikt/mock-oauth2-server)), which takes any user ID. The same ID is the same person. To send a confirmed email, add claims such as `{"email":"a@example.test","email_verified":true}` for Google, or `"xms_edov":true` instead for Microsoft. An email of LINE is never used.
-3. Nothing is opened or connected before you press the button on the page after it.
+1. Open `http://localhost:3000/sign-in` and press LINE, Google or Microsoft. AppHost runs a simulated provider for them ([mock-oauth2-server](https://github.com/navikt/mock-oauth2-server)), which takes any user ID. The same ID is the same person. To send a confirmed email, add claims such as `{"email":"a@example.test","email_verified":true}` for Google, or `"xms_edov":true` instead for Microsoft. An email of LINE is never used.
+2. Nothing is opened or connected before you press the button on the page after it.
 
 Facebook is missing locally, because the simulated provider accepts an access token only in a header. The integration tests cover it with a server of their own.
+
+Codes by email are off. To try them, set the environment variable `ConsumerEmailCodes__Enabled` to `true` in the terminal before you start AppHost. Then enter an email on `/sign-in` and read the code in Mailpit. The worker sends it. One code signs in, and opens the account if there is none.
 
 | Page | Use |
 | --- | --- |
 | `/sign-in` | Sign in, or confirm who you are when signed in already |
 | `/account` | The email, the providers, and signing out here or on all devices |
-| `/account/email` | Add or change the email, with a code to the new address. The earlier one is told. |
+| `/account/email` | Add or change the email, with a code to the new address. The earlier one is told. Leads to `/account` while codes are off. |
 | `/account/delete` | Delete the account for good. The record of which brands the consumer engaged with follows within a minute. |
 | `/privacy` | A draft of the privacy notice |
 
-Changing the email or a provider and deleting the account need a sign-in of the last 15 minutes. One address gets at most 5 codes an hour and 10 a day. Safari refuses the cookies on `http://localhost`, so signing in works there only over HTTPS.
+Changing the email or a provider and deleting the account need a sign-in of the last 15 minutes. With codes on, one address gets at most 5 an hour and 10 a day. Safari refuses the cookies on `http://localhost`, so signing in works there only over HTTPS.
 
 ## Warn or hide a brand, product or storefront
 
