@@ -18,7 +18,11 @@ export function pickVaried(
 ): { scenes: TasteScene[]; shops: BrandOption[] } {
   const launched = days.flatMap(({ product }) => product ?? [])
   // Those on the stage are in `days` already.
-  const paid = [...campaigns.featured, ...(campaigns.spotlight?.products ?? [])]
+  const paid = [
+    ...campaigns.featured,
+    ...(campaigns.spotlight?.products ?? []),
+    ...(campaigns.season?.products ?? []),
+  ]
   const shownProducts = new Set([...launched, ...paid].map(({ id }) => id))
   const timesNamed = new Map<string, number>()
   const name = (slug: string) => timesNamed.set(slug, (timesNamed.get(slug) ?? 0) + 1)

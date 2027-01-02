@@ -1,5 +1,6 @@
-import { Spotlight } from '@origin/storefront-view'
+import { SeasonalCollection, Spotlight } from '@origin/storefront-view'
 import { buttonVariants } from '@origin/ui'
+import { formatDay } from '../../shared/day'
 import { ProductGrid } from '../../shared/ProductGrid'
 import { shopImageUrl } from '../../shared/shop-image-url'
 import { toCampaignProduct } from './campaign-product'
@@ -37,7 +38,7 @@ export const HomePage = ({
   newest: NewReleases['items']
   campaigns: Campaigns
 }) => {
-  const { featured, spotlight } = campaigns
+  const { featured, spotlight, season } = campaigns
   const [spotlit] = spotlight?.products ?? []
   const launched = days.flatMap(({ product }) => product?.id ?? [])
   const row =
@@ -81,6 +82,14 @@ export const HomePage = ({
             ดูสินค้ามาใหม่ทั้งหมด
           </a>
         </section>
+      )}
+      {season && (
+        <SeasonalCollection
+          name={season.name}
+          text={season.text}
+          lastDay={formatDay(season.lastDay)}
+          products={season.products.map(toCampaignProduct)}
+        />
       )}
       {shops.length > 0 && <Shops shops={shops} shopTotal={shopTotal} />}
       <TasteGuide />

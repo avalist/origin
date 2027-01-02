@@ -363,24 +363,38 @@ const wanted = [
     'คนเก็บชามักหยุดที่ใบที่สอง เราเก็บใบที่สามมาทำด้วย เพราะให้ความหวานที่อยู่นานกว่า ชาทุกตัวจึงรินซ้ำได้อย่างน้อยสามน้ำ'],
   ['brand_spotlight', 'rim-khong', [3, 7], 0, 14,
     'เราคั่วแค่วันอังคารกับวันศุกร์ เพื่อให้มีเวลาชิมทุกหม้อก่อนแพ็ก ถ้าหม้อไหนรสไม่ตรง เราไม่ส่งออก'],
-].map(([type, slug, positions, started, days, text = null]) => {
+].map(toCampaign)
+// Three days ago, for two weeks. Five shops join with a product that no other demo campaign has.
+const season = { name: 'ของขวัญต้นปี', text: 'กล่องเดียวมีทั้งคนดื่มกาแฟ คนดื่มชา และคนที่ขอแค่ช็อกโกแลต', started: 3, days: 14, limit: 10 }
+const joined = [['chet-wan', 18], ['ai-raek', 12], ['fak-suk', 17], ['phong-chao', 6], ['suan-rom', 22]]
+  .map(([slug, position]) => toCampaign(['seasonal_collection', slug, [position], season.started, season.days]))
+
+function toCampaign([type, slug, positions, started, days, text = null]) {
   const { brand } = brands.find(b => b.slug === slug)
   const own = products.filter(p => p.brand === brand)
   return { type, brand, products: positions.map(n => own[n].product), started, days, text }
-})
+}
 
-/** Adds approved campaigns to the demo shops, unless one of an earlier run has this day. Other campaigns stay as they are. */
+/**
+ * Adds approved campaigns to the demo shops, unless one of an earlier run has this day, and a season on its own, unless
+ * another one has one of its days. Other campaigns and seasons stay as they are.
+ */
 function addCampaigns() {
-  const running = `id::text like '5eed2027-%' and status='approved'
-    and (now() at time zone 'Asia/Bangkok')::date between first_day and first_day + days - 1`
-  if (sql(`select exists (select from campaigns.campaigns where ${running})`) === 't')
-    return console.log('Demo campaigns are running already. None added.')
-  // Like publishing, a person approves this in the admin portal, and never this tool.
+  const today = "(now() at time zone 'Asia/Bangkok')::date"
+  const isRunning = sql(`select exists (select from campaigns.campaigns where id::text like '5eed2027-%' and status='approved'
+    and type<>'seasonal_collection' and ${today} between first_day and first_day + days - 1)`) === 't'
+  const hasSeason = sql(`select exists (select from campaigns.seasons where first_day < ${today} - ${season.started} + ${season.days}
+    and last_day >= ${today} - ${season.started})`) === 't'
+  if (isRunning) console.log('Demo campaigns are running already. None added.')
+  if (hasSeason) console.log('A season has one of these days already. None added.')
+  if (isRunning && hasSeason) return
   if (!sql("select 1 from operations.stage_states where activity='campaigns' and brand_id is null and approval_environment='local' and approval_revoked_at is null and pause_paused_at is null and (approval_ends_on is null or approval_ends_on >= current_date)"))
     throw Error('The shops are ready. Approve campaigns locally for all brands, then run this again to add campaigns.')
-  const added = sql(readFileSync(new URL('./seed-campaigns.sql', import.meta.url), 'utf8').replace(':campaigns', () => json(wanted)))
-  console.log(`Added ${added} of ${wanted.length} demo campaigns.`
-    + (+added < wanted.length ? ' The others need a product or a story image that is no longer published.' : ''))
+  const rows = [...(isRunning ? [] : wanted), ...(hasSeason ? [] : joined)]
+  const added = sql(readFileSync(new URL('./seed-campaigns.sql', import.meta.url), 'utf8')
+    .replace(':campaigns', () => json(rows)).replace(':season', () => json(season)))
+  console.log(`Added ${added} of ${rows.length} demo campaigns${hasSeason ? '' : ', with a season'}.`
+    + (+added < rows.length ? ' The others need a product or a story image that is no longer published.' : ''))
 }
 
 const newBrands = brands.filter(b => !complete.has(b.brand))
