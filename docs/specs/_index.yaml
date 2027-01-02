@@ -593,38 +593,55 @@ issues:
     title: US-044 — Consumer Favorites Product
     kind: story
     story_ref: github:#44
-    story_revision: 1
-    status: unrefined
-    spec: null
-    revision: null
+    story_revision: 2
+    status: ready
+    spec: slice-r1-fs16.md
+    revision: 1
     depends_on:
     - '2'
     - '29'
+    - '79'
+    - '171'
     planned_slice: R1-FS16
+    dependency_revisions:
+      '2': 3
+      '29': 1
+      '79': 1
+      '171': 3
   "45":
     title: US-045 — Consumer Follows Brand
     kind: story
     story_ref: github:#45
-    story_revision: 1
-    status: unrefined
-    spec: null
-    revision: null
+    story_revision: 2
+    status: ready
+    spec: slice-r1-fs16.md
+    revision: 1
     depends_on:
     - '2'
     - '24'
+    - '79'
+    - '171'
     planned_slice: R1-FS16
+    dependency_revisions:
+      '2': 3
+      '24': 1
+      '79': 1
+      '171': 3
   "46":
     title: US-046 — Consumer Views & Manages Saved Products and Brands
     kind: story
     story_ref: github:#46
     story_revision: 1
-    status: unrefined
-    spec: null
-    revision: null
+    status: ready
+    spec: slice-r1-fs16.md
+    revision: 1
     depends_on:
     - '44'
     - '45'
     planned_slice: R1-FS16
+    dependency_revisions:
+      '44': 1
+      '45': 1
   "47":
     title: US-047 — Operator Measures Qualified Consumer–Brand Engagement & External Intent
     kind: story
@@ -776,27 +793,34 @@ issues:
     title: US-058 — Brand Publishes Short Brand Updates & Restock Announcements
     kind: story
     story_ref: github:#58
-    story_revision: 1
-    status: unrefined
-    spec: null
-    revision: null
+    story_revision: 2
+    status: ready
+    spec: slice-r1-fs16.md
+    revision: 1
     depends_on:
     - '23'
     - '63'
     planned_slice: R1-FS16
+    dependency_revisions:
+      '23': 1
+      '63': 1
   "59":
     title: US-059 — Consumer Reads Following Feed
     kind: story
     story_ref: github:#59
     story_revision: 1
-    status: unrefined
-    spec: null
-    revision: null
+    status: ready
+    spec: slice-r1-fs16.md
+    revision: 1
     depends_on:
     - '45'
     - '57'
     - '58'
     planned_slice: R1-FS16
+    dependency_revisions:
+      '45': 1
+      '57': 1
+      '58': 1
   "60":
     title: US-060 — Brand Shares Eligible Discoverable Product & Brand Pages
     kind: story
