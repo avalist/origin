@@ -32,7 +32,7 @@ internal static class SeasonError
         $"Start tomorrow or later, and at most {SeasonContent.LongestWait} days from today.", "firstDay");
 
     public static Error LastDayInvalid() => Error.Validation("season_days_invalid",
-        $"A season lasts {SeasonContent.ShortestPeriod} to {SeasonContent.LongestPeriod} days.", "lastDay");
+        $"A season lasts {SeasonContent.ShortestPeriod} to {SeasonContent.LongestPeriod} days and cannot be moved to end before today.", "lastDay");
 
     public static Error RequestDayInvalid() => Error.Validation("season_request_day_invalid",
         "Choose today or later, and at most the last day of the season.", "lastRequestDay");

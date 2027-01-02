@@ -74,7 +74,7 @@ function OneSeason({ id }: { id: string }) {
   const { notice: first = '' } = (useLocation().state ?? {}) as { notice?: string }
   const [notice, setNotice] = useState(first)
   const [isUnsaved, setIsUnsaved] = useState(false)
-  const [asking, setAsking] = useState<'close' | 'delete'>()
+  const [asking, setAsking] = useState<{ action: 'close' | 'delete'; version: number }>()
 
   const act = useMutation({
     mutationFn: async ({ action, version }: { action: Action; version: number }) => {
@@ -104,22 +104,24 @@ function OneSeason({ id }: { id: string }) {
       focusTop()
     },
   })
-  const start = (action: Action) => {
-    if (!season || act.isPending) return
+  const start = (action: Action, version: number) => {
+    if (act.isPending) return
     setNotice('')
-    act.mutate({ action, version: season.version })
+    act.mutate({ action, version })
   }
-  const ask = (action: 'close' | 'delete') => {
+  /** Keeps the version that the operator saw, so that a newer one is refused. */
+  const ask = (action: 'close' | 'delete', version: number) => {
     setNotice('')
     act.reset()
-    setAsking(action)
+    setAsking({ action, version })
   }
 
   if (act.isSuccess && act.variables.action === 'delete')
     return <Navigate to="/seasons" replace state={{ notice: 'ลบเทศกาลแล้ว' }} />
 
   const state = season && seasonState(season)
-  const question = questions[asking ?? (act.variables?.action === 'delete' ? 'delete' : 'close')]
+  const question =
+    questions[asking?.action ?? (act.variables?.action === 'delete' ? 'delete' : 'close')]
   return (
     <div className="space-y-4">
       <title>{`${season?.name ?? 'เทศกาล'} | Coffee Collective`}</title>
@@ -141,8 +143,8 @@ function OneSeason({ id }: { id: string }) {
               season={season}
               isUnsaved={isUnsaved}
               isOpening={act.isPending && act.variables.action === 'open'}
-              onOpen={() => start('open')}
-              onAsk={ask}
+              onOpen={() => start('open', season.version)}
+              onAsk={(action) => ask(action, season.version)}
             />
           )
         }
@@ -185,7 +187,7 @@ function OneSeason({ id }: { id: string }) {
         open={!!asking}
         loading={act.isPending}
         onCancel={() => setAsking(undefined)}
-        onConfirm={() => asking && start(asking)}
+        onConfirm={() => asking && start(asking.action, asking.version)}
         onClosed={focusTop}
       >
         <p>{question.text}</p>

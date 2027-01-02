@@ -88,7 +88,12 @@ export const schemaFor = (season: Season | undefined) =>
         (firstDay !== season?.firstDay && (firstDay <= now || firstDay > (addDays(now, 365) ?? '')))
       )
         refuse('firstDay')
-      if (!lastDay || (firstDay && !isWithin(countDays(values), 7, 31))) refuse('lastDay')
+      if (
+        !lastDay ||
+        (lastDay !== season?.lastDay && lastDay < now) ||
+        (firstDay && !isWithin(countDays(values), 7, 31))
+      )
+        refuse('lastDay')
       if (
         !lastRequestDay ||
         (lastDay && lastRequestDay > lastDay) ||

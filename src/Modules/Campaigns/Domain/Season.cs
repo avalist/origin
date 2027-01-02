@@ -47,7 +47,7 @@ internal sealed record SeasonContent(
         if (FirstDay is not { } first
             || (first != saved?.FirstDay && (first <= today || first > today.AddDays(LongestWait))))
             yield return SeasonError.FirstDayInvalid();
-        if (LastDay is not { } last
+        if (LastDay is not { } last || (last != saved?.LastDay && last < today)
             || (FirstDay is { } from && last.DayNumber - from.DayNumber + 1 is < ShortestPeriod or > LongestPeriod))
             yield return SeasonError.LastDayInvalid();
         if (LastRequestDay is not { } lastRequest || lastRequest > LastDay

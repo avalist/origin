@@ -252,7 +252,8 @@ export function SeasonForm({
         </FormActions>
       </form>
       <ConfirmDialog
-        open={asking === 'move'}
+        // It asked about content that is no longer the latest, and confirming would replace what is.
+        open={asking === 'move' && !isStale}
         title="เปลี่ยนวันของเทศกาลใช่ไหม"
         action="ยืนยันเปลี่ยนวัน"
         cancel="กลับไปแก้ไข"

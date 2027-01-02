@@ -64,6 +64,11 @@ public sealed class SeasonTests
             season.Change(season.Version, Content with { LastRequestDay = new(2027, 1, 19) }, 0, running).Errors));
         Assert.Equal(["season_days_invalid firstDay"], Describe(
             season.Change(season.Version, Content with { FirstDay = new(2027, 1, 12) }, 0, running).Errors));
+        // It can end earlier, but not on a day that is over.
+        Assert.Equal(["season_days_invalid lastDay"], Describe(
+            season.Change(season.Version, Content with { LastDay = new(2027, 1, 19) }, 0, running).Errors));
+        Assert.True(season.Change(season.Version, Content with { LastDay = new(2027, 1, 20) }, 0, running).IsSuccess);
+        Assert.True(season.Change(season.Version, Content, 0, running).IsSuccess);
 
         Assert.Equal(["season_state_invalid "], Describe(season.Change(season.Version, Content, 0, At("2027-01-24T17:00:00Z")).Errors));
     }
