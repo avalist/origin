@@ -16,7 +16,7 @@ partial class IdentityDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20270102100115_AddConsumerNotices";
+    public override string LastMigrationId => "20270102131808_AddConsumerCodeCounts";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -438,6 +438,23 @@ partial class IdentityDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("consumers", "identity");
             });
 
+        modelBuilder.Entity("Origin.Modules.Identity.Domain.ConsumerAddressKey", b =>
+            {
+                b.Property<int>("Id")
+                    .HasColumnType("integer")
+                    .HasColumnName("id");
+
+                b.Property<byte[]>("ProtectedKey")
+                    .IsRequired()
+                    .HasColumnType("bytea")
+                    .HasColumnName("protected_key");
+
+                b.HasKey("Id")
+                    .HasName("pk_consumer_address_keys");
+
+                b.ToTable("consumer_address_keys", "identity");
+            });
+
         modelBuilder.Entity("Origin.Modules.Identity.Domain.ConsumerCode", b =>
             {
                 b.Property<Guid>("Id")
@@ -504,6 +521,30 @@ partial class IdentityDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("ix_consumer_codes_email_created_at");
 
                 b.ToTable("consumer_codes", "identity");
+            });
+
+        modelBuilder.Entity("Origin.Modules.Identity.Domain.ConsumerCodeCount", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<byte[]>("AddressHash")
+                    .IsRequired()
+                    .HasColumnType("bytea")
+                    .HasColumnName("address_hash");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.HasKey("Id")
+                    .HasName("pk_consumer_code_counts");
+
+                b.HasIndex("AddressHash", "CreatedAt")
+                    .HasDatabaseName("ix_consumer_code_counts_address_hash_created_at");
+
+                b.ToTable("consumer_code_counts", "identity");
             });
 
         modelBuilder.Entity("Origin.Modules.Identity.Domain.ConsumerLogin", b =>

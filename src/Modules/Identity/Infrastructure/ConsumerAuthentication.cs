@@ -29,8 +29,8 @@ internal sealed class ConsumerAuthentication(
     {
         if (await sessions.FindAsync(Context.RequestAborted) is not { } session)
             return AuthenticateResult.NoResult();
-        if (Context.GetEndpoint()?.Metadata.GetMetadata<NotActivityAttribute>() is null)
-            await sessions.RecordUseAsync(session, Context.RequestAborted);
+        // Also for reading the session, because the storefront does that only when the consumer opens a page.
+        await sessions.RecordUseAsync(session, Context.RequestAborted);
 
         var identity = new ClaimsIdentity([new Claim(ConsumerClaim, session.ConsumerId.ToString())], SchemeName);
         return AuthenticateResult.Success(new AuthenticationTicket(new ClaimsPrincipal(identity), SchemeName));

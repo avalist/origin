@@ -18,6 +18,7 @@ internal sealed class ConsumerMailDueHandler(IdentityDbContext context) : IEvent
     {
         // Saved before the receipt, which is safe because repeating it finds nothing. The row can also be gone already.
         await context.ConsumerCodes.Where(row => row.Id == integrationEvent.AggregateId).ExecuteDeleteAsync(cancellationToken);
+        await context.ConsumerCodeCounts.Where(row => row.Id == integrationEvent.AggregateId).ExecuteDeleteAsync(cancellationToken);
         await context.ConsumerNotices.Where(row => row.Id == integrationEvent.AggregateId).ExecuteDeleteAsync(cancellationToken);
     }
 }

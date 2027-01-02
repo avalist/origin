@@ -7,6 +7,7 @@ import { answerForm, textOf } from '../../../../shared/consumer-actions'
 export async function POST(request: NextRequest) {
   const form = await request.formData()
   const withProvider = form.has('withProvider')
+  const from = withProvider ? 'finish' : undefined
   const step = form.has('again') ? 'code' : withProvider ? 'finish' : 'start'
   return answerForm(
     request,
@@ -14,10 +15,9 @@ export async function POST(request: NextRequest) {
       await api.post('/api/v1/consumer/sign-in/code', {
         body: { email: textOf(form, 'email'), withProvider },
       })
-      return stepPath('code', undefined, withProvider)
+      return stepPath('code', undefined, from)
     },
-    (problem) =>
-      stepPath(problem === 'provider_attempt_ended' ? 'start' : step, problem, withProvider),
+    (problem) => stepPath(problem === 'provider_attempt_ended' ? 'start' : step, problem, from),
     form.has('return') ? [keepReturnPath(textOf(form, 'return'))] : [],
   )
 }

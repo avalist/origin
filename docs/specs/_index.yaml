@@ -7,7 +7,7 @@ issues:
     story_revision: 2
     status: ready
     spec: slice-r1-fs15.md
-    revision: 1
+    revision: 2
     depends_on:
     - '68'
     - '76'
@@ -22,12 +22,12 @@ issues:
     story_revision: 2
     status: ready
     spec: slice-r1-fs15.md
-    revision: 1
+    revision: 2
     depends_on:
     - '1'
     planned_slice: R1-FS15
     dependency_revisions:
-      '1': 1
+      '1': 2
   "3":
     title: US-003 — Consumer Keeps and Regains Access
     kind: story
@@ -35,7 +35,7 @@ issues:
     story_revision: 2
     status: ready
     spec: slice-r1-fs15.md
-    revision: 1
+    revision: 2
     depends_on:
     - '2'
     - '68'
@@ -43,10 +43,10 @@ issues:
     - '170'
     planned_slice: R1-FS15
     dependency_revisions:
-      '2': 1
+      '2': 2
       '68': 4
       '76': 4
-      '170': 1
+      '170': 2
   "4":
     title: US-004 — Operator Secure Access & MFA
     kind: story
@@ -1597,12 +1597,12 @@ issues:
     story_revision: 1
     status: ready
     spec: slice-r1-fs15.md
-    revision: 1
+    revision: 2
     depends_on:
     - '2'
     planned_slice: R1-FS15
     dependency_revisions:
-      '2': 1
+      '2': 2
   "171":
     title: US-073 — Consumer Deletes Their Account
     kind: story
@@ -1610,7 +1610,7 @@ issues:
     story_revision: 1
     status: ready
     spec: slice-r1-fs15.md
-    revision: 1
+    revision: 2
     depends_on:
     - '2'
     - '76'
@@ -1618,7 +1618,7 @@ issues:
     - '170'
     planned_slice: R1-FS15
     dependency_revisions:
-      '2': 1
+      '2': 2
       '76': 4
       '79': 1
-      '170': 1
+      '170': 2

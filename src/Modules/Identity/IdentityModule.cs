@@ -51,6 +51,7 @@ public sealed class IdentityModule : IModule
         builder.Services.AddScoped<IOperatorDirectory, OperatorDirectory>();
         builder.Services.AddScoped<IBrandAccounts, BrandAccounts>();
         builder.Services.AddSingleton<ConsumerCodes>();
+        builder.Services.AddScoped<ConsumerAddressHashes>();
         builder.Services.AddScoped<ConsumerCodeSteps>();
         builder.Services.AddScoped<IConsumerMail, ConsumerMailSource>();
         builder.Services.AddScoped<IConsumerContext, ConsumerContext>();

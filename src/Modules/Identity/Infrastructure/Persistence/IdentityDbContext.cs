@@ -27,6 +27,10 @@ internal sealed class IdentityDbContext(DbContextOptions<IdentityDbContext> opti
 
     public DbSet<ConsumerCode> ConsumerCodes => Set<ConsumerCode>();
 
+    public DbSet<ConsumerCodeCount> ConsumerCodeCounts => Set<ConsumerCodeCount>();
+
+    public DbSet<ConsumerAddressKey> ConsumerAddressKeys => Set<ConsumerAddressKey>();
+
     public DbSet<ConsumerNotice> ConsumerNotices => Set<ConsumerNotice>();
 
     public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
@@ -126,6 +130,18 @@ internal sealed class IdentityDbContext(DbContextOptions<IdentityDbContext> opti
             code.HasIndex(row => row.BrowserHash).IsUnique();
             code.HasIndex(row => new { row.Email, row.CreatedAt });
             code.HasOne<Consumer>().WithMany().HasForeignKey(row => row.ConsumerId).OnDelete(DeleteBehavior.Cascade);
+        });
+        // No reference to the account or the code, because the limit must outlive a deletion.
+        builder.Entity<ConsumerCodeCount>(count =>
+        {
+            count.ToTable("consumer_code_counts");
+            count.Property(row => row.Id).ValueGeneratedNever();
+            count.HasIndex(row => new { row.AddressHash, row.CreatedAt });
+        });
+        builder.Entity<ConsumerAddressKey>(key =>
+        {
+            key.ToTable("consumer_address_keys");
+            key.Property(row => row.Id).ValueGeneratedNever();
         });
         // No reference to the account, because it must outlive a deletion.
         builder.Entity<ConsumerNotice>(notice =>

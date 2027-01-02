@@ -9,10 +9,13 @@ const paths: Record<Step, string> = {
   finish: '/sign-in/finish',
 }
 
-/** @param withProvider Whether the code page belongs to a provider that is not connected yet. */
-export function stepPath(step: Step, problem?: ProblemCode, withProvider = false): string {
+/** `finish` belongs to a provider that is not connected yet, and `email` to a change of the account's email. */
+export type CodeOrigin = 'finish' | 'email'
+
+/** @param from Where the code was asked for, unless it was on the first page. */
+export function stepPath(step: Step, problem?: ProblemCode, from?: CodeOrigin): string {
   const query = new URLSearchParams({
-    ...(step === 'code' && withProvider && { from: 'finish' }),
+    ...(step === 'code' && from && { from }),
     ...(problem && { problem }),
   })
   return query.size ? `${paths[step]}?${query}` : paths[step]

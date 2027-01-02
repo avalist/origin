@@ -1,5 +1,5 @@
 import type { NextRequest } from 'next/server'
-import { answerForm } from '../../../shared/consumer-actions'
+import { answerForm, forgetPages } from '../../../shared/consumer-actions'
 import { deleteCookie, sessionCookie } from '../../../shared/consumer-cookies'
 
 export async function POST(request: NextRequest) {
@@ -14,6 +14,5 @@ export async function POST(request: NextRequest) {
   // A session that ended earlier leaves its cookie behind.
   if (response.headers.get('Location') === '/')
     response.headers.append('Set-Cookie', deleteCookie(sessionCookie))
-  response.headers.set('Clear-Site-Data', '"cache"')
-  return response
+  return forgetPages(response)
 }

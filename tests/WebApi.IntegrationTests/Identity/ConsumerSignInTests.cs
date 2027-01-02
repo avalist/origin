@@ -172,7 +172,9 @@ public sealed partial class ConsumerSignInTests(DatabaseFixture database) : Cons
         await ExecuteAsync("UPDATE identity.outbox_messages SET next_attempt_at = now() WHERE processed_at IS NULL");
         await RunWorkerAsync();
 
-        Assert.Equal("0", await ScalarAsync("SELECT count(*)::text FROM identity.consumer_codes"));
+        Assert.Equal("0 0", await ScalarAsync("""
+            SELECT concat_ws(' ', (SELECT count(*) FROM identity.consumer_codes), (SELECT count(*) FROM identity.consumer_code_counts))
+            """));
     }
 
     [Fact]

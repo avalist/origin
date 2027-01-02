@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 
-/** The frame of the pages about signing in: a narrow column on a panel, and a photo beside it where there is room. */
-export const SignInFrame = ({ title, children }: { title: string; children: ReactNode }) => (
+/** The frame of the pages about signing in and the account: a narrow column on a panel, and a photo beside it where there is room. */
+export const ConsumerFrame = ({ title, children }: { title: string; children: ReactNode }) => (
   <main
     id="content"
     tabIndex={-1}

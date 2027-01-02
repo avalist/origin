@@ -45,6 +45,12 @@ export function seeOther(path: string, setCookies: readonly string[] = []): Resp
   return new Response(null, { status: 303, headers })
 }
 
+/** Makes the browser forget the pages that it kept, for the end of a session. */
+export function forgetPages(response: Response): Response {
+  response.headers.set('Clear-Site-Data', '"cache"')
+  return response
+}
+
 /** A field of a form as text. Empty if it is missing. */
 export function textOf(form: FormData, name: string): string {
   const value = form.get(name)

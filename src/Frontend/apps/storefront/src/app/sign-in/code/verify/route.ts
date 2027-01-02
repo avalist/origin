@@ -17,7 +17,7 @@ export async function POST(request: NextRequest) {
       stepPath(
         problem === 'activity_unavailable' ? 'start' : 'code',
         problem,
-        form.has('withProvider'),
+        form.has('withProvider') ? 'finish' : undefined,
       ),
   )
 }

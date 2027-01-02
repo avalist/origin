@@ -6,5 +6,11 @@ export const metadata: Metadata = { title: 'กรอกรหัสจากอ
 
 export default async function Page({ searchParams }: PageProps<'/sign-in/code'>) {
   const { problem, from } = await searchParams
-  return <CodePage signIn={await loadSignIn()} problem={problem} withProvider={from === 'finish'} />
+  return (
+    <CodePage
+      signIn={await loadSignIn()}
+      problem={problem}
+      from={from === 'finish' || from === 'email' ? from : undefined}
+    />
+  )
 }

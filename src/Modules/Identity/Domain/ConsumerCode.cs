@@ -1,8 +1,8 @@
 namespace Origin.Modules.Identity.Domain;
 
 /// <summary>
-/// A code of six digits that was sent to an address. The row stays for a day, also after use, because the limit of the
-/// address counts it.
+/// A code of six digits that was sent to an address. The row stays for a day, also after use, unless an account
+/// is deleted. <see cref="ConsumerCodeCount"/> counts it for the limit of the address.
 /// </summary>
 internal sealed class ConsumerCode
 {

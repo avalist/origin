@@ -1,5 +1,5 @@
 ---
-revision: 1
+revision: 2
 core_baseline: "PRODUCT-0.7/ARCHITECTURE-0.6/BRD-1.3/TDD-1.3/R1-PLAN-2.1"
 status: ready
 planned_slice: R1-FS15
@@ -13,22 +13,22 @@ stories:
     kind: story
     story_revision: 2
     depends_on: ["1"]
-    dependency_revisions: {"1": 1}
+    dependency_revisions: {"1": 2}
   "3":
     kind: story
     story_revision: 2
     depends_on: ["2", "68", "76", "170"]
-    dependency_revisions: {"2": 1, "68": 4, "76": 4, "170": 1}
+    dependency_revisions: {"2": 2, "68": 4, "76": 4, "170": 2}
   "170":
     kind: story
     story_revision: 1
     depends_on: ["2"]
-    dependency_revisions: {"2": 1}
+    dependency_revisions: {"2": 2}
   "171":
     kind: story
     story_revision: 1
     depends_on: ["2", "76", "79", "170"]
-    dependency_revisions: {"2": 1, "76": 4, "79": 1, "170": 1}
+    dependency_revisions: {"2": 2, "76": 4, "79": 1, "170": 2}
 ---
 
 # R1-FS15 — Consumer account lifecycle
@@ -257,6 +257,7 @@ Feature: US-073 Delete the account
     When the consumer deletes the account
     Then no session and no way in works, and nothing in the database holds the email, provider user ID or engagement record
     But totals stay, and the address for the last message only until it is sent
+    And the limit of codes for an address stays as it was, without the address
 
   Scenario: US-073-AC02 Last message
     Then an account with an email gets one message, and one without gets none
@@ -290,9 +291,12 @@ One migration in schema `identity` for each chunk that needs one. Existing table
 | `consumer_logins` | `provider`, `subject` (key together), `consumer_id`, `created_at`. Unique: `consumer_id`, `provider`. |
 | `consumer_sessions` | `id` (key), `consumer_id`, `token_hash` (unique), `signed_in_at`, `last_used_at`, `expires_at` |
 | `consumer_codes` | `id` (key), `purpose` (`sign_in`, `change_email`), `consumer_id` (only for `change_email`), `email`, `protected_code`, `browser_hash` (unique), `with_provider`, `tries`, `created_at`, `expires_at`, `used_at`. Index: `email`, `created_at`. |
+| `consumer_code_counts` | `id` (key, that of the code), `address_hash`, `created_at`. Index: `address_hash`, `created_at`. |
+| `consumer_address_keys` | `id` (key, always 1), `protected_key` |
 | `consumer_notices` | `id` (key), `kind` (`email_changed`, `account_deleted`), `address`, `created_at` |
 
-- `consumer_id` references `consumers` and deletes with it, in all three tables that have it. `consumer_notices` has no reference on purpose.
+- `consumer_id` references `consumers` and deletes with it, in all three tables that have it. `consumer_notices` and `consumer_code_counts` have no reference on purpose.
+- `address_hash` is an HMAC-SHA-256 of the address. Its random key is made once and stored encrypted with Data Protection. A plain hash could be found by trying addresses.
 - A session that ends is deleted, not marked. Signing in also deletes the expired sessions of that account.
 - The code is stored only encrypted with Data Protection, as `InvitationTokens` does. A hash of 6 digits would be easy to reverse.
 - Identity gets an outbox: `MapOutbox`, `MapHandlerReceipts` and `AddOutbox`. The operator command line registers this module too and must still work without the `Operations` settings.
@@ -302,11 +306,11 @@ One migration in schema `identity` for each chunk that needs one. Existing table
 
 Asking for a code, in one transaction:
 
-1. Take a PostgreSQL advisory lock for the address, then count its codes of the last hour and day.
-2. Delete the code that belongs to the browser's current cookie.
-3. Add the code with a new random browser token, and the two events of §5.3.
+1. Take a PostgreSQL advisory lock for the address, then count its rows in `consumer_code_counts` of the last hour and day.
+2. End the code that belongs to the browser's current cookie.
+3. Add the code with a new random browser token, its count, and the two events of §5.3.
 
-The counting needs the rows, so they stay for 24 hours, also after use. The browser token goes only into the cookie `__Host-origin-code`, and its hash into the row.
+The counts stay for 24 hours, also after use and after an account is deleted. Otherwise anyone could reset the limit of somebody else's address by deleting the account that asked. Codes stay as long, unless an account is deleted. The browser token goes only into the cookie `__Host-origin-code`, and its hash into the row.
 
 Checking a code:
 
@@ -323,7 +327,7 @@ Contracts for other modules go to a new folder `src/BuildingBlocks/Consumers`.
 | Event | Raised | Handled by |
 | --- | --- | --- |
 | `identity.consumer_mail_requested.v1` | With each code and notice. Its ID is that of the row. | Notification, `consumer-emails`: adds the email and `EmailRequested` |
-| `identity.consumer_mail_due.v1` | At the same time, for 24 hours later | Identity, `delete-consumer-mail`: deletes that code or notice |
+| `identity.consumer_mail_due.v1` | At the same time, for 24 hours later | Identity, `delete-consumer-mail`: deletes that code with its count, or that notice |
 | `identity.consumer_deleted.v1` | With a deletion, for 10 seconds later. Holds the account ID. | Reporting, `delete-consumer-pairs`: deletes the account's rows from `pairs` |
 
 The 10 seconds let requests end that were counting when the account was deleted.
@@ -457,7 +461,7 @@ Follow `DESIGN.md`. All copy is Thai. The header gets a link `เข้าสู
 
 ### 5.8 Deletion
 
-In one transaction: lock the account, add the notice if there is an email, add the events of §5.3, delete every code for that email, and delete the account. Sessions, connections and codes of the account go with it. Then the three cookies are cleared. Deleting does not ask the gate.
+In one transaction: lock the account, add the notice if there is an email, add the events of §5.3, delete every code for that email, and delete the account. Sessions, connections and codes of the account go with it. The counts of codes stay (§5.2). Then the three cookies are cleared. Deleting does not ask the gate.
 
 Each later slice that stores something about a consumer handles `identity.consumer_deleted.v1` in its own module.
 
@@ -553,11 +557,13 @@ Approved with this spec:
 
 9. Returning from a provider never opens or connects anything by itself. The person presses a button.
 10. LINE and Facebook are not asked for an email, and one of each provider can be connected.
-11. Codes and the addresses they went to are kept for 24 hours, because the limits need them. A last message's address is deleted after sending, and after 24 hours at the latest.
+11. Codes and the addresses they went to are kept for 24 hours. A last message's address is deleted after sending, and after 24 hours at the latest.
 12. Changing the email does not end other sessions. Signing out on all devices does.
 13. The simulated provider is a pinned container that only AppHost starts.
 
 The project developer approved revision 1 on 2027-01-02, with decisions 9 to 13, chunks C01 to C05 and the verification. This covers synthetic data only.
+
+Revision 2, 2027-01-02: the review found that deleting an account reset the limit of every address it had asked codes for. The project developer asked for the fix. Codes are now counted apart from the codes, by a keyed hash (§§3, 5.1 to 5.3, 5.8).
 
 ### Risks
 

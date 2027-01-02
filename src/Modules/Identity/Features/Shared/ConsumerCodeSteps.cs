@@ -23,8 +23,8 @@ internal sealed class BrowserToken(string value)
 /// null for signing in.
 /// </summary>
 internal sealed class ConsumerCodeSteps(
-    IdentityDbContext context, ConsumerCodes codes, IHttpContextAccessor accessor, RecoverySettings recovery,
-    SecurityMetrics metrics, TimeProvider time)
+    IdentityDbContext context, ConsumerCodes codes, ConsumerAddressHashes hashes, IHttpContextAccessor accessor,
+    RecoverySettings recovery, SecurityMetrics metrics, TimeProvider time)
 {
     /// <summary>
     /// Adds a code for the address and ends the earlier one of this browser. Call it in a transaction, and save. Fails
@@ -40,7 +40,9 @@ internal sealed class ConsumerCodeSteps(
         var now = time.GetUtcNow();
         var hourAgo = now.AddHours(-1);
         var dayAgo = now.AddDays(-1);
-        var sent = context.ConsumerCodes.Where(row => row.Email == email);
+        // Not the codes themselves, because those go with the account that asked for them.
+        var hash = await hashes.HashAsync(email, cancellationToken);
+        var sent = context.ConsumerCodeCounts.Where(row => row.AddressHash == hash);
         if (await sent.CountAsync(row => row.CreatedAt > hourAgo, cancellationToken) >= ConsumerCode.HourLimit
             || await sent.CountAsync(row => row.CreatedAt > dayAgo, cancellationToken) >= ConsumerCode.DayLimit)
         {
@@ -50,13 +52,13 @@ internal sealed class ConsumerCodeSteps(
 
         if (ConsumerCookie.Code.ReadHash(accessor.HttpContext!.Request) is { } browser)
         {
-            // Ended and not deleted, because the limit counts it.
             await context.ConsumerCodes.Where(row => row.BrowserHash == browser && row.ExpiresAt > now)
                 .ExecuteUpdateAsync(row => row.SetProperty(value => value.ExpiresAt, now), cancellationToken);
         }
 
         var (token, code) = ConsumerCode.Create(email, codes.Create(), now, withProvider, consumerId);
         context.Add(code);
+        context.Add(new ConsumerCodeCount { Id = code.Id, AddressHash = hash, CreatedAt = now });
         context.AppendEvent(new ConsumerMailRequested(code.Id), recovery, time);
         context.AppendEvent(new ConsumerMailDue(code.Id), recovery, time, now + ConsumerCode.Retention);
         return new BrowserToken(token);

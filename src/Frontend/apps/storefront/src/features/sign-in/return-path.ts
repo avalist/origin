@@ -1,3 +1,4 @@
+import { isAccountPage } from '../../shared/account-pages'
 import { setCookie } from '../../shared/consumer-cookies'
 
 /** Where the visitor came from. It waits in a cookie, because an address can hold what somebody searched for. */
@@ -23,12 +24,15 @@ export function returnPath(path: string | null | undefined): string | null {
  *
  * @param kept What the cookie holds. It counts while the visitor is still signing in, such as after a wrong email or
  * after cancelling at a provider.
+ * @param from The page of the account that led here. A redirect keeps the earlier `Referer`, so that cannot name it.
  */
 export function pageBefore(
   referer: string | null,
   kept: string | undefined,
   hasProblem: boolean,
+  from?: unknown,
 ): string {
+  if (isAccountPage(from)) return from
   const url = referer && URL.canParse(referer) ? new URL(referer) : null
   const isOwnPage = url?.origin === origin()
   const isSigningIn = hasProblem || (isOwnPage && /^\/sign-in(\/|$)/.test(url.pathname))

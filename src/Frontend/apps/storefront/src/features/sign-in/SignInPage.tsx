@@ -1,13 +1,7 @@
 import type { components } from '@origin/api-client'
-import {
-  ActionForm,
-  EmailForm,
-  KnownEmailForm,
-  ProblemAlert,
-  ProviderButtons,
-  textLink,
-} from './forms'
-import { SignInFrame } from './SignInFrame'
+import { ConsumerFrame } from '../../shared/ConsumerFrame'
+import { ActionForm, EmailForm, ProblemAlert, textLink } from '../../shared/consumer-forms'
+import { KnownEmailForm, ProviderButtons } from './forms'
 
 type Schemas = components['schemas']
 
@@ -31,7 +25,7 @@ export const SignInPage = ({
 }) => {
   if (session) return <ConfirmPage {...{ signIn, session, problem, returnTo }} />
   return (
-    <SignInFrame title="เข้าสู่ระบบ">
+    <ConsumerFrame title="เข้าสู่ระบบ">
       <ProblemAlert problem={problem} />
       <p>
         {signIn.canOpenAccount
@@ -51,7 +45,7 @@ export const SignInPage = ({
           <ProviderButtons providers={signIn.providers} returnTo={returnTo} />
         </>
       )}
-    </SignInFrame>
+    </ConsumerFrame>
   )
 }
 
@@ -69,7 +63,7 @@ const ConfirmPage = ({
 }) => {
   const providers = session.providers.filter((provider) => signIn.providers.includes(provider))
   return (
-    <SignInFrame title="ยืนยันว่าเป็นคุณ">
+    <ConsumerFrame title="ยืนยันว่าเป็นคุณ">
       <ProblemAlert problem={problem} />
       <p>คุณเข้าสู่ระบบอยู่แล้ว ก่อนเปลี่ยนเรื่องสำคัญของบัญชี ยืนยันอีกครั้งด้วยวิธีที่บัญชีนี้ใช้อยู่</p>
       {session.email && (
@@ -85,6 +79,6 @@ const ConfirmPage = ({
       <div className="border-t pt-6">
         <ActionForm action="/account/sign-out" label="ออกจากระบบ" variant="quiet" />
       </div>
-    </SignInFrame>
+    </ConsumerFrame>
   )
 }

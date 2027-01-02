@@ -50,8 +50,6 @@ internal sealed class GetConsumerSessionEndpoint : IEndpoint
                 (await sender.Send(new GetConsumerSessionQuery(), cancellationToken))
                     .ToHttpResult(session => TypedResults.Ok(session)))
             .RequireConsumer()
-            // Asking whether the session is alive must not keep it alive.
-            .WithMetadata(new NotActivityAttribute())
             .Produces<ConsumerSessionResponse>()
             .ProducesProblems(StatusCodes.Status401Unauthorized)
             .WithName("GetConsumerSession")

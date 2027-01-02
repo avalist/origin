@@ -104,12 +104,12 @@ The Aspire dashboard shows every application's state and logs, and links to Mail
 
 The dashboard uses the .NET development certificate. If the browser does not trust it, run `dotnet dev-certs https --trust`, or add `--launch-profile http` to the command above.
 
-The storefront calls the API from its server and passes only `/api/v1/public` on to it, for images and links out. Each portal proxies `/api` to it.
+The storefront calls the API from its server and passes only `/api/v1/public`, for images and links out, and `/api/v1/consumer/providers`, for signing in with a provider, on to it. Each portal proxies `/api` to it.
 
 | Setting of the storefront | Purpose |
 | --- | --- |
 | `API_HTTP` | Where the API is. Set it for `next build` too, because the build stores it for the paths that are passed on. |
-| `STOREFRONT_ORIGIN` | The public address of the storefront, for images in link previews. The default is `http://localhost:3000`. |
+| `STOREFRONT_ORIGIN` | The public address of the storefront, for images in link previews and for the page to return to after signing in. The default is `http://localhost:3000`. |
 
 To run one web app alone, use `npm run dev --workspace @origin/storefront` in `src/Frontend`, with `API_HTTP` set if the API is not on port 5018.
 
@@ -171,10 +171,12 @@ The API and the background worker need the `Operations` settings with the same v
 | `StorefrontImages:Endpoint`, `StorefrontImages:Bucket`, `StorefrontImages:AccessKey` and `StorefrontImages:SecretKey` | Private storage for storefront images, for the API and the worker. The bucket must differ from `Files:EvidenceBucket` and `ProductImages:Bucket`, which must both be set. Otherwise storefront images answer `files_unavailable`. |
 | `Admin:Origin` | The admin portal's origin. Set for Development. Without it, the API refuses every admin request that changes something. |
 | `Brand:Origin` | The brand portal's origin, for the API and the worker. AppHost sets it for local use. Without it, the API refuses every brand request that changes something, and invitation emails fail with `brand_origin_missing`. |
-| `Storefront:Origin` | The public address of the storefront, for the API, with the same rules as `Brand:Origin`. AppHost sets it for local use. Without it, the brand portal shows the path of a shop without a link. |
+| `Storefront:Origin` | The public address of the storefront, for the API, with the same rules as `Brand:Origin`. AppHost sets it for local use. Without it, the brand portal shows the path of a shop without a link, the API refuses every consumer request that changes something, and it does not start if a provider is set up. |
+| `ConsumerProviders:{Google, Line, Facebook, Microsoft}:ClientId` and `:ClientSecret` | For the API: the app registered with each provider. Set both or neither. A provider without them is not offered. |
+| `ConsumerProviders:{name}:Authority` | The address of a simulated provider, accepted only in Development. AppHost sets it for Google, LINE and Microsoft. |
 | `BrandInactivity:HideAfterDays` and `BrandInactivity:WarnDaysBefore` | Optional, for the API and the worker, with the same values. After how many full days without a sign-in all products of a brand are hidden (90), and how long before that its owner is warned (14). Neither starts if they are not positive or the warning is not shorter. |
 | `DataProtection:CertificatePath` and `DataProtection:CertificatePassword` | A PKCS #12 certificate that encrypts the keys behind sessions and stored authenticator secrets. Outside Development, the API does not start without it. |
-| `ForwardedHeaders:KnownProxies` | Addresses of proxies whose forwarded client address is trusted. Leave it unset when there is no proxy. |
+| `ForwardedHeaders:KnownProxies` | Addresses of proxies whose forwarded client address is trusted. Leave it unset when there is no proxy. Outside local use it must name the storefront's servers, or all consumers share one limit of 20 attempts a minute. |
 
 If an `Operations` setting is missing or invalid, everything counts as held: no real activity is allowed and no background work starts.
 
@@ -296,6 +298,26 @@ Links to a brand's channel go through `/api/v1/public/…/visit`, which checks e
 
 A search finds terms by their Thai label and English code, and by the words in `catalogue.search_words`. Add or remove rows of that table in a migration. A term that an operator adds later has no such words until then. The function `catalogue.search_form` removes what does not count, such as tone marks and capital letters. After changing it, create the generated columns `search_title` and `search_notes` again in the same migration.
 
+## Sign in as a consumer
+
+Opening an account works only while `consumer_accounts` is approved (see below). Use synthetic data only.
+
+1. Open `http://localhost:3000/sign-in`, enter an email and read the code in Mailpit. The worker sends it. One code signs in, and opens the account if there is none.
+2. Or press Google, LINE or Microsoft. AppHost runs a simulated provider for them ([mock-oauth2-server](https://github.com/navikt/mock-oauth2-server)), which takes any user ID. The same ID is the same person. To send a confirmed email, add claims such as `{"email":"a@example.test","email_verified":true}` for Google, or `"xms_edov":true` instead for Microsoft. An email of LINE is never used.
+3. Nothing is opened or connected before you press the button on the page after it.
+
+Facebook is missing locally, because the simulated provider accepts an access token only in a header. The integration tests cover it with a server of their own.
+
+| Page | Use |
+| --- | --- |
+| `/sign-in` | Sign in, or confirm who you are when signed in already |
+| `/account` | The email, the providers, and signing out here or on all devices |
+| `/account/email` | Add or change the email, with a code to the new address. The earlier one is told. |
+| `/account/delete` | Delete the account for good. The record of which brands the consumer engaged with follows within a minute. |
+| `/privacy` | A draft of the privacy notice |
+
+Changing the email or a provider and deleting the account need a sign-in of the last 15 minutes. One address gets at most 5 codes an hour and 10 a day. Safari refuses the cookies on `http://localhost`, so signing in works there only over HTTPS.
+
 ## Warn or hide a brand, product or storefront
 
 1. In the admin portal, open the brand, or the product under สินค้า, and go to มาตรการ. Choose an action, then give a reason for the owner and an evidence note for operators only.
@@ -327,7 +349,7 @@ A shop or product can be hidden at any moment, and the next request must get the
 
 ## Change the API
 
-Business endpoints live under `/api/v1`, and those for brands under `/api/v1/brand`. An endpoint needs a signed-in session of its area unless it says `AllowAnonymous`. For operators, `RequirePermission` names the permission it needs. For brands, use `RequireBrandMember`, `RequireBrandOwner` or `RequireBrandRight`, and filter every query by `IBrandContext.BrandId`. The API defines the contract, and the TypeScript types are generated from it. Run these in `src/Frontend`:
+Business endpoints live under `/api/v1`, and those for brands under `/api/v1/brand`. An endpoint needs a signed-in session of its area unless it says `AllowAnonymous`. For operators, `RequirePermission` names the permission it needs. For brands, use `RequireBrandMember`, `RequireBrandOwner` or `RequireBrandRight`, and filter every query by `IBrandContext.BrandId`. For consumers, under `/api/v1/consumer`, use `RequireConsumer`. The API defines the contract, and the TypeScript types are generated from it. Run these in `src/Frontend`:
 
 | Command | Purpose |
 | --- | --- |
@@ -426,4 +448,4 @@ This rewrites the pages in `site/`. Set `OUT` to write them to another directory
 | `site`, `tools` | Static demo and its generator, and `tools/verify.mjs` |
 | `docs` | Product, architecture and delivery documents |
 
-Package versions live in `Directory.Packages.props` and `src/Frontend/package-lock.json`. The current specifications are [R1-FS01](docs/specs/slice-r1-fs01.md) for the platform, [R1-FS02](docs/specs/slice-r1-fs02.md) for operator access and audit, [R1-FS03](docs/specs/slice-r1-fs03.md) for stage controls, background work and notices, [R1-FS04](docs/specs/slice-r1-fs04.md) for brand onboarding and team access, [R1-FS05](docs/specs/slice-r1-fs05.md) for brand verification and channels, [R1-FS06](docs/specs/slice-r1-fs06.md) for product terms and drafts, [R1-FS07](docs/specs/slice-r1-fs07.md) for product publishing and review, [R1-FS08](docs/specs/slice-r1-fs08.md) for storefront editing, [R1-FS09](docs/specs/slice-r1-fs09.md) for hiding brands, products and storefronts, and for public images, [R1-FS10](docs/specs/slice-r1-fs10.md) for inactive brands and live prices, [R1-FS12](docs/specs/slice-r1-fs12.md) for the public shop and product pages, [R1-FS13](docs/specs/slice-r1-fs13.md) for search, related products and new releases, [R2-FS01](docs/specs/slice-r2-fs01.md) for campaign requests and approval, [R2-FS02](docs/specs/slice-r2-fs02.md) for campaigns on the home page, and [R2-FS03](docs/specs/slice-r2-fs03.md) for seasons.
+Package versions live in `Directory.Packages.props` and `src/Frontend/package-lock.json`. The current specifications are [R1-FS01](docs/specs/slice-r1-fs01.md) for the platform, [R1-FS02](docs/specs/slice-r1-fs02.md) for operator access and audit, [R1-FS03](docs/specs/slice-r1-fs03.md) for stage controls, background work and notices, [R1-FS04](docs/specs/slice-r1-fs04.md) for brand onboarding and team access, [R1-FS05](docs/specs/slice-r1-fs05.md) for brand verification and channels, [R1-FS06](docs/specs/slice-r1-fs06.md) for product terms and drafts, [R1-FS07](docs/specs/slice-r1-fs07.md) for product publishing and review, [R1-FS08](docs/specs/slice-r1-fs08.md) for storefront editing, [R1-FS09](docs/specs/slice-r1-fs09.md) for hiding brands, products and storefronts, and for public images, [R1-FS10](docs/specs/slice-r1-fs10.md) for inactive brands and live prices, [R1-FS12](docs/specs/slice-r1-fs12.md) for the public shop and product pages, [R1-FS13](docs/specs/slice-r1-fs13.md) for search, related products and new releases, [R1-FS15](docs/specs/slice-r1-fs15.md) for consumer accounts, [R2-FS01](docs/specs/slice-r2-fs01.md) for campaign requests and approval, [R2-FS02](docs/specs/slice-r2-fs02.md) for campaigns on the home page, and [R2-FS03](docs/specs/slice-r2-fs03.md) for seasons.

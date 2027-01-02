@@ -1,7 +1,7 @@
 import type { NextRequest } from 'next/server'
-import { isProvider } from '../../../features/sign-in/providers'
 import { keepReturnPath } from '../../../features/sign-in/return-path'
 import { seeOther, textOf } from '../../../shared/consumer-actions'
+import { isProvider } from '../../../shared/providers'
 
 /** Keeps the page to return to, then leads to the provider. */
 export async function POST(request: NextRequest) {

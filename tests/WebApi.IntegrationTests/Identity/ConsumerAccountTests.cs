@@ -198,6 +198,21 @@ public sealed class ConsumerAccountTests(DatabaseFixture server) : ConsumerTest(
     }
 
     [Fact]
+    public async Task DeletingAnAccountDoesNotResetTheLimitOfAnAddress()
+    {
+        var browser = await SignedInAsync(Email);
+        foreach (var _ in Enumerable.Range(0, 5))
+            await browser.ExpectAsync(HttpStatusCode.Accepted, "email/code", new { email = NewEmail });
+
+        Assert.Null(await browser.DeleteAccountAsync());
+
+        Assert.Empty(await TablesWithAsync(NewEmail));
+        await Api.Visitor().RefusedAsync(HttpStatusCode.TooManyRequests, "code_limit", "sign-in/code", new { email = NewEmail });
+        Api.Clock.Advance(TimeSpan.FromMinutes(61));
+        await Api.Visitor().RequestCodeAsync(NewEmail);
+    }
+
+    [Fact]
     public async Task ALastMessageThatCannotBeSentLosesItsAddressAfterADayAndWithoutAnEmailThereIsNone()
     {
         var nameless = Api.Visitor();
@@ -263,6 +278,9 @@ public sealed class ConsumerAccountTests(DatabaseFixture server) : ConsumerTest(
                 """)).Order(StringComparer.Ordinal));
         Assert.Equal("1", await ScalarAsync(
             "SELECT count(*)::text FROM reporting.pairs JOIN identity.consumers ON consumers.id = pairs.account_id"));
+        Api.Clock.Advance(TimeSpan.FromDays(20));
+        Assert.True(await consumer.IsSignedInAsync());
+        // The account page reads the session, and counts as use too.
         Api.Clock.Advance(TimeSpan.FromDays(20));
         Assert.True(await consumer.IsSignedInAsync());
     }

@@ -123,6 +123,32 @@ test('the code page names the address, and offers a new code when the old one en
   expect(screen.getByRole('link', { name: 'ขอรหัสใหม่' })).toHaveAttribute('href', '/sign-in')
 })
 
+test('a code for a new email of the account is confirmed there', async () => {
+  const code = { sentTo: 'new@example.test', purpose: 'change_email', expiresAt: '' }
+  answerWith({ code }, {})
+  const { unmount } = await open(CodePage, { from: 'email', problem: 'email_taken' })
+
+  expect(screen.getByRole('alert')).toHaveTextContent('อีเมลนี้มีบัญชีอยู่แล้ว')
+  expect(button('ยืนยัน')!.closest('form')).toHaveAttribute('action', '/account/email/verify')
+  expect(button('ส่งรหัสใหม่')!.closest('form')).toHaveAttribute('action', '/account/email/send')
+  unmount()
+
+  answerWith({}, {})
+  await open(CodePage, { from: 'email' })
+  expect(screen.getByRole('link', { name: 'ขอรหัสใหม่' })).toHaveAttribute('href', '/account/email')
+})
+
+test('a guest whom the account page led here returns there', async () => {
+  visitor.headers.set('Referer', 'http://localhost:3000/products?q=tea')
+  answerWith({})
+  const { unmount } = await open(SignInPage, { from: '/account/delete' })
+  expect(returnField()).toBe('/account/delete')
+  unmount()
+
+  await open(SignInPage, { from: 'https://evil.example/' })
+  expect(returnField()).toBe('/products?q=tea')
+})
+
 const pending = { provider: 'google', email: 'a@example.test', emailHasAccount: false }
 
 test.each([

@@ -1,8 +1,9 @@
 import type { components } from '@origin/api-client'
 import { buttonVariants } from '@origin/ui'
-import { ActionForm, EmailForm, KnownEmailForm, ProblemAlert, textLink } from './forms'
-import { providerName } from './providers'
-import { SignInFrame } from './SignInFrame'
+import { ConsumerFrame } from '../../shared/ConsumerFrame'
+import { ActionForm, EmailForm, ProblemAlert, textLink } from '../../shared/consumer-forms'
+import { providerName } from '../../shared/providers'
+import { KnownEmailForm } from './forms'
 
 type Schemas = components['schemas']
 
@@ -18,17 +19,17 @@ export const FinishPage = ({ pending, canOpenAccount, session, problem }: Finish
   const provider = providerName(pending.provider)
   if (session)
     return (
-      <SignInFrame title={`เชื่อม ${provider} กับบัญชีนี้`}>
+      <ConsumerFrame title={`เชื่อม ${provider} กับบัญชีนี้`}>
         <ProblemAlert problem={problem} />
         <ConnectChoice {...{ provider, canOpenAccount, session }} code={pending.provider} />
-      </SignInFrame>
+      </ConsumerFrame>
     )
 
   return (
-    <SignInFrame title={`ยังไม่มีบัญชีที่ใช้ ${provider} นี้`}>
+    <ConsumerFrame title={`ยังไม่มีบัญชีที่ใช้ ${provider} นี้`}>
       <ProblemAlert problem={problem} />
       <OpenChoice {...{ pending, provider, canOpenAccount, problem }} />
-    </SignInFrame>
+    </ConsumerFrame>
   )
 }
 

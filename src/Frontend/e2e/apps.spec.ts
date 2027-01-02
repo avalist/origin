@@ -93,6 +93,13 @@ test('storefront has an accessible sign-in page', async ({ page }) => {
 test.describe('without JavaScript', () => {
   test.use({ javaScriptEnabled: false })
 
+  test('storefront leads a guest from the account to signing in', async ({ page }) => {
+    await page.goto(new URL('/account', storefront.url).href)
+
+    await expect(page.getByRole('heading', { level: 1, name: signIn })).toBeVisible()
+    await expect(page.locator('input[name="return"]').first()).toHaveValue('/account')
+  })
+
   test('storefront leads from a taste to its products', async ({ page }) => {
     await page.goto(new URL('/', storefront.url).href)
     const tastes = page.getByRole('group', { name: 'เลือกรส' })
