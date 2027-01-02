@@ -125,6 +125,8 @@ export interface ApiClientOptions {
   /** Sent with every request, such as what a server-side caller forwards from its visitor. */
   headers?: Readonly<Record<string, string>>
   fetch?: typeof globalThis.fetch
+  /** Gets the headers of every answer, refusals too, for a server-side caller that passes cookies on to its visitor. */
+  onResponseHeaders?: (headers: Headers) => void
   /**
    * Where to read a CSRF token from, for APIs that need one. Every request that is not a GET first fetches a fresh
    * token and sends it as a header, so a token from before a sign-in step is never reused.
@@ -202,6 +204,7 @@ async function send(
       signal: options.signal ? AbortSignal.any([options.signal, timeout]) : timeout,
       cache: 'no-store',
     })
+    config.onResponseHeaders?.(response.headers)
     if (expectsFile && response.ok) file = await response.blob()
     text = file ? '' : await response.text()
   } catch (error) {

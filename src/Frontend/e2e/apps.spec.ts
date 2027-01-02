@@ -83,6 +83,13 @@ for (const app of portals) {
   })
 }
 
+test('storefront has an accessible sign-in page', async ({ page }) => {
+  await page.goto(new URL('/sign-in', storefront.url).href)
+
+  await expect(page.getByRole('heading', { level: 1, name: signIn })).toBeVisible()
+  await expectAccessible(page)
+})
+
 test.describe('without JavaScript', () => {
   test.use({ javaScriptEnabled: false })
 
@@ -94,5 +101,14 @@ test.describe('without JavaScript', () => {
 
     await expect(page).toHaveURL(`${storefront.url}?taste=sweet`)
     await expect(storefront.connected(page)).toBeVisible()
+  })
+
+  test('storefront opens the sign-in page', async ({ page }) => {
+    await page.goto(new URL('/', storefront.url).href)
+    await page.getByRole('link', { name: signIn }).click()
+
+    await expect(page.getByRole('heading', { level: 1, name: signIn })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'ส่งรหัส' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Google' })).toBeVisible()
   })
 })
