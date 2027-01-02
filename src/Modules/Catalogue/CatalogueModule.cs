@@ -56,6 +56,7 @@ public sealed class CatalogueModule : IModule
         builder.Services.AddScoped<IPublishedProducts, PublishedProducts>();
         builder.Services.AddScoped<PublicProducts>();
         builder.Services.AddScoped<DiscoverableProducts>();
+        builder.Services.AddScoped<IDiscoverableProducts>(provider => provider.GetRequiredService<DiscoverableProducts>());
         builder.Services.AddProductImages(builder.Configuration);
         builder.Services.AddOutbox<CatalogueDbContext>()
             .AddEventHandler<ReservationExpired, ReservationExpiredHandler, CatalogueDbContext>("expire-product-image")

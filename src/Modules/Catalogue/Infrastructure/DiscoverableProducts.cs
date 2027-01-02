@@ -17,25 +17,13 @@ internal sealed record DiscoverableProduct
     public required long? Lowest { get; init; }
 }
 
-/// <summary>A card in a list of several brands, with the price and availability that count now.</summary>
-/// <param name="Id">The product.</param>
-/// <param name="Slug">The address of the shop.</param>
-/// <param name="PrimaryTaste">The code of the taste, such as <c>bright</c>.</param>
-/// <param name="CoverImageId">Null if the published version has no such image.</param>
-/// <param name="Availability"><c>available</c>, <c>coming_soon</c> or <c>sold_out</c>.</param>
-/// <param name="LowestPriceThb">The lowest price of an available size. Null if no size is available.</param>
-/// <param name="PricesDiffer">Whether another available size costs more.</param>
-/// <param name="FirstPublishedAt">It never changes. Null only for a product that an earlier release published.</param>
-internal sealed record DiscoveredProductCard(Guid Id, Guid BrandId, string Slug, string BrandName, string Title,
-    string Category, string PrimaryTaste, Guid? CoverImageId, string Availability, string? LowestPriceThb,
-    bool PricesDiffer, DateTimeOffset? FirstPublishedAt);
-
 /// <summary>
 /// The only place that decides which products of all brands can be listed: those whose product page can be opened and
 /// that have a size that is not discontinued. Everything that lists, counts or suggests products of several brands uses
 /// it. Ask for every request and never cache the answer.
 /// </summary>
 internal sealed class DiscoverableProducts(CatalogueDbContext context, IDiscoverableBrands brands, IActivityGate gate)
+    : IDiscoverableProducts
 {
     /// <summary>Asks which brands may be shown now, and then reads everything else from one moment.</summary>
     public async Task<Snapshot> ReadAsync(CancellationToken cancellationToken)
@@ -56,6 +44,19 @@ internal sealed class DiscoverableProducts(CatalogueDbContext context, IDiscover
             await transaction.DisposeAsync();
             throw;
         }
+    }
+
+    public async Task<IReadOnlyList<DiscoveredProductCard>> FindCardsAsync(
+        IReadOnlyCollection<Guid> productIds, CancellationToken cancellationToken)
+    {
+        if (productIds.Count == 0)
+            return [];
+        var ids = productIds.ToArray();
+        await using var snapshot = await ReadAsync(cancellationToken);
+        var found = await snapshot.Products(narrow: versions => versions.Where(row => ids.Contains(row.ProductId)))
+            .Select(row => new { row.Product.Id, row.Product.FirstPublishedAt })
+            .ToListAsync(cancellationToken);
+        return await snapshot.FindCardsAsync([.. found.Select(row => (row.Id, row.FirstPublishedAt))], cancellationToken);
     }
 
     /// <summary>The products of one request. Its queries agree with each other. Dispose it after the last one.</summary>

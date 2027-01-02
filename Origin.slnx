@@ -30,6 +30,7 @@
     <Project Path="src/Modules/Content/Content.csproj" />
     <Project Path="src/Modules/Reporting/Reporting.csproj" />
     <Project Path="src/Modules/Campaigns/Campaigns.csproj" />
+    <Project Path="src/Modules/Engagement/Engagement.csproj" />
   </Folder>
   <Folder Name="/src/Tools/">
     <Project Path="src/Tools/OperatorCli/OperatorCli.csproj" />

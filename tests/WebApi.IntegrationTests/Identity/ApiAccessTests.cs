@@ -48,15 +48,18 @@ public sealed class ApiAccessTests(DatabaseFixture database) : DatabaseTest(data
 
         Assert.Equal(Public, endpoints.Where(item => item.Open).Select(item => item.Name).Order(StringComparer.Ordinal));
         var closed = endpoints.Where(item => !item.Open).ToList();
-        Assert.Equal(138, closed.Count);
+        Assert.Equal(145, closed.Count);
         Assert.All(closed, item => Assert.True(item.Guarded, item.Name));
         foreach (var (name, _, _) in closed.Where(item => item.Name.Contains(ConsumerBrowser.Base, StringComparison.Ordinal)))
         {
             var path = name[(name.IndexOf(ConsumerBrowser.Base, StringComparison.Ordinal) + ConsumerBrowser.Base.Length)..]
-                .Replace("{provider}", "google", StringComparison.Ordinal);
+                .Replace("{provider}", "google", StringComparison.Ordinal)
+                .Replace("{productId:guid}", Guid.CreateVersion7().ToString(), StringComparison.Ordinal)
+                .Replace("{brandId:guid}", Guid.CreateVersion7().ToString(), StringComparison.Ordinal);
             using var response = name.Split(' ')[0] switch
             {
                 "GET" => await api.Visitor().RawGetAsync(path),
+                "PUT" => await api.Visitor().PutAsync(path),
                 "DELETE" => await api.Visitor().DeleteAsync(path),
                 _ => await api.Visitor().PostAsync(path)
             };

@@ -25,17 +25,18 @@ const python = process.platform === 'win32' ? 'python' : 'python3';
 // and Audit are left out on purpose: every module depends on them.
 const alsoTest = {
   Campaigns: ['Notification'],
-  Catalogue: ['Campaigns', 'Content', 'Notification'],
-  Content: ['Campaigns', 'Catalogue'],
+  Catalogue: ['Campaigns', 'Content', 'Engagement', 'Notification'],
+  Content: ['Campaigns', 'Catalogue', 'Engagement'],
+  Engagement: [],
   Files: [],
   Hosting: [],
   Http: [],
   Notification: ['Seller'],
-  Operations: ['Campaigns', 'Catalogue', 'Content', 'Notification', 'Outbox', 'Reporting', 'Seller'],
-  Outbox: ['Catalogue', 'Notification', 'Reporting', 'Seller'],
+  Operations: ['Campaigns', 'Catalogue', 'Content', 'Engagement', 'Notification', 'Outbox', 'Reporting', 'Seller'],
+  Outbox: ['Catalogue', 'Engagement', 'Notification', 'Reporting', 'Seller'],
   Persistence: [],
-  Reporting: ['Catalogue', 'Content'],
-  Seller: ['Campaigns', 'Catalogue', 'Content', 'Notification', 'Operations'],
+  Reporting: ['Catalogue', 'Content', 'Engagement'],
+  Seller: ['Campaigns', 'Catalogue', 'Content', 'Engagement', 'Notification', 'Operations'],
   Telemetry: ['Identity', 'Notification', 'Seller'],
 };
 // These look at every module together: its routes and their access rules, the API document and the migrations.

@@ -17,5 +17,6 @@
     <ProjectReference Include="../../Modules/Content/Content.csproj" />
     <ProjectReference Include="../../Modules/Reporting/Reporting.csproj" />
     <ProjectReference Include="../../Modules/Campaigns/Campaigns.csproj" />
+    <ProjectReference Include="../../Modules/Engagement/Engagement.csproj" />
   </ItemGroup>
 </Project>

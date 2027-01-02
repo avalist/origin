@@ -55,11 +55,15 @@ internal sealed class ConsumerBrowser(HttpClient client, CookieContainer cookies
     public Task<HttpResponseMessage> PostAsync(string path, object? body = null, string? origin = Origin) =>
         SendAsync(HttpMethod.Post, path, body, origin);
 
+    public Task<HttpResponseMessage> PutAsync(string path) => SendAsync(HttpMethod.Put, path, null, Origin);
+
     public Task<HttpResponseMessage> DeleteAsync(string path) => SendAsync(HttpMethod.Delete, path, null, Origin);
 
     private async Task<HttpResponseMessage> SendAsync(HttpMethod method, string path, object? body, string? origin)
     {
         using var request = new HttpRequestMessage(method, Base + path);
+        // Without it, what the consumer does is not counted.
+        Assert.True(request.Headers.TryAddWithoutValidation("User-Agent", CountingApi.Browser));
         if (body is not null)
             request.Content = JsonContent.Create(body);
         if (origin is not null)
