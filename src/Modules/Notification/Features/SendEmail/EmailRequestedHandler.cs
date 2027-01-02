@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Origin.BuildingBlocks.Brands;
+using Origin.BuildingBlocks.Consumers;
 using Origin.BuildingBlocks.Invitations;
 using Origin.BuildingBlocks.Outbox;
 using Origin.BuildingBlocks.Security;
@@ -22,7 +23,8 @@ internal sealed record EmailRequested(Guid AggregateId) : IIntegrationEvent
 /// </summary>
 internal sealed class EmailRequestedHandler(
     NotificationDbContext context, IOperatorDirectory operators, NoticeTemplates templates, EmailProvider provider,
-    EmailMetrics metrics, IInvitationMail invitations, IBrandOwners owners, TimeProvider time)
+    EmailMetrics metrics, IInvitationMail invitations, IBrandOwners owners, IConsumerMail consumers,
+    TimeProvider time)
     : IEventHandler<EmailRequested>
 {
     public async Task HandleAsync(EmailRequested integrationEvent, EventDelivery delivery, CancellationToken cancellationToken)
@@ -65,6 +67,13 @@ internal sealed class EmailRequestedHandler(
         {
             return await owners.FindEmailAsync(brandId, cancellationToken) is { } address
                 ? EmailMessage.For(email.Id, address, OwnerTemplates.Write(email.OwnerTemplate!))
+                : null;
+        }
+
+        if (email.ConsumerMailId is { } mailId)
+        {
+            return await consumers.FindAsync(mailId, cancellationToken) is { } mail
+                ? EmailMessage.For(email.Id, mail.Address, ConsumerTemplates.Write(mail))
                 : null;
         }
 

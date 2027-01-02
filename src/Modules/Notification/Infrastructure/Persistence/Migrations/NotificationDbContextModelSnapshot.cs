@@ -16,7 +16,7 @@ partial class NotificationDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261230062203_AddListingNotices";
+    public override string LastMigrationId => "20270102092024_AddConsumerEmails";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -326,6 +326,10 @@ partial class NotificationDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("uuid")
                     .HasColumnName("id");
 
+                b.Property<Guid?>("ConsumerMailId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("consumer_mail_id");
+
                 b.Property<Guid?>("InvitationId")
                     .HasColumnType("uuid")
                     .HasColumnName("invitation_id");
@@ -358,6 +362,10 @@ partial class NotificationDbContextModelSnapshot : ModelSnapshot
                 b.HasKey("Id")
                     .HasName("pk_emails");
 
+                b.HasIndex("ConsumerMailId")
+                    .IsUnique()
+                    .HasDatabaseName("ix_emails_consumer_mail_id");
+
                 b.HasIndex("NoticeId")
                     .IsUnique()
                     .HasDatabaseName("ix_emails_notice_id");
@@ -372,7 +380,7 @@ partial class NotificationDbContextModelSnapshot : ModelSnapshot
 
                 b.ToTable("emails", "notification", t =>
                     {
-                        t.HasCheckConstraint("ck_emails_one_kind", "num_nonnulls(notice_id, invitation_id, owner_brand_id) = 1 AND (invitation_id IS NULL) = (issue_number IS NULL) AND (owner_brand_id IS NULL) = (owner_template IS NULL) AND (owner_brand_id IS NULL) = (source_event_id IS NULL)");
+                        t.HasCheckConstraint("ck_emails_one_kind", "num_nonnulls(notice_id, invitation_id, owner_brand_id, consumer_mail_id) = 1 AND (invitation_id IS NULL) = (issue_number IS NULL) AND (owner_brand_id IS NULL) = (owner_template IS NULL) AND (owner_brand_id IS NULL) = (source_event_id IS NULL)");
                     });
             });
 

@@ -291,6 +291,76 @@
         }
       }
     },
+    "/api/v1/consumer/session": {
+      "get": {
+        "tags": [
+          "Consumer"
+        ],
+        "operationId": "GetConsumerSession",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConsumerSessionResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/consumer/sign-in": {
+      "get": {
+        "tags": [
+          "Consumer"
+        ],
+        "operationId": "GetConsumerSignIn",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConsumerSignInResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/auth/csrf": {
       "get": {
         "tags": [
@@ -410,6 +480,69 @@
           },
           "401": {
             "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/consumer/sign-in/code": {
+      "post": {
+        "tags": [
+          "Consumer"
+        ],
+        "operationId": "RequestConsumerCode",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RequestConsumerCodeCommand"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Accepted"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -640,6 +773,92 @@
           "Brand"
         ],
         "operationId": "BrandSignOut",
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/consumer/sign-out": {
+      "post": {
+        "tags": [
+          "Consumer"
+        ],
+        "operationId": "SignOutConsumer",
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/consumer/sign-out-everywhere": {
+      "post": {
+        "tags": [
+          "Consumer"
+        ],
+        "operationId": "SignOutConsumerEverywhere",
         "responses": {
           "204": {
             "description": "No Content"
@@ -1116,6 +1335,76 @@
           },
           "401": {
             "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/consumer/sign-in/verify": {
+      "post": {
+        "tags": [
+          "Consumer"
+        ],
+        "operationId": "VerifyConsumerCode",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VerifyConsumerCodeCommand"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConsumerSignedInResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -13321,6 +13610,62 @@
           }
         }
       },
+      "ConsumerSessionResponse": {
+        "required": [
+          "email",
+          "isFresh",
+          "freshUntil"
+        ],
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "isFresh": {
+            "type": "boolean"
+          },
+          "freshUntil": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "ConsumerSignedInResponse": {
+        "required": [
+          "opened"
+        ],
+        "type": "object",
+        "properties": {
+          "opened": {
+            "type": "boolean"
+          }
+        }
+      },
+      "ConsumerSignInResponse": {
+        "required": [
+          "canOpenAccount",
+          "code"
+        ],
+        "type": "object",
+        "properties": {
+          "canOpenAccount": {
+            "type": "boolean"
+          },
+          "code": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SentCodeResponse"
+              }
+            ]
+          }
+        }
+      },
       "CreateProductCommand": {
         "required": [
           "category",
@@ -16451,6 +16796,17 @@
           }
         }
       },
+      "RequestConsumerCodeCommand": {
+        "required": [
+          "email"
+        ],
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string"
+          }
+        }
+      },
       "ReviewChannelCommand": {
         "required": [
           "version",
@@ -17323,6 +17679,22 @@
               "null",
               "string"
             ]
+          }
+        }
+      },
+      "SentCodeResponse": {
+        "required": [
+          "sentTo",
+          "expiresAt"
+        ],
+        "type": "object",
+        "properties": {
+          "sentTo": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
           }
         }
       },
@@ -18550,6 +18922,20 @@
           }
         }
       },
+      "VerifyConsumerCodeCommand": {
+        "required": [
+          "code"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "WithdrawApprovalCommand": {
         "required": [
           "reason"
@@ -18569,6 +18955,9 @@
     },
     {
       "name": "Brand"
+    },
+    {
+      "name": "Consumer"
     },
     {
       "name": "Platform"

@@ -20,6 +20,9 @@ public static class ApiSecurityExtensions
     /// <summary>The same for the brand area, whose requests come from the brand portal.</summary>
     public const string BrandOriginKey = "Brand:Origin";
 
+    /// <summary>The storefront. The consumer area accepts only its unsafe requests, and asks for no CSRF token.</summary>
+    public const string StorefrontOriginKey = "Storefront:Origin";
+
     /// <summary>
     /// The rate limit, per client address, of requests that check a secret. The Identity module defines it.
     /// </summary>
@@ -31,14 +34,26 @@ public static class ApiSecurityExtensions
 
     private const string BrandPath = ApiExtensions.BasePath + "/brand";
 
+    private const string ConsumerPath = ApiExtensions.BasePath + "/consumer";
+
     /// <summary>Anyone can ask here. An operator can hide what it answers with, so nothing of it may be cached.</summary>
     private const string PublicPath = ApiExtensions.BasePath + "/public";
 
-    /// <summary>Whether this request is in the brand area. Every other API request is in the admin area.</summary>
+    /// <summary>
+    /// Whether this request is in the brand area. Every other API request that is not in the consumer area is in the
+    /// admin area.
+    /// </summary>
     public static bool IsBrandRequest(HttpRequest request)
     {
         ArgumentNullException.ThrowIfNull(request);
         return request.Path.StartsWithSegments(BrandPath, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>Whether this request is in the area of consumer accounts, where no portal session counts.</summary>
+    public static bool IsConsumerRequest(HttpRequest request)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        return request.Path.StartsWithSegments(ConsumerPath, StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>
@@ -55,7 +70,7 @@ public static class ApiSecurityExtensions
         {
             // Also covers failures, which the exception handler writes after clearing the headers.
             if (context.Request.Path.StartsWithSegments(AdminPath, StringComparison.OrdinalIgnoreCase)
-                || IsBrandRequest(context.Request))
+                || IsBrandRequest(context.Request) || IsConsumerRequest(context.Request))
             {
                 context.Response.OnStarting(() =>
                 {
@@ -85,10 +100,10 @@ public static class ApiSecurityExtensions
 
         var adminOrigin = configuration[AdminOriginKey];
         var brandOrigin = configuration[BrandOriginKey];
+        var storefrontOrigin = configuration[StorefrontOriginKey]?.TrimEnd('/');
         return app.Use(async (context, next) =>
         {
-            if (IsUnsafeApiRequest(context.Request)
-                && !await IsFromPortalAsync(context, IsBrandRequest(context.Request) ? brandOrigin : adminOrigin))
+            if (IsUnsafeApiRequest(context.Request) && !await IsFromOwnSiteAsync(context))
             {
                 context.RequestServices.GetRequiredService<SecurityMetrics>().CsrfRejected();
                 await Result.Failure(Error.Forbidden("csrf_invalid", "Reload the page and try again"))
@@ -99,6 +114,13 @@ public static class ApiSecurityExtensions
 
             await next(context);
         });
+
+        Task<bool> IsFromOwnSiteAsync(HttpContext context)
+        {
+            if (IsConsumerRequest(context.Request))
+                return Task.FromResult(HasOrigin(context.Request, storefrontOrigin));
+            return IsFromPortalAsync(context, IsBrandRequest(context.Request) ? brandOrigin : adminOrigin);
+        }
     }
 
     /// <summary>Makes every endpoint of the group need an active session unless it says otherwise.</summary>
@@ -122,9 +144,12 @@ public static class ApiSecurityExtensions
         && !HttpMethods.IsGet(request.Method) && !HttpMethods.IsHead(request.Method)
         && !HttpMethods.IsOptions(request.Method) && !HttpMethods.IsTrace(request.Method);
 
-    private static async Task<bool> IsFromPortalAsync(HttpContext context, string? allowedOrigin) =>
+    private static bool HasOrigin(HttpRequest request, string? allowedOrigin) =>
         !string.IsNullOrEmpty(allowedOrigin)
-        && string.Equals(context.Request.Headers.Origin, allowedOrigin, StringComparison.OrdinalIgnoreCase)
+        && string.Equals(request.Headers.Origin, allowedOrigin, StringComparison.OrdinalIgnoreCase);
+
+    private static async Task<bool> IsFromPortalAsync(HttpContext context, string? allowedOrigin) =>
+        HasOrigin(context.Request, allowedOrigin)
         && await context.RequestServices.GetRequiredService<IAntiforgery>().IsRequestValidAsync(context);
 
     // The client address decides the rate limit, so a forwarded one is read only from a named proxy.

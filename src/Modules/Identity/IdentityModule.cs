@@ -4,10 +4,14 @@ using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
+using Origin.BuildingBlocks.Consumers;
 using Origin.BuildingBlocks.Modules;
+using Origin.BuildingBlocks.Outbox;
 using Origin.BuildingBlocks.Persistence;
 using Origin.BuildingBlocks.Security;
+using Origin.BuildingBlocks.Stages;
 using Origin.Modules.Identity.Features;
+using Origin.Modules.Identity.Features.DeleteConsumerMail;
 using Origin.Modules.Identity.Infrastructure;
 using Origin.Modules.Identity.Infrastructure.Persistence;
 
@@ -43,6 +47,11 @@ public sealed class IdentityModule : IModule
         builder.Services.AddScoped<IOperatorAdministration, OperatorAdministration>();
         builder.Services.AddScoped<IOperatorDirectory, OperatorDirectory>();
         builder.Services.AddScoped<IBrandAccounts, BrandAccounts>();
+        builder.Services.AddSingleton<ConsumerCodes>();
+        builder.Services.AddScoped<IConsumerMail, ConsumerMailSource>();
+        builder.Services.AddRecoverySettings();
+        builder.Services.AddOutbox<IdentityDbContext>()
+            .AddEventHandler<ConsumerMailDue, ConsumerMailDueHandler, IdentityDbContext>("delete-consumer-mail");
     }
 
     public void MapEndpoints(IEndpointRouteBuilder endpoints) => endpoints.MapAssemblyEndpoints(Assembly);

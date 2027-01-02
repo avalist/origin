@@ -5,12 +5,14 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using Origin.BuildingBlocks.Brands;
+using Origin.BuildingBlocks.Consumers;
 using Origin.BuildingBlocks.Invitations;
 using Origin.BuildingBlocks.Modules;
 using Origin.BuildingBlocks.Outbox;
 using Origin.BuildingBlocks.Persistence;
 using Origin.BuildingBlocks.Stages;
 using Origin.Modules.Notification.Domain;
+using Origin.Modules.Notification.Features.CreateConsumerEmails;
 using Origin.Modules.Notification.Features.CreateInvitationEmails;
 using Origin.Modules.Notification.Features.CreateNotices;
 using Origin.Modules.Notification.Features.CreateOwnerEmails;
@@ -51,6 +53,7 @@ public sealed class NotificationModule : IModule
             .AddEventHandler<EnforcementChanged, ReviewDecidedHandler, NotificationDbContext>("owner-emails")
             .AddEventHandler<BrandInactive, ReviewDecidedHandler, NotificationDbContext>("owner-emails")
             .AddEventHandler<InvitationIssued, InvitationIssuedHandler, NotificationDbContext>("invitation-emails")
+            .AddEventHandler<ConsumerMailRequested, ConsumerMailRequestedHandler, NotificationDbContext>("consumer-emails")
             .AddEventHandler<EmailRequested, EmailRequestedHandler, NotificationDbContext>("send-email");
         services.AddScoped<IInvitationEmailStatus, InvitationEmailStatus>();
 

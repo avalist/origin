@@ -71,6 +71,7 @@ internal sealed class AdminApi : IAsyncDisposable
                 .UseSetting("ConnectionStrings:businessdb", connectionString)
                 .UseSetting(ApiSecurityExtensions.AdminOriginKey, Origin)
                 .UseSetting(ApiSecurityExtensions.BrandOriginKey, BrandOrigin)
+                .UseSetting(ApiSecurityExtensions.StorefrontOriginKey, ConsumerBrowser.Origin)
                 .UseSetting(RecoverySettings.EnvironmentKey, "test")
                 .UseSetting(RecoverySettings.HoldKey, "off")
                 .UseSetting(RecoverySettings.PeriodKey, "period-1")
@@ -92,6 +93,14 @@ internal sealed class AdminApi : IAsyncDisposable
     }
 
     public AdminBrowser Browser(Area area) => Browser("https", area);
+
+    /// <summary>The browser of a visitor of the storefront, with its own cookies.</summary>
+    public ConsumerBrowser Visitor()
+    {
+        var cookies = new CookieContainer();
+        return new ConsumerBrowser(
+            _factory.CreateDefaultClient(new Uri("https://localhost"), new CookieContainerHandler(cookies)), cookies);
+    }
 
     /// <summary>A request that carries exactly this session token, such as an old one.</summary>
     public async Task<HttpStatusCode> StatusWithTokenAsync(

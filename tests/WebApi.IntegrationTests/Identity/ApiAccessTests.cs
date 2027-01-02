@@ -15,7 +15,8 @@ public sealed class ApiAccessTests(DatabaseFixture database) : DatabaseTest(data
 {
     private static readonly string[] Public =
     [
-        "GET /api/v1/admin/auth/csrf", "GET /api/v1/brand/auth/csrf", "GET /api/v1/platform/status",
+        "GET /api/v1/admin/auth/csrf", "GET /api/v1/brand/auth/csrf", "GET /api/v1/consumer/sign-in",
+        "GET /api/v1/platform/status",
         "GET /api/v1/public/brands/{brandId:guid}/products/{productId:guid}/images/{imageId:guid}",
         "GET /api/v1/public/brands/{brandId:guid}/storefront/images/{imageId:guid}",
         "GET /api/v1/public/campaigns",
@@ -28,7 +29,8 @@ public sealed class ApiAccessTests(DatabaseFixture database) : DatabaseTest(data
         "GET /api/v1/public/shops/{slug}/products/{productId:guid}/related",
         "POST /api/v1/admin/auth/setup", "POST /api/v1/admin/auth/sign-in",
         "POST /api/v1/brand/auth/setup", "POST /api/v1/brand/auth/sign-in",
-        "POST /api/v1/brand/invitations/open", "POST /api/v1/brand/invitations/start-setup"
+        "POST /api/v1/brand/invitations/open", "POST /api/v1/brand/invitations/start-setup",
+        "POST /api/v1/consumer/sign-in/code", "POST /api/v1/consumer/sign-in/verify"
     ];
 
     [Fact]
@@ -45,9 +47,19 @@ public sealed class ApiAccessTests(DatabaseFixture database) : DatabaseTest(data
 
         Assert.Equal(Public, endpoints.Where(item => item.Open).Select(item => item.Name).Order(StringComparer.Ordinal));
         var closed = endpoints.Where(item => !item.Open).ToList();
-        Assert.Equal(130, closed.Count);
+        Assert.Equal(133, closed.Count);
         Assert.All(closed, item => Assert.True(item.Guarded, item.Name));
-        foreach (var (name, _, _) in closed)
+        foreach (var (name, _, _) in closed.Where(item => item.Name.Contains(ConsumerBrowser.Base, StringComparison.Ordinal)))
+        {
+            var path = name[(name.IndexOf(ConsumerBrowser.Base, StringComparison.Ordinal) + ConsumerBrowser.Base.Length)..];
+            using var response = name.StartsWith("GET", StringComparison.Ordinal)
+                ? await api.Visitor().RawGetAsync(path)
+                : await api.Visitor().PostAsync(path);
+            Assert.True(response.StatusCode == HttpStatusCode.Unauthorized, $"{name}: {(int)response.StatusCode}");
+            Assert.True(response.Headers.CacheControl!.NoStore, name);
+        }
+
+        foreach (var (name, _, _) in closed.Where(item => !item.Name.Contains(ConsumerBrowser.Base, StringComparison.Ordinal)))
         {
             var area = name.Contains(AdminApi.BrandBase, StringComparison.Ordinal) ? Area.Brand : Area.Admin;
             var prefix = AdminApi.BaseOf(area);
@@ -152,6 +164,24 @@ public sealed class ApiAccessTests(DatabaseFixture database) : DatabaseTest(data
 
         await browser.RefusedAsync(HttpStatusCode.Forbidden, "csrf_invalid", "auth/sign-in",
             new { email = "nobody@example.test", password = AdminApi.Password });
+    }
+
+    [Fact]
+    public async Task UnsafeConsumerRequestsNeedTheOriginOfTheStorefront()
+    {
+        await using var api = new AdminApi(Database.App);
+        var body = new { email = "nobody@example.test" };
+
+        foreach (var origin in (string?[])[null, "null", AdminApi.Origin, AdminApi.BrandOrigin])
+        {
+            using var refused = await api.Visitor().PostAsync("sign-in/code", body, origin);
+            Assert.Equal(HttpStatusCode.Forbidden, refused.StatusCode);
+            Assert.Contains("csrf_invalid", await refused.Content.ReadAsStringAsync(CancellationToken), StringComparison.Ordinal);
+        }
+
+        await using var unset = new AdminApi(Database.App,
+            configure: builder => builder.UseSetting(ApiSecurityExtensions.StorefrontOriginKey, ""));
+        await unset.Visitor().RefusedAsync(HttpStatusCode.Forbidden, "csrf_invalid", "sign-in/code", body);
     }
 
     [Theory]

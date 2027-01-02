@@ -1,12 +1,13 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Hosting;
+using Origin.BuildingBlocks.Security;
 
 namespace Origin.Modules.Seller.Infrastructure;
 
 /// <summary>Where the public shop pages are.</summary>
 internal sealed class StorefrontSite
 {
-    public const string OriginKey = "Storefront:Origin";
+    public const string OriginKey = ApiSecurityExtensions.StorefrontOriginKey;
 
     /// <summary>Without a slash at the end. Null if the storefront's address is not set.</summary>
     public string? Origin { get; }

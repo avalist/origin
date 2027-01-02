@@ -3,7 +3,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata;
-using Origin.BuildingBlocks.Auditing;
+using Origin.BuildingBlocks.Outbox;
 using Origin.Modules.Identity.Domain;
 
 namespace Origin.Modules.Identity.Infrastructure.Persistence;
@@ -19,12 +19,18 @@ internal sealed class IdentityDbContext(DbContextOptions<IdentityDbContext> opti
 
     public DbSet<SetupCode> SetupCodes => Set<SetupCode>();
 
+    public DbSet<Consumer> Consumers => Set<Consumer>();
+
+    public DbSet<ConsumerSession> ConsumerSessions => Set<ConsumerSession>();
+
+    public DbSet<ConsumerCode> ConsumerCodes => Set<ConsumerCode>();
+
     public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
-        builder.HasDefaultSchema(Schema).MapAuditAppend();
+        builder.HasDefaultSchema(Schema).MapOutbox().MapHandlerReceipts();
 
         // Identity names its own tables, so the snake case convention leaves them alone.
         builder.Entity<Account>(account =>
@@ -81,5 +87,30 @@ internal sealed class IdentityDbContext(DbContextOptions<IdentityDbContext> opti
             code.HasOne<Account>().WithMany().HasForeignKey(row => row.AccountId);
         });
         builder.Entity<DataProtectionKey>().ToTable("data_protection_keys");
+
+        // Consumers are not users: they share no table with operators and brand accounts.
+        builder.Entity<Consumer>(consumer =>
+        {
+            consumer.ToTable("consumers");
+            consumer.Property(row => row.Id).ValueGeneratedNever();
+            consumer.Property(row => row.Email).HasMaxLength(Consumer.EmailLength);
+            // Decides which of two codes opens the account if both are entered at once.
+            consumer.HasIndex(row => row.Email).IsUnique();
+        });
+        builder.Entity<ConsumerSession>(session =>
+        {
+            session.ToTable("consumer_sessions");
+            session.Property(row => row.Id).ValueGeneratedNever();
+            session.HasIndex(row => row.TokenHash).IsUnique();
+            session.HasOne<Consumer>().WithMany().HasForeignKey(row => row.ConsumerId).OnDelete(DeleteBehavior.Cascade);
+        });
+        builder.Entity<ConsumerCode>(code =>
+        {
+            code.ToTable("consumer_codes");
+            code.Property(row => row.Id).ValueGeneratedNever();
+            code.Property(row => row.Email).HasMaxLength(Consumer.EmailLength);
+            code.HasIndex(row => row.BrowserHash).IsUnique();
+            code.HasIndex(row => new { row.Email, row.CreatedAt });
+        });
     }
 }
