@@ -24,6 +24,12 @@ internal static class CampaignError
     public static Error NotShowable() =>
         Error.Conflict("campaign_not_showable", "Visitors cannot see everything in this campaign now.");
 
+    public static Error SeasonInvalid() =>
+        Error.Validation("campaign_season_invalid", "Choose a season for this type, and for no other.", "seasonId");
+
+    public static Error SeasonTaken() =>
+        Error.Conflict("campaign_season_taken", "The brand has a request for this season already.");
+
     public static Error Incomplete() => Error.Conflict("campaign_incomplete", "Complete the campaign before sending it.");
 
     public static Error TypeInvalid() => Error.Validation("campaign_type_invalid", "Choose one of the types.", "type");

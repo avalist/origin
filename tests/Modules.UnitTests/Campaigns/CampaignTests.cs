@@ -10,6 +10,7 @@ public sealed class CampaignTests
     private const string Launch = "product_launch";
     private const string Featured = "featured_product";
     private const string Spotlight = "brand_spotlight";
+    private const string Seasonal = "seasonal_collection";
 
     private static readonly CampaignSettings Settings = new();
     private static readonly DateTimeOffset Now = At("2027-01-10T03:00:00Z");
@@ -29,7 +30,7 @@ public sealed class CampaignTests
     {
         var content = new CampaignContent([], null, null, DateOnly.Parse(firstDay, CultureInfo.InvariantCulture), days);
 
-        var created = Campaign.Create(Guid.NewGuid(), type, content, Settings, At(now));
+        var created = Campaign.Create(Guid.NewGuid(), type, null, content, Settings, At(now));
 
         Assert.Equal(refusal is null ? [] : [refusal], Describe(created.Errors));
     }
@@ -52,7 +53,7 @@ public sealed class CampaignTests
             Refusals(Spotlight, Empty with { ProductIds = [product, product], Text = $"{Story}\n{Story}" }));
         Assert.Equal(["campaign_text_invalid text"],
             Refusals(Spotlight, Empty with { Text = new string('ช', CampaignContent.MaxText + 1) }));
-        Assert.Equal(["campaign_type_invalid type"], Refusals("seasonal_collection", Empty));
+        Assert.Equal(["campaign_type_invalid type"], Refusals("unknown", Empty));
     }
 
     [Fact]
@@ -65,14 +66,14 @@ public sealed class CampaignTests
                 "campaign_incomplete ", "campaign_products_invalid productIds", "campaign_image_invalid imageId",
                 "campaign_text_invalid text", "campaign_days_invalid firstDay", "campaign_period_invalid days"
             ],
-            Describe(campaign.CheckSend(1, Settings, Now).Errors));
+            Describe(campaign.CheckSend(1, null, Settings, Now).Errors));
 
         var complete = new CampaignContent([Guid.NewGuid()], Story, Guid.NewGuid(), Tomorrow, 14);
         Assert.True(campaign.Change(1, complete, Settings, Now).IsSuccess);
-        Assert.Equal(["campaign_changed "], Describe(campaign.CheckSend(1, Settings, Now).Errors));
-        Assert.True(campaign.CheckSend(2, Settings, Now).IsSuccess);
+        Assert.Equal(["campaign_changed "], Describe(campaign.CheckSend(1, null, Settings, Now).Errors));
+        Assert.True(campaign.CheckSend(2, null, Settings, Now).IsSuccess);
         // The first day comes while it waits in the drafts.
-        Assert.Equal(["campaign_days_invalid firstDay"], Describe(campaign.CheckSend(2, Settings, Now.AddDays(1)).Errors));
+        Assert.Equal(["campaign_days_invalid firstDay"], Describe(campaign.CheckSend(2, null, Settings, Now.AddDays(1)).Errors));
     }
 
     /// <summary>US-064-AC05. A waiting request counts even after its first day has come.</summary>
@@ -88,8 +89,46 @@ public sealed class CampaignTests
 
         Assert.True(campaign.IsOpen(Now.AddDays(30)));
         Assert.Equal(["campaign_state_invalid "], Describe(campaign.Change(2, content, Settings, Now).Errors));
-        Assert.Equal(["campaign_state_invalid "], Describe(campaign.CheckSend(2, Settings, Now).Errors));
+        Assert.Equal(["campaign_state_invalid "], Describe(campaign.CheckSend(2, null, Settings, Now).Errors));
         Assert.Equal("campaign_state_invalid", campaign.CheckDelete(2)?.Code);
+    }
+
+    /// <summary>US-070-AC03 and AC04. The season takes requests until 15 January and lasts from 11 to 24 January.</summary>
+    [Fact]
+    public void ARequestForASeasonFollowsItsDaysUntilItIsApproved()
+    {
+        var (lastRequest, tooLate, over) = (At("2027-01-15T16:59:59Z"), At("2027-01-15T17:00:00Z"), At("2027-01-24T17:00:00Z"));
+        var season = Season();
+        Assert.Equal(["campaign_season_invalid seasonId"], Join(season, Empty, Now));
+        Assert.True(season.Open(1, Now).IsSuccess);
+        Assert.Equal(["campaign_season_invalid seasonId"], Join(null, Empty, Now));
+        Assert.Equal(["campaign_season_invalid seasonId"],
+            Describe(Campaign.Create(Guid.NewGuid(), Launch, season, Empty, Settings, Now).Errors));
+        Assert.Equal(["campaign_days_invalid firstDay", "campaign_period_invalid days"],
+            Join(season, Empty with { FirstDay = Tomorrow, Days = 14 }, Now));
+        Assert.Equal(["season_closed "], Join(season, Empty, tooLate));
+
+        var product = Guid.NewGuid();
+        Assert.True(Campaign.Create(Guid.NewGuid(), Seasonal, season, Empty with { ProductIds = [product] }, Settings, lastRequest)
+            .TryGetValue(out var campaign));
+        Assert.Equal(["season_closed "], Describe(campaign.CheckSend(1, season, Settings, tooLate).Errors));
+        Assert.True(campaign.CheckSend(1, season, Settings, lastRequest).IsSuccess);
+        campaign.Send(null, lastRequest);
+        Assert.Equal((null, new CampaignDays(new(2027, 1, 11), 14, new(2027, 1, 24))), (campaign.FirstDay, campaign.DaysIn(season)));
+
+        // One that was sent before can be sent again until the season ends.
+        Assert.True(campaign.TakeBack(2, tooLate).IsSuccess);
+        Assert.True(campaign.CheckSend(3, season, Settings, over.AddSeconds(-1)).IsSuccess);
+        Assert.Equal(["season_closed "], Describe(campaign.CheckSend(3, season, Settings, over).Errors));
+
+        campaign.Send(null, Now);
+        campaign.Approve([new ApprovedProduct(product, Guid.NewGuid(), "tea", "bright")], season, Guid.NewGuid(), Now);
+        Assert.Equal((new DateOnly(2027, 1, 11), new DateOnly(2027, 1, 24)), (campaign.FirstDay, campaign.LastDay));
+        Assert.True(campaign.TakeBack(5, Now).IsSuccess);
+        Assert.Null(campaign.FirstDay);
+
+        static IEnumerable<string> Join(Season? season, CampaignContent content, DateTimeOffset now) =>
+            Describe(Campaign.Create(Guid.NewGuid(), Seasonal, season, content, Settings, now).Errors);
     }
 
     /// <summary>US-066-AC02 to AC04. It runs from 11 to 17 January.</summary>
@@ -187,7 +226,7 @@ public sealed class CampaignTests
         static Campaign[] Of(Guid brand, int count) =>
             [.. Enumerable.Range(0, count).Select(_ =>
             {
-                Assert.True(Campaign.Create(brand, Featured, Empty, Settings, Now).TryGetValue(out var campaign));
+                Assert.True(Campaign.Create(brand, Featured, null, Empty, Settings, Now).TryGetValue(out var campaign));
                 return campaign;
             })];
     }
@@ -201,22 +240,29 @@ public sealed class CampaignTests
             return campaign;
         campaign.Send(null, Now);
         if (status is "approved" or "stopped")
-            campaign.Approve([new ApprovedProduct(product, Guid.NewGuid(), "tea", "bright")], Guid.NewGuid(), Now);
+            campaign.Approve([new ApprovedProduct(product, Guid.NewGuid(), "tea", "bright")], null, Guid.NewGuid(), Now);
         if (status is not ("approved" or "submitted"))
             campaign.Decline(status, "Synthetic reason", Guid.NewGuid(), Now);
         return campaign;
+    }
+
+    private static Season Season()
+    {
+        var content = new SeasonContent("เทศกาลตัวอย่าง", Story, Tomorrow, new(2027, 1, 24), new(2027, 1, 15), 10);
+        Assert.True(Modules.Campaigns.Domain.Season.Create(content, Now).TryGetValue(out var season));
+        return season;
     }
 
     private static CampaignContent Empty => new([], null, null, null, null);
 
     private static Campaign Create(string type, CampaignContent content)
     {
-        Assert.True(Campaign.Create(Guid.NewGuid(), type, content, Settings, Now).TryGetValue(out var campaign));
+        Assert.True(Campaign.Create(Guid.NewGuid(), type, null, content, Settings, Now).TryGetValue(out var campaign));
         return campaign;
     }
 
     private static IEnumerable<string> Refusals(string type, CampaignContent content) =>
-        Describe(Campaign.Create(Guid.NewGuid(), type, content, Settings, Now).Errors);
+        Describe(Campaign.Create(Guid.NewGuid(), type, null, content, Settings, Now).Errors);
 
     private static IEnumerable<string> Describe(IEnumerable<Error> errors) =>
         errors.Select(error => $"{error.Code} {error.Field}");

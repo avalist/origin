@@ -26,16 +26,18 @@ internal sealed record SeenProduct([property: JsonRequired] Guid Id, [property: 
 /// <c>Version</c> is the one that the operator saw. <c>Decision</c> is <c>approved</c>, <c>returned</c> or <c>refused</c> for
 /// a waiting request. An approved campaign that is not over can be <c>stopped</c> for good, or <c>approved</c> again once a
 /// product has another version. An approval needs <c>Products</c> and has no reason. The others need <c>Reason</c>, which
-/// the owner reads.
+/// the owner reads. To approve a request for a season, <c>SeasonVersion</c> is the version of the season that the operator
+/// saw.
 /// </summary>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 [JsonNumberHandling(JsonNumberHandling.Strict)]
 internal sealed record CampaignDecisionInput(
     [property: JsonRequired] int Version, [property: JsonRequired] string Decision, string? Reason = null,
-    SeenProduct[]? Products = null);
+    SeenProduct[]? Products = null, int? SeasonVersion = null);
 
 internal sealed record DecideCampaignCommand(
-    Guid BrandId, Guid Id, int Version, string Decision, string? Reason, SeenProduct[]? Products) : ICommand<Result>;
+    Guid BrandId, Guid Id, int Version, string Decision, string? Reason, SeenProduct[]? Products, int? SeasonVersion)
+    : ICommand<Result>;
 
 internal sealed class DecideCampaignValidator : AbstractValidator<DecideCampaignCommand>
 {
@@ -76,6 +78,7 @@ internal sealed class DecideCampaignHandler(CampaignsDbContext context, ShownPar
     {
         var now = time.GetUtcNow();
         ShownCampaign? shown = null;
+        Guid? seasonId = null;
         if (request.Decision == CampaignStatus.Approved)
         {
             var open = await gate.CheckAsync(Activity.Campaigns, request.BrandId, cancellationToken);
@@ -86,10 +89,17 @@ internal sealed class DecideCampaignHandler(CampaignsDbContext context, ShownPar
                 return CampaignError.Unknown();
             if (copy.CheckDecide(request.Version, request.Decision, now) is { } early)
                 return early;
+            seasonId = copy.SeasonId;
+            if (seasonId is not null && request.SeasonVersion is null)
+                return Error.Validation("decision_invalid", "Name the version of the season that you saw.", "seasonVersion");
             shown = await parts.FindAsync(request.BrandId, copy.ReadContent(), cancellationToken);
         }
 
         await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
+        // Always before the campaign, and counted once it is locked, so that approvals for the last place count each other.
+        var season = seasonId is { } joined && await context.LockSeasonAsync(joined, cancellationToken) is { } locked
+            ? await context.CountAsync(locked, cancellationToken)
+            : null;
         if (await context.LockAsync(request.BrandId, request.Id, cancellationToken) is not { FirstSentAt: not null } campaign)
             return CampaignError.Unknown();
         if (campaign.CheckDecide(request.Version, request.Decision, now) is { } refusal)
@@ -104,17 +114,21 @@ internal sealed class DecideCampaignHandler(CampaignsDbContext context, ShownPar
         }
         else
         {
+            if (season is not null && season.Season.Version != request.SeasonVersion)
+                return CampaignError.Changed();
             if (shown.Products.Any(product => !request.Products!.Contains(new SeenProduct(product.Id, product.RevisionId))))
                 return CampaignError.Changed();
-            var problems = CampaignProblem.Find(campaign, shown, now);
+            var problems = CampaignProblem.Find(campaign, season, shown, now);
             // A new version is the reason to approve again, and never in the way of it.
-            if (problems.Any(problem => problem.Code != CampaignProblem.ProductChanged))
+            if (problems.Any(problem => problem.Code is not (CampaignProblem.ProductChanged or CampaignProblem.SeasonFull)))
                 return CampaignError.NotShowable();
+            if (problems.Any(problem => problem.Code == CampaignProblem.SeasonFull))
+                return SeasonError.Full();
             if (before == CampaignStatus.Approved && problems.Count == 0)
                 return CampaignError.StateInvalid();
             decision = campaign.Approve(
                 [.. shown.Products.Select(row => new ApprovedProduct(row.Id, row.RevisionId, row.Category, row.Taste))],
-                operatorId, now);
+                season?.Season, operatorId, now);
         }
 
         context.Add(decision);
@@ -133,7 +147,7 @@ internal static class DecideCampaignEndpoint
         endpoints.MapPost(ReviewCampaignEndpoints.Path + "/decide",
                 async (Guid brandId, Guid id, CampaignDecisionInput body, ISender sender, CancellationToken cancellationToken) =>
                     (await sender.Send(new DecideCampaignCommand(brandId, id, body.Version, body.Decision, body.Reason,
-                        body.Products), cancellationToken)).ToHttpResult(() => TypedResults.NoContent()))
+                        body.Products, body.SeasonVersion), cancellationToken)).ToHttpResult(() => TypedResults.NoContent()))
             .Produces(StatusCodes.Status204NoContent)
             .ProducesProblems(StatusCodes.Status400BadRequest, StatusCodes.Status404NotFound, StatusCodes.Status409Conflict)
             .WithName("DecideCampaign")

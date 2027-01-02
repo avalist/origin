@@ -35,7 +35,8 @@ internal sealed class SendCampaignHandler(CampaignsDbContext context, CampaignAc
         var now = time.GetUtcNow();
         if (await context.ReadAsync(access.BrandId, request.Id, cancellationToken) is not { } copy)
             return CampaignError.Unknown();
-        var allowed = copy.CheckSend(request.Version, settings, now);
+        var season = await context.ReadSeasonAsync(copy.SeasonId, cancellationToken);
+        var allowed = copy.CheckSend(request.Version, season, settings, now);
         if (allowed.IsFailure)
             return Result<CampaignResponse>.Failure(allowed.Errors);
         var shown = await parts.FindAsync(access.BrandId, copy.ReadContent(), cancellationToken);
@@ -48,7 +49,7 @@ internal sealed class SendCampaignHandler(CampaignsDbContext context, CampaignAc
         await context.LockAllAsync(access.BrandId, cancellationToken);
         if (await context.LockAsync(access.BrandId, request.Id, cancellationToken) is not { } campaign)
             return CampaignError.Unknown();
-        allowed = campaign.CheckSend(request.Version, settings, now);
+        allowed = campaign.CheckSend(request.Version, season, settings, now);
         if (allowed.IsFailure)
             return Result<CampaignResponse>.Failure(allowed.Errors);
         if (await context.CountOpenAsync(access.BrandId, now, cancellationToken) >= settings.OpenLimit)

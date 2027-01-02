@@ -18,13 +18,18 @@ export type CampaignFilter = (typeof campaignFilters)[number]
 
 const campaignsKey = ['campaigns'] as const
 
-export const useCampaigns = (filter: CampaignFilter) =>
+/** With `seasonId` only the requests for that season. */
+export const useCampaigns = (filter: CampaignFilter, seasonId?: string) =>
   useInfiniteQuery({
-    queryKey: [...campaignsKey, filter],
+    queryKey: [...campaignsKey, filter, seasonId],
     queryFn: ({ signal, pageParam }) =>
       api.get('/api/v1/admin/campaigns', {
         // What waits is what the server lists without a filter.
-        query: { Filter: filter === 'submitted' ? undefined : filter, Cursor: pageParam },
+        query: {
+          Filter: filter === 'submitted' ? undefined : filter,
+          SeasonId: seasonId,
+          Cursor: pageParam,
+        },
         signal,
       }),
     initialPageParam: undefined as string | undefined,

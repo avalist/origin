@@ -81,6 +81,8 @@ export function CampaignPage() {
     return <Navigate to="/campaigns" replace state={{ notice: 'ลบแบบร่างแล้ว' }} />
 
   const state = campaign && campaignState(campaign)
+  const asked = asking ?? act.variables?.action ?? 'cancel'
+  const question = questions[asked]
   const isEditable =
     isNew || (!!campaign && ['draft', 'returned', 'taken_back'].includes(campaign.status))
   return (
@@ -158,38 +160,42 @@ export function CampaignPage() {
       )}
       {campaign && !isEditable && <CampaignReader campaign={campaign} options={known} />}
       <ConfirmDialog
-        {...questions[asking ?? act.variables?.action ?? 'cancel']}
+        title={question.title}
+        action={question.action}
+        cancel={question.cancel}
         open={!!asking}
         loading={act.isPending}
         onCancel={() => setAsking(undefined)}
         onConfirm={() => asking && start(asking)}
         onClosed={focusTop}
-      />
+      >
+        <p>{question.text}</p>
+        {asked === 'take_back' && campaign?.season && (
+          <p>ที่ของสินค้านี้ในเทศกาลจะว่างให้แบรนด์อื่นทันที และอาจเต็มก่อนที่คำขอนี้จะได้รับอนุมัติอีกครั้ง</p>
+        )}
+      </ConfirmDialog>
     </div>
   )
 }
 
-const questions: Record<
-  Action,
-  { title: string; action: string; cancel: string; children: string }
-> = {
+const questions: Record<Action, { title: string; action: string; cancel: string; text: string }> = {
   take_back: {
     title: 'นำแคมเปญกลับมาแก้ใช่ไหม',
     action: 'ยืนยันนำกลับมา',
     cancel: 'คงการอนุมัติไว้',
-    children: 'แคมเปญจะไม่ได้รับอนุมัติแล้ว และต้องส่งให้ตรวจสอบใหม่',
+    text: 'แคมเปญจะไม่ได้รับอนุมัติแล้ว และต้องส่งให้ตรวจสอบใหม่',
   },
   cancel: {
     title: 'ยกเลิกแคมเปญนี้ใช่ไหม',
     action: 'ยืนยันยกเลิก',
     cancel: 'เก็บแคมเปญไว้',
-    children: 'แคมเปญจะสิ้นสุดทันที และนำกลับมาใช้อีกไม่ได้ หากเปลี่ยนใจต้องขอแคมเปญใหม่',
+    text: 'แคมเปญจะสิ้นสุดทันที และนำกลับมาใช้อีกไม่ได้ หากเปลี่ยนใจต้องขอแคมเปญใหม่',
   },
   delete: {
     title: 'ลบแบบร่างนี้ใช่ไหม',
     action: 'ยืนยันลบ',
     cancel: 'เก็บแบบร่างไว้',
-    children: 'แบบร่างจะหายไปถาวร',
+    text: 'แบบร่างจะหายไปถาวร',
   },
 }
 

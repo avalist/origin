@@ -29,6 +29,14 @@ internal sealed record CampaignContent(
         else if (Text?.Length > MaxText || Text?.Any(IsControl) == true)
             yield return CampaignError.TextInvalid($"Use one paragraph of at most {MaxText} characters.");
 
+        if (type.IsSeasonal)
+        {
+            if (FirstDay is not null)
+                yield return CampaignError.DaysInvalid("The season decides the days.");
+            if (Days is not null)
+                yield return CampaignError.PeriodInvalid();
+            yield break;
+        }
         if (Days is { } days && !type.Periods.Contains(days))
             yield return CampaignError.PeriodInvalid();
         else if (FirstDay < CampaignSettings.EarliestFirstDay(now))
@@ -46,6 +54,8 @@ internal sealed record CampaignContent(
             yield return CampaignError.ImageInvalid("Choose an image.");
         if (type.HasStory && !(Text?.Length >= MinText))
             yield return CampaignError.TextInvalid($"Write at least {MinText} characters.");
+        if (type.IsSeasonal)
+            yield break;
         if (FirstDay is null)
             yield return CampaignError.DaysInvalid("Choose the first day.");
         if (Days is null)
@@ -53,5 +63,5 @@ internal sealed record CampaignContent(
     }
 
     /// <summary>Also the two line breaks that Unicode does not count as control characters.</summary>
-    private static bool IsControl(char letter) => char.IsControl(letter) || letter is '\u2028' or '\u2029';
+    public static bool IsControl(char letter) => char.IsControl(letter) || letter is '\u2028' or '\u2029';
 }

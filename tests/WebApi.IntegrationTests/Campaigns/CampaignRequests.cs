@@ -16,6 +16,7 @@ internal static class CampaignRequests
     public const string Launch = "product_launch";
     public const string Featured = "featured_product";
     public const string Spotlight = "brand_spotlight";
+    public const string Seasonal = "seasonal_collection";
 
     /// <summary>A day in Bangkok, counted from today.</summary>
     public static DateOnly Day(this AdminApi api, int fromToday) =>
@@ -56,16 +57,25 @@ internal static class CampaignRequests
     public static string ReviewPath(Guid brand, Guid campaign) => $"brands/{brand}/campaigns/{campaign}";
 
     public static Task<HttpResponseMessage> DecideCampaignAsync(this AdminBrowser administrator, Guid brand, Guid campaign,
-        string decision, string? reason = null, int version = 2, SeenProduct[]? products = null) =>
-        administrator.PostAsync($"{ReviewPath(brand, campaign)}/decide", new { version, decision, reason, products });
+        string decision, string? reason = null, int version = 2, SeenProduct[]? products = null,
+        int? seasonVersion = null) =>
+        administrator.PostAsync($"{ReviewPath(brand, campaign)}/decide", new { version, decision, reason, products, seasonVersion });
 
     /// <summary>Approves exactly what the page of the request shows.</summary>
-    public static async Task ApproveCampaignAsync(this AdminBrowser administrator, Guid brand, Guid campaign, int version = 2)
+    public static async Task ApproveCampaignAsync(this AdminBrowser administrator, Guid brand, Guid campaign, int version = 2) =>
+        await (await administrator.ApprovingAsync(brand, campaign, version))().ExpectAsync(HttpStatusCode.NoContent);
+
+    /// <summary>Opens the page of the request now, to approve what it shows later.</summary>
+    public static async Task<Func<Task<HttpResponseMessage>>> ApprovingAsync(
+        this AdminBrowser administrator, Guid brand, Guid campaign, int version = 2)
     {
-        var products = (await administrator.GetAsync(ReviewPath(brand, campaign))).GetProperty("products").EnumerateArray()
+        var page = await administrator.GetAsync(ReviewPath(brand, campaign));
+        var products = page.GetProperty("products").EnumerateArray()
             .Select(row => new SeenProduct(row.GetProperty("id").GetGuid(), row.GetProperty("revisionId").GetGuid())).ToArray();
-        await administrator.DecideCampaignAsync(brand, campaign, "approved", version: version, products: products)
-            .ExpectAsync(HttpStatusCode.NoContent);
+        var season = page.GetProperty("season");
+        int? seasonVersion = season.ValueKind == JsonValueKind.Null ? null : season.GetProperty("version").GetInt32();
+        return () => administrator.DecideCampaignAsync(
+            brand, campaign, "approved", version: version, products: products, seasonVersion: seasonVersion);
     }
 
     /// <summary>The fields that a refusal names, each with its code.</summary>

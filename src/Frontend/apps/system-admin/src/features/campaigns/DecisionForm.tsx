@@ -40,6 +40,15 @@ type Values = z.infer<ReturnType<typeof schemaFor>>
 const stopText =
   'แคมเปญจบลงทันทีและเปิดใหม่ไม่ได้ เจ้าของแบรนด์ได้รับอีเมลและเห็นเหตุผล หากต้องการแสดงอีกต้องขอแคมเปญใหม่'
 
+/** What an approval means for the season. */
+function seasonNote(season: Campaign['season']) {
+  if (!season) return ''
+  return [
+    season.phase === 'running' ? ' สินค้าจะแสดงในเทศกาลทันที' : '',
+    season.areDaysFixed ? '' : ' หลังจากนี้จะเปลี่ยนวันของเทศกาลไม่ได้อีก',
+  ].join('')
+}
+
 /** Asked before what is final. */
 const questions: Partial<Record<string, { title: string; text: string; action: string }>> = {
   refused: {
@@ -74,6 +83,8 @@ export function DecisionForm({
     ({ id, revisionId }) =>
       revisionId && seen.products.find((product) => product.id === id)?.revisionId !== revisionId,
   )
+  const { season } = campaign
+  const hasSeasonChanged = season?.version !== seen.season?.version
   const obstacles = isOver
     ? []
     : [
@@ -84,6 +95,9 @@ export function DecisionForm({
           (product) =>
             `สินค้า ${productTitle(product)} เปลี่ยนไปหลังจากเปิดแบบฟอร์มนี้ ปิดแบบฟอร์มแล้วดูตัวอย่างอีกครั้งก่อน`,
         ),
+        ...(hasSeasonChanged
+          ? ['เทศกาลเปลี่ยนไปหลังจากเปิดแบบฟอร์มนี้ ปิดแบบฟอร์มแล้วดูข้อมูลเทศกาลอีกครั้งก่อน']
+          : []),
       ]
 
   const form = useForm<Values>({
@@ -103,6 +117,7 @@ export function DecisionForm({
             products: seen.products.flatMap(({ id, revisionId }) =>
               revisionId ? [{ id, revisionId }] : [],
             ),
+            ...(seen.season && { seasonVersion: seen.season.version }),
           }
         : { version: seen.version, decision, reason: reason ?? null },
     ({ decision }) =>
@@ -117,7 +132,7 @@ export function DecisionForm({
     name: isApproved ? 'อนุมัติอีกครั้ง' : decisionName('approved'),
     description: isApproved
       ? 'ใช้กับสินค้าฉบับที่เห็นในหน้านี้เท่านั้น เนื้อหาและช่วงวันเหมือนเดิม'
-      : 'ใช้กับเนื้อหาและสินค้าฉบับที่เห็นในหน้านี้เท่านั้น',
+      : `ใช้กับเนื้อหาและสินค้าฉบับที่เห็นในหน้านี้เท่านั้น${seasonNote(season)}`,
     obstacle: obstacles.length > 0 ? `ยังอนุมัติไม่ได้: ${obstacles.join(' และ')}` : undefined,
   }
   const isOnlyStop = isApproved && !canApproveAgain

@@ -34,6 +34,7 @@ const openOptions: Options = {
   ],
   openCount: 1,
   openLimit: 3,
+  seasons: [],
 }
 
 const campaign = (values: Partial<Campaign> = {}): Campaign => ({
@@ -54,6 +55,7 @@ const campaign = (values: Partial<Campaign> = {}): Campaign => ({
   endedAt: null,
   problems: [],
   decisions: [],
+  season: null,
   ...values,
 })
 

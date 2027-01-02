@@ -1,6 +1,6 @@
 import type { StatusTone } from '@origin/ui'
 import { formatDay } from '../../shared/labels'
-import type { Campaign, Problem } from './queries'
+import type { Campaign, Problem, Season } from './queries'
 
 const types: Record<string, { name: string; description: string }> = {
   product_launch: {
@@ -14,6 +14,10 @@ const types: Record<string, { name: string; description: string }> = {
   brand_spotlight: {
     name: 'Brand Spotlight',
     description: 'ภาพและเรื่องสั้นของแบรนด์ พร้อมสินค้า 1–2 รายการ',
+  },
+  seasonal_collection: {
+    name: 'Seasonal Collection',
+    description: 'สินค้า 1 รายการ แสดงรวมกับแบรนด์อื่นในเทศกาลที่ผู้ดูแลระบบจัด',
   },
 }
 
@@ -87,9 +91,11 @@ export const decisionName = (code: string) => decisions[code] ?? code
 const problems: Record<string, string> = {
   image_not_shown: 'ลูกค้าไม่เห็นภาพของแคมเปญในหน้าร้านแล้ว',
   brand_not_shown: 'ลูกค้าไม่เห็นแบรนด์ของคุณตอนนี้',
+  season_full: 'ตอนนี้เทศกาลนี้เต็มแล้ว คำขอยังรออยู่ และอนุมัติได้เมื่อมีที่ว่าง',
+  season_over: 'เทศกาลนี้จบแล้ว จึงอนุมัติคำขอนี้ไม่ได้ ยกเลิกคำขอได้',
 }
 
-/** Why visitors cannot see an approved campaign. */
+/** Why visitors cannot see an approved campaign, or why a request for a season cannot be approved now. */
 export function problemText({ code, productId }: Problem, { products }: Campaign) {
   const title = products.find(({ id }) => id === productId)?.title ?? ''
   if (code === 'product_changed')
@@ -103,6 +109,16 @@ export const formatDays = (firstDay: string | null, lastDay: string | null) => {
   return lastDay ? `${formatDay(firstDay)} – ${formatDay(lastDay)}` : `เริ่ม ${formatDay(firstDay)}`
 }
 
+/** How many products of a season are approved. */
+export const placesText = ({ approvedCount, productLimit }: Season) =>
+  `อนุมัติแล้ว ${approvedCount} จาก ${productLimit} สินค้า`
+
+export const isFull = ({ approvedCount, productLimit }: Season) => approvedCount >= productLimit
+
+/** What joining a season means, in place of taking turns. */
+export const seasonText =
+  'สินค้าที่อนุมัติทุกรายการแสดงพร้อมกัน เรียงลำดับใหม่ทุกครั้งที่เปิดหน้าแรก สินค้าที่อนุมัติหลังเทศกาลเริ่มจะแสดงทันทีจนถึงวันสุดท้าย'
+
 export const closedText = 'ตอนนี้แคมเปญยังไม่เปิด จึงบันทึกและส่งคำขอไม่ได้ แต่ยังดู นำกลับมา ยกเลิก และลบแบบร่างได้'
 
 export const campaignErrors: Record<string, string> = {
@@ -114,12 +130,15 @@ export const campaignErrors: Record<string, string> = {
     'ส่งไม่ได้ แบรนด์มีแคมเปญที่รอตรวจสอบหรืออนุมัติแล้วครบจำนวน รอให้จบ หรือนำกลับมาหรือยกเลิกรายการอื่นก่อน สิ่งที่บันทึกไว้ยังอยู่',
   campaign_not_showable: 'ลูกค้ายังไม่เห็นสินค้า ภาพ หรือแบรนด์ในแคมเปญนี้ จึงบันทึกหรือส่งไม่ได้',
   campaign_incomplete: 'กรอกข้อมูลให้ครบก่อนส่ง',
+  campaign_season_taken: 'แบรนด์มีคำขอสำหรับเทศกาลนี้แล้ว เปิดคำขอเดิมได้จากช่องเทศกาล',
+  season_closed: 'เทศกาลนี้ไม่รับคำขอใหม่แล้ว หรือจบไปแล้ว จึงบันทึกคำขอใหม่หรือส่งไม่ได้',
   campaign_draft_limit: 'มีแบบร่างครบ 10 รายการแล้ว ลบแบบร่างที่ไม่ใช้ก่อน',
 }
 
 /** What is wrong with a field, where only the server can tell. */
 export const fieldErrors: Record<string, string> = {
   campaign_type_invalid: 'เลือกประเภทอีกครั้ง',
+  campaign_season_invalid: 'เลือกเทศกาลที่เปิดรับคำขอ',
   campaign_products_invalid: 'เลือกสินค้าที่ลูกค้าเห็นได้ตอนนี้',
   campaign_image_invalid: 'เลือกภาพที่แสดงอยู่ในหน้าร้านที่เผยแพร่แล้ว',
   campaign_text_invalid: 'ใช้ข้อความย่อหน้าเดียว 20 ถึง 200 ตัวอักษร',

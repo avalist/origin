@@ -41,6 +41,7 @@ const campaign = (values: Partial<Campaign> = {}): Campaign => ({
   sharing: 2,
   problems: [],
   decisions: [],
+  season: null,
   ...values,
 })
 

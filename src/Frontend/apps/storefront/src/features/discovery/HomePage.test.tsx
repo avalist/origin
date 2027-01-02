@@ -7,7 +7,7 @@ import type { NewReleases } from './load-products'
 
 /** 1 January 2027, just after midnight in Bangkok and still the day before in UTC. */
 const now = new Date('2026-12-31T17:30:00Z')
-const noCampaigns: Campaigns = { launches: [], featured: [], spotlight: null }
+const noCampaigns: Campaigns = { launches: [], featured: [], spotlight: null, season: null }
 
 const paid = (title: string, primaryTaste = 'fresh'): Campaigns['featured'][number] => ({
   id: title,

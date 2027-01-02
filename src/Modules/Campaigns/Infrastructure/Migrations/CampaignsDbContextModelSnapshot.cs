@@ -16,7 +16,7 @@ partial class CampaignsDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20270101151148_StoppedCampaigns";
+    public override string LastMigrationId => "20270102070126_SeasonalCampaigns";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -258,6 +258,10 @@ partial class CampaignsDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("uuid")
                     .HasColumnName("image_id");
 
+                b.Property<Guid?>("SeasonId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("season_id");
+
                 b.Property<DateTimeOffset?>("SentAt")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("sent_at");
@@ -291,14 +295,24 @@ partial class CampaignsDbContextModelSnapshot : ModelSnapshot
                 b.HasKey("BrandId", "Id")
                     .HasName("pk_campaigns");
 
+                b.HasIndex("SeasonId")
+                    .HasDatabaseName("ix_campaigns_season_id");
+
+                b.HasIndex("BrandId", "SeasonId")
+                    .IsUnique()
+                    .HasDatabaseName("ix_campaigns_brand_season")
+                    .HasFilter("status NOT IN ('refused', 'cancelled', 'stopped')");
+
                 b.HasIndex("Status", "FirstDay")
                     .HasDatabaseName("ix_campaigns_status_first_day");
 
                 b.ToTable("campaigns", "campaigns", t =>
                     {
+                        t.HasCheckConstraint("ck_campaigns_season", "(type = 'seasonal_collection') = (season_id IS NOT NULL)");
+
                         t.HasCheckConstraint("ck_campaigns_status", "status IN ('draft', 'submitted', 'returned', 'taken_back', 'approved', 'refused', 'cancelled', 'stopped')");
 
-                        t.HasCheckConstraint("ck_campaigns_type", "type IN ('product_launch', 'featured_product', 'brand_spotlight')");
+                        t.HasCheckConstraint("ck_campaigns_type", "type IN ('product_launch', 'featured_product', 'brand_spotlight', 'seasonal_collection')");
                     });
             });
 
@@ -384,6 +398,82 @@ partial class CampaignsDbContextModelSnapshot : ModelSnapshot
                     .HasName("pk_campaign_products");
 
                 b.ToTable("campaign_products", "campaigns");
+            });
+
+        modelBuilder.Entity("Origin.Modules.Campaigns.Domain.Season", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<DateTimeOffset?>("FirstApprovedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("first_approved_at");
+
+                b.Property<DateOnly>("FirstDay")
+                    .HasColumnType("date")
+                    .HasColumnName("first_day");
+
+                b.Property<DateOnly>("LastDay")
+                    .HasColumnType("date")
+                    .HasColumnName("last_day");
+
+                b.Property<DateOnly>("LastRequestDay")
+                    .HasColumnType("date")
+                    .HasColumnName("last_request_day");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(40)
+                    .HasColumnType("character varying(40)")
+                    .HasColumnName("name");
+
+                b.Property<int>("ProductLimit")
+                    .HasColumnType("integer")
+                    .HasColumnName("product_limit");
+
+                b.Property<string>("Status")
+                    .IsRequired()
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)")
+                    .HasColumnName("status");
+
+                b.Property<string>("Text")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("text");
+
+                b.Property<DateTimeOffset>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("updated_at");
+
+                b.Property<int>("Version")
+                    .IsConcurrencyToken()
+                    .HasColumnType("integer")
+                    .HasColumnName("version");
+
+                b.HasKey("Id")
+                    .HasName("pk_seasons");
+
+                b.ToTable("seasons", "campaigns", t =>
+                    {
+                        t.HasCheckConstraint("ck_seasons_status", "status IN ('draft', 'open', 'closed')");
+                    });
+            });
+
+        modelBuilder.Entity("Origin.Modules.Campaigns.Domain.Campaign", b =>
+            {
+                b.HasOne("Origin.Modules.Campaigns.Domain.Season", null)
+                    .WithMany()
+                    .HasForeignKey("SeasonId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .HasConstraintName("fk_campaigns_seasons_season_id");
             });
 
         modelBuilder.Entity("Origin.Modules.Campaigns.Domain.CampaignDecision", b =>

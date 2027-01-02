@@ -158,6 +158,60 @@ export function Spotlight({
   )
 }
 
+/**
+ * Products of several brands for one occasion, until the day it ends. Up to five stand in one row, and more in two. Up
+ * to three leave room for the words beside them. Absent without products.
+ */
+export function SeasonalCollection({
+  name,
+  text,
+  lastDay,
+  products,
+}: {
+  name: string
+  text: string
+  /** Already written out for people. */
+  lastDay: string
+  products: readonly CampaignProduct[]
+}) {
+  const count = products.length
+  if (count === 0) return null
+  return (
+    <section
+      aria-labelledby="season-heading"
+      className="season"
+      data-few={count <= 3 ? count : undefined}
+      style={{ '--columns': count <= 5 ? count : Math.ceil(count / 2) } as CSSProperties}
+    >
+      <div className="season-title">
+        <h2 id="season-heading">{name}</h2>
+        <div>
+          <p className="max-w-[28rem]">{text}</p>
+          <p className="mt-3">
+            ถึง {lastDay} <Sponsored className="ml-1" />
+          </p>
+        </div>
+      </div>
+      <ul>
+        {products.map(({ id, title, category, href, cover, brandName }) => (
+          <li key={id}>
+            <div className="season-stand">
+              <Pack src={cover} />
+            </div>
+            <h3>
+              <a href={href} className="stretched">
+                {title}
+              </a>
+            </h3>
+            <p>{brandName}</p>
+            <p>{categoryName(category)}</p>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
 /** What a brand asks for, before visitors can see it. */
 export interface CampaignView {
   type: string
@@ -169,10 +223,12 @@ export interface CampaignView {
     image: { src: string; alt: string }
     text: string
   }
+  /** What only a Seasonal Collection has. */
+  season?: { name: string; text: string; lastDay: string }
 }
 
 /** One campaign as the home page will show it. Its links lead nowhere yet, so nothing in it can be pressed. */
-export function CampaignPreview({ type, products, spotlight }: CampaignView) {
+export function CampaignPreview({ type, products, spotlight, season }: CampaignView) {
   const shown = products.map((product) => ({ ...product, href: '#' }))
   const [first] = shown
   if (!first) return null
@@ -180,6 +236,8 @@ export function CampaignPreview({ type, products, spotlight }: CampaignView) {
     <div inert className="campaign-preview">
       {spotlight ? (
         <Spotlight {...spotlight} brand={{ ...spotlight.brand, href: '#' }} products={shown} />
+      ) : season ? (
+        <SeasonalCollection {...season} products={shown} />
       ) : type === 'product_launch' ? (
         <LaunchScene product={first} isSponsored />
       ) : (

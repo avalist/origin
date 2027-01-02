@@ -3,6 +3,7 @@ export {
   FeaturedPlate,
   LaunchScene,
   Pack,
+  SeasonalCollection,
   Sponsored,
   Spotlight,
   type CampaignProduct,

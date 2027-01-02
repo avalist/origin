@@ -7,6 +7,8 @@ type Schemas = components['schemas']
 export type Campaign = Schemas['CampaignResponse']
 export type CampaignSummary = Schemas['CampaignSummary']
 export type CampaignOptions = Schemas['CampaignOptionsResponse']
+/** What the owner sees of a season. It never says which brands take part. */
+export type Season = Schemas['JoinedSeasonResponse']
 export type Problem = Schemas['CampaignProblem']
 export type Decision = Schemas['CampaignDecisionResponse']
 

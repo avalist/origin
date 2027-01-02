@@ -84,7 +84,8 @@ public sealed class PublicCampaignTests(DatabaseFixture server) : OutboxTest(ser
             {
                 ["brand"] = new JsonObject { ["slug"] = shop, ["name"] = "Synthetic Coffee", ["province"] = province },
                 ["imageId"] = image, ["imageAlt"] = "ภาพสวน", ["text"] = Story, ["products"] = new JsonArray(product.DeepClone())
-            }
+            },
+            ["season"] = null
         }, shown);
 
         _api.Clock.Advance(TimeSpan.FromDays(7) - TimeSpan.FromSeconds(1));

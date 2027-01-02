@@ -70,7 +70,7 @@ const CampaignsTable = ({ items }: { items: readonly CampaignSummary[] }) => (
       <Table label="แคมเปญ" columns={['ประเภท', 'สินค้า', 'ช่วงวัน', 'สถานะ']}>
         <Table.Body>
           {items.map((campaign) => {
-            const { id, type, products, firstDay, lastDay } = campaign
+            const { id, type, seasonName, products, firstDay, lastDay } = campaign
             const state = campaignState(campaign)
             return (
               <Table.Row key={id}>
@@ -79,7 +79,7 @@ const CampaignsTable = ({ items }: { items: readonly CampaignSummary[] }) => (
                     to={`/campaigns/${id}`}
                     className="underline decoration-input underline-offset-4 after:absolute after:inset-0"
                   >
-                    {typeName(type)}
+                    {[typeName(type), seasonName].filter(Boolean).join(' · ')}
                   </Link>
                 </Table.Head>
                 <Table.Cell wide>

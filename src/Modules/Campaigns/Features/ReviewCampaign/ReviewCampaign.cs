@@ -29,14 +29,14 @@ internal sealed record ReviewedBrandResponse(string Name, string Province, strin
 /// <summary>
 /// <c>Brand</c> is null while the brand is hidden or not approved. <c>Sharing</c> is the highest number of approved
 /// campaigns of other brands in the same place on any one of the days. It is null unless the request waits or is approved,
-/// and while the place is unknown because the product is hidden. <c>Problems</c> is empty unless the request waits or is
+/// while the place is unknown because the product is hidden, and for a request that joins a <c>Season</c>. <c>Problems</c> is empty unless the request waits or is
 /// approved and not over. <c>Decisions</c> has the latest first. The other fields are those that the owner reads.
 /// </summary>
 internal sealed record ReviewedCampaignResponse(
     Guid Id, Guid BrandId, ReviewedBrandResponse? Brand, string Type, string Status, string? Phase, int Version,
     IReadOnlyList<ReviewedProductResponse> Products, string? Text, Guid? ImageId, string? ImageAlt, DateOnly? FirstDay,
     int? Days, DateOnly? LastDay, DateTimeOffset? SentAt, DateTimeOffset? EndedAt, int? Sharing,
-    IReadOnlyList<CampaignProblem> Problems, IReadOnlyList<CampaignDecisionResponse> Decisions);
+    IReadOnlyList<CampaignProblem> Problems, IReadOnlyList<CampaignDecisionResponse> Decisions, SeasonResponse? Season);
 
 internal sealed class ReviewCampaignHandler(CampaignsDbContext context, CampaignReader reader, ShownParts parts,
     IVerifiedBrands brands, IShopAddresses addresses, TimeProvider time)
@@ -49,14 +49,16 @@ internal sealed class ReviewCampaignHandler(CampaignsDbContext context, Campaign
             return CampaignError.Unknown();
 
         var shown = await parts.FindAsync(campaign.BrandId, campaign.ReadContent(), cancellationToken);
+        var season = await reader.FindSeasonAsync(campaign, cancellationToken);
         var facts = (await brands.FindAsync(campaign.BrandId, cancellationToken))?.Facts;
         var brand = facts is null ? null : new ReviewedBrandResponse(
             facts.PublicName, facts.Province, await addresses.FindSlugAsync(campaign.BrandId, cancellationToken));
-        var read = await reader.DescribeAsync(campaign, cancellationToken, shown);
+        var read = await reader.DescribeAsync(campaign, cancellationToken, shown, season);
         return new ReviewedCampaignResponse(read.Id, campaign.BrandId, brand, read.Type, read.Status, read.Phase, read.Version,
             [.. read.Products.Select(product => Describe(product, shown))], read.Text, read.ImageId, read.ImageAlt,
             read.FirstDay, read.Days, read.LastDay, read.SentAt, read.EndedAt,
-            await CountSharingAsync(campaign, shown, cancellationToken), read.Problems, read.Decisions);
+            await CountSharingAsync(campaign, shown, cancellationToken), read.Problems, read.Decisions,
+            season is null ? null : SeasonResponse.From(season, time.GetUtcNow()));
     }
 
     private static ReviewedProductResponse Describe(CampaignProductResponse product, ShownCampaign shown)
@@ -68,6 +70,7 @@ internal sealed class ReviewCampaignHandler(CampaignsDbContext context, Campaign
     private async Task<int?> CountSharingAsync(Campaign campaign, ShownCampaign shown, CancellationToken cancellationToken)
     {
         if (campaign.Status is not (CampaignStatus.Submitted or CampaignStatus.Approved)
+            || campaign.SeasonId is not null
             || campaign is not { FirstDay: { } firstDay, Days: { } days, LastDay: { } lastDay })
             return null;
         string? taste = null;

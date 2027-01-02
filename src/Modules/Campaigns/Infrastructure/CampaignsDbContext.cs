@@ -8,8 +8,56 @@ internal sealed class CampaignsDbContext(DbContextOptions<CampaignsDbContext> op
 {
     internal const string Schema = "campaigns";
 
+    /// <summary>Keeps two seasons from sharing a day. EF Core cannot describe it, so only the migration has it.</summary>
+    internal const string SeasonDays = "ex_seasons_days";
+
+    /// <summary>Lets a brand have one request for each season, apart from those that ended without being shown.</summary>
+    internal const string OneForEachSeason = "ix_campaigns_brand_season";
+
     public DbSet<Campaign> Campaigns => Set<Campaign>();
     public DbSet<CampaignDecision> Decisions => Set<CampaignDecision>();
+    public DbSet<Season> Seasons => Set<Season>();
+
+    /// <summary>
+    /// Everything that changes a season starts here, in a transaction. The lock lets brands still refer to the season, so
+    /// that a new request never waits for an operator.
+    /// </summary>
+    public Task<Season?> LockSeasonAsync(Guid id, CancellationToken cancellationToken) =>
+        Seasons.FromSql($"SELECT * FROM campaigns.seasons WHERE id = {id} FOR NO KEY UPDATE")
+            .SingleOrDefaultAsync(cancellationToken);
+
+    /// <summary>A copy of the season that a campaign joins. Null without an ID, or if it does not exist.</summary>
+    public async Task<Season?> ReadSeasonAsync(Guid? id, CancellationToken cancellationToken) =>
+        id is null ? null : await Seasons.AsNoTracking().SingleOrDefaultAsync(row => row.Id == id, cancellationToken);
+
+    /// <summary>Copies of the seasons that these campaigns join.</summary>
+    public async Task<IReadOnlyDictionary<Guid, Season>> ReadSeasonsAsync(
+        IEnumerable<Campaign> campaigns, CancellationToken cancellationToken)
+    {
+        var ids = campaigns.Select(row => row.SeasonId).OfType<Guid>().Distinct().ToList();
+        return ids.Count == 0 ? new Dictionary<Guid, Season>()
+            : await Seasons.AsNoTracking().Where(row => ids.Contains(row.Id)).ToDictionaryAsync(row => row.Id, cancellationToken);
+    }
+
+    /// <summary>Counts the requests of these seasons now. Lock a season before, if the number decides something.</summary>
+    public async Task<IReadOnlyList<CountedSeason>> CountAsync(
+        IReadOnlyCollection<Season> seasons, CancellationToken cancellationToken)
+    {
+        var ids = seasons.Select(row => (Guid?)row.Id).ToList();
+        var counts = await Campaigns
+            .Where(row => ids.Contains(row.SeasonId)
+                && (row.Status == CampaignStatus.Submitted || row.Status == CampaignStatus.Approved))
+            .GroupBy(row => new { row.SeasonId, row.Status })
+            .Select(same => new { same.Key.SeasonId, same.Key.Status, Count = same.Count() })
+            .ToListAsync(cancellationToken);
+        return [.. seasons.Select(row => new CountedSeason(
+            row, Find(row.Id, CampaignStatus.Submitted), Find(row.Id, CampaignStatus.Approved)))];
+
+        int Find(Guid id, string status) => counts.FirstOrDefault(row => row.SeasonId == id && row.Status == status)?.Count ?? 0;
+    }
+
+    public async Task<CountedSeason> CountAsync(Season season, CancellationToken cancellationToken) =>
+        (await CountAsync([season], cancellationToken))[0];
 
     /// <summary>A copy to check before the lock. Null for a campaign of another brand.</summary>
     public Task<Campaign?> ReadAsync(Guid brandId, Guid id, CancellationToken cancellationToken) =>
@@ -81,7 +129,10 @@ internal sealed class CampaignsDbContext(DbContextOptions<CampaignsDbContext> op
         return [.. candidates.Where(row => row.IsApprovedAndNotOver(now))];
     }
 
-    /// <summary>Approved campaigns of other brands that can have a day between these two. Names no brand.</summary>
+    /// <summary>
+    /// Approved campaigns of other brands that can have a day between these two, without those of a season, which share no
+    /// place. Names no brand.
+    /// </summary>
     public Task<List<Booking>> FindBookingsOfOthersAsync(
         Guid brandId, DateOnly from, DateOnly to, CancellationToken cancellationToken)
     {
@@ -89,7 +140,7 @@ internal sealed class CampaignsDbContext(DbContextOptions<CampaignsDbContext> op
         var featured = CampaignType.FeaturedProduct.Code;
         return (
             from campaign in Campaigns
-            where campaign.BrandId != brandId && campaign.Status == CampaignStatus.Approved
+            where campaign.BrandId != brandId && campaign.Status == CampaignStatus.Approved && campaign.SeasonId == null
                 && campaign.FirstDay >= earliest && campaign.FirstDay <= to
             let taste = campaign.Type == featured ? campaign.Products.Select(row => row.Taste).FirstOrDefault() : null
             group campaign by new { campaign.Type, Taste = taste, campaign.FirstDay, campaign.Days } into same
@@ -107,7 +158,8 @@ internal sealed class CampaignsDbContext(DbContextOptions<CampaignsDbContext> op
             campaign.ToTable("campaigns", table =>
             {
                 table.HasCheckConstraint("ck_campaigns_type",
-                    "type IN ('product_launch', 'featured_product', 'brand_spotlight')");
+                    "type IN ('product_launch', 'featured_product', 'brand_spotlight', 'seasonal_collection')");
+                table.HasCheckConstraint("ck_campaigns_season", "(type = 'seasonal_collection') = (season_id IS NOT NULL)");
                 table.HasCheckConstraint("ck_campaigns_status",
                     "status IN ('draft', 'submitted', 'returned', 'taken_back', 'approved', 'refused', 'cancelled', 'stopped')");
             });
@@ -120,6 +172,20 @@ internal sealed class CampaignsDbContext(DbContextOptions<CampaignsDbContext> op
             campaign.HasMany(row => row.Products).WithOne().HasForeignKey(row => new { row.BrandId, row.CampaignId })
                 .OnDelete(DeleteBehavior.Cascade);
             campaign.HasIndex(row => new { row.Status, row.FirstDay });
+            campaign.HasOne<Season>().WithMany().HasForeignKey(row => row.SeasonId).OnDelete(DeleteBehavior.Restrict);
+            campaign.HasIndex(row => new { row.BrandId, row.SeasonId }).IsUnique().HasDatabaseName(OneForEachSeason)
+                .HasFilter("status NOT IN ('refused', 'cancelled', 'stopped')");
+        });
+
+        modelBuilder.Entity<Season>(season =>
+        {
+            season.ToTable("seasons", table =>
+                table.HasCheckConstraint("ck_seasons_status", "status IN ('draft', 'open', 'closed')"));
+            season.HasKey(row => row.Id);
+            season.Property(row => row.Name).HasMaxLength(SeasonContent.MaxName);
+            season.Property(row => row.Text).HasMaxLength(SeasonContent.MaxText);
+            season.Property(row => row.Status).HasMaxLength(16);
+            season.Property(row => row.Version).IsConcurrencyToken();
         });
 
         modelBuilder.Entity<CampaignProduct>(product =>

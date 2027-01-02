@@ -26,10 +26,22 @@ left join catalogue.terms t on t.id = r.primary_taste;
 delete from wanted w where (w.type = 'brand_spotlight' and w.image_id is null)
     or exists (select from wanted_products p where p.campaign = w.id and p.taste is null);
 
+-- Created and opened, so this is the second version. It still takes requests. Left out if no product joins.
+create temporary table season as
+select overlay(gen_random_uuid()::text placing '5eed2027' from 1 for 8)::uuid as id, s.name, s.text, s."limit", s.days,
+    (now() at time zone 'Asia/Bangkok')::date - s.started as first_day, now() - (s.started + 2) * interval '1 day' as approved
+from jsonb_to_record(:season) as s(name text, text text, started int, days int, "limit" int)
+where exists (select from wanted where type = 'seasonal_collection');
+insert into campaigns.seasons(id, name, text, first_day, last_day, last_request_day, product_limit, status, version,
+    first_approved_at, created_at, updated_at)
+select id, name, text, first_day, first_day + days - 1, first_day + days - 1, "limit", 'open', 2,
+    approved, approved - interval '1 day', approved - interval '1 day' from season;
+
 -- Created, sent and approved, so this is the third version. No account belongs to the operator.
 insert into campaigns.campaigns(brand_id, id, type, status, version, text, image_id, image_alt, first_day, days,
-    first_sent_at, sent_at, created_at, updated_at)
-select brand, id, type, 'approved', 3, text, image_id, image_alt, first_day, days, sent, sent, sent, sent from wanted;
+    season_id, first_sent_at, sent_at, created_at, updated_at)
+select brand, id, type, 'approved', 3, text, image_id, image_alt, first_day, days,
+    case type when 'seasonal_collection' then (select s.id from season s) end, sent, sent, sent, sent from wanted;
 insert into campaigns.campaign_products(brand_id, campaign_id, product_id, position, revision_id, category, taste)
 select p.brand, p.campaign, p.product, p.position, p.revision, p.category, p.taste
 from wanted_products p join wanted w on w.id = p.campaign;
