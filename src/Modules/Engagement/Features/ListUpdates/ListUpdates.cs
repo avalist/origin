@@ -44,7 +44,7 @@ internal sealed class ListUpdatesHandler(EngagementDbContext context, UpdateRead
 {
     public async Task<Result<UpdatesResponse>> Handle(ListUpdatesQuery request, CancellationToken cancellationToken)
     {
-        var (items, next) = await UpdatePages.ReadAsync(context, reader, request.BrandId, request.Before, cancellationToken);
+        var (items, next) = await BrandUpdatePages.ReadAsync(context, reader, request.BrandId, request.Before, cancellationToken);
         return new UpdatesResponse(items, next);
     }
 }
@@ -55,37 +55,23 @@ internal sealed class ListOwnUpdatesHandler(
 {
     public async Task<Result<OwnUpdatesResponse>> Handle(ListOwnUpdatesQuery request, CancellationToken cancellationToken)
     {
-        var (items, next) = await UpdatePages.ReadAsync(context, reader, caller.BrandId, request.Before, cancellationToken);
+        var (items, next) = await BrandUpdatePages.ReadAsync(context, reader, caller.BrandId, request.Before, cancellationToken);
         var written = await context.CountUpdatesOfDayAsync(caller.BrandId, time.GetUtcNow(), cancellationToken);
         return new OwnUpdatesResponse(items, next, Math.Max(0, BrandUpdate.DailyLimit - written));
     }
 }
 
-internal static class UpdatePages
+internal static class BrandUpdatePages
 {
-    private const int Size = 20;
-
     public static async Task<(IReadOnlyList<UpdateResponse> Items, string? Next)> ReadAsync(EngagementDbContext context,
         UpdateReader reader, Guid brandId, string? before, CancellationToken cancellationToken)
     {
-        var updates = context.ExistingUpdates(brandId);
-        if (before is not null && PageCursor.TryRead(before, out var cursor))
-        {
-            updates = updates.Where(row => row.PublishedAt < cursor.OccurredAt
-                || (row.PublishedAt == cursor.OccurredAt && row.Id.CompareTo(cursor.Id) < 0));
-        }
-
-        // One more than the page holds shows whether there are older ones.
-        var found = await updates.OrderByDescending(row => row.PublishedAt).ThenByDescending(row => row.Id)
-            .Take(Size + 1).ToListAsync(cancellationToken);
-        var page = found.Take(Size).ToList();
+        var found = await context.ExistingUpdates(brandId).LatestBefore(UpdatePages.ReadCursor(before))
+            .ToListAsync(cancellationToken);
+        var page = found.Take(UpdatePages.Size).ToList();
         return (await reader.DescribeAsync(brandId, page, cancellationToken),
-            found.Count > Size ? new PageCursor(page[^1].PublishedAt, page[^1].Id).Write() : null);
+            found.Count > UpdatePages.Size ? new PageCursor(page[^1].PublishedAt, page[^1].Id).Write() : null);
     }
-
-    public static void Cursor<T>(this IRuleBuilder<T, string?> rule) =>
-        rule.Must(before => before is null || PageCursor.TryRead(before, out _))
-            .WithErrorCode("cursor_invalid").WithMessage("The cursor is not valid.");
 }
 
 internal sealed class ListUpdatesEndpoint : IEndpoint

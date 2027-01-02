@@ -13,8 +13,8 @@ internal sealed class EngagementDbContext(DbContextOptions<EngagementDbContext> 
     public DbSet<BrandUpdate> Updates => Set<BrandUpdate>();
 
     /// <summary>What the brand wrote and did not delete. Operators may hide some of it.</summary>
-    public IQueryable<BrandUpdate> ExistingUpdates(Guid brandId) =>
-        Updates.AsNoTracking().Where(row => row.BrandId == brandId && row.DeletedAt == null);
+    public IQueryable<BrandUpdate> ExistingUpdates(params Guid[] brandIds) =>
+        Updates.AsNoTracking().Where(row => brandIds.Contains(row.BrandId) && row.DeletedAt == null);
 
     /// <summary>How many the brand wrote on this day in Bangkok, also those that it deleted.</summary>
     public Task<int> CountUpdatesOfDayAsync(Guid brandId, DateTimeOffset now, CancellationToken cancellationToken)

@@ -1,6 +1,5 @@
 using System.Net;
 using System.Text.Json;
-using Microsoft.AspNetCore.Hosting;
 using Origin.WebApi.IntegrationTests.Catalogue;
 using Origin.WebApi.IntegrationTests.Common;
 using Origin.WebApi.IntegrationTests.Content;
@@ -12,16 +11,8 @@ using static Origin.WebApi.IntegrationTests.Content.StorefrontPublicationTests;
 namespace Origin.WebApi.IntegrationTests.Engagement;
 
 /// <summary>US-044, US-045 and US-046: what a consumer saves and follows, and who may ever learn of it.</summary>
-public sealed class SavedTests(DatabaseFixture server) : ConsumerTest(server)
+public sealed class SavedTests(DatabaseFixture server) : EngagementTest(server)
 {
-    private readonly DatabaseFixture _server = server;
-
-    private protected override void Configure(IWebHostBuilder builder)
-    {
-        foreach (var (key, value) in _server.FileSettings)
-            builder.UseSetting(key, value);
-    }
-
     /// <summary>US-044-AC01, US-045-AC01.</summary>
     [Fact]
     public async Task SavingTwiceIsOneFavoriteAndOneCount()
@@ -212,29 +203,6 @@ public sealed class SavedTests(DatabaseFixture server) : ConsumerTest(server)
         Assert.DoesNotContain(id, string.Join('\n', ApiLogs), StringComparison.OrdinalIgnoreCase);
     }
 
-    private sealed record Shop(Guid Brand, Guid Product, AdminBrowser Owner)
-    {
-        public string Favorite => $"favorites/{Product}";
-        public string Follow => $"follows/{Brand}";
-    }
-
-    private async Task<Shop> SellAsync()
-    {
-        await Operator.ApproveAsync("visitor_events");
-        await Operator.ApproveAsync("public_publishing");
-        var (brand, _, owner) = await Api.ApprovedSellerAsync(Database, Operator, $"owner-{Run}@example.test");
-        var (product, _) = await owner.PassedProductAsync(Operator, brand);
-        return new Shop(brand, IdOf(product), owner);
-    }
-
-    /// <summary>Another product of a brand that is trusted by now.</summary>
-    private static async Task<(Guid Id, CompleteProduct Product, string Favorite)> AddProductAsync(Shop shop)
-    {
-        var product = await shop.Owner.CompleteProductAsync();
-        await shop.Owner.PublishListingAsync(product);
-        return (IdOf(product), product, $"favorites/{IdOf(product)}");
-    }
-
     private async Task SaveStorefrontAsync(AdminBrowser owner)
     {
         await StorefrontTests.SaveAsync(owner, 0, StorefrontTests.Content("cream", Announcement()));
@@ -244,8 +212,6 @@ public sealed class SavedTests(DatabaseFixture server) : ConsumerTest(server)
         await UntilAsync("SELECT 'done' FROM content.publications WHERE status = 'acknowledged'");
         await worker.StopAsync(CancellationToken);
     }
-
-    private static Guid IdOf(CompleteProduct product) => Guid.Parse(product.Path["products/".Length..]);
 
     private Task<string> IdAsync(string email) => ScalarAsync($"SELECT id::text FROM identity.consumers WHERE email = '{email}'");
 
@@ -259,12 +225,6 @@ public sealed class SavedTests(DatabaseFixture server) : ConsumerTest(server)
         var state = await browser.GetAsync($"saved/state?brandId={shop.Brand}&productId={shop.Product}");
         return (state.GetProperty("follows").GetBoolean(), state.GetProperty("isFavorite").GetBoolean());
     }
-
-    private static Task SaveAsync(ConsumerBrowser browser, string path) =>
-        browser.PutAsync(path).ExpectAsync(HttpStatusCode.NoContent);
-
-    private static Task RemoveAsync(ConsumerBrowser browser, string path) =>
-        browser.DeleteAsync(path).ExpectAsync(HttpStatusCode.NoContent);
 
     private static Task RefusedAsync(ConsumerBrowser browser, string path, HttpStatusCode expected, string code) =>
         browser.PutAsync(path).ExpectAsync(expected, code);

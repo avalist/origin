@@ -8026,6 +8026,65 @@
         }
       }
     },
+    "/api/v1/consumer/feed": {
+      "get": {
+        "tags": [
+          "Consumer"
+        ],
+        "operationId": "ReadFeed",
+        "parameters": [
+          {
+            "name": "before",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeedResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/brand/products": {
       "post": {
         "tags": [
@@ -15972,6 +16031,82 @@
           "pageCount": {
             "type": "integer",
             "format": "int32"
+          }
+        }
+      },
+      "FeedItem": {
+        "required": [
+          "kind",
+          "id",
+          "occurredAt",
+          "brandName",
+          "slug",
+          "card",
+          "text",
+          "isEdited"
+        ],
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "occurredAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "brandName": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "card": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/DiscoveredProductCard"
+              }
+            ]
+          },
+          "text": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "isEdited": {
+            "type": "boolean"
+          }
+        }
+      },
+      "FeedResponse": {
+        "required": [
+          "items",
+          "next",
+          "followsAny"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FeedItem"
+            }
+          },
+          "next": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "followsAny": {
+            "type": "boolean"
           }
         }
       },

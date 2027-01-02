@@ -6,6 +6,30 @@ namespace Origin.Modules.UnitTests.Catalogue;
 
 public sealed class ProductTests
 {
+    /// <summary>US-058-AC05. Null is a product that had no restock before.</summary>
+    [Theory]
+    [InlineData(24, null, true)]
+    [InlineData(23, null, false)]
+    [InlineData(24, 168, true)]
+    [InlineData(24, 167, false)]
+    public void ARestockNeedsADayWithoutStockAndAWeekSinceTheLast(int hoursMissing, int? hoursSinceLast, bool expected)
+    {
+        var now = new DateTimeOffset(2027, 1, 2, 3, 0, 0, TimeSpan.Zero);
+        var soldOutAt = now.AddHours(-hoursMissing);
+        var last = hoursSinceLast is { } hours ? now.AddHours(-hours) : (DateTimeOffset?)null;
+        var product = new Product(Guid.NewGuid(), Guid.NewGuid(), "tea");
+
+        // It was never on sale before, however long ago it was created.
+        Assert.False(product.IsRestock(onSale: false, now.AddDays(-30), null));
+        Assert.False(product.IsRestock(onSale: true, now.AddDays(-20), null));
+        Assert.False(product.IsRestock(onSale: false, soldOutAt, last));
+        // Another change without stock does not start the day again.
+        Assert.False(product.IsRestock(onSale: false, now.AddMinutes(-1), last));
+
+        Assert.Equal(expected, product.IsRestock(onSale: true, now, last));
+        Assert.False(product.IsRestock(onSale: true, now.AddDays(30), last));
+    }
+
     [Theory]
     [InlineData("coffee", "น่าน", true)]
     [InlineData("tea", "  ", false)]

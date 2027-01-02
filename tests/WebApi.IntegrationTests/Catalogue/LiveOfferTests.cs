@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
@@ -167,6 +168,62 @@ public sealed class LiveOfferTests(DatabaseFixture server) : DatabaseTest(server
         using var scope = _api.Services.CreateScope();
         Assert.Empty(await scope.ServiceProvider.GetRequiredService<IPublishedProducts>().ListAsync(_brand, 0, 10, CancellationToken));
     }
+
+    /// <summary>US-058-AC05: the three ways in which a product can be available again.</summary>
+    [Fact]
+    public async Task ARestockIsRecordedOnceHoweverTheProductComesBack()
+    {
+        // By a live change, and then again too early.
+        await ChangeAsync(1, "120.50", "sold_out").ExpectAsync(HttpStatusCode.OK);
+        await ChangeAsync(2, "120.50", "available").ExpectAsync(HttpStatusCode.OK);
+        Assert.Empty(await RestocksAsync());
+        await ChangeAsync(3, "120.50", "sold_out").ExpectAsync(HttpStatusCode.OK);
+        await MissingForADayAsync();
+        await ChangeAsync(4, "120.50", "available").ExpectAsync(HttpStatusCode.OK);
+        var recorded = Assert.Single(await RestocksAsync());
+        Assert.Equal(_api.Clock.GetUtcNow(), DateTimeOffset.Parse(recorded, CultureInfo.InvariantCulture), TimeSpan.FromMilliseconds(1));
+        await ChangeAsync(5, "120.50", "sold_out").ExpectAsync(HttpStatusCode.OK);
+        await MissingForADayAsync();
+        await ChangeAsync(6, "120.50", "available").ExpectAsync(HttpStatusCode.OK);
+        Assert.Single(await RestocksAsync());
+
+        // By a new version.
+        await ChangeAsync(7, "120.50", "sold_out").ExpectAsync(HttpStatusCode.OK);
+        await MissingForADayAsync(daysSinceLast: 8);
+        await PublishAvailableAsync();
+        Assert.Equal(2, (await RestocksAsync()).Count);
+
+        // Passing a version that is sold out is no restock, although it was published with stock.
+        await ChangeAsync(1, "120.50", "sold_out").ExpectAsync(HttpStatusCode.OK);
+        await MissingForADayAsync(daysSinceLast: 8);
+        var review = ReviewPath(_brand, _product);
+        await _operator.ReviewListingAsync(review, _revision, 1, "Synthetic reason").ExpectAsync(HttpStatusCode.NoContent);
+        await _operator.DecideListingAsync(review, _revision, "passed", version: 2).ExpectAsync(HttpStatusCode.NoContent);
+        Assert.Equal(2, (await RestocksAsync()).Count);
+
+        // By a version that passes its review, and not before.
+        await _operator.ReviewListingAsync(review, _revision, 3, "Synthetic reason").ExpectAsync(HttpStatusCode.NoContent);
+        await PublishAvailableAsync();
+        Assert.Equal(2, (await RestocksAsync()).Count);
+        await _operator.DecideListingAsync(review, _revision, "passed").ExpectAsync(HttpStatusCode.NoContent);
+        Assert.Equal(3, (await RestocksAsync()).Count);
+
+        Task MissingForADayAsync(int daysSinceLast = 0) => DatabaseFixture.ExecuteAsync(Database.Migrator, $"""
+            UPDATE catalogue.products SET off_sale_since = off_sale_since - interval '25 hours';
+            UPDATE catalogue.restocks SET occurred_at = occurred_at - interval '{daysSinceLast} days'
+            """);
+
+        async Task PublishAvailableAsync()
+        {
+            var version = (await _owner.GetAsync(_product.Path)).GetProperty("version").GetInt32();
+            await EditDraftAsync(version, "120.50");
+            _revision = (await _owner.ExpectAsync(HttpStatusCode.Created, _product.Path + "/publish",
+                new { version = version + 1 })).GetProperty("id").GetGuid();
+        }
+    }
+
+    private Task<IReadOnlyList<string>> RestocksAsync() =>
+        QueryAsync("SELECT to_json(occurred_at)#>>'{}' FROM catalogue.restocks");
 
     private object Body(int offersVersion, string priceThb, string availability) =>
         new { offersVersion, variants = new[] { new { id = _pack, priceThb, availability } } };

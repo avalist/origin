@@ -141,6 +141,9 @@ internal sealed class ListingRevision
     /// </summary>
     public int OffersVersion { get; private set; } = 1;
 
+    /// <summary>Whether a size is available now. The sizes with their live values must be loaded.</summary>
+    public bool IsOnSale => _variants.Exists(row => row.LiveAvailability == "available");
+
     /// <summary>Whether a version with this status is already on its way, so that the same draft needs no other one.</summary>
     public static bool IsUp(string status) => status is RevisionStatus.Published or RevisionStatus.Review;
 

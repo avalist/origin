@@ -70,14 +70,17 @@ internal sealed class ChangeOffersHandler(CatalogueDbContext context, ProductAcc
         if (!latest.TryGetValue(out var revision))
             return latest.Errors[0];
         await context.Entry(draft).Collection(row => row.Variants).LoadAsync(cancellationToken);
-        await context.Entry(revision).Collection(row => row.Variants).Query().Include(row => row.Offer)
-            .LoadAsync(cancellationToken);
+        await context.LoadOffersAsync(revision, cancellationToken);
 
         var offers = request.Offers.Variants
             .Select(row => new Offer(row.Id, Thb.ToSatang(row.PriceThb)!.Value, row.Availability)).ToArray();
-        var changed = revision.ChangeOffers(request.Offers.OffersVersion, offers, draft, time.GetUtcNow());
+        var now = time.GetUtcNow();
+        var changed = revision.ChangeOffers(request.Offers.OffersVersion, offers, draft, now);
         if (!changed.TryGetValue(out var changes))
             return changed.Errors[0];
+        var product = await context.Products.SingleAsync(
+            row => row.BrandId == revision.BrandId && row.Id == revision.ProductId, cancellationToken);
+        await context.RecordSaleAsync(product, revision, now, cancellationToken);
 
         // These records are the price history, so each holds both values, also if only one of them changed.
         foreach (var (before, after) in changes)
