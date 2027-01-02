@@ -91,7 +91,8 @@ public abstract partial class ConsumerTest(DatabaseFixture database) : OutboxTes
 
     /// <summary>The codes in the mailbox of this address, the newest first.</summary>
     private protected async Task<IReadOnlyList<string>> CodesAsync(string email) =>
-        [.. (await Mailbox.ReadAsync(Database.Mailpit, email)).Select(message => Code().Match(message.Text("Text")!).Value)];
+        [.. (await Mailbox.ReadAsync(Database.Mailpit, email)).Select(message => Code().Match(message.Text("Text")!))
+            .Where(match => match.Success).Select(match => match.Value)];
 
     /// <summary>Runs a worker until nothing is left to do now.</summary>
     private protected async Task RunWorkerAsync(params string[] arguments)

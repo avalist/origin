@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Origin.WebApi.IntegrationTests.Reporting;
 
 namespace Origin.WebApi.IntegrationTests.Identity;
 
@@ -32,6 +33,15 @@ internal sealed class ConsumerBrowser(HttpClient client, CookieContainer cookies
         using var response = await RawGetAsync(path);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         return await response.Content.ReadFromJsonAsync<JsonElement>(CancellationToken);
+    }
+
+    /// <summary>Opens a public page or link as the storefront passes it on, and gives its status.</summary>
+    public async Task<HttpStatusCode> VisitAsync(string path)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/api/v1/public/" + path);
+        Assert.True(request.Headers.TryAddWithoutValidation("User-Agent", CountingApi.Browser));
+        using var response = await client.SendAsync(request, CancellationToken);
+        return response.StatusCode;
     }
 
     /// <summary>Opens an address that leads elsewhere, and gives the address of the next page.</summary>
@@ -66,9 +76,14 @@ internal sealed class ConsumerBrowser(HttpClient client, CookieContainer cookies
     }
 
     /// <summary>Disconnects a provider. Gives the error code, or null if it worked.</summary>
-    public async Task<string?> DisconnectAsync(string provider)
+    public Task<string?> DisconnectAsync(string provider) => RemoveAsync("providers/" + provider);
+
+    /// <summary>Deletes the account. Gives the error code, or null if it worked.</summary>
+    public Task<string?> DeleteAccountAsync() => RemoveAsync("account");
+
+    private async Task<string?> RemoveAsync(string path)
     {
-        using var response = await DeleteAsync("providers/" + provider);
+        using var response = await DeleteAsync(path);
         return response.StatusCode == HttpStatusCode.NoContent
             ? null
             : (await response.Content.ReadFromJsonAsync<JsonElement>(CancellationToken)).GetProperty("code").GetString();

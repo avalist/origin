@@ -42,22 +42,21 @@ internal sealed class ConsumerSignedIn(string token, bool opened, bool canConnec
 internal sealed record ConsumerSignedInResponse(bool Opened, bool CanConnect);
 
 internal sealed class VerifyConsumerCodeCommandHandler(
-    IdentityDbContext context, ConsumerCodes codes, PendingProviders pendings, IActivityGate activities,
+    IdentityDbContext context, ConsumerCodeSteps codes, PendingProviders pendings, IActivityGate activities,
     IHttpContextAccessor accessor, SecurityMetrics metrics, TimeProvider time)
     : ICommandHandler<VerifyConsumerCodeCommand, Result<ConsumerSignedIn>>
 {
     public async Task<Result<ConsumerSignedIn>> Handle(VerifyConsumerCodeCommand request, CancellationToken cancellationToken)
     {
-        if (await TakeTryAsync(request.Code?.Trim(), cancellationToken) is not { } code)
-            return Refused();
+        if (await codes.TakeTryAsync(request.Code, consumerId: null, cancellationToken) is not { } code)
+            return codes.Refused();
 
         var now = time.GetUtcNow();
         await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
-        if (await context.ConsumerCodes.Where(row => row.Id == code.Id && row.UsedAt == null && row.ExpiresAt > now)
-                .ExecuteUpdateAsync(row => row.SetProperty(value => value.UsedAt, now), cancellationToken) == 0)
-            return Refused();
-
         var consumerId = await context.LockConsumerAsync(code.Email, cancellationToken);
+        if (!await codes.UseAsync(code, cancellationToken))
+            return codes.Refused();
+
         var opened = false;
         if (consumerId is null)
         {
@@ -76,7 +75,7 @@ internal sealed class VerifyConsumerCodeCommandHandler(
 
         // Gone again at the same moment.
         if (consumerId is null)
-            return Refused();
+            return codes.Refused();
 
         // Nothing is connected to an account that existed before. The person decides that on the next page.
         var pending = code.WithProvider ? pendings.Find() : null;
@@ -91,34 +90,6 @@ internal sealed class VerifyConsumerCodeCommandHandler(
             metrics.Consumer(ConsumerStep.Opened);
         metrics.Consumer(ConsumerStep.SignedIn);
         return new ConsumerSignedIn(token, opened, canConnect: !opened && pending is not null, connected);
-    }
-
-    /// <summary>
-    /// The code of this browser if it was entered correctly. The try is counted before the check, in a statement of its
-    /// own, so that guesses at the same moment cannot pass the limit and a wrong one stays counted.
-    /// </summary>
-    private async Task<ConsumerCode?> TakeTryAsync(string? entered, CancellationToken cancellationToken)
-    {
-        if (string.IsNullOrEmpty(entered) || ConsumerCookie.Code.ReadHash(accessor.HttpContext!.Request) is not { } browser)
-            return null;
-
-        var now = time.GetUtcNow();
-        var counted = await context.ConsumerCodes
-            .Where(row => row.BrowserHash == browser && row.UsedAt == null && row.ExpiresAt > now
-                && row.Tries < ConsumerCode.TryLimit)
-            .ExecuteUpdateAsync(row => row.SetProperty(value => value.Tries, value => value.Tries + 1), cancellationToken);
-        if (counted == 0)
-            return null;
-
-        var code = await context.ConsumerCodes.AsNoTracking()
-            .SingleOrDefaultAsync(row => row.BrowserHash == browser, cancellationToken);
-        return code is not null && codes.Matches(code.ProtectedCode, entered) ? code : null;
-    }
-
-    private Error Refused()
-    {
-        metrics.Consumer(ConsumerStep.CodeRefused);
-        return SignInError.CodeInvalid();
     }
 }
 

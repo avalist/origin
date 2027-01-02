@@ -29,8 +29,9 @@ internal sealed record PendingProviderResponse(string Provider, string? Email, b
 }
 
 /// <param name="SentTo">What the visitor entered. It does not mean that an email was sent.</param>
+/// <param name="Purpose"><c>sign_in</c>, or <c>change_email</c> for the account that is signed in.</param>
 /// <param name="ExpiresAt">When the code stops working.</param>
-internal sealed record SentCodeResponse(string SentTo, DateTimeOffset ExpiresAt)
+internal sealed record SentCodeResponse(string SentTo, string Purpose, DateTimeOffset ExpiresAt)
 {
     // The generated text of a record would put the address into logs.
     public override string ToString() => nameof(SentCodeResponse);
@@ -55,7 +56,7 @@ internal sealed class GetConsumerSignInQueryHandler(
         var emailHasAccount = pending?.Email is not null
             && await context.Consumers.AnyAsync(row => row.Email == pending.Email, cancellationToken);
         return new ConsumerSignInResponse(allowed.IsSuccess, providers.Names,
-            code?.IsUsable(time.GetUtcNow()) == true ? new SentCodeResponse(code.Email, code.ExpiresAt) : null,
+            code?.IsUsable(time.GetUtcNow()) == true ? new SentCodeResponse(code.Email, code.Purpose, code.ExpiresAt) : null,
             pending is null ? null : new PendingProviderResponse(pending.Provider, pending.Email, emailHasAccount));
     }
 }

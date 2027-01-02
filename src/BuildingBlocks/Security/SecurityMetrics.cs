@@ -22,7 +22,8 @@ public enum ConsumerStep
     CodeLimited,
     SignedIn,
     ProviderFailed,
-    Opened
+    Opened,
+    Deleted
 }
 
 /// <summary>Security counters. Every label comes from a fixed list, so no submitted value can become one.</summary>
@@ -66,6 +67,7 @@ public sealed class SecurityMetrics
             ConsumerStep.SignedIn => "signed_in",
             ConsumerStep.ProviderFailed => "provider_failed",
             ConsumerStep.Opened => "opened",
+            ConsumerStep.Deleted => "deleted",
             _ => throw new ArgumentOutOfRangeException(nameof(step), step, "Unknown step.")
         }));
 

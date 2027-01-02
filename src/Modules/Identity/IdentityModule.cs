@@ -13,6 +13,7 @@ using Origin.BuildingBlocks.Stages;
 using Origin.Modules.Identity.Features;
 using Origin.Modules.Identity.Features.DeleteConsumerMail;
 using Origin.Modules.Identity.Features.ReturnFromProvider;
+using Origin.Modules.Identity.Features.Shared;
 using Origin.Modules.Identity.Infrastructure;
 using Origin.Modules.Identity.Infrastructure.Persistence;
 
@@ -50,7 +51,9 @@ public sealed class IdentityModule : IModule
         builder.Services.AddScoped<IOperatorDirectory, OperatorDirectory>();
         builder.Services.AddScoped<IBrandAccounts, BrandAccounts>();
         builder.Services.AddSingleton<ConsumerCodes>();
+        builder.Services.AddScoped<ConsumerCodeSteps>();
         builder.Services.AddScoped<IConsumerMail, ConsumerMailSource>();
+        builder.Services.AddScoped<IConsumerContext, ConsumerContext>();
         builder.Services.AddRecoverySettings();
         builder.Services.AddOutbox<IdentityDbContext>()
             .AddEventHandler<ConsumerMailDue, ConsumerMailDueHandler, IdentityDbContext>("delete-consumer-mail");

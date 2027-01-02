@@ -15,7 +15,7 @@ public sealed class MigrationTests(DatabaseFixture server)
         var (exitCode, output) = await MigrationProcess.RunAsync(database.Migrator, CancellationToken);
 
         Assert.True(exitCode == 0, output);
-        Assert.Equal(5, (await AppliedAsync(database, "identity")).Count);
+        Assert.Equal(6, (await AppliedAsync(database, "identity")).Count);
         Assert.Single(await AppliedAsync(database, "audit"));
         Assert.Equal(2, (await AppliedAsync(database, "operations")).Count);
         Assert.Equal(5, (await AppliedAsync(database, "notification")).Count);
@@ -45,7 +45,7 @@ public sealed class MigrationTests(DatabaseFixture server)
             MigrationProcess.RunAsync(database.Migrator, CancellationToken));
 
         Assert.All(results, result => Assert.True(result.ExitCode == 0, result.Output));
-        Assert.Equal(5, (await AppliedAsync(database, "identity")).Count);
+        Assert.Equal(6, (await AppliedAsync(database, "identity")).Count);
     }
 
     private static Task<IReadOnlyList<string>> AppliedAsync(TestDatabase database, string schema) => DatabaseFixture.QueryAsync(

@@ -16,7 +16,7 @@ partial class IdentityDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20270102094224_AddConsumerLogins";
+    public override string LastMigrationId => "20270102100115_AddConsumerNotices";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -449,6 +449,10 @@ partial class IdentityDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("bytea")
                     .HasColumnName("browser_hash");
 
+                b.Property<Guid?>("ConsumerId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("consumer_id");
+
                 b.Property<DateTimeOffset>("CreatedAt")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("created_at");
@@ -468,6 +472,12 @@ partial class IdentityDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("text")
                     .HasColumnName("protected_code");
 
+                b.Property<string>("Purpose")
+                    .IsRequired()
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)")
+                    .HasColumnName("purpose");
+
                 b.Property<int>("Tries")
                     .HasColumnType("integer")
                     .HasColumnName("tries");
@@ -486,6 +496,9 @@ partial class IdentityDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("BrowserHash")
                     .IsUnique()
                     .HasDatabaseName("ix_consumer_codes_browser_hash");
+
+                b.HasIndex("ConsumerId")
+                    .HasDatabaseName("ix_consumer_codes_consumer_id");
 
                 b.HasIndex("Email", "CreatedAt")
                     .HasDatabaseName("ix_consumer_codes_email_created_at");
@@ -521,6 +534,34 @@ partial class IdentityDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("ix_consumer_logins_consumer_id_provider");
 
                 b.ToTable("consumer_logins", "identity");
+            });
+
+        modelBuilder.Entity("Origin.Modules.Identity.Domain.ConsumerNotice", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<string>("Address")
+                    .IsRequired()
+                    .HasMaxLength(254)
+                    .HasColumnType("character varying(254)")
+                    .HasColumnName("address");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<string>("Kind")
+                    .IsRequired()
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)")
+                    .HasColumnName("kind");
+
+                b.HasKey("Id")
+                    .HasName("pk_consumer_notices");
+
+                b.ToTable("consumer_notices", "identity");
             });
 
         modelBuilder.Entity("Origin.Modules.Identity.Domain.ConsumerSession", b =>
@@ -834,6 +875,15 @@ partial class IdentityDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired()
                     .HasConstraintName("fk_user_tokens_users_user_id");
+            });
+
+        modelBuilder.Entity("Origin.Modules.Identity.Domain.ConsumerCode", b =>
+            {
+                b.HasOne("Origin.Modules.Identity.Domain.Consumer", null)
+                    .WithMany()
+                    .HasForeignKey("ConsumerId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .HasConstraintName("fk_consumer_codes_consumers_consumer_id");
             });
 
         modelBuilder.Entity("Origin.Modules.Identity.Domain.ConsumerLogin", b =>

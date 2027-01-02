@@ -6,6 +6,7 @@ using Origin.BuildingBlocks.Http;
 using Origin.BuildingBlocks.Marketing;
 using Origin.BuildingBlocks.Messaging;
 using Origin.BuildingBlocks.Results;
+using Origin.BuildingBlocks.Security;
 using Origin.Modules.Content.Features.Shared;
 
 namespace Origin.Modules.Content.Features.PublicShop;
@@ -17,7 +18,7 @@ namespace Origin.Modules.Content.Features.PublicShop;
 internal sealed record VisitShopChannel(string Slug, Guid ChannelId) : IQuery<Result<string>>;
 
 internal sealed class VisitShopChannelHandler(
-    IShopAddresses addresses, PublicStorefronts storefronts, IMarketingCounts counts)
+    IShopAddresses addresses, PublicStorefronts storefronts, IConsumerContext consumers, IMarketingCounts counts)
     : IQueryHandler<VisitShopChannel, Result<string>>
 {
     public async Task<Result<string>> Handle(VisitShopChannel request, CancellationToken cancellationToken)
@@ -35,7 +36,7 @@ internal sealed class VisitShopChannelHandler(
             return $"/{request.Slug}?channel=closed";
         }
 
-        await counts.ClickedOutAsync(brandId, productId: null, consumerId: null);
+        await counts.ClickedOutAsync(brandId, productId: null, await consumers.FindIdAsync(cancellationToken));
         return channel.Address;
     }
 }

@@ -6,6 +6,7 @@ using Origin.BuildingBlocks.Http;
 using Origin.BuildingBlocks.Marketing;
 using Origin.BuildingBlocks.Messaging;
 using Origin.BuildingBlocks.Results;
+using Origin.BuildingBlocks.Security;
 using Origin.Modules.Content.Domain;
 using Origin.Modules.Content.Features.Shared;
 
@@ -27,7 +28,8 @@ internal sealed record PublicShopBlock(Guid Id, string Type, string? Heading, st
     IReadOnlyList<PublicChannelLink>? Channels);
 
 internal sealed class GetPublicShopHandler(IShopAddresses addresses, PublicStorefronts storefronts,
-    IPublishedProducts products, IMarketingCounts counts) : IQueryHandler<GetPublicShopQuery, Result<PublicShopResponse>>
+    IPublishedProducts products, IConsumerContext consumers, IMarketingCounts counts)
+    : IQueryHandler<GetPublicShopQuery, Result<PublicShopResponse>>
 {
     public async Task<Result<PublicShopResponse>> Handle(GetPublicShopQuery request, CancellationToken cancellationToken)
     {
@@ -45,7 +47,7 @@ internal sealed class GetPublicShopHandler(IShopAddresses addresses, PublicStore
                     block.ImageId, block.ImageAlt, block.Images, StorefrontPage.Resolve(block.ProductIds, cards),
                     StorefrontPage.Resolve(block.ChannelIds, channels)))
             ]);
-        await counts.ViewedAsync(brandId, productId: null, consumerId: null);
+        await counts.ViewedAsync(brandId, productId: null, await consumers.FindIdAsync(cancellationToken));
         return response;
     }
 }

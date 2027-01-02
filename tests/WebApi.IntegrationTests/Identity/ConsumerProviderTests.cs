@@ -318,8 +318,7 @@ public sealed class ConsumerProviderTests(DatabaseFixture database) : ConsumerTe
     /// <summary>Goes to a provider, signs in there and comes back. Gives the page to which the person is led.</summary>
     private async Task<string> ReturnAsync(
         ConsumerBrowser browser, string provider, Person person, ProviderAnswer answer = ProviderAnswer.Right) =>
-        await browser.FollowAsync(
-            _providers.Answer(provider, await browser.FollowAsync($"providers/{provider}/start"), person, answer));
+        await _providers.ReturnAsync(browser, provider, person, answer);
 
     /// <summary>The browser of somebody who opened an account with a provider, without an email.</summary>
     private async Task<ConsumerBrowser> OpenedAsync(string provider, string subject)

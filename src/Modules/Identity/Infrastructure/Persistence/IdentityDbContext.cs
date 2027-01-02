@@ -27,6 +27,8 @@ internal sealed class IdentityDbContext(DbContextOptions<IdentityDbContext> opti
 
     public DbSet<ConsumerCode> ConsumerCodes => Set<ConsumerCode>();
 
+    public DbSet<ConsumerNotice> ConsumerNotices => Set<ConsumerNotice>();
+
     public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
 
     protected override void OnModelCreating(ModelBuilder builder)
@@ -119,9 +121,19 @@ internal sealed class IdentityDbContext(DbContextOptions<IdentityDbContext> opti
         {
             code.ToTable("consumer_codes");
             code.Property(row => row.Id).ValueGeneratedNever();
+            code.Property(row => row.Purpose).HasMaxLength(16);
             code.Property(row => row.Email).HasMaxLength(Consumer.EmailLength);
             code.HasIndex(row => row.BrowserHash).IsUnique();
             code.HasIndex(row => new { row.Email, row.CreatedAt });
+            code.HasOne<Consumer>().WithMany().HasForeignKey(row => row.ConsumerId).OnDelete(DeleteBehavior.Cascade);
+        });
+        // No reference to the account, because it must outlive a deletion.
+        builder.Entity<ConsumerNotice>(notice =>
+        {
+            notice.ToTable("consumer_notices");
+            notice.Property(row => row.Id).ValueGeneratedNever();
+            notice.Property(row => row.Kind).HasMaxLength(32);
+            notice.Property(row => row.Address).HasMaxLength(Consumer.EmailLength);
         });
     }
 }

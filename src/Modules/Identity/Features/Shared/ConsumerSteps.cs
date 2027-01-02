@@ -1,6 +1,10 @@
 using Microsoft.EntityFrameworkCore;
+using Origin.BuildingBlocks.Consumers;
+using Origin.BuildingBlocks.Outbox;
 using Origin.BuildingBlocks.Results;
+using Origin.BuildingBlocks.Stages;
 using Origin.Modules.Identity.Domain;
+using Origin.Modules.Identity.Features.DeleteConsumerMail;
 using Origin.Modules.Identity.Infrastructure.Persistence;
 
 namespace Origin.Modules.Identity.Features.Shared;
@@ -48,6 +52,17 @@ internal static class ConsumerSteps
             return Result.Failure(SignInError.SessionEnded());
 
         return session.IsFresh(now) ? Result.Success() : Result.Failure(ConsumerError.NotFresh());
+    }
+
+    /// <summary>Adds a last message to an address that the account gives up. The caller saves it.</summary>
+    public static void AddNotice(
+        this IdentityDbContext context, string kind, string address, RecoverySettings recovery, TimeProvider time)
+    {
+        var now = time.GetUtcNow();
+        var notice = new ConsumerNotice { Id = Guid.CreateVersion7(now), Kind = kind, Address = address, CreatedAt = now };
+        context.Add(notice);
+        context.AppendEvent(new ConsumerMailRequested(notice.Id), recovery, time);
+        context.AppendEvent(new ConsumerMailDue(notice.Id), recovery, time, now + ConsumerNotice.Retention);
     }
 
     /// <summary>Connects a provider account. Returns false if it, or another one of this provider, is already connected.</summary>

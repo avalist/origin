@@ -105,6 +105,12 @@ internal sealed class FakeProviders : IDisposable
         return QueryHelpers.AddQueryString($"providers/{provider}/callback", back);
     }
 
+    /// <summary>Goes to a provider, signs in there and comes back. Gives the page to which the person is led.</summary>
+    internal async Task<string> ReturnAsync(
+        ConsumerBrowser browser, string provider, Person person, ProviderAnswer answer = ProviderAnswer.Right) =>
+        await browser.FollowAsync(
+            Answer(provider, await browser.FollowAsync($"providers/{provider}/start"), person, answer));
+
     public void Dispose()
     {
         _listener.Close();

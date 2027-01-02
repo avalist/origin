@@ -18,6 +18,12 @@ internal sealed class ConsumerCode
     /// <summary>How long the row is kept.</summary>
     public static readonly TimeSpan Retention = TimeSpan.FromDays(1);
 
+    /// <summary>It signs in, and opens an account if the address has none.</summary>
+    public const string SignIn = "sign_in";
+
+    /// <summary>It gives the account that asked for it this address.</summary>
+    public const string ChangeEmail = "change_email";
+
     private const int BrowserTokenBytes = 32;
 
     private ConsumerCode()
@@ -25,6 +31,11 @@ internal sealed class ConsumerCode
     }
 
     public Guid Id { get; private init; }
+
+    public string Purpose { get; private init; } = null!;
+
+    /// <summary>The account whose email changes. Null for signing in.</summary>
+    public Guid? ConsumerId { get; private init; }
 
     /// <summary>Lower case.</summary>
     public string Email { get; private init; } = null!;
@@ -50,12 +61,14 @@ internal sealed class ConsumerCode
     public DateTimeOffset? UsedAt { get; init; }
 
     public static (string BrowserToken, ConsumerCode Code) Create(
-        string email, string protectedCode, DateTimeOffset now, bool withProvider = false)
+        string email, string protectedCode, DateTimeOffset now, bool withProvider = false, Guid? consumerId = null)
     {
         var token = SecretCode.Create(BrowserTokenBytes);
         return (token, new ConsumerCode
         {
             Id = Guid.CreateVersion7(now),
+            Purpose = consumerId is null ? SignIn : ChangeEmail,
+            ConsumerId = consumerId,
             Email = email,
             ProtectedCode = protectedCode,
             BrowserHash = SecretCode.Hash(token),
