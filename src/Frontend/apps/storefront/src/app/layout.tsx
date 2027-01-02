@@ -1,7 +1,9 @@
 import { fitCovers } from '@origin/storefront-view'
 import { Input } from '@origin/ui'
 import type { Metadata, Viewport } from 'next'
+import { cookies } from 'next/headers'
 import type { ReactNode } from 'react'
+import { sessionCookie } from '../shared/consumer-cookies'
 import { SiteFooter } from '../shared/SiteFooter'
 import { SiteMenu } from '../shared/SiteMenu'
 import './globals.css'
@@ -16,7 +18,9 @@ export const metadata: Metadata = {
 export const viewport: Viewport = { themeColor: '#fffdf9' }
 
 /** Each page brings its own main content, with the ID `content`. Links are plain, so that no page is kept or fetched early. */
-export default function RootLayout({ children }: { children: ReactNode }) {
+export default async function RootLayout({ children }: { children: ReactNode }) {
+  // Only names the link. The pages behind it ask the API who is signed in.
+  const isSignedIn = (await cookies()).has(sessionCookie)
   return (
     <html lang="th">
       <body className="flex min-h-dvh flex-col">
@@ -28,7 +32,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         >
           ข้ามไปเนื้อหา
         </a>
-        <header className="mx-auto flex min-h-[4.75rem] w-full max-w-[120rem] flex-wrap items-center gap-x-4 gap-y-1 px-(--gut) pt-2 pb-1 leading-[1.4] md:flex-nowrap md:py-2">
+        <header className="mx-auto flex min-h-[4.75rem] w-full max-w-[120rem] flex-wrap items-center gap-x-2 gap-y-1 px-(--gut) pt-2 pb-1 leading-[1.4] md:flex-nowrap xl:gap-x-4 md:py-2">
           <p className="grid lg:flex lg:items-baseline lg:gap-x-3">
             <a href="/" className="text-xl font-semibold whitespace-nowrap lg:text-2xl">
               Coffee Collective
@@ -40,7 +44,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
           <form
             action="/products"
             role="search"
-            className="relative ml-auto min-w-32 flex-1 md:max-w-[22rem]"
+            className="relative ml-auto min-w-20 flex-1 max-[22rem]:order-1 md:max-w-[22rem]"
           >
             <Input
               type="search"
@@ -70,9 +74,24 @@ export default function RootLayout({ children }: { children: ReactNode }) {
           </form>
           <a
             href="/for-brands"
-            className="hidden min-h-11 items-center whitespace-nowrap decoration-1 underline-offset-[0.45em] hover:underline lg:inline-flex"
+            className="hidden min-h-11 items-center whitespace-nowrap decoration-1 underline-offset-[0.45em] hover:underline xl:inline-flex"
           >
             สำหรับแบรนด์
+          </a>
+          <a
+            href={isSignedIn ? '/account' : '/sign-in'}
+            className="inline-flex min-h-11 min-w-11 items-center max-[22rem]:ml-auto justify-center gap-2 whitespace-nowrap decoration-1 underline-offset-[0.45em] hover:underline"
+          >
+            <svg
+              viewBox="0 0 24 24"
+              aria-hidden="true"
+              className="size-5 shrink-0 fill-none stroke-current stroke-[1.75]"
+              strokeLinecap="round"
+            >
+              <circle cx="12" cy="8" r="4" />
+              <path d="M4.5 20c.8-3.6 3.8-5.5 7.5-5.5s6.7 1.9 7.5 5.5" />
+            </svg>
+            <span className="max-xl:sr-only">{isSignedIn ? 'บัญชีของฉัน' : 'เข้าสู่ระบบ'}</span>
           </a>
         </header>
         <div className="grow">{children}</div>

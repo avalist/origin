@@ -38,6 +38,14 @@ var mailpit = builder.AddContainer("mailpit", "axllent/mailpit", "v1.35.1")
     .WithHttpHealthCheck("/readyz");
 var smtp = mailpit.GetEndpoint("smtp");
 
+// Stands in for the providers with which consumers sign in. Its page takes any user ID. Facebook is missing, because this
+// server reads an access token only from a header, and Facebook gets it in the address.
+var providers = builder.AddContainer("sign-in-providers", "navikt/mock-oauth2-server", "8.1.1")
+    .WithImageRegistry("ghcr.io")
+    .WithEnvironment("JSON_CONFIG", """{"interactiveLogin":true}""")
+    .WithHttpEndpoint(targetPort: 8080, name: "http")
+    .WithHttpHealthCheck("/isalive");
+
 // Holds private files, such as the documents of a brand. Files belong to database rows, so both are kept or neither is.
 var filesSecret = AddPassword("files-evidence-secret");
 var imageSecret = AddPassword("files-images-secret");
@@ -53,6 +61,13 @@ var api = WithFileSettings(WithRecoverySettings(
     .WithEnvironment("Storefront__Origin", "http://localhost:3000")
     .WithHttpHealthCheck("/health")
     .WaitForCompletion(migrations);
+// The API does not wait for the providers, because everything else must work while one is down.
+foreach (var provider in (string[])["google", "line", "microsoft"])
+{
+    api.WithEnvironment($"ConsumerProviders__{provider}__ClientId", "origin-local")
+        .WithEnvironment($"ConsumerProviders__{provider}__ClientSecret", "simulated-provider-without-a-real-secret")
+        .WithEnvironment($"ConsumerProviders__{provider}__Authority", ReferenceExpression.Create($"{providers.GetEndpoint("http")}/{provider}"));
+}
 
 WithFileSettings(WithRecoverySettings(builder.AddDotnetProject(
         "background-jobs", "../BackgroundJobs/BackgroundJobs.csproj", options => options.LaunchProfileName = "http")))

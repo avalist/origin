@@ -66,6 +66,15 @@ public abstract class OutboxTest(DatabaseFixture database) : DatabaseTest(databa
 
     protected async Task<string> ScalarAsync(string sql) => Assert.Single(await QueryAsync(sql));
 
+    /// <summary>Every table of every module with a row that contains the text, with or without the hyphens of an ID.</summary>
+    private protected Task<IReadOnlyList<string>> TablesWithAsync(string text) => DatabaseFixture.QueryAsync(Database.Migrator, $"""
+        SELECT schemaname || '.' || tablename FROM pg_tables
+        WHERE schemaname NOT IN ('pg_catalog', 'information_schema') AND (xpath('/row/found/text()', query_to_xml(format(
+            'SELECT count(*) AS found FROM %I.%I AS item WHERE replace(item::text, ''-'', '''') ILIKE ''%%{text.Replace("-", "", StringComparison.Ordinal)}%%''',
+            schemaname, tablename), false, true, '')))[1]::text::int > 0
+        ORDER BY 1
+        """);
+
     /// <summary>For example <c>processed 1</c>, <c>failed 8 timeout</c> or <c>waiting 0</c>.</summary>
     protected Task<string> StateAsync(Guid eventId) => ScalarAsync($"""
         SELECT concat_ws(' ', CASE WHEN processed_at IS NOT NULL THEN 'processed' WHEN failed_at IS NOT NULL THEN 'failed' ELSE 'waiting' END,

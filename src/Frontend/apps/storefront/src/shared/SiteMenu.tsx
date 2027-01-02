@@ -27,7 +27,7 @@ export function SiteMenu() {
           key={href}
           href={href}
           aria-current={path === href ? 'page' : undefined}
-          className="inline-flex min-h-11 items-center whitespace-nowrap decoration-1 underline-offset-[0.45em] hover:underline aria-[current]:font-medium aria-[current]:underline max-md:last:hidden"
+          className="inline-flex min-h-11 items-center whitespace-nowrap decoration-1 underline-offset-[0.45em] hover:underline aria-[current]:font-medium aria-[current]:underline max-lg:last:hidden"
         >
           {name}
         </a>

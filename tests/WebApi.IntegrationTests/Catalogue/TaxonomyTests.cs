@@ -101,6 +101,7 @@ public sealed class TaxonomyTests(DatabaseFixture server)
         using var certificate = new TestCertificate();
         await using var api = new AdminApi(database.App, configure: host => host.UseEnvironment("Production")
             .UseSetting(ApiSecurityExtensions.BrandOriginKey, "https://localhost:3001")
+            .UseSetting(ApiSecurityExtensions.StorefrontOriginKey, "https://localhost:3000")
             .UseSetting("DataProtection:CertificatePath", certificate.Path)
             .UseSetting("DataProtection:CertificatePassword", certificate.Password));
         Assert.Equal(HttpStatusCode.NotFound, await api.Browser().StatusAsync(Processes));

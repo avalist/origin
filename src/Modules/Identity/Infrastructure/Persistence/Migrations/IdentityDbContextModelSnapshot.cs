@@ -16,7 +16,7 @@ partial class IdentityDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261228073825_AddSessionAudience";
+    public override string LastMigrationId => "20270102131808_AddConsumerCodeCounts";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -310,6 +310,341 @@ partial class IdentityDbContextModelSnapshot : ModelSnapshot
                     });
             });
 
+        modelBuilder.Entity("Origin.BuildingBlocks.Outbox.HandlerReceipt", b =>
+            {
+                b.Property<Guid>("EventId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("event_id");
+
+                b.Property<string>("Handler")
+                    .HasMaxLength(128)
+                    .HasColumnType("character varying(128)")
+                    .HasColumnName("handler");
+
+                b.Property<DateTimeOffset>("HandledAt")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("handled_at")
+                    .HasDefaultValueSql("now()");
+
+                b.HasKey("EventId", "Handler")
+                    .HasName("pk_handler_receipts");
+
+                b.ToTable("handler_receipts", "identity");
+            });
+
+        modelBuilder.Entity("Origin.BuildingBlocks.Outbox.OutboxMessage", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<Guid>("AggregateId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("aggregate_id");
+
+                b.Property<int>("AggregateVersion")
+                    .HasColumnType("integer")
+                    .HasColumnName("aggregate_version");
+
+                b.Property<int>("Attempts")
+                    .HasColumnType("integer")
+                    .HasColumnName("attempts");
+
+                b.Property<string>("ErrorCode")
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("error_code");
+
+                b.Property<DateTimeOffset?>("FailedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("failed_at");
+
+                b.Property<Guid?>("LeaseId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("lease_id");
+
+                b.Property<DateTimeOffset?>("LeaseUntil")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("lease_until");
+
+                b.Property<DateTimeOffset>("NextAttemptAt")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("next_attempt_at")
+                    .HasDefaultValueSql("now()");
+
+                b.Property<DateTimeOffset>("OccurredAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("occurred_at");
+
+                b.Property<string>("Payload")
+                    .IsRequired()
+                    .HasColumnType("jsonb")
+                    .HasColumnName("payload");
+
+                b.Property<DateTimeOffset?>("ProcessedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("processed_at");
+
+                b.Property<string>("RecoveryPeriod")
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)")
+                    .HasColumnName("recovery_period");
+
+                b.Property<string>("TraceParent")
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)")
+                    .HasColumnName("trace_parent");
+
+                b.Property<string>("Type")
+                    .IsRequired()
+                    .HasMaxLength(128)
+                    .HasColumnType("character varying(128)")
+                    .HasColumnName("type");
+
+                b.HasKey("Id")
+                    .HasName("pk_outbox_messages");
+
+                b.HasIndex("NextAttemptAt")
+                    .HasDatabaseName("ix_outbox_messages_waiting")
+                    .HasFilter("processed_at IS NULL AND failed_at IS NULL");
+
+                b.ToTable("outbox_messages", "identity");
+            });
+
+        modelBuilder.Entity("Origin.Modules.Identity.Domain.Consumer", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<string>("Email")
+                    .HasMaxLength(254)
+                    .HasColumnType("character varying(254)")
+                    .HasColumnName("email");
+
+                b.HasKey("Id")
+                    .HasName("pk_consumers");
+
+                b.HasIndex("Email")
+                    .IsUnique()
+                    .HasDatabaseName("ix_consumers_email");
+
+                b.ToTable("consumers", "identity");
+            });
+
+        modelBuilder.Entity("Origin.Modules.Identity.Domain.ConsumerAddressKey", b =>
+            {
+                b.Property<int>("Id")
+                    .HasColumnType("integer")
+                    .HasColumnName("id");
+
+                b.Property<byte[]>("ProtectedKey")
+                    .IsRequired()
+                    .HasColumnType("bytea")
+                    .HasColumnName("protected_key");
+
+                b.HasKey("Id")
+                    .HasName("pk_consumer_address_keys");
+
+                b.ToTable("consumer_address_keys", "identity");
+            });
+
+        modelBuilder.Entity("Origin.Modules.Identity.Domain.ConsumerCode", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<byte[]>("BrowserHash")
+                    .IsRequired()
+                    .HasColumnType("bytea")
+                    .HasColumnName("browser_hash");
+
+                b.Property<Guid?>("ConsumerId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("consumer_id");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<string>("Email")
+                    .IsRequired()
+                    .HasMaxLength(254)
+                    .HasColumnType("character varying(254)")
+                    .HasColumnName("email");
+
+                b.Property<DateTimeOffset>("ExpiresAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("expires_at");
+
+                b.Property<string>("ProtectedCode")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("protected_code");
+
+                b.Property<string>("Purpose")
+                    .IsRequired()
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)")
+                    .HasColumnName("purpose");
+
+                b.Property<int>("Tries")
+                    .HasColumnType("integer")
+                    .HasColumnName("tries");
+
+                b.Property<DateTimeOffset?>("UsedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("used_at");
+
+                b.Property<bool>("WithProvider")
+                    .HasColumnType("boolean")
+                    .HasColumnName("with_provider");
+
+                b.HasKey("Id")
+                    .HasName("pk_consumer_codes");
+
+                b.HasIndex("BrowserHash")
+                    .IsUnique()
+                    .HasDatabaseName("ix_consumer_codes_browser_hash");
+
+                b.HasIndex("ConsumerId")
+                    .HasDatabaseName("ix_consumer_codes_consumer_id");
+
+                b.HasIndex("Email", "CreatedAt")
+                    .HasDatabaseName("ix_consumer_codes_email_created_at");
+
+                b.ToTable("consumer_codes", "identity");
+            });
+
+        modelBuilder.Entity("Origin.Modules.Identity.Domain.ConsumerCodeCount", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<byte[]>("AddressHash")
+                    .IsRequired()
+                    .HasColumnType("bytea")
+                    .HasColumnName("address_hash");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.HasKey("Id")
+                    .HasName("pk_consumer_code_counts");
+
+                b.HasIndex("AddressHash", "CreatedAt")
+                    .HasDatabaseName("ix_consumer_code_counts_address_hash_created_at");
+
+                b.ToTable("consumer_code_counts", "identity");
+            });
+
+        modelBuilder.Entity("Origin.Modules.Identity.Domain.ConsumerLogin", b =>
+            {
+                b.Property<string>("Provider")
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)")
+                    .HasColumnName("provider");
+
+                b.Property<string>("Subject")
+                    .HasMaxLength(255)
+                    .HasColumnType("character varying(255)")
+                    .HasColumnName("subject");
+
+                b.Property<Guid>("ConsumerId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("consumer_id");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.HasKey("Provider", "Subject")
+                    .HasName("pk_consumer_logins");
+
+                b.HasIndex("ConsumerId", "Provider")
+                    .IsUnique()
+                    .HasDatabaseName("ix_consumer_logins_consumer_id_provider");
+
+                b.ToTable("consumer_logins", "identity");
+            });
+
+        modelBuilder.Entity("Origin.Modules.Identity.Domain.ConsumerNotice", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<string>("Address")
+                    .IsRequired()
+                    .HasMaxLength(254)
+                    .HasColumnType("character varying(254)")
+                    .HasColumnName("address");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<string>("Kind")
+                    .IsRequired()
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)")
+                    .HasColumnName("kind");
+
+                b.HasKey("Id")
+                    .HasName("pk_consumer_notices");
+
+                b.ToTable("consumer_notices", "identity");
+            });
+
+        modelBuilder.Entity("Origin.Modules.Identity.Domain.ConsumerSession", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<Guid>("ConsumerId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("consumer_id");
+
+                b.Property<DateTimeOffset>("ExpiresAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("expires_at");
+
+                b.Property<DateTimeOffset>("LastUsedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("last_used_at");
+
+                b.Property<DateTimeOffset>("SignedInAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("signed_in_at");
+
+                b.Property<byte[]>("TokenHash")
+                    .IsRequired()
+                    .HasColumnType("bytea")
+                    .HasColumnName("token_hash");
+
+                b.HasKey("Id")
+                    .HasName("pk_consumer_sessions");
+
+                b.HasIndex("ConsumerId")
+                    .HasDatabaseName("ix_consumer_sessions_consumer_id");
+
+                b.HasIndex("TokenHash")
+                    .IsUnique()
+                    .HasDatabaseName("ix_consumer_sessions_token_hash");
+
+                b.ToTable("consumer_sessions", "identity");
+            });
+
         modelBuilder.Entity("Origin.Modules.Identity.Domain.RecoveryCode", b =>
             {
                 b.Property<Guid>("Id")
@@ -581,6 +916,35 @@ partial class IdentityDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired()
                     .HasConstraintName("fk_user_tokens_users_user_id");
+            });
+
+        modelBuilder.Entity("Origin.Modules.Identity.Domain.ConsumerCode", b =>
+            {
+                b.HasOne("Origin.Modules.Identity.Domain.Consumer", null)
+                    .WithMany()
+                    .HasForeignKey("ConsumerId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .HasConstraintName("fk_consumer_codes_consumers_consumer_id");
+            });
+
+        modelBuilder.Entity("Origin.Modules.Identity.Domain.ConsumerLogin", b =>
+            {
+                b.HasOne("Origin.Modules.Identity.Domain.Consumer", null)
+                    .WithMany()
+                    .HasForeignKey("ConsumerId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_consumer_logins_consumers_consumer_id");
+            });
+
+        modelBuilder.Entity("Origin.Modules.Identity.Domain.ConsumerSession", b =>
+            {
+                b.HasOne("Origin.Modules.Identity.Domain.Consumer", null)
+                    .WithMany()
+                    .HasForeignKey("ConsumerId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_consumer_sessions_consumers_consumer_id");
             });
 
         modelBuilder.Entity("Origin.Modules.Identity.Domain.RecoveryCode", b =>

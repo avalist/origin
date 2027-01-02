@@ -1,7 +1,7 @@
 namespace Origin.Modules.Notification.Domain;
 
 /// <summary>
-/// The email for one notice, for one issue of an invitation, or for the owner of a brand. It holds no address: that is
+/// The email for one notice, for one issue of an invitation, for the owner of a brand, or for a consumer. It holds no address: that is
 /// looked up just before sending.
 /// </summary>
 internal sealed class NoticeEmail
@@ -20,9 +20,12 @@ internal sealed class NoticeEmail
     /// <summary>The event that the email is about.</summary>
     public Guid? SourceEventId { get; init; }
 
+    /// <summary>What <see cref="Origin.BuildingBlocks.Consumers.IConsumerMail"/> knows the email by.</summary>
+    public Guid? ConsumerMailId { get; init; }
+
     /// <summary>
-    /// Set if nothing was to be sent: the operator was no longer active, the brand had no owner, the invitation had
-    /// ended or been replaced, or email was off when the invitation was issued.
+    /// Set if nothing was to be sent: the operator was no longer active, the brand had no owner, the invitation or
+    /// code had ended or been replaced, or email was off when the invitation or code was issued.
     /// </summary>
     public DateTimeOffset? SkippedAt { get; set; }
 }

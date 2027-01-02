@@ -152,12 +152,4 @@ public sealed class EngagementPairTests(DatabaseFixture database) : OutboxTest(d
     private Task<string> ClosedAtAsync() => ScalarAsync("SELECT closed_at::text FROM reporting.months WHERE closed_at IS NOT NULL");
 
     private string Name(string column) => $"CASE {column} WHEN '{_brand}' THEN 'brand' WHEN '{_other}' THEN 'other' END";
-
-    /// <summary>Every table of every module with a row that contains the text, with or without the hyphens of an ID.</summary>
-    private Task<IReadOnlyList<string>> TablesWithAsync(string text) => DatabaseFixture.QueryAsync(Database.Migrator, $"""
-        SELECT schemaname || '.' || tablename FROM pg_tables
-        WHERE schemaname NOT IN ('pg_catalog', 'information_schema') AND (xpath('/row/found/text()', query_to_xml(format(
-            'SELECT count(*) AS found FROM %I.%I AS item WHERE replace(item::text, ''-'', '''') ILIKE ''%%{text}%%''',
-            schemaname, tablename), false, true, '')))[1]::text::int > 0
-        """);
 }

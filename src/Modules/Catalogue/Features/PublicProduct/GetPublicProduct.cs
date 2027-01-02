@@ -6,6 +6,7 @@ using Origin.BuildingBlocks.Http;
 using Origin.BuildingBlocks.Marketing;
 using Origin.BuildingBlocks.Messaging;
 using Origin.BuildingBlocks.Results;
+using Origin.BuildingBlocks.Security;
 using Origin.Modules.Catalogue.Features.Shared;
 
 namespace Origin.Modules.Catalogue.Features.PublicProduct;
@@ -54,7 +55,8 @@ internal sealed record PublicProductSize(
     Guid Id, int Grams, string Format, string? Grind, string PriceThb, string Availability);
 
 internal sealed class GetPublicProductHandler(
-    IShopAddresses addresses, PublicProducts products, IPublicStorefronts storefronts, IMarketingCounts counts)
+    IShopAddresses addresses, PublicProducts products, IPublicStorefronts storefronts, IConsumerContext consumers,
+    IMarketingCounts counts)
     : IQueryHandler<GetPublicProductQuery, Result<PublicProductResponse>>
 {
     public async Task<Result<PublicProductResponse>> Handle(
@@ -72,7 +74,7 @@ internal sealed class GetPublicProductHandler(
                     shown.LabelOf(size.Format), size.Grind is { } grind ? shown.LabelOf(grind) : null, size.LivePriceThb, size.LiveAvailability))
             ],
             [.. shown.Channels.Select(PublicChannelLink.From)]);
-        await counts.ViewedAsync(brandId, request.ProductId, consumerId: null);
+        await counts.ViewedAsync(brandId, request.ProductId, await consumers.FindIdAsync(cancellationToken));
         return response;
     }
 }

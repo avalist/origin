@@ -33,6 +33,9 @@ internal sealed class SessionAuthentication(
 
     protected override async Task<AuthenticateResult> HandleAuthenticateAsync()
     {
+        if (ApiSecurityExtensions.IsConsumerRequest(Request))
+            return AuthenticateResult.NoResult();
+
         var area = AuthArea.Of(Request).Audience;
         if (!Request.Cookies.TryGetValue(SessionCookie.Name(area), out var token) || string.IsNullOrEmpty(token))
             return AuthenticateResult.NoResult();

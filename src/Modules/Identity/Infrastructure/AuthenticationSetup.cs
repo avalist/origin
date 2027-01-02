@@ -22,6 +22,9 @@ internal static class AuthenticationSetup
     /// <summary>The rate limit of the requests that check a secret.</summary>
     public const string AuthLimit = ApiSecurityExtensions.SecretCheckLimit;
 
+    /// <summary>The rate limit of everything that sends or checks a code of a consumer, or starts a provider.</summary>
+    public const string ConsumerLimit = "consumer";
+
     public const string CsrfHeader = "X-CSRF-Token";
 
     private const int AuthRequestsPerMinute = 20;
@@ -33,8 +36,10 @@ internal static class AuthenticationSetup
         services.AddSingleton<DecoyHash>();
         services.AddScoped<PasswordDecoy>();
         services.AddSingleton<PendingSecrets>();
+        services.AddScoped<ConsumerSessions>();
         services.AddAuthentication(SessionAuthentication.SchemeName)
-            .AddScheme<AuthenticationSchemeOptions, SessionAuthentication>(SessionAuthentication.SchemeName, null);
+            .AddScheme<AuthenticationSchemeOptions, SessionAuthentication>(SessionAuthentication.SchemeName, null)
+            .AddScheme<AuthenticationSchemeOptions, ConsumerAuthentication>(ConsumerAuthentication.SchemeName, null);
         services.AddAuthorization(AddPolicies);
 
         services.AddAntiforgery(options =>
@@ -57,15 +62,20 @@ internal static class AuthenticationSetup
                 context.HttpContext.RequestServices.GetRequiredService<SecurityMetrics>().RateLimited();
                 return ValueTask.CompletedTask;
             };
-            options.AddPolicy(AuthLimit, context => RateLimitPartition.GetFixedWindowLimiter(
-                context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
-                _ => new FixedWindowRateLimiterOptions
-                {
-                    PermitLimit = AuthRequestsPerMinute,
-                    Window = TimeSpan.FromMinutes(1)
-                }));
+            options.AddPolicy(AuthLimit, PerAddress);
+            // Counted apart, so that visitors of the storefront cannot use up the limit of the portals.
+            options.AddPolicy(ConsumerLimit, PerAddress);
         });
     }
+
+    private static RateLimitPartition<string> PerAddress(HttpContext context) =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = AuthRequestsPerMinute,
+                Window = TimeSpan.FromMinutes(1)
+            });
 
     private static void AddPolicies(AuthorizationOptions options)
     {
@@ -76,6 +86,9 @@ internal static class AuthenticationSetup
         options.AddPolicy(MfaPending, policy => policy.RequireClaim(SessionClaims.Stage, mfaRequired));
         options.AddPolicy(MayEnroll, policy => policy.RequireClaim(SessionClaims.Stage,
             SessionClaims.Name(SessionStage.Enrolling), SessionClaims.Name(SessionStage.Setup)));
+        // Names its scheme, so a portal session never counts here. The other policies use the portals' scheme.
+        options.AddPolicy(ConsumerAccess.Policy, policy => policy
+            .AddAuthenticationSchemes(ConsumerAuthentication.SchemeName).RequireClaim(ConsumerAuthentication.ConsumerClaim));
         foreach (var permission in Permissions.All)
             options.AddPolicy(Permissions.Policy(permission), policy => policy.RequireClaim(Permissions.ClaimType, permission));
     }

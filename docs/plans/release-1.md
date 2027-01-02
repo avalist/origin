@@ -108,3 +108,19 @@ The project developer approved these changes. They replace the matching US-024, 
 - Membership stays the same.
 
 Next: `cp-implement-spec R1-FS12 C01`.
+
+## R1-FS15 replan, 2027-01-02
+
+The project developer approved these changes. They replace the matching R1-FS15 scope, membership and prerequisites in slice plan 2.1. Issues #1 to #3 are at source revision 2, and #170 and #171 at 1.
+
+- US-072 (#170), social sign-in, and US-073 (#171), account deletion, join R1-FS15. All five stories share the same accounts and sessions, and deletion must exist before real accounts open.
+- US-003 (#3) now also depends on US-002 (#2) and US-072 (#170), because it ends sessions on all devices and uses connected providers.
+- US-073 also depends on TF-16 (#79), because deletion must remove the account's rows from `reporting.pairs`.
+- The estimate of 7 in slice plan 2.1 covered three smaller stories and no longer applies. The spec should split the work into several chunks.
+- No spike is added. Local work uses a simulated provider. Registering the app with Google, LINE, Facebook and Microsoft must be done before real use.
+- Before the specs of R1-FS16 and R1-FS17, `cp-to-stories` must revise US-039 (#39), US-044 (#44) and US-045 (#45) to say what account deletion does to their data. Review whether TSP-19 (#107) needs #171 when it is planned.
+- The privacy notice and any minimum age stay open under BRD-VAL-05 and VAL-06. Until they are settled, work uses synthetic data only.
+
+Changed later on 2027-01-02: the Founder turned email codes off for now, and LINE, Facebook, Google and Microsoft are the ways to sign in. Sign in with Apple is left out. Issues #1 to #3 are at source revision 3 and #170 at 2. Membership and prerequisites stay. The spec is at revision 3, with chunks C06 and C07.
+
+Next: `cp-implement-spec R1-FS15 C06`.

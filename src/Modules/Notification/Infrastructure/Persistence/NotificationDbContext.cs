@@ -31,7 +31,7 @@ internal sealed class NotificationDbContext(DbContextOptions<NotificationDbConte
         modelBuilder.Entity<NoticeEmail>(email =>
         {
             email.ToTable("emails", table => table.HasCheckConstraint("ck_emails_one_kind",
-                "num_nonnulls(notice_id, invitation_id, owner_brand_id) = 1"
+                "num_nonnulls(notice_id, invitation_id, owner_brand_id, consumer_mail_id) = 1"
                 + " AND (invitation_id IS NULL) = (issue_number IS NULL)"
                 + " AND (owner_brand_id IS NULL) = (owner_template IS NULL)"
                 + " AND (owner_brand_id IS NULL) = (source_event_id IS NULL)"));
@@ -40,6 +40,7 @@ internal sealed class NotificationDbContext(DbContextOptions<NotificationDbConte
             email.HasIndex(row => new { row.InvitationId, row.IssueNumber }).IsUnique();
             email.Property(row => row.OwnerTemplate).HasMaxLength(64);
             email.HasIndex(row => row.SourceEventId).IsUnique();
+            email.HasIndex(row => row.ConsumerMailId).IsUnique();
             email.HasOne<Notice>().WithOne().HasForeignKey<NoticeEmail>(row => row.NoticeId)
                 .OnDelete(DeleteBehavior.Cascade);
         });

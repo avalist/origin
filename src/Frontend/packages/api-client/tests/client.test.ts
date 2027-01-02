@@ -116,6 +116,21 @@ describe('requests', () => {
     expect(requests).toEqual([{ method: 'GET', url: '/api/v1/platform/status', body: '' }])
   })
 
+  test('shows the headers of every answer, also of a refusal', async () => {
+    const setCookies: string[][] = []
+    const api = createApiClient<SamplePaths>({
+      baseUrl: await serve((_, response) => {
+        response.setHeader('Set-Cookie', ['a=1; Path=/', 'b=2; Path=/'])
+        answer(400, problem, 'application/problem+json')(_, response)
+      }),
+      onResponseHeaders: (headers) => setCookies.push(headers.getSetCookie()),
+    })
+
+    await failure(api.post('/api/v1/items', { body: { name: 'กาแฟ' } }))
+
+    expect(setCookies).toEqual([['a=1; Path=/', 'b=2; Path=/']])
+  })
+
   test('sends path, query and body values safely', async () => {
     const api = createApiClient<SamplePaths>({ baseUrl: `${await serve(answer(200, {}))}/` })
 
