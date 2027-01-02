@@ -1,6 +1,6 @@
 import type { Metadata } from 'next'
 import { cookies, headers } from 'next/headers'
-import { pageBefore, returnCookie } from '../../features/sign-in/return-path'
+import { pageBefore, returnCookie } from '../../shared/return-path'
 import { SignInPage } from '../../features/sign-in/SignInPage'
 import { findSession, loadSignIn } from '../../shared/load-consumer'
 

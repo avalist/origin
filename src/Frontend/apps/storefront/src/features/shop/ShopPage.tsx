@@ -3,10 +3,25 @@ import { ClosedChannelAlert } from '../../shared/ClosedChannelAlert'
 import { channelNotice } from '../../shared/public-page'
 import { SellerPanel } from '../../shared/SellerPanel'
 import { shopImageUrl } from '../../shared/shop-image-url'
+import type { SavedState } from '../../shared/load-saved-state'
+import { FollowButton, SaveProblem } from '../../shared/SaveForms'
 import type { Shop } from './load-shop'
 
-/** @param isChannelClosed Whether the visitor comes back from a link out that is no longer allowed. */
-export function ShopPage({ shop, isChannelClosed }: { shop: Shop; isChannelClosed: boolean }) {
+/**
+ * @param saved Without it, the button to follow is absent.
+ * @param isChannelClosed Whether the visitor comes back from a link out that is no longer allowed.
+ */
+export function ShopPage({
+  shop,
+  saved,
+  problem,
+  isChannelClosed,
+}: {
+  shop: Shop
+  saved?: SavedState
+  problem: unknown
+  isChannelClosed: boolean
+}) {
   const covers = new Map(
     shop.blocks
       .flatMap((block) => block.products ?? [])
@@ -18,6 +33,16 @@ export function ShopPage({ shop, isChannelClosed }: { shop: Shop; isChannelClose
         <div className="mx-auto max-w-[120rem] px-(--gut) py-4">
           <ClosedChannelAlert />
         </div>
+      )}
+      {/* Ours, so it stands outside of what the brand designed. */}
+      {saved && (
+        <section
+          aria-label="ติดตามร้าน"
+          className="mx-auto flex max-w-[120rem] flex-wrap items-center justify-end gap-4 px-(--gut) pt-1 pb-3"
+        >
+          <SaveProblem problem={problem} />
+          <FollowButton saved={saved} brandId={shop.brandId} returnTo={`/${shop.slug}`} />
+        </section>
       )}
       <Storefront
         view={toView(shop)}

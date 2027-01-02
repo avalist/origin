@@ -10,19 +10,26 @@ const links = [
   ['/#brew', 'วิธีชง'],
 ] as const
 
+/** As many as for a guest, so that they still fit. */
+const signedInLinks = [
+  ...links.slice(0, 3),
+  ['/following', 'ที่ติดตาม'] as const,
+  ...links.slice(3, 4),
+]
+
 /**
  * The main menu. Small screens have no room for the last link, which only leads to a part of the home page.
  *
  * It runs in the browser too only because a layout on the server does not know the current page.
  */
-export function SiteMenu() {
+export function SiteMenu({ isSignedIn }: { isSignedIn: boolean }) {
   const path = usePathname()
   return (
     <nav
       aria-label="เมนูหลัก"
       className="order-last flex w-full gap-x-[clamp(0.5rem,17vw-2.9rem,2rem)] md:order-none md:ml-[clamp(0.5rem,2vw,2.5rem)] md:w-auto md:gap-x-[clamp(1rem,1.8vw,2.25rem)]"
     >
-      {links.map(([href, name]) => (
+      {(isSignedIn ? signedInLinks : links).map(([href, name]) => (
         <a
           key={href}
           href={href}

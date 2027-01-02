@@ -19,7 +19,7 @@ export const viewport: Viewport = { themeColor: '#fffdf9' }
 
 /** Each page brings its own main content, with the ID `content`. Links are plain, so that no page is kept or fetched early. */
 export default async function RootLayout({ children }: { children: ReactNode }) {
-  // Only names the link. The pages behind it ask the API who is signed in.
+  // Only chooses the links. The pages behind them ask the API who is signed in.
   const isSignedIn = (await cookies()).has(sessionCookie)
   return (
     <html lang="th">
@@ -39,7 +39,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
             </a>
             <span className="text-sm whitespace-nowrap text-muted-foreground">เว็บไซต์ตัวอย่าง</span>
           </p>
-          <SiteMenu />
+          <SiteMenu isSignedIn={isSignedIn} />
           {/* Only the words are sent, so a new search starts without filters. */}
           <form
             action="/products"

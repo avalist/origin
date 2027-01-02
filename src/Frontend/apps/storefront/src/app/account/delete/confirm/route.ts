@@ -1,5 +1,5 @@
 import type { NextRequest } from 'next/server'
-import { returnCookie } from '../../../../features/sign-in/return-path'
+import { returnCookie } from '../../../../shared/return-path'
 import { refusedAt } from '../../../../shared/account-pages'
 import { answerForm, forgetPages, seeOther } from '../../../../shared/consumer-actions'
 import { deleteCookie } from '../../../../shared/consumer-cookies'

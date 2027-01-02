@@ -1,4 +1,4 @@
-/** What the pages about signing in and the account say for each code in `?problem=`. */
+/** What the pages about signing in, the account and saving say for each code in `?problem=`. */
 const messages = {
   email_invalid: 'ตรวจสอบอีเมลอีกครั้ง ตัวอย่างที่ใช้ได้คือ name@example.com',
   email_taken: 'อีเมลนี้มีบัญชีอยู่แล้ว',
@@ -15,6 +15,8 @@ const messages = {
   last_way_in: 'นี่เป็นทางเดียวที่เข้าบัญชีนี้ได้ เพิ่มทางอื่นก่อน แล้วจึงเลิกเชื่อม',
   not_confirmed: 'ติ๊กยืนยันก่อนลบบัญชี',
   activity_unavailable: 'ตอนนี้ยังเปิดบัญชีใหม่ เปลี่ยนอีเมล หรือเชื่อมผู้ให้บริการเพิ่มไม่ได้',
+  saved_limit: 'บันทึกสินค้าได้ไม่เกิน 500 รายการ และติดตามได้ไม่เกิน 200 ร้าน เอาบางรายการออกก่อน แล้วลองอีกครั้ง',
+  saving_paused: 'ตอนนี้ยังบันทึกหรือติดตามเพิ่มไม่ได้ แต่ดูและเอารายการเดิมออกได้',
   sign_in_not_fresh: 'เข้าสู่ระบบอีกครั้งก่อนเปลี่ยนเรื่องนี้ เพื่อยืนยันว่าเป็นคุณ',
   session_ended: 'คุณออกจากระบบแล้ว เข้าสู่ระบบอีกครั้ง',
   failed: 'ระบบมีปัญหา ลองอีกครั้ง',
