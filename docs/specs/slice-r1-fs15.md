@@ -1,45 +1,47 @@
 ---
-revision: 2
+revision: 3
 core_baseline: "PRODUCT-0.7/ARCHITECTURE-0.6/BRD-1.3/TDD-1.3/R1-PLAN-2.1"
 status: ready
 planned_slice: R1-FS15
 stories:
   "1":
     kind: story
-    story_revision: 2
+    story_revision: 3
     depends_on: ["68", "76"]
     dependency_revisions: {"68": 4, "76": 4}
   "2":
     kind: story
-    story_revision: 2
+    story_revision: 3
     depends_on: ["1"]
-    dependency_revisions: {"1": 2}
+    dependency_revisions: {"1": 3}
   "3":
     kind: story
-    story_revision: 2
+    story_revision: 3
     depends_on: ["2", "68", "76", "170"]
-    dependency_revisions: {"2": 2, "68": 4, "76": 4, "170": 2}
+    dependency_revisions: {"2": 3, "68": 4, "76": 4, "170": 3}
   "170":
     kind: story
-    story_revision: 1
+    story_revision: 2
     depends_on: ["2"]
-    dependency_revisions: {"2": 2}
+    dependency_revisions: {"2": 3}
   "171":
     kind: story
     story_revision: 1
     depends_on: ["2", "76", "79", "170"]
-    dependency_revisions: {"2": 2, "76": 4, "79": 1, "170": 2}
+    dependency_revisions: {"2": 3, "76": 4, "79": 1, "170": 3}
 ---
 
 # R1-FS15 — Consumer account lifecycle
 
 ## 1. Objective, scope and non-goals
 
-A visitor opens an account with an email code or with Google, LINE, Facebook or Microsoft, signs in and out, keeps more than one way in, and can delete the account. Everything that is open today stays open without an account.
+A visitor opens an account with LINE, Facebook, Google or Microsoft, signs in and out, keeps more than one way in, and can delete the account. Everything that is open today stays open without an account.
+
+Email codes are built but **off by default** since revision 3. "Codes on" and "codes off" below mean the setting `ConsumerEmailCodes:Enabled` (§3, While email codes are off). Every rule about codes holds only while they are on.
 
 | Item | Included outcome |
 | --- | --- |
-| US-001 (#1) | Open an account with a 6-digit email code |
+| US-001 (#1) | Open an account with a 6-digit email code. Built, off for now. |
 | US-002 (#2) | Sign in, stay signed in, return to the same page, sign out |
 | US-003 (#3) | Add or change the email, sign out on all devices |
 | US-072 (#170) | Open an account and sign in with a provider, connect and disconnect one |
@@ -52,6 +54,7 @@ Also included:
 
 Not included:
 
+- Sign in with Apple. The Founder left it out on 2027-01-02.
 - Passwords, phone codes, profiles, data export, and deletion by an operator.
 - Favorites, follows and complaints (R1-FS16, R1-FS17).
 - Registering the app with the real providers.
@@ -61,7 +64,7 @@ Everything is L0: Development and test hosts, synthetic data.
 
 ## 2. Traceability and prerequisites
 
-- Sources: issues #1 to #3 at revision 2, #170 and #171 at revision 1, and the [R1-FS15 replan](../plans/release-1.md#r1-fs15-replan-2027-01-02). Trace: Foundation, BRD-D02, BRD-D07, BR-R1-04, SR-TD05.
+- Sources: issues #1 to #3 at revision 3, #170 at revision 2, #171 at revision 1, and the [R1-FS15 replan](../plans/release-1.md#r1-fs15-replan-2027-01-02). Trace: Foundation, BRD-D02, BRD-D07, BR-R1-04, SR-TD05.
 - GitHub [#122](https://github.com/avalist/origin/issues/122) is the parent of these five issues. It was checked on 2027-01-02 and matches the registry.
 - #68, #76 and #79 are closed, and their contracts are on `main`. [#79, section 4.6](issue-79.md#46-what-later-slices-rely-on) says what deletion must do.
 - Internal order: US-001 → US-002 → US-072 → US-003 and US-073.
@@ -73,7 +76,7 @@ Everything is L0: Development and test hosts, synthetic data.
 - It holds an email, if there is one, and the connected providers. It never holds a name, picture or birthday.
 - An email is stored only after it was confirmed, by code or by a provider that says it checked it. It belongs to at most one account, and is compared without regard to capital letters.
 - A provider account is known by the provider's own user ID. It belongs to at most one account, and an account has at most one of each provider.
-- An account always has at least one way in: its email or a provider.
+- An account always has at least one way in: a provider or, with codes on, its email.
 - It is separate from operator and brand accounts, also with the same email, and opens neither portal.
 
 ### The code
@@ -116,13 +119,13 @@ What happens when a provider sends the person back:
 - An account is opened or connected only after the person presses the button for it, never by returning from the provider.
 - If the confirmed email already has an account, no second one is opened. The page says so and offers the code to that address.
 - Without a confirmed email, the person can enter one and confirm it by code, or continue without. If that address has an account, the code signs in to it, and the page then asks whether to connect the provider.
-- All four providers are always shown, also inside app browsers, if they are set up.
+- All four providers are always shown, also inside app browsers, if they are set up. The order is LINE, Facebook, Google, Microsoft.
 
 ### Email change and recovery
 
 - The code goes to the new address. The old address is told that the email was changed, without the new one.
 - If the new address belongs to another account, the consumer learns that only after entering the correct code.
-- An account without an email shows a warning that it cannot be recovered without its provider.
+- With codes on, an account without an email shows a warning that it cannot be recovered without its provider. With codes off, every account with one provider shows it, and the warning suggests connecting another.
 - If every way in is lost, nobody can recover the account.
 
 ### Deletion
@@ -140,7 +143,19 @@ What happens when a provider sends the person back:
 
 A code is then sent only to an address that has an account. The screen says to everyone that new accounts cannot be opened now, and that a code was sent if the address has an account.
 
+### While email codes are off
+
+- No page offers a code, none is sent, and none is accepted, also one that was sent before.
+- The email cannot be added or changed. A confirmed email from Google or Microsoft is still stored with a new account, and still gets the last message after deletion.
+- The email is no way in. The last connected provider cannot be disconnected, also if the account has an email.
+- Only a connected provider makes a sign-in fresh.
+- If the confirmed email of a provider that is not known already has an account, the page says so and offers two ways: sign in with a provider of that account and then connect, or open a new account without an email. It does not say which providers that account has.
+- Without a confirmed email, the account opens without one.
+- Everything else of §3 stays, also what stops while `consumer_accounts` is not allowed.
+
 ### Scenarios
+
+Scenarios that use a code assume codes on. Those that say "codes off" assume the default.
 
 ```gherkin
 Feature: US-001 Open an account with an email code
@@ -172,10 +187,16 @@ Feature: US-001 Open an account with an email code
     Then both answers are the same, and only the first address gets an email
     And no account can be opened
 
+  Scenario: US-001-AC07 Codes off
+    Given email codes are off
+    When a code is asked for, or one that was sent before is entered, for signing in or for changing the email
+    Then it is refused, no email is sent and nothing changes
+    And no page offers a code
+
 Feature: US-002 Sign in and out
 
   Scenario: US-002-AC01 Existing account
-    When a consumer enters the code for their email
+    When a consumer enters the code for their email, or comes back from a connected provider
     Then they are signed in to the same account as before
 
   Scenario: US-002-AC02 Return
@@ -198,7 +219,7 @@ Feature: US-002 Sign in and out
 Feature: US-003 Keep and regain access
 
   Scenario: US-003-AC01 Another way in
-    Given an account with an email and a provider
+    Given an account with an email and a provider, or with two providers and codes off
     Then the consumer can sign in with either one alone
 
   Scenario: US-003-AC02 Change the email
@@ -215,7 +236,8 @@ Feature: US-003 Keep and regain access
     When the consumer signs out on all devices
     Then every session of the account has ended, and those of others have not
 
-  Scenario: US-003-AC05 Without an email
+  Scenario: US-003-AC05 One way in
+    Given an account without an email, or one with a single provider and codes off
     Then the account page warns that the account cannot be recovered without its provider
 
   Scenario: US-003-AC06 Not fresh
@@ -234,17 +256,20 @@ Feature: US-072 Sign in with a provider
     When the provider does not say that it checked the email
     Then that email is not used
     And the person can confirm one by code or continue without
+    But with codes off they can only continue without
 
   Scenario: US-072-AC03 Email with an account
     Given the confirmed email already has an account
     Then no account is opened and nothing is connected
-    And after signing in by code the consumer can connect the provider
+    And after signing in by code, or with a provider of that account, the consumer can connect the provider
+    But with codes off the person can also open a new account without an email, and the other account does not change
 
   Scenario: US-072-AC04 Connect and disconnect
     Given a fresh sign-in
     Then the consumer can connect a provider and disconnect it
     But not connect one that belongs to another account, nor remove the last way in
     And of two removals at the same moment, one way in is left
+    And with codes off an email does not count as a way in
 
   Scenario: US-072-AC05 Cancel or failure
     When the person cancels, or the provider fails or answers with something forged
@@ -356,13 +381,13 @@ Three new Thai templates: the code, the changed email, and the deleted account. 
 
 | Method and path | Access | Result |
 | --- | --- | --- |
-| `GET /consumer/sign-in` | Anyone | `canOpenAccount`, `providers` (those set up), `code` (`sentTo`, `purpose`, `expiresAt`) or null, `pendingProvider` (`provider`, `email`, `emailHasAccount`) or null |
+| `GET /consumer/sign-in` | Anyone | `canOpenAccount`, `emailCodes` (whether codes are on), `providers` (those set up, in the order of §3), `code` (`sentTo`, `purpose`, `expiresAt`) or null, `pendingProvider` (`provider`, `email`, `emailHasAccount`) or null |
 | `POST /consumer/sign-in/code` | Anyone, limited | Body: `email`, `withProvider`. 202. |
 | `POST /consumer/sign-in/verify` | Anyone, limited | Body: `code`. 200 with `opened` and `canConnect`. |
 | `GET /consumer/providers/{provider}/start` | Anyone, limited | 302 to the provider |
 | `GET /consumer/providers/{provider}/callback` | Anyone | 302 to a storefront page (§5.5) |
-| `POST /consumer/accounts` | Anyone, limited | Opens the account for the pending provider, with its confirmed email if it has one. 201, signed in. |
-| `GET /consumer/session` | Consumer | `email` or null, `providers`, `isFresh`, `freshUntil` |
+| `POST /consumer/accounts` | Anyone, limited | Opens the account for the pending provider, with its confirmed email if it has one. Optional body: `withoutEmail`. If true, the email is not stored. 201, signed in. |
+| `GET /consumer/session` | Consumer | `email` or null, `providers`, `emailCodes`, `isFresh`, `freshUntil` |
 | `POST /consumer/sign-out`, `/sign-out-everywhere` | Consumer | 204 |
 | `POST /consumer/email/code` | Consumer, fresh, limited | Body: `email`. 202. |
 | `POST /consumer/email/verify` | Consumer, fresh, limited | Body: `code`. 204. |
@@ -373,6 +398,7 @@ Three new Thai templates: the code, the changed email, and the deleted account. 
 | Code | Status | When |
 | --- | --- | --- |
 | `email_invalid` | 400, field `email` | Same rule as for invitations |
+| `email_codes_off` | 403 | Codes are off, on the four routes that send or check a code |
 | `code_invalid` | 400 | Every refused code |
 | `code_limit` | 429 | The limit of the address |
 | `sign_in_not_fresh` | 403 | |
@@ -384,6 +410,8 @@ Three new Thai templates: the code, the changed email, and the deleted account. 
 | `provider_unknown` | 404 | Not one of the four, or not set up |
 | `activity_unavailable` | 403 | §3, what stops |
 
+- With codes off, the four routes refuse before they read or change anything about codes, and `GET /consumer/sign-in` gives `code` as null. `email/code` and `email/verify` still ask for a consumer first.
+- `DELETE /consumer/providers/{provider}` counts an email as a way in only with codes on.
 - Every change of an account first locks its row in `consumers`, then checks ways in and freshness.
 - Commands with an email or code hide their text, as `InviteOwnerCommand` does.
 
@@ -411,6 +439,7 @@ Three new Thai templates: the code, the changed email, and the deleted account. 
 | Setting of the API | Purpose |
 | --- | --- |
 | `ConsumerProviders:{Google, Line, Facebook, Microsoft}:ClientId` and `:ClientSecret` | Both or neither. A provider without them is not offered. |
+| `ConsumerEmailCodes:Enabled` | `true` turns email codes on. Missing means off. Any other value than `true` or `false` stops the API at startup. The worker does not need it. |
 | `ConsumerProviders:{name}:Authority` | The address of a simulated provider. Accepted only in Development. |
 
 AppHost starts the simulated provider `ghcr.io/navikt/mock-oauth2-server:8.1.1`, with one issuer for each of the four and its login page on. There one types any user ID, and claims such as `email` and `email_verified`. Facebook's three addresses point to it too, with `id` mapped from the typed name. Check in C04 that this works. If it does not for Facebook, leave Facebook out locally and say so in the README, because the tests cover it.
@@ -450,6 +479,25 @@ Follow `DESIGN.md`. All copy is Thai. The header gets a link `เข้าสู
 /privacy            placeholder, marked as a draft: what is stored, why, how long, how to delete
 ```
 
+With codes off, these differ:
+
+```text
+/sign-in            no email field and no "หรือ". Without any provider set up: signing in is not possible now.
+                    signed in already: only the providers of this account
+/sign-in/code       leads to /sign-in
+/sign-in/finish     confirmed email      [เปิดบัญชี], without mention of a code
+                    email has account    "อีเมลนี้มีบัญชีแล้ว" [เข้าสู่ระบบด้วยบัญชีเดิม] → /sign-in
+                                         [เปิดบัญชีใหม่โดยไม่ใช้อีเมล] + warning
+                    no email             [เปิดบัญชี] + warning
+                    signed in            unchanged
+/account            email shown without [เพิ่ม/เปลี่ยน]; warning with one provider
+/account/email      leads to /account
+/privacy            does not say that codes are sent
+```
+
+- The pages read `emailCodes` from the API. The storefront has no setting of its own.
+- Opening without an email posts `withoutEmail` from a button of its own, never by itself after `email_taken`.
+- While `consumer_accounts` is not allowed, `/sign-in/finish` offers only signing in with another way.
 - `/account` and its parts lead guests to `/sign-in`. If the sign-in is not fresh, they say so and lead to `/sign-in`, which returns here.
 - `/sign-in/done` is a route handler that deletes the return cookie and redirects to its address.
 - The code field uses `inputmode="numeric"` and `autocomplete="one-time-code"`, and ignores spaces.
@@ -485,7 +533,7 @@ Needed before real use, and not part of this slice:
 
 ## 7. Implementation Chunk Plan
 
-One chunk per `cp-implement-spec` run. Nothing is merged before C05. Paths are in `src/Modules/Identity` unless another one is named.
+One chunk per `cp-implement-spec` run. C01 to C05 are done and committed on `feature/r1-fs15`. Nothing is merged before C07. Paths are in `src/Modules/Identity` unless another one is named.
 
 | Chunk | Scope and paths | Read first | Needs | Criteria | Focused verification | Done when |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -494,14 +542,22 @@ One chunk per `cp-implement-spec` run. Nothing is merged before C05. Paths are i
 | C03 | Email change, deletion, two templates, `delete-consumer-pairs` in Reporting, `IConsumerContext` in the four public handlers of Catalogue and Content, API types | §§3, 5.3, 5.8, 5.9; `MonthDueHandler.cs`, `PairSaver.cs`, `GetPublicShop.cs`, `EngagementPairTests.cs` | C02 | US-003-AC02, AC03, AC06; US-073 all | U; I for Identity, Notification, Reporting, Catalogue and Content, with `Crash` and `Smoke`; `api:check`, `api:compat` | After a deletion nothing leads to the person, and totals are unchanged |
 | C04 | Storefront: request path, header link, `/sign-in` and its parts, `/privacy`, sign-out; simulated provider in AppHost | §§5.5 to 5.7; `api.ts`, `next.config.ts`, `client.ts`, `layout.tsx`, `public-page.ts`, `api.test.ts`, `AppHost.cs`, `DESIGN.md` | C03 | US-001-AC05; US-002-AC02, AC04; screens of US-001, US-002, US-072 | V; lint, format, types, build; B; I with `Smoke`; M1 | Someone signs in by code and by provider without JavaScript and returns to their page |
 | C05 | Storefront: `/account`, `/account/email`, `/account/delete`; documents; final check | §§5.7, 6; C04 code; `README.md`, `docs/core-rules.md`, `docs/TDD.md` §7.1 | C04 | US-003-AC05; screens of US-003, US-072, US-073; recheck all | V; lint, format, types, build; B; M2, M3; `node tools/verify.mjs` | Every criterion passes together |
+| C06 | API with codes off: setting, `email_codes_off`, `emailCodes`, last way in, `withoutEmail`, provider order, API types. Existing code tests run with codes on. | §§3 While email codes are off, 5.4, 5.5; `ConsumerProviders.cs` (pattern for a setting), `ConsumerProvider.cs`, `DisconnectProvider.cs`, `OpenConsumerAccount.cs`, `GetConsumerSignIn.cs`, `GetConsumerSession.cs`, `ConsumerSignInTests.cs`, `ConsumerProviderTests.cs` | C05 | US-001-AC07; US-002-AC01; US-003-AC01; US-072-AC02 to AC04, with codes off, through the API | U; I for Identity, then all without `Smoke` and `Crash`; architecture tests; `api:check`, `api:compat` | With the default setting nothing about codes works, all four providers do, and with codes on every earlier test passes |
+| C07 | Storefront with codes off, button order, `/privacy`; documents; final check | §5.7; C06 code; `SignInPage.tsx`, `FinishPage.tsx`, `CodePage.tsx`, `AccountPage.tsx`, `EmailPage.tsx`, `PrivacyPage.tsx`, `providers.ts`, `pages.test.tsx` of both areas | C06 | US-001-AC07, US-003-AC05; screens of US-002, US-072, US-073; recheck all | V; lint, format, types, build; B; M4; `node tools/verify.mjs` | Every criterion passes together, with codes on and off |
 
-Integration checkpoints follow C03 (the whole API), C04 (API and storefront) and C05 (everything).
+Integration checkpoints follow C03 (the whole API), C04 (API and storefront), C05 (everything with codes on) and C07 (everything).
 
 Documents in C05:
 
 - **Core rules:** three separate areas; the consumer area checks the origin without a CSRF token and uses `SameSite=Lax`; ask `IConsumerContext` for the consumer; consumer actions are never audited; every module that stores consumer data handles `identity.consumer_deleted.v1`; the stage table of §3; private storefront pages use route handlers and never server actions.
 - **TDD §7.1:** consumers have accounts, tables and sessions of their own, separate from operators and brands. The cookie and origin rule for this area.
 - **README:** signing in locally, the simulated provider, the new settings and pages.
+
+Documents in C07:
+
+- **Core rules:** codes are off by default, and an email is a way in only while they are on. Correct the sentence that lists sign-in by email code.
+- **README:** the new setting, how to turn codes on locally, and signing in with the simulated provider as the default way.
+- **TDD §7.1:** only if it names email codes as available.
 
 ## 8. Verification and decisions
 
@@ -523,12 +579,13 @@ The fake provider answers on a local port with its own keys, and can sign for Go
 | US-001-AC04 | I, also at the same moment |
 | US-001-AC05 | V |
 | US-001-AC06 | I with the worker |
+| US-001-AC07 | I for the four routes, a code sent before, and no mail; V for the pages |
 | US-002-AC02 | V with good and bad addresses, M1 |
 | US-002-AC04 | I with a copied cookie, M1 for going back |
 | US-002-AC05 | I in `ApiAccessTests`; existing tests of public pages |
 | US-003-AC01 to AC04, AC06 | I |
 | US-003-AC05 | V |
-| US-072-AC01 to AC04 | I, with two removals at the same moment |
+| US-072-AC01 to AC04 | I, with two removals at the same moment, and with codes off for AC02 to AC04 |
 | US-072-AC05 | I: cancelled, error, wrong state, wrong signature. M1. |
 | US-073-AC01 to AC04 | I with the worker. Search every table, log and metric for the email, provider user ID and account ID. Only processed outbox rows may hold the account ID, for 7 days. |
 
@@ -537,6 +594,7 @@ The fake provider answers on a local port with its own keys, and can sign for Go
 | M1 in C04 | With AppHost, `consumer_accounts` approved and Mailpit, at 390 px and desktop, by keyboard and without JavaScript: open an account from a product page by code and by each provider, return to that page, cancel at a provider, sign out and go back in Chrome, Firefox and Safari or WebKit. Repeat with the activity paused. |
 | M2 in C05 | On `/account`: add and change the email, connect and disconnect, meet `last_way_in` and a sign-in that is not fresh, sign out everywhere with two browsers, delete. Read the emails. |
 | M3 in C05 | With `visitor_events` approved: open a product and follow a link to buy, signed in and as a guest. Look at `reporting.daily_counts` and `reporting.pairs`, then delete the account and look again. |
+| M4 in C07 | With AppHost and its default settings, at 390 px and desktop, by keyboard and without JavaScript: open an account from a product page with each simulated provider and return to it; meet an email that has an account and try both ways; meet `last_way_in` with an email; open `/sign-in/code` and `/account/email` directly; delete. Repeat opening with the activity paused. Then turn codes on and sign in once by code. |
 
 Commands are in the README.
 
@@ -565,11 +623,21 @@ The project developer approved revision 1 on 2027-01-02, with decisions 9 to 13,
 
 Revision 2, 2027-01-02: the review found that deleting an account reset the limit of every address it had asked codes for. The project developer asked for the fix. Codes are now counted apart from the codes, by a keyed hash (§§3, 5.1 to 5.3, 5.8).
 
+Revision 3, 2027-01-02: the Founder turned email codes off for now and keeps four providers. Decided with it, and approved by the project developer with chunks C06 and C07:
+
+14. Codes are turned off by a setting, off by default, for signing in and for changing the email. Code, tables and tests stay.
+15. With codes off, an email is no way in, so the last provider stays connected.
+16. Confirmed emails of Google and Microsoft are still stored. If one already has an account, the person signs in with a provider of that account or opens a new one without an email.
+17. Sign in with Apple was considered and left out.
+
 ### Risks
 
 - In LINE's and other app browsers, pressing Google ends at Google's error page, and the person must go back.
 - Anyone can use up the 10 daily codes of an address. Connected providers still work, and an account with only an email waits until the next day.
 - Whoever holds a fresh session can change the email and take the account. The old address is told, but support cannot undo it.
+- With codes off, whoever loses their only provider loses the account. One person can also end up with two accounts, which cannot be joined.
+- Accounts that have only an email cannot be opened while codes are off. Count them before turning codes off where codes were in use.
+- With codes off and no provider set up, nobody can sign in. The same holds for an account whose only provider is no longer set up.
 - Without audit records, nobody can later find out who used an account.
 - The tests use a fake provider. Differences of the real ones show only once the apps are registered.
 - A private window or an app browser that closes loses the code's cookie, and the person needs a new code.

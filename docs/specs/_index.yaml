@@ -4,10 +4,10 @@ issues:
     title: US-001 — Visitor Opens an Account with an Email Code
     kind: story
     story_ref: github:#1
-    story_revision: 2
+    story_revision: 3
     status: ready
     spec: slice-r1-fs15.md
-    revision: 2
+    revision: 3
     depends_on:
     - '68'
     - '76'
@@ -19,23 +19,23 @@ issues:
     title: US-002 — Consumer Signs In and Out
     kind: story
     story_ref: github:#2
-    story_revision: 2
+    story_revision: 3
     status: ready
     spec: slice-r1-fs15.md
-    revision: 2
+    revision: 3
     depends_on:
     - '1'
     planned_slice: R1-FS15
     dependency_revisions:
-      '1': 2
+      '1': 3
   "3":
     title: US-003 — Consumer Keeps and Regains Access
     kind: story
     story_ref: github:#3
-    story_revision: 2
+    story_revision: 3
     status: ready
     spec: slice-r1-fs15.md
-    revision: 2
+    revision: 3
     depends_on:
     - '2'
     - '68'
@@ -43,10 +43,10 @@ issues:
     - '170'
     planned_slice: R1-FS15
     dependency_revisions:
-      '2': 2
+      '2': 3
       '68': 4
       '76': 4
-      '170': 2
+      '170': 3
   "4":
     title: US-004 — Operator Secure Access & MFA
     kind: story
@@ -1594,15 +1594,15 @@ issues:
     title: US-072 — Consumer Signs In with Google, LINE, Facebook or Microsoft
     kind: story
     story_ref: github:#170
-    story_revision: 1
+    story_revision: 2
     status: ready
     spec: slice-r1-fs15.md
-    revision: 2
+    revision: 3
     depends_on:
     - '2'
     planned_slice: R1-FS15
     dependency_revisions:
-      '2': 2
+      '2': 3
   "171":
     title: US-073 — Consumer Deletes Their Account
     kind: story
@@ -1610,7 +1610,7 @@ issues:
     story_revision: 1
     status: ready
     spec: slice-r1-fs15.md
-    revision: 2
+    revision: 3
     depends_on:
     - '2'
     - '76'
@@ -1618,7 +1618,7 @@ issues:
     - '170'
     planned_slice: R1-FS15
     dependency_revisions:
-      '2': 2
+      '2': 3
       '76': 4
       '79': 1
-      '170': 2
+      '170': 3
