@@ -212,7 +212,12 @@ export function ProductCard({
     note,
   },
   coverUrl,
-}: { product: StorefrontProduct } & Pick<ImageAddresses, 'coverUrl'>) {
+  children,
+}: {
+  product: StorefrontProduct
+  /** Something else to press. It stands above the link that covers the whole card. */
+  children?: ReactNode
+} & Pick<ImageAddresses, 'coverUrl'>) {
   const offer = price
     ? `${price.differs ? 'เริ่มต้น ' : ''}${formatPrice(price.lowestThb)}`
     : availability && availabilityName(availability)
@@ -254,6 +259,7 @@ export function ProductCard({
       </p>
       {offer && <p className="mt-1 font-medium">{offer}</p>}
       {note && <p className="mt-1 text-soft-ink">{note}</p>}
+      {children && <div className="relative z-1 mt-3 w-fit">{children}</div>}
     </li>
   )
 }

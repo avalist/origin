@@ -5,8 +5,9 @@ namespace Origin.BuildingBlocks.Brands;
 /// <param name="PublicName">The name that an operator approved.</param>
 /// <param name="Categories">The approved scope. Nothing outside it may be shown.</param>
 /// <param name="HiddenProducts">The products that an operator hides.</param>
+/// <param name="HiddenUpdates">The updates that an operator hides.</param>
 public sealed record DiscoverableBrand(Guid Id, string Slug, string PublicName, IReadOnlyList<string> Categories,
-    IReadOnlySet<Guid> HiddenProducts);
+    IReadOnlySet<Guid> HiddenProducts, IReadOnlySet<Guid> HiddenUpdates);
 
 /// <summary>
 /// Every brand that is approved, not hidden, active and has a shop address, by the same rules as

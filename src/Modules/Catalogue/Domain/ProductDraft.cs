@@ -12,6 +12,29 @@ internal sealed record Product(Guid BrandId, Guid Id, string Category)
 
     /// <summary>Call it in the transaction that publishes a version. Only the first call counts.</summary>
     public void WasPublished(DateTimeOffset at) => FirstPublishedAt ??= at;
+
+    /// <summary>
+    /// Whether a size of the published version was <c>available</c> at the last change. Hiding the product or taking it
+    /// down does not change it.
+    /// </summary>
+    public bool OnSale { get; private set; }
+
+    /// <summary>When it stopped being on sale. Null while it is on sale, and if it never was.</summary>
+    public DateTimeOffset? OffSaleSince { get; private set; }
+
+    /// <summary>
+    /// Call it whenever live availability may have changed. Returns whether the product is back in stock, which is news
+    /// only after it was missing for a while and not soon after <paramref name="lastRestock"/>.
+    /// </summary>
+    public bool IsRestock(bool onSale, DateTimeOffset now, DateTimeOffset? lastRestock)
+    {
+        if (OnSale == onSale)
+            return false;
+        var since = OffSaleSince;
+        (OnSale, OffSaleSince) = (onSale, onSale ? null : now);
+        return onSale && now - since >= Restock.ShortestAbsence
+            && (lastRestock is null || now - lastRestock >= Restock.ShortestInterval);
+    }
 }
 
 internal sealed record DraftTaste(Guid BrandId, Guid ProductId, Guid TermId);

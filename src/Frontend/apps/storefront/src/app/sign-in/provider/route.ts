@@ -1,5 +1,5 @@
 import type { NextRequest } from 'next/server'
-import { keepReturnPath } from '../../../features/sign-in/return-path'
+import { keepReturnPath } from '../../../shared/return-path'
 import { seeOther, textOf } from '../../../shared/consumer-actions'
 import { isProvider } from '../../../shared/providers'
 

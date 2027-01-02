@@ -16,7 +16,7 @@ partial class CatalogueDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20270101052654_ProductDiscovery";
+    public override string LastMigrationId => "20270102155417_Restocks";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -459,6 +459,14 @@ partial class CatalogueDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("first_published_at");
 
+                b.Property<DateTimeOffset?>("OffSaleSince")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("off_sale_since");
+
+                b.Property<bool>("OnSale")
+                    .HasColumnType("boolean")
+                    .HasColumnName("on_sale");
+
                 b.HasKey("BrandId", "Id")
                     .HasName("pk_products");
 
@@ -636,6 +644,36 @@ partial class CatalogueDbContextModelSnapshot : ModelSnapshot
 
                         t.HasCheckConstraint("ck_variants_positive", "grams > 0 AND satang > 0");
                     });
+            });
+
+        modelBuilder.Entity("Origin.Modules.Catalogue.Domain.Restock", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<Guid>("BrandId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("brand_id");
+
+                b.Property<DateTimeOffset>("OccurredAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("occurred_at");
+
+                b.Property<Guid>("ProductId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("product_id");
+
+                b.HasKey("Id")
+                    .HasName("pk_restocks");
+
+                b.HasIndex("BrandId", "ProductId")
+                    .HasDatabaseName("ix_restocks_brand_id_product_id");
+
+                b.HasIndex("BrandId", "OccurredAt", "Id")
+                    .HasDatabaseName("ix_restocks_brand_id_occurred_at_id");
+
+                b.ToTable("restocks", "catalogue");
             });
 
         modelBuilder.Entity("Origin.Modules.Catalogue.Domain.RevisionImage", b =>
@@ -984,6 +1022,16 @@ partial class CatalogueDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired()
                     .HasConstraintName("fk_variants_drafts_brand_id_product_id");
+            });
+
+        modelBuilder.Entity("Origin.Modules.Catalogue.Domain.Restock", b =>
+            {
+                b.HasOne("Origin.Modules.Catalogue.Domain.Product", null)
+                    .WithMany()
+                    .HasForeignKey("BrandId", "ProductId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_restocks_products_brand_id_product_id");
             });
 
         modelBuilder.Entity("Origin.Modules.Catalogue.Domain.RevisionImage", b =>

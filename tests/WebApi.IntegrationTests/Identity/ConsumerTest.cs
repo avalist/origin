@@ -15,6 +15,7 @@ using Origin.Modules.Audit;
 using Origin.Modules.Campaigns;
 using Origin.Modules.Catalogue;
 using Origin.Modules.Content;
+using Origin.Modules.Engagement;
 using Origin.Modules.Identity;
 using Origin.Modules.Notification;
 using Origin.Modules.Operations;
@@ -109,7 +110,7 @@ public abstract partial class ConsumerTest(DatabaseFixture database) : OutboxTes
                 $"--Email:Smtp:Port={Database.Smtp.Port}", "--Email:Smtp:Tls=None",
                 "--Email:Smtp:SenderAddress=no-reply@origin.test", "--Email:Smtp:SendingHost=origin.test", .. arguments],
             [new IdentityModule(), new AuditModule(), new OperationsModule(), new NotificationModule(), new SellerModule(),
-                new CatalogueModule(), new ContentModule(), new ReportingModule(), new CampaignsModule()]);
+                new CatalogueModule(), new ContentModule(), new ReportingModule(), new CampaignsModule(), new EngagementModule()]);
         await using var worker = builder.BuildWorker();
         await worker.StartAsync(CancellationToken);
         await UntilAsync(Sent);

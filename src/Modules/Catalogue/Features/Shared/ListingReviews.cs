@@ -47,8 +47,8 @@ internal static class ListingReviews
             .SingleOrDefaultAsync(cancellationToken);
 
     /// <summary>
-    /// Keeps the date if this is the first version that is published, and tells other modules about the version. The lock
-    /// on the draft must be held.
+    /// Keeps the date if this is the first version that is published, records a restock, and tells other modules about the
+    /// version. The lock on the draft must be held, and the sizes with their live values must be loaded.
     /// </summary>
     public static async Task RecordPublicationAsync(this CatalogueDbContext context, ListingRevision revision,
         DateTimeOffset at, RecoverySettings recovery, TimeProvider time, CancellationToken cancellationToken)
@@ -56,9 +56,28 @@ internal static class ListingReviews
         var product = await context.Products.SingleAsync(
             row => row.BrandId == revision.BrandId && row.Id == revision.ProductId, cancellationToken);
         product.WasPublished(at);
+        await context.RecordSaleAsync(product, revision, at, cancellationToken);
         context.AppendEvent(
             new ListingPublished(revision.Id, revision.Version, revision.BrandId, revision.ProductId, at), recovery, time);
     }
+
+    /// <summary>
+    /// Everything that changes live availability calls it in the same transaction, for the published version. The lock on
+    /// the draft must be held, and the sizes with their live values must be loaded.
+    /// </summary>
+    public static async Task RecordSaleAsync(this CatalogueDbContext context, Product product, ListingRevision revision,
+        DateTimeOffset at, CancellationToken cancellationToken)
+    {
+        var last = await context.Restocks.Where(row => row.BrandId == product.BrandId && row.ProductId == product.Id)
+            .MaxAsync(row => (DateTimeOffset?)row.OccurredAt, cancellationToken);
+        if (product.IsRestock(revision.IsOnSale, at, last))
+            context.Restocks.Add(new Restock(Guid.CreateVersion7(at), product.BrandId, product.Id, at));
+    }
+
+    public static Task LoadOffersAsync(
+        this CatalogueDbContext context, ListingRevision revision, CancellationToken cancellationToken) =>
+        context.Entry(revision).Collection(row => row.Variants).Query().Include(row => row.Offer)
+            .LoadAsync(cancellationToken);
 
     /// <summary>The record holds no content and no reason.</summary>
     public static void AuditByOperator(this CatalogueDbContext context, string action, ListingRevision revision,

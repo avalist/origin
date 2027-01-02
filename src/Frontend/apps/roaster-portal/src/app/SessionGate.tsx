@@ -11,6 +11,7 @@ import { ProductsPage } from '../features/products/ProductsPage'
 import { RevisionPage } from '../features/products/RevisionPage'
 import { StorefrontPage } from '../features/storefront/StorefrontPage'
 import { TeamPage } from '../features/team/TeamPage'
+import { UpdatesPage } from '../features/updates/UpdatesPage'
 import { VerificationPage } from '../features/verification/VerificationPage'
 import { AccountName, AppLayout } from './AppLayout'
 import { HomePage } from './HomePage'
@@ -56,6 +57,7 @@ export function SessionGate() {
             <Route path="storefront" element={<StorefrontPage />} />
             {/* The page used to have a preview of its own. */}
             <Route path="storefront/preview" element={<Navigate to="/storefront" replace />} />
+            <Route path="updates" element={<UpdatesPage />} />
             <Route path="team" element={<TeamPage />} />
             <Route path="setup" element={<Navigate to="/" replace />} />
             <Route path="*" element={<NotFoundPage />} />

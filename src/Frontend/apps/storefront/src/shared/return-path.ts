@@ -1,5 +1,5 @@
-import { isAccountPage } from '../../shared/account-pages'
-import { setCookie } from '../../shared/consumer-cookies'
+import { isAccountPage } from './account-pages'
+import { setCookie } from './consumer-cookies'
 
 /** Where the visitor came from. It waits in a cookie, because an address can hold what somebody searched for. */
 export const returnCookie = '__Host-origin-return'

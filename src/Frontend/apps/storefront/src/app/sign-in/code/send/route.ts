@@ -1,5 +1,5 @@
 import type { NextRequest } from 'next/server'
-import { keepReturnPath } from '../../../../features/sign-in/return-path'
+import { keepReturnPath } from '../../../../shared/return-path'
 import { stepPath } from '../../../../features/sign-in/steps'
 import { answerForm, textOf } from '../../../../shared/consumer-actions'
 

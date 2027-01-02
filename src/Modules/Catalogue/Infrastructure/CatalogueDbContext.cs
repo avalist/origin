@@ -19,6 +19,8 @@ internal sealed class CatalogueDbContext(DbContextOptions<CatalogueDbContext> op
 
     public DbSet<ListingRevision> ListingRevisions => Set<ListingRevision>();
 
+    public DbSet<Restock> Restocks => Set<Restock>();
+
     public DbSet<TaxonomyTerm> Terms => Set<TaxonomyTerm>();
 
     /// <summary>One revision can hold more than one change, such as a new label and the retirement. Each is audited.</summary>
@@ -52,6 +54,15 @@ internal sealed class CatalogueDbContext(DbContextOptions<CatalogueDbContext> op
             product.ToTable("products");
             product.HasKey(row => new { row.BrandId, row.Id });
             product.Property(row => row.Category).HasMaxLength(TaxonomySchema.CodeLength);
+        });
+
+        modelBuilder.Entity<Restock>(restock =>
+        {
+            restock.ToTable("restocks");
+            restock.Property(row => row.Id).ValueGeneratedNever();
+            restock.HasOne<Product>().WithMany().HasForeignKey(row => new { row.BrandId, row.ProductId })
+                .OnDelete(DeleteBehavior.Restrict);
+            restock.HasIndex(row => new { row.BrandId, row.OccurredAt, row.Id });
         });
 
         modelBuilder.Entity<ProductDraft>(draft =>

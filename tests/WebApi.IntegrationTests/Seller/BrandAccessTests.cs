@@ -17,6 +17,7 @@ using Origin.Modules.Audit;
 using Origin.Modules.Campaigns;
 using Origin.Modules.Catalogue;
 using Origin.Modules.Content;
+using Origin.Modules.Engagement;
 using Origin.Modules.Identity;
 using Origin.Modules.Notification;
 using Origin.Modules.Operations;
@@ -217,7 +218,8 @@ public sealed class BrandAccessTests(DatabaseFixture database) : DatabaseTest(da
             real.Where(item => !item.HasRule).Select(item => $"{item.Method} {item.Route}").Order(StringComparer.Ordinal));
         Assert.All(reference, item => Assert.True(item.HasRule, item.Route));
 
-        // Every one here needs a test with two brands, here, in TeamTests, VerificationTests, ChannelTests, Catalogue or Campaigns.
+        // Every one here needs a test with two brands, here, in TeamTests, VerificationTests, ChannelTests, Catalogue, Campaigns or
+        // Engagement.
         Assert.Equal(
             [
                 "/api/v1/brand/campaigns/images/{imageId:guid}",
@@ -238,7 +240,8 @@ public sealed class BrandAccessTests(DatabaseFixture database) : DatabaseTest(da
                 "/api/v1/brand/storefront/images/{imageId:guid}",
                 "/api/v1/brand/storefront/products/{productId:guid}/cover", "/api/v1/brand/team/invitations/{id:guid}/resend",
                 "/api/v1/brand/team/invitations/{id:guid}/revoke", "/api/v1/brand/team/members/{id:guid}/revoke",
-                "/api/v1/brand/team/members/{id:guid}/rights", "/api/v1/brand/verification/draft/files/{id:guid}",
+                "/api/v1/brand/team/members/{id:guid}/rights", "/api/v1/brand/updates/{id:guid}",
+                "/api/v1/brand/updates/{id:guid}", "/api/v1/brand/verification/draft/files/{id:guid}",
                 "/api/v1/brand/verification/files/{id:guid}"
             ],
             real.Concat(reference).Select(item => item.Route).Where(route => route.Contains('{'))
@@ -316,7 +319,7 @@ public sealed class BrandAccessTests(DatabaseFixture database) : DatabaseTest(da
             IModule[] modules =
             [
                 new IdentityModule(), new AuditModule(), new OperationsModule(), new NotificationModule(), new SellerModule(),
-                new CatalogueModule(), new ContentModule(), new ReportingModule(), new CampaignsModule(), new ReferenceTestModule()
+                new CatalogueModule(), new ContentModule(), new ReportingModule(), new CampaignsModule(), new EngagementModule(), new ReferenceTestModule()
             ];
             foreach (var module in modules)
                 module.Register(builder);

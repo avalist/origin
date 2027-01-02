@@ -12,12 +12,13 @@ internal static class Enforcements
 
     public static string PathOf(Guid brand) => $"brands/{brand}/enforcement";
 
-    public static object Body(string kind, string target, Guid? productId = null) =>
-        new { kind, target, productId, reason = Reason, note = Note };
+    public static object Body(string kind, string target, Guid? productId = null, Guid? updateId = null) =>
+        new { kind, target, productId, updateId, reason = Reason, note = Note };
 
     public static async Task<Guid> EnforceAsync(
-        this AdminBrowser administrator, Guid brand, string kind, string target, Guid? productId = null) =>
-        (await administrator.ExpectAsync(HttpStatusCode.Created, PathOf(brand), Body(kind, target, productId)))
+        this AdminBrowser administrator, Guid brand, string kind, string target, Guid? productId = null,
+        Guid? updateId = null) =>
+        (await administrator.ExpectAsync(HttpStatusCode.Created, PathOf(brand), Body(kind, target, productId, updateId)))
             .GetProperty("id").GetGuid();
 
     public static Task<HttpResponseMessage> LiftAsync(this AdminBrowser administrator, Guid brand, Guid action) =>

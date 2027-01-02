@@ -1,8 +1,8 @@
 import { PlainPage } from '../../shared/PlainPage'
 import { ProductGrid } from '../../shared/ProductGrid'
 import type { NewReleases } from './load-products'
-import { NothingHere } from './NothingHere'
-import { Pages } from './Pages'
+import { NothingHere } from '../../shared/NothingHere'
+import { Pages } from '../../shared/Pages'
 
 const addressOf = (page: number) => (page > 1 ? `/new-releases?page=${page}` : '/new-releases')
 

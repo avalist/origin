@@ -3,6 +3,7 @@ import { Button } from '@origin/ui'
 import { ConsumerFrame } from '../../shared/ConsumerFrame'
 import { ActionForm, ProblemAlert, textLink } from '../../shared/consumer-forms'
 import { providerName } from '../../shared/providers'
+import { SavedLinks } from '../../shared/SavedLinks'
 import { ConfirmFirst } from './ConfirmFirst'
 
 type Schemas = components['schemas']
@@ -53,6 +54,11 @@ export const AccountPage = ({
             : 'ตอนนี้ยังเชื่อมผู้ให้บริการเพิ่มไม่ได้'}
         </p>
       )}
+
+      <section className="space-y-1 border-t pt-6">
+        <h2 className="text-title font-semibold">สิ่งที่ติดตามและบันทึก</h2>
+        <SavedLinks />
+      </section>
 
       <section className="space-y-3 border-t pt-6">
         <h2 className="text-title font-semibold">อีเมล</h2>

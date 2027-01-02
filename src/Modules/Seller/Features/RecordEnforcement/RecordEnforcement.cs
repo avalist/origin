@@ -21,14 +21,15 @@ namespace Origin.Modules.Seller.Features.RecordEnforcement;
 
 /// <summary>
 /// <c>Kind</c> is <c>warning</c>, <c>restriction</c> or, for a brand, <c>termination</c>. <c>Target</c> is <c>brand</c>,
-/// <c>product</c> or <c>storefront</c>. <c>ProductId</c> belongs to a product only. The owner sees <c>Reason</c>, and only
-/// operators see <c>Note</c>.
+/// <c>product</c>, <c>storefront</c> or <c>update</c>. <c>ProductId</c> belongs to a product only, and <c>UpdateId</c> to an
+/// update only. The owner sees <c>Reason</c>, and only operators see <c>Note</c>.
 /// </summary>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-internal sealed record EnforcementRequest(string Kind, string Target, Guid? ProductId, string Reason, string Note);
+internal sealed record EnforcementRequest(
+    string Kind, string Target, Guid? ProductId, string Reason, string Note, Guid? UpdateId = null);
 
 internal sealed record RecordEnforcementCommand(
-    Guid BrandId, string Kind, string Target, Guid? ProductId, string Reason, string Note)
+    Guid BrandId, string Kind, string Target, Guid? ProductId, string Reason, string Note, Guid? UpdateId = null)
     : ICommand<Result<EnforcementResponse>>;
 
 internal sealed class RecordEnforcementValidator : AbstractValidator<RecordEnforcementCommand>
@@ -36,9 +37,9 @@ internal sealed class RecordEnforcementValidator : AbstractValidator<RecordEnfor
     public RecordEnforcementValidator()
     {
         RuleFor(command => command.Kind)
-            .Must((command, kind) => EnforcementAction.IsPossible(kind, command.Target, command.ProductId))
+            .Must((command, kind) => EnforcementAction.IsPossible(kind, command.Target, command.ProductId, command.UpdateId))
             .WithErrorCode("enforcement_invalid")
-            .WithMessage("Choose an action that this target can have, and a product only for a product.");
+            .WithMessage("Choose an action that this target can have, and a product or an update only for its own target.");
         RuleFor(command => command.Reason).OwnerReason();
         RuleFor(command => command.Note).Must(note => VerificationChanges.IsReason(note, EnforcementAction.NoteLength))
             .WithErrorCode("note_invalid")
@@ -48,7 +49,8 @@ internal sealed class RecordEnforcementValidator : AbstractValidator<RecordEnfor
 
 /// <summary>Does not ask whether onboarding or publishing is allowed, so that a pause never keeps anything visible.</summary>
 internal sealed class RecordEnforcementCommandHandler(
-    SellerDbContext context, IPublishedProducts products, IActorContext actor, RecoverySettings recovery, TimeProvider time)
+    SellerDbContext context, IPublishedProducts products, IBrandUpdates updates, IActorContext actor,
+    RecoverySettings recovery, TimeProvider time)
     : ICommandHandler<RecordEnforcementCommand, Result<EnforcementResponse>>
 {
     public async Task<Result<EnforcementResponse>> Handle(
@@ -59,17 +61,22 @@ internal sealed class RecordEnforcementCommandHandler(
         var title = request.ProductId is { } productId
             ? await products.FindTitleAsync(request.BrandId, productId, cancellationToken)
             : null;
+        var text = request.UpdateId is { } updateId
+            ? await updates.FindTextAsync(request.BrandId, updateId, cancellationToken)
+            : null;
 
         await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
         if (!await context.LockBrandAsync(request.BrandId, cancellationToken))
             return BrandError.Unknown();
         if (request.ProductId is not null && title is null)
             return EnforcementError.ProductUnknown();
+        if (request.UpdateId is not null && text is null)
+            return EnforcementError.UpdateUnknown();
         // A warning is never active, so there can be many.
         if (request.Kind != EnforcementKind.Warning
             && await context.EnforcementActions.Where(EnforcementAction.IsActive).AnyAsync(
                 row => row.BrandId == request.BrandId && row.Kind == request.Kind && row.Target == request.Target
-                    && row.ProductId == request.ProductId, cancellationToken))
+                    && row.ProductId == request.ProductId && row.UpdateId == request.UpdateId, cancellationToken))
             return EnforcementError.Exists();
 
         var now = time.GetUtcNow();
@@ -81,6 +88,8 @@ internal sealed class RecordEnforcementCommandHandler(
             Target = request.Target,
             ProductId = request.ProductId,
             ProductTitle = title,
+            UpdateId = request.UpdateId,
+            UpdateText = text,
             Reason = request.Reason.Trim(),
             Note = request.Note.Trim(),
             CreatedBy = actor.AccountId!.Value,
@@ -103,7 +112,7 @@ internal sealed class RecordEnforcementEndpoint : IEndpoint
         endpoints.MapPost(EnforcementChanges.AdminPath,
                 async (Guid id, EnforcementRequest body, ISender sender, CancellationToken cancellationToken) =>
                     (await sender.Send(new RecordEnforcementCommand(
-                            id, body.Kind, body.Target, body.ProductId, body.Reason, body.Note), cancellationToken))
+                            id, body.Kind, body.Target, body.ProductId, body.Reason, body.Note, body.UpdateId), cancellationToken))
                         .ToHttpResult(action => TypedResults.Created($"/api/v1/admin/brands/{id}/enforcement", action)))
             .RequirePermission(Permissions.EnforcementManage)
             .Produces<EnforcementResponse>(StatusCodes.Status201Created)

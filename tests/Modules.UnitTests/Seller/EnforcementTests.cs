@@ -32,6 +32,15 @@ public sealed class EnforcementTests
     }
 
     [Theory]
+    [InlineData("warning", "update", true, true)]
+    [InlineData("restriction", "update", true, true)]
+    [InlineData("termination", "update", true, false)]
+    [InlineData("restriction", "update", false, false)]
+    [InlineData("restriction", "brand", true, false)]
+    public void ExactlyAnActionOnAnUpdateNamesIt(string kind, string target, bool hasUpdate, bool isPossible) =>
+        Assert.Equal(isPossible, EnforcementAction.IsPossible(kind, target, null, hasUpdate ? Guid.NewGuid() : null));
+
+    [Theory]
     [InlineData(1000, 2000, null)]
     [InlineData(1001, 10, "reason_invalid")]
     [InlineData(10, 2001, "note_invalid")]

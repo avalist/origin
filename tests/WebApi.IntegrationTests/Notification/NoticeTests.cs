@@ -11,6 +11,7 @@ using Origin.Modules.Audit;
 using Origin.Modules.Campaigns;
 using Origin.Modules.Catalogue;
 using Origin.Modules.Content;
+using Origin.Modules.Engagement;
 using Origin.Modules.Identity;
 using Origin.Modules.Notification;
 using Origin.Modules.Notification.Domain;
@@ -346,7 +347,7 @@ public sealed class NoticeTests(DatabaseFixture database) : OutboxTest(database)
     {
         var builder = WorkerHost.CreateBuilder([.. new WorkerSettings().Arguments(Database.Worker), .. arguments],
             [new IdentityModule(), new AuditModule(), new OperationsModule(), new NotificationModule(), new SellerModule(),
-                new CatalogueModule(), new ContentModule(), new ReportingModule(), new CampaignsModule()]);
+                new CatalogueModule(), new ContentModule(), new ReportingModule(), new CampaignsModule(), new EngagementModule()]);
         configure?.Invoke(builder);
         return builder.BuildWorker();
     }

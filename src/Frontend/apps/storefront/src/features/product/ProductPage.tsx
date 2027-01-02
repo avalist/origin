@@ -3,23 +3,31 @@ import { attributeName } from '../../shared/attribute-name'
 import { ClosedChannelAlert } from '../../shared/ClosedChannelAlert'
 import { ProductGrid } from '../../shared/ProductGrid'
 import { SellerPanel } from '../../shared/SellerPanel'
+import type { SavedState } from '../../shared/load-saved-state'
+import { FavoriteButton, FollowButton, SaveProblem } from '../../shared/SaveForms'
 import { BuyPanel } from './BuyPanel'
 import { productImageUrl, type ProductAnswer, type RelatedProducts } from './load-product'
 
 /**
  * @param related Without any, the section is absent.
+ * @param saved Without it, the buttons to save and follow are absent.
  * @param isChannelClosed Whether the visitor comes back from a link out that is no longer allowed.
  */
 export function ProductPage({
   answer,
   related,
+  saved,
+  problem,
   isChannelClosed,
 }: {
   answer: ProductAnswer
   related: RelatedProducts
+  saved?: SavedState
+  problem: unknown
   isChannelClosed: boolean
 }) {
   const { product, seller, sizes } = answer
+  const path = `/${answer.slug}/products/${product.id}`
   const otherImageIds = product.imageIds.filter((id) => id !== product.coverImageId)
   return (
     <main
@@ -31,26 +39,38 @@ export function ProductPage({
         <Stage answer={answer} />
         <div className="min-w-0 space-y-7 px-(--pad) pt-[clamp(1.75rem,3vw,2.5rem)] min-[60rem]:pl-[clamp(2rem,5vw,5rem)]">
           {isChannelClosed && <ClosedChannelAlert />}
+          <SaveProblem problem={problem} />
           <header className="space-y-3">
             <h1 className="text-[clamp(2.2rem,4.2vw,3.6rem)]">{product.title}</h1>
-            <p>
-              ขายโดย{' '}
-              {answer.storefrontShown ? (
-                <a
-                  href={`/${answer.slug}`}
-                  className="inline-flex min-h-11 items-center font-medium underline underline-offset-4 hover:no-underline"
-                >
-                  {seller.publicName}
-                </a>
-              ) : (
-                <span className="font-medium">{seller.publicName}</span>
-              )}{' '}
-              {seller.province}
-            </p>
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+              <p>
+                ขายโดย{' '}
+                {answer.storefrontShown ? (
+                  <a
+                    href={`/${answer.slug}`}
+                    className="inline-flex min-h-11 items-center font-medium underline underline-offset-4 hover:no-underline"
+                  >
+                    {seller.publicName}
+                  </a>
+                ) : (
+                  <span className="font-medium">{seller.publicName}</span>
+                )}{' '}
+                {seller.province}
+              </p>
+              {saved && <FollowButton saved={saved} brandId={answer.brandId} returnTo={path} />}
+            </div>
             <Words
               words={[product.primaryTasteLabel, ...product.otherTastes, ...product.tags]}
               className="text-[1.25rem] leading-[1.6] min-[60rem]:text-[1.5rem]"
             />
+            {saved && (
+              <FavoriteButton
+                saved={saved}
+                productId={product.id}
+                returnTo={path}
+                canSave={sizes.some(({ availability }) => availability !== 'discontinued')}
+              />
+            )}
           </header>
           <p className="max-w-[36rem] whitespace-pre-line">{product.description}</p>
           <Sizes sizes={sizes} />

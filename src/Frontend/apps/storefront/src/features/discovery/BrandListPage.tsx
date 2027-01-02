@@ -1,7 +1,7 @@
 import { PlainPage } from '../../shared/PlainPage'
 import type { BrandList } from './load-products'
-import { NothingHere } from './NothingHere'
-import { Pages } from './Pages'
+import { NothingHere } from '../../shared/NothingHere'
+import { Pages } from '../../shared/Pages'
 import { ShopRow } from './Shops'
 
 const addressOf = (category?: string, page = 1) => {

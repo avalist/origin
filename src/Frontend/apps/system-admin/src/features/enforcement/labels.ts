@@ -5,12 +5,14 @@ export const targetNames: Record<string, string> = {
   brand: 'แบรนด์',
   product: 'สินค้า',
   storefront: 'หน้าร้าน',
+  update: 'ข่าวจากร้าน',
 }
 
 const restrictionNames: Record<string, string> = {
   brand: 'ระงับแบรนด์',
   product: 'ซ่อนสินค้า',
   storefront: 'ซ่อนหน้าร้าน',
+  update: 'ซ่อนข่าว',
 }
 
 // A value from a newer API is shown as it is, so that it is never hidden.
@@ -27,6 +29,7 @@ const restrictionEffects: Record<string, string> = {
     'สินค้านี้และภาพของสินค้าจะถูกซ่อนทันที รวมถึงในหน้าร้าน สินค้าอื่นไม่เปลี่ยน แบรนด์ยังแก้ไขและเผยแพร่ฉบับใหม่ได้ แต่สินค้าจะยังถูกซ่อน',
   storefront:
     'หน้าร้านทั้งหน้าและภาพในหน้าร้านจะถูกซ่อนทันที สินค้าไม่เปลี่ยน แบรนด์ยังแก้ไขและเผยแพร่หน้าร้านใหม่ได้ แต่หน้าร้านจะยังถูกซ่อน',
+  update: 'ข่าวนี้จะถูกซ่อนจากผู้ติดตามทันที ข่าวอื่นและสินค้าไม่เปลี่ยน แบรนด์ยังแก้ไขหรือลบข่าวนี้ได้ แต่ข่าวจะยังถูกซ่อน',
 }
 
 /** What the action does, by the kinds that this target can have. */
@@ -42,6 +45,7 @@ export const enforcementErrors: Record<string, string> = {
   enforcement_unknown: 'ไม่พบมาตรการนี้',
   enforcement_invalid: 'ใช้มาตรการนี้กับสิ่งที่เลือกไม่ได้',
   product_unknown: 'ไม่พบสินค้านี้ในแบรนด์ หรือสินค้าไม่เคยเผยแพร่',
+  update_unknown: 'ไม่พบข่าวนี้ แบรนด์อาจลบไปแล้ว',
   reason_invalid: 'เหตุผลใช้ไม่ได้ ใช้ข้อความ 10 ถึง 1,000 ตัวอักษร',
   note_invalid: 'บันทึกหลักฐานใช้ไม่ได้ ใช้ข้อความ 10 ถึง 2,000 ตัวอักษร',
 }

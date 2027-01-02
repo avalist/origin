@@ -1,13 +1,21 @@
 import type { ProblemCode } from './problems'
 
-const pages = ['/account', '/account/email', '/account/delete'] as const
+/** The pages that only a signed-in consumer sees. */
+const pages = [
+  '/account',
+  '/account/email',
+  '/account/delete',
+  '/favorites',
+  '/following',
+  '/following/brands',
+] as const
 
 export type AccountPage = (typeof pages)[number]
 
 export const isAccountPage = (path: unknown): path is AccountPage =>
   (pages as readonly unknown[]).includes(path)
 
-/** The sign-in page, which leads back to the page of the account. */
+/** The sign-in page, which leads back to the page. */
 export const signInFrom = (page: AccountPage, problem?: ProblemCode) =>
   `/sign-in?${new URLSearchParams({ from: page, ...(problem && { problem }) })}`
 

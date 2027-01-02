@@ -7,6 +7,7 @@ using Origin.Modules.Audit;
 using Origin.Modules.Campaigns;
 using Origin.Modules.Catalogue;
 using Origin.Modules.Content;
+using Origin.Modules.Engagement;
 using Origin.Modules.Identity;
 using Origin.Modules.Notification;
 using Origin.Modules.Operations;
@@ -22,7 +23,7 @@ builder.Services.AddHealthChecks()
     .AddCheck<PostgresReadinessCheck>("postgres", timeout: PostgresReadinessCheck.Timeout);
 
 // Keep this list the same as the MigrationService. ModuleListTests enforces it.
-IModule[] modules = [new IdentityModule(), new AuditModule(), new OperationsModule(), new NotificationModule(), new SellerModule(), new CatalogueModule(), new ContentModule(), new ReportingModule(), new CampaignsModule()];
+IModule[] modules = [new IdentityModule(), new AuditModule(), new OperationsModule(), new NotificationModule(), new SellerModule(), new CatalogueModule(), new ContentModule(), new ReportingModule(), new CampaignsModule(), new EngagementModule()];
 foreach (var module in modules)
     module.Register(builder);
 

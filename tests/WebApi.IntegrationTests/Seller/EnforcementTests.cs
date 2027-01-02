@@ -181,6 +181,58 @@ public sealed class EnforcementTests(DatabaseFixture server) : DatabaseTest(serv
         Assert.False(await IsRestrictedAsync("storefront/draft"));
     }
 
+    /// <summary>US-058-AC04, apart from the feed.</summary>
+    [Fact]
+    public async Task AHiddenUpdateStaysHiddenAfterAnEditUntilItIsLifted()
+    {
+        await _operator.ApproveAsync("public_publishing", brandId: _brand);
+        var (hidden, other) = (await WriteAsync(_owner, "ข้อความแรก"), await WriteAsync(_owner, "อีกข่าว"));
+        await _operator.EnforceAsync(_brand, "warning", "update", updateId: hidden);
+        Assert.Empty(await HiddenUpdatesAsync());
+
+        var action = await _operator.EnforceAsync(_brand, "restriction", "update", updateId: hidden);
+        await _operator.RefusedAsync(HttpStatusCode.Conflict, "enforcement_exists", Path, Body("restriction", "update", null, hidden));
+        Assert.Equal([hidden], await HiddenUpdatesAsync());
+
+        await _owner.PutAsync($"updates/{hidden}", new { version = 1, text = "ข้อความใหม่" }).ExpectAsync(HttpStatusCode.OK);
+        Assert.Equal([hidden], await HiddenUpdatesAsync());
+        foreach (var (browser, path) in new[] { (_owner, "updates"), (_operator, $"brands/{_brand}/updates") })
+        {
+            Assert.Equal([(other, "อีกข่าว", false), (hidden, "ข้อความใหม่", true)],
+                (await browser.GetAsync(path)).GetProperty("items").EnumerateArray()
+                    .Select(item => (item.GetProperty("id").GetGuid(), item.Text("text")!, item.GetProperty("isHidden").GetBoolean()))
+                    .OrderBy(item => item.Item3));
+        }
+
+        // The owner reads what it was about, and why.
+        Assert.All((await _owner.GetAsync("enforcement")).EnumerateArray(), item => Assert.Equal(
+            ("update", hidden.ToString(), "ข้อความแรก", Reason),
+            (item.Text("target"), item.Text("updateId"), item.Text("updateText"), item.Text("reason"))));
+
+        await _operator.LiftAsync(_brand, action).ExpectAsync(HttpStatusCode.NoContent);
+        Assert.Empty(await HiddenUpdatesAsync());
+
+        var (foreignBrand, _, foreignOwner) = await _api.ApprovedSellerAsync(Database, _operator, "other@example.test");
+        await _operator.ApproveAsync("public_publishing", brandId: foreignBrand);
+        var foreign = await WriteAsync(foreignOwner, "ของแบรนด์อื่น");
+        await _owner.DeleteAsync($"updates/{other}").ExpectAsync(HttpStatusCode.NoContent);
+        foreach (var unknown in (Guid[])[other, foreign, Guid.CreateVersion7()])
+            await _operator.RefusedAsync(HttpStatusCode.NotFound, "update_unknown", Path, Body("warning", "update", null, unknown));
+
+        static async Task<Guid> WriteAsync(AdminBrowser owner, string text) =>
+            (await owner.ExpectAsync(HttpStatusCode.Created, "updates", new { text })).GetProperty("id").GetGuid();
+
+        // Both contracts must say the same.
+        async Task<IReadOnlySet<Guid>> HiddenUpdatesAsync()
+        {
+            var hiddenUpdates = (await RestrictionsAsync()).HiddenUpdates;
+            var listed = Assert.Single(await AskAsync<IDiscoverableBrands, IReadOnlyList<DiscoverableBrand>>(
+                brands => brands.ListAsync(CancellationToken)), brand => brand.Id == _brand);
+            Assert.Equal(hiddenUpdates, listed.HiddenUpdates);
+            return hiddenUpdates;
+        }
+    }
+
     /// <summary>US-035-AC01 and AC02, and TF-12-TC04.</summary>
     [Fact]
     public async Task TheOwnerSeesEveryActionWithoutTheNoteAndWhoActed()
@@ -212,7 +264,7 @@ public sealed class EnforcementTests(DatabaseFixture server) : DatabaseTest(serv
         Assert.True(response.Headers.CacheControl?.NoStore);
         Assert.Equal(expected, own.EnumerateArray().Select(Describe));
         Assert.All(own.EnumerateArray(), item => Assert.Equal(
-            ["createdAt", "id", "kind", "liftReason", "liftedAt", "productId", "productTitle", "reason", "target"],
+            ["createdAt", "id", "kind", "liftReason", "liftedAt", "productId", "productTitle", "reason", "target", "updateId", "updateText"],
             item.EnumerateObject().Select(field => field.Name).Order(StringComparer.Ordinal)));
 
         static string Describe(JsonElement item) => string.Join(' ', item.Text("kind"), item.Text("target"),

@@ -1,7 +1,7 @@
 import { LoadState } from '@origin/account'
 import { Button, buttonVariants, Panel, Status, Table } from '@origin/ui'
 import { useQuery } from '@tanstack/react-query'
-import { Plus, Store } from 'lucide-react'
+import { Newspaper, Plus, Store } from 'lucide-react'
 import { Link } from 'react-router'
 import { enforcementQuery, isActive, type Enforcement } from '../../shared/enforcement'
 import type { FormPartProps } from '../../shared/form-part'
@@ -64,13 +64,20 @@ export function EnforcementPanel({
           </Table>
         ))}
       {!productId && (
-        <div className="px-4 py-3">
+        <div className="flex flex-wrap gap-2 px-4 py-3">
           <Link
             to={`/brands/${brandId}/storefront`}
             className={buttonVariants({ variant: 'quiet', size: 'small' })}
           >
             <Store />
             ดูหน้าร้านที่เผยแพร่
+          </Link>
+          <Link
+            to={`/brands/${brandId}/updates`}
+            className={buttonVariants({ variant: 'quiet', size: 'small' })}
+          >
+            <Newspaper />
+            ดูข่าวจากร้าน
           </Link>
         </div>
       )}
@@ -94,7 +101,7 @@ function Row({
   isOnProduct: boolean
   onLift: () => void
 }) {
-  const { kind, target, productId, productTitle, reason, note } = action
+  const { kind, target, productId, productTitle, updateText, reason, note } = action
   const { createdAt, createdBy, liftedAt, liftedBy, liftReason } = action
   const name = actionName(action)
   return (
@@ -122,6 +129,9 @@ function Row({
         )}
       </Table.Cell>
       <Table.Cell wide className="text-sm wrap-anywhere">
+        {updateText && (
+          <span className="mb-2 block whitespace-pre-line">ข่าวตอนบันทึก: {updateText}</span>
+        )}
         <span className="block whitespace-pre-line">เหตุผล: {reason}</span>
         <span className="mt-2 block whitespace-pre-line text-muted-foreground">
           หลักฐาน (เฉพาะผู้ดูแล): {note}
@@ -145,7 +155,7 @@ function Row({
           <Button
             variant="quiet"
             size="small"
-            aria-label={`ยกเลิกมาตรการ – ${[name, productTitle].filter(Boolean).join(' ')}`}
+            aria-label={`ยกเลิกมาตรการ – ${[name, productTitle ?? updateText].filter(Boolean).join(' ')}`}
             onClick={onLift}
           >
             ยกเลิกมาตรการ

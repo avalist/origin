@@ -19,14 +19,16 @@ internal static class EnforcementChanges
 
 /// <summary>
 /// <c>Kind</c> is <c>warning</c>, <c>restriction</c> or <c>termination</c>, and <c>Target</c> is <c>brand</c>,
-/// <c>product</c> or <c>storefront</c>. <c>ProductId</c> and <c>ProductTitle</c>, from that time, are null unless it is a
-/// product. The owner sees <c>Reason</c> and <c>LiftReason</c>, and never <c>Note</c> or who acted.
+/// <c>product</c>, <c>storefront</c> or <c>update</c>. <c>ProductId</c> and <c>ProductTitle</c>, from that time, are null
+/// unless it is a product, and <c>UpdateId</c> and <c>UpdateText</c> unless it is an update.
+/// The owner sees <c>Reason</c> and <c>LiftReason</c>, and never <c>Note</c> or who acted.
 /// </summary>
 internal sealed record EnforcementResponse(
     Guid Id, string Kind, string Target, Guid? ProductId, string? ProductTitle, string Reason, string Note,
-    Guid CreatedBy, DateTimeOffset CreatedAt, Guid? LiftedBy, DateTimeOffset? LiftedAt, string? LiftReason)
+    Guid CreatedBy, DateTimeOffset CreatedAt, Guid? LiftedBy, DateTimeOffset? LiftedAt, string? LiftReason,
+    Guid? UpdateId, string? UpdateText)
 {
     public static EnforcementResponse Of(EnforcementAction row) => new(
         row.Id, row.Kind, row.Target, row.ProductId, row.ProductTitle, row.Reason, row.Note, row.CreatedBy,
-        row.CreatedAt, row.LiftedBy, row.LiftedAt, row.LiftReason);
+        row.CreatedAt, row.LiftedBy, row.LiftedAt, row.LiftReason, row.UpdateId, row.UpdateText);
 }

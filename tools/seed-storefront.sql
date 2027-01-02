@@ -58,8 +58,8 @@ from items i cross join lateral (
             filter (where field not in ('taste','tag','format')) as attributes
     from item_terms t where t.brand=i.brand and t.product=i.product) v;
 
-insert into catalogue.products(brand_id,id,category,first_published_at)
-select brand,product,category,published from seeded;
+insert into catalogue.products(brand_id,id,category,first_published_at,on_sale)
+select brand,product,category,published,availability='available' from seeded;
 insert into catalogue.drafts(brand_id,product_id,title,description,attributes,version,updated_at,notes,primary_taste,cover_image_id)
 select brand,product,title,description,attributes,3,published,notes,taste_id,image from seeded;
 insert into catalogue.images(brand_id,product_id,id,object_key,content_type,rights_confirmed_by,rights_confirmed_at,state,position)
