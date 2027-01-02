@@ -17,10 +17,11 @@ internal sealed record GetPublicCampaignsQuery : IQuery<Result<PublicCampaignsRe
 
 /// <summary>
 /// <c>Launches</c> has at most one for each of the last seven days, latest first. <c>Featured</c> has at most one product
-/// for each main taste. <c>Spotlight</c> is null if none can be shown.
+/// for each main taste. <c>Spotlight</c> and <c>Season</c> are null if none can be shown.
 /// </summary>
 internal sealed record PublicCampaignsResponse(
-    IReadOnlyList<PublicLaunch> Launches, IReadOnlyList<PublicCampaignProduct> Featured, PublicSpotlight? Spotlight);
+    IReadOnlyList<PublicLaunch> Launches, IReadOnlyList<PublicCampaignProduct> Featured, PublicSpotlight? Spotlight,
+    PublicSeason? Season);
 
 /// <summary><c>FirstDay</c> is the day in Bangkok on which the launch started.</summary>
 internal sealed record PublicLaunch(DateOnly FirstDay, PublicCampaignProduct Product);
@@ -35,6 +36,13 @@ internal sealed record PublicCampaignProduct(Guid Id, Guid BrandId, string Slug,
 /// </summary>
 internal sealed record PublicSpotlight(
     PublicSpotlightBrand Brand, Guid ImageId, string ImageAlt, string Text, IReadOnlyList<PublicCampaignProduct> Products);
+
+/// <summary>
+/// The season that runs now. <c>LastDay</c> is a day in Bangkok. <c>Products</c> has every product that can be shown, at
+/// least one, in a new random order.
+/// </summary>
+internal sealed record PublicSeason(
+    string Name, string Text, DateOnly LastDay, IReadOnlyList<PublicCampaignProduct> Products);
 
 internal sealed record PublicSpotlightBrand(string Slug, string Name, string Province);
 
@@ -65,7 +73,23 @@ internal sealed class GetPublicCampaignsHandler(CampaignsDbContext context, Show
         }
 
         var spotlight = await PickAsync(running[CampaignType.BrandSpotlight.Code], now, cancellationToken);
-        return new PublicCampaignsResponse(launches, featured, spotlight is null ? null : Describe(spotlight));
+        return new PublicCampaignsResponse(launches, featured, spotlight is null ? null : Describe(spotlight),
+            await FindSeasonAsync([.. running[CampaignType.SeasonalCollection.Code]], now, cancellationToken));
+    }
+
+    /// <summary>They all belong to one season, because no two share a day. Closing it does not matter here.</summary>
+    private async Task<PublicSeason?> FindSeasonAsync(
+        IReadOnlyList<Campaign> joined, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        var products = new List<PublicCampaignProduct>();
+        foreach (var campaign in Turns.Order(joined, Random.Shared))
+        {
+            if (await FindShownAsync(campaign, now, cancellationToken) is { } one)
+                products.AddRange(one.Products);
+        }
+        return products.Count > 0 && await context.ReadSeasonAsync(joined[0].SeasonId, cancellationToken) is { } season
+            ? new PublicSeason(season.Name, season.Text, season.LastDay, products)
+            : null;
     }
 
     /// <summary>Those that have this day, of brands that may have campaigns now.</summary>
@@ -86,14 +110,21 @@ internal sealed class GetPublicCampaignsHandler(CampaignsDbContext context, Show
     {
         foreach (var campaign in Turns.Order(sharing, Random.Shared))
         {
-            var content = campaign.ReadContent();
-            var shown = await parts.FindAsync(campaign.BrandId, content, cancellationToken);
-            if (shown.Brand is not { } brand || CampaignProblem.Find(campaign, shown, now).Count > 0)
-                continue;
-            var products = shown.Products.ToDictionary(product => product.Id);
-            return new Picked(campaign, brand, [.. content.ProductIds.Select(id => Describe(campaign.BrandId, brand, products[id]))]);
+            if (await FindShownAsync(campaign, now, cancellationToken) is { } picked)
+                return picked;
         }
         return null;
+    }
+
+    /// <summary>Null if something of it cannot be shown now.</summary>
+    private async Task<Picked?> FindShownAsync(Campaign campaign, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        var content = campaign.ReadContent();
+        var shown = await parts.FindAsync(campaign.BrandId, content, cancellationToken);
+        if (shown.Brand is not { } brand || CampaignProblem.Find(campaign, null, shown, now).Count > 0)
+            return null;
+        var products = shown.Products.ToDictionary(product => product.Id);
+        return new Picked(campaign, brand, [.. content.ProductIds.Select(id => Describe(campaign.BrandId, brand, products[id]))]);
     }
 
     private static PublicCampaignProduct Describe(Guid brandId, ShownBrand brand, ShownProduct product) =>

@@ -18,17 +18,22 @@ using Origin.Modules.Campaigns.Domain;
 using Origin.Modules.Campaigns.Features.CampaignOptions;
 using Origin.Modules.Campaigns.Features.CampaignUse;
 using Origin.Modules.Campaigns.Features.ChangeCampaign;
+using Origin.Modules.Campaigns.Features.ChangeSeason;
 using Origin.Modules.Campaigns.Features.CreateCampaign;
+using Origin.Modules.Campaigns.Features.CreateSeason;
 using Origin.Modules.Campaigns.Features.DecideCampaign;
 using Origin.Modules.Campaigns.Features.DeleteCampaign;
+using Origin.Modules.Campaigns.Features.DeleteSeason;
 using Origin.Modules.Campaigns.Features.GetCampaign;
 using Origin.Modules.Campaigns.Features.ListCampaigns;
 using Origin.Modules.Campaigns.Features.ListSentCampaigns;
 using Origin.Modules.Campaigns.Features.PublicCampaigns;
+using Origin.Modules.Campaigns.Features.ReadSeasons;
 using Origin.Modules.Campaigns.Features.ReportOutdated;
 using Origin.Modules.Campaigns.Features.ReviewCampaign;
 using Origin.Modules.Campaigns.Features.SendCampaign;
 using Origin.Modules.Campaigns.Features.Shared;
+using Origin.Modules.Campaigns.Features.SwitchSeason;
 using Origin.Modules.Campaigns.Features.WithdrawCampaign;
 using Origin.Modules.Campaigns.Infrastructure;
 
@@ -53,6 +58,7 @@ public sealed class CampaignsModule : IModule
         services.AddScoped<CampaignAccess>();
         services.AddScoped<CampaignReader>();
         services.AddScoped<ShownParts>();
+        services.AddScoped<SeasonStore>();
         services.AddOutbox<CampaignsDbContext>()
             .AddEventHandler<ListingPublished, ListingPublishedHandler, CampaignsDbContext>("outdated-campaigns");
     }
@@ -85,6 +91,15 @@ public sealed class CampaignsModule : IModule
         ListSentCampaignsEndpoint.MapEndpoint(sent);
         ReviewCampaignEndpoints.MapEndpoint(sent);
         DecideCampaignEndpoint.MapEndpoint(sent);
+
+        var seasons = endpoints.MapGroup("/admin/seasons")
+            .RequirePermission(Permissions.CampaignDecide)
+            .ProducesProblems(StatusCodes.Status401Unauthorized, StatusCodes.Status403Forbidden);
+        ReadSeasonsEndpoints.MapEndpoint(seasons);
+        CreateSeasonEndpoint.MapEndpoint(seasons);
+        ChangeSeasonEndpoint.MapEndpoint(seasons);
+        DeleteSeasonEndpoint.MapEndpoint(seasons);
+        SwitchSeasonEndpoints.MapEndpoint(seasons);
     }
 
     public Task MigrateAsync(string connectionString, CancellationToken cancellationToken) =>

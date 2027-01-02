@@ -13,10 +13,13 @@ namespace Origin.Modules.Campaigns.Features.ListCampaigns;
 
 internal sealed record ListCampaignsQuery : IQuery<Result<IReadOnlyList<CampaignSummary>>>;
 
-/// <summary>A request without its text, image and decisions. The fields are those of <see cref="CampaignResponse"/>.</summary>
+/// <summary>
+/// A request without its text, image and decisions. The fields are those of <see cref="CampaignResponse"/>, and
+/// <c>SeasonName</c> is null unless it joins a season.
+/// </summary>
 internal sealed record CampaignSummary(
     Guid Id, string Type, string Status, string? Phase, int Version, IReadOnlyList<CampaignProductResponse> Products,
-    DateOnly? FirstDay, int? Days, DateOnly? LastDay, DateTimeOffset UpdatedAt);
+    DateOnly? FirstDay, int? Days, DateOnly? LastDay, DateTimeOffset UpdatedAt, string? SeasonName);
 
 internal sealed class ListCampaignsHandler(
     CampaignsDbContext context, CampaignAccess access, CampaignReader reader, TimeProvider time)
@@ -31,11 +34,16 @@ internal sealed class ListCampaignsHandler(
             .ToListAsync(cancellationToken);
         var titles = await reader.FindTitlesAsync(access.BrandId,
             [.. campaigns.SelectMany(row => row.Products).Select(row => row.ProductId).Distinct()], cancellationToken);
+        var seasons = await context.ReadSeasonsAsync(campaigns, cancellationToken);
         var today = CampaignSettings.DayOf(time.GetUtcNow());
         return Result<IReadOnlyList<CampaignSummary>>.Success(
         [
-            .. campaigns.Select(row => new CampaignSummary(row.Id, row.Type, row.Status, row.PhaseOn(today), row.Version,
-                CampaignReader.Describe(row.ReadContent().ProductIds, titles), row.FirstDay, row.Days, row.LastDay, row.UpdatedAt))
+            .. from row in campaigns
+               let season = row.SeasonId is { } id ? seasons[id] : null
+               let days = row.DaysIn(season)
+               select new CampaignSummary(row.Id, row.Type, row.Status, row.PhaseOn(today), row.Version,
+                   CampaignReader.Describe(row.ReadContent().ProductIds, titles), days.FirstDay, days.Days, days.LastDay,
+                   row.UpdatedAt, season?.Name)
         ]);
     }
 }

@@ -1529,25 +1529,31 @@ issues:
     kind: story
     story_ref: github:#159
     story_revision: 1
-    status: unrefined
-    spec: null
-    revision: null
+    status: ready
+    spec: slice-r2-fs03.md
+    revision: 1
     depends_on:
     - '153'
     planned_slice: R2-FS03
+    dependency_revisions:
+      '153': 1
   "160":
     title: US-070 — Brand Joins a Seasonal Collection
     kind: story
     story_ref: github:#160
     story_revision: 2
-    status: unrefined
-    spec: null
-    revision: null
+    status: ready
+    spec: slice-r2-fs03.md
+    revision: 1
     depends_on:
     - '159'
     - '156'
     - '158'
     planned_slice: R2-FS03
+    dependency_revisions:
+      '159': 1
+      '156': 1
+      '158': 1
   "161":
     title: TF-26 — Campaign Counts
     kind: technical

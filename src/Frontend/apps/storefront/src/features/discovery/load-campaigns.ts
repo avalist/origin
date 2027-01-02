@@ -11,5 +11,5 @@ export async function loadCampaigns(): Promise<Campaigns> {
   const [campaigns] = await findExtra(
     api.get('/api/v1/public/campaigns').then((answer) => [answer]),
   )
-  return campaigns ?? { launches: [], featured: [], spotlight: null }
+  return campaigns ?? { launches: [], featured: [], spotlight: null, season: null }
 }

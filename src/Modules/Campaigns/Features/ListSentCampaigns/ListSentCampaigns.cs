@@ -16,17 +16,20 @@ namespace Origin.Modules.Campaigns.Features.ListSentCampaigns;
 /// <summary>
 /// <c>Filter</c> is <c>submitted</c> for what an operator must decide, oldest sent first, <c>approved</c>, newest sent first,
 /// or <c>outdated</c> for approved campaigns that stay hidden until an operator approves a new version of a product, earliest
-/// first day first and all at once. Without one it is <c>submitted</c>.
+/// first day first and all at once. Without one it is <c>submitted</c>. <c>SeasonId</c> leaves only the requests for that
+/// season.
 /// </summary>
-internal sealed record ListSentCampaignsQuery(string? Filter, string? Cursor, int? Limit) : IQuery<Result<SentCampaignPage>>;
+internal sealed record ListSentCampaignsQuery(string? Filter, string? Cursor, int? Limit, Guid? SeasonId)
+     : IQuery<Result<SentCampaignPage>>;
 
 /// <summary>
 /// <c>BrandName</c> is null while visitors cannot see the brand. <c>Phase</c> is <c>upcoming</c>, <c>running</c> or
-/// <c>ended</c> if it is approved, and null otherwise.
+/// <c>ended</c> if it is approved, and null otherwise. <c>SeasonName</c> is null unless it joins a season, which gives the
+/// days until it is approved.
 /// </summary>
 internal sealed record SentCampaignResponse(
     Guid Id, Guid BrandId, string? BrandName, string Type, string Status, string? Phase, DateOnly? FirstDay, int? Days,
-    DateOnly? LastDay, DateTimeOffset SentAt);
+    DateOnly? LastDay, DateTimeOffset SentAt, string? SeasonName);
 
 internal sealed record SentCampaignPage(IReadOnlyList<SentCampaignResponse> Items, string? NextCursor);
 
@@ -56,11 +59,15 @@ internal sealed class ListSentCampaignsHandler(
     {
         var now = time.GetUtcNow();
         if (request.Filter == ListSentCampaignsValidator.Outdated)
-            return new SentCampaignPage(await DescribeAsync(await ListOutdatedAsync(now, cancellationToken), now, cancellationToken), null);
+        {
+            return new SentCampaignPage(await DescribeAsync(
+                await ListOutdatedAsync(request.SeasonId, now, cancellationToken), now, cancellationToken), null);
+        }
 
         var limit = request.Limit ?? DefaultLimit;
         var status = request.Filter ?? CampaignStatus.Submitted;
-        var campaigns = context.Campaigns.AsNoTracking().Where(row => row.Status == status);
+        var campaigns = context.Campaigns.AsNoTracking().Where(row => row.Status == status
+            && (request.SeasonId == null || row.SeasonId == request.SeasonId));
         PageCursor? after = request.Cursor is { } value && PageCursor.TryRead(value, out var cursor) ? cursor : null;
         campaigns = status == CampaignStatus.Submitted ? OldestFirst(campaigns, after) : NewestFirst(campaigns, after);
 
@@ -76,23 +83,29 @@ internal sealed class ListSentCampaignsHandler(
     {
         var names = campaigns.Count == 0 ? [] : (await brands.ListAsync(cancellationToken))
             .ToDictionary(brand => brand.Id, brand => brand.PublicName);
+        var seasons = await context.ReadSeasonsAsync(campaigns, cancellationToken);
         var today = CampaignSettings.DayOf(now);
         return
         [
-            .. campaigns.Select(row => new SentCampaignResponse(row.Id, row.BrandId, names.GetValueOrDefault(row.BrandId),
-                row.Type, row.Status, row.PhaseOn(today), row.FirstDay, row.Days, row.LastDay, row.SentAt!.Value))
+            .. from row in campaigns
+               let season = row.SeasonId is { } id ? seasons[id] : null
+               let days = row.DaysIn(season)
+               select new SentCampaignResponse(row.Id, row.BrandId, names.GetValueOrDefault(row.BrandId), row.Type, row.Status,
+                   row.PhaseOn(today), days.FirstDay, days.Days, days.LastDay, row.SentAt!.Value, season?.Name)
         ];
     }
 
     /// <summary>Asked each time and not kept, so that it is right even if a notice was lost.</summary>
-    private async Task<IReadOnlyList<Campaign>> ListOutdatedAsync(DateTimeOffset now, CancellationToken cancellationToken)
+    private async Task<IReadOnlyList<Campaign>> ListOutdatedAsync(
+        Guid? seasonId, DateTimeOffset now, CancellationToken cancellationToken)
     {
         var outdated = new List<Campaign>();
         foreach (var campaign in (await context.ListNotOverAsync(now, cancellationToken))
+            .Where(row => seasonId is null || row.SeasonId == seasonId)
             .OrderBy(row => row.FirstDay).ThenBy(row => row.Id))
         {
             var shown = await parts.FindAsync(campaign.BrandId, campaign.ReadContent(), cancellationToken);
-            var codes = CampaignProblem.Find(campaign, shown, now).Select(problem => problem.Code).ToList();
+            var codes = CampaignProblem.Find(campaign, null, shown, now).Select(problem => problem.Code).ToList();
             // Without every product there is nothing complete to approve again.
             if (codes.Contains(CampaignProblem.ProductChanged) && !codes.Contains(CampaignProblem.ProductNotShown))
                 outdated.Add(campaign);

@@ -38,6 +38,9 @@ internal sealed class Campaign
 
     /// <summary>A code of <see cref="CampaignType"/>. It never changes.</summary>
     public required string Type { get; init; }
+
+    /// <summary>The season that it joins, for that type only. It never changes.</summary>
+    public Guid? SeasonId { get; init; }
     public string Status { get; private set; } = CampaignStatus.Draft;
 
     /// <summary>Rises with every change, also of the content.</summary>
@@ -47,6 +50,8 @@ internal sealed class Campaign
 
     /// <summary>The description in the storefront when the request was sent.</summary>
     public string? ImageAlt { get; private set; }
+
+    /// <summary>Null, like <see cref="Days"/>, for a season until it is approved. See <see cref="DaysIn"/>.</summary>
     public DateOnly? FirstDay { get; private set; }
     public int? Days { get; private set; }
     public DateTimeOffset? FirstSentAt { get; private set; }
@@ -65,12 +70,32 @@ internal sealed class Campaign
     public CampaignContent ReadContent() =>
         new([.. Products.OrderBy(row => row.Position).Select(row => row.ProductId)], Text, ImageId, FirstDay, Days);
 
-    public static Result<Campaign> Create(
-        Guid brandId, string? type, CampaignContent content, CampaignSettings settings, DateTimeOffset now)
+    /// <summary>Its own days, or those of its season while it has none.</summary>
+    /// <param name="season">The season that it joins, if any.</param>
+    public CampaignDays DaysIn(Season? season) => FirstDay is null && season is not null
+        ? new CampaignDays(season.FirstDay, season.Days, season.LastDay)
+        : new CampaignDays(FirstDay, Days, LastDay);
+
+    /// <param name="brandId">The brand that asks.</param>
+    /// <param name="type">A code of <see cref="CampaignType"/>.</param>
+    /// <param name="season">The season to join, for that type only.</param>
+    /// <param name="content">The content.</param>
+    /// <param name="settings">The limits.</param>
+    /// <param name="now">The time of the request.</param>
+    public static Result<Campaign> Create(Guid brandId, string? type, Season? season, CampaignContent content,
+        CampaignSettings settings, DateTimeOffset now)
     {
         if (CampaignType.Find(type) is not { } known)
             return CampaignError.TypeInvalid();
-        var campaign = new Campaign { BrandId = brandId, Id = Guid.CreateVersion7(now), Type = known.Code, CreatedAt = now };
+        // One that was never opened looks unknown.
+        if (known.IsSeasonal ? season is null or { Status: SeasonStatus.Draft } : season is not null)
+            return CampaignError.SeasonInvalid();
+        if (season?.TakesRequests(now) == false)
+            return SeasonError.Closed();
+        var campaign = new Campaign
+        {
+            BrandId = brandId, Id = Guid.CreateVersion7(now), Type = known.Code, SeasonId = season?.Id, CreatedAt = now
+        };
         var written = campaign.Write(content, settings, now);
         return written.IsSuccess ? campaign : Result<Campaign>.Failure(written.Errors);
     }
@@ -91,10 +116,17 @@ internal sealed class Campaign
     }
 
     /// <summary>Whether this request can be sent, apart from what visitors can see now and the limit of the brand.</summary>
-    public Result CheckSend(int version, CampaignSettings settings, DateTimeOffset now)
+    /// <param name="version">The version that the owner saw.</param>
+    /// <param name="season">The season that it joins, if any.</param>
+    /// <param name="settings">The limits.</param>
+    /// <param name="now">The time of sending.</param>
+    public Result CheckSend(int version, Season? season, CampaignSettings settings, DateTimeOffset now)
     {
         if (CheckEditable(version) is { } refusal)
             return refusal;
+        // One that was sent before can be corrected until the season ends.
+        if (season is not null && (FirstSentAt is null ? !season.TakesRequests(now) : season.IsOver(now)))
+            return SeasonError.Closed();
         var type = CampaignType.Find(Type)!;
         var content = ReadContent();
         var errors = content.Missing(type).ToList();
@@ -144,10 +176,20 @@ internal sealed class Campaign
 
     /// <summary>
     /// Keeps which version of each product was approved, also when it is approved again. The caller has asked
-    /// <see cref="CheckDecide"/> and what visitors can see now.
+    /// <see cref="CheckDecide"/>, what visitors can see now and whether the season has a place.
     /// </summary>
-    public CampaignDecision Approve(IReadOnlyCollection<ApprovedProduct> products, Guid operatorId, DateTimeOffset now)
+    /// <param name="products">The version of each product.</param>
+    /// <param name="season">The season that it joins, if any. Its days become those of the campaign and stay fixed.</param>
+    /// <param name="operatorId">Who decided.</param>
+    /// <param name="now">The time of the decision.</param>
+    public CampaignDecision Approve(
+        IReadOnlyCollection<ApprovedProduct> products, Season? season, Guid operatorId, DateTimeOffset now)
     {
+        if (season is not null)
+        {
+            season.Admit(now);
+            (FirstDay, Days) = (season.FirstDay, season.Days);
+        }
         foreach (var row in Products)
             row.Keep(products.Single(product => product.Id == row.ProductId));
         return Decide(CampaignStatus.Approved, null, operatorId, now);
@@ -177,6 +219,8 @@ internal sealed class Campaign
             return refusal;
         foreach (var row in Products)
             row.Keep(null);
+        if (SeasonId is not null)
+            (FirstDay, Days) = (null, null);
         MoveTo(CampaignStatus.TakenBack, now);
         return Result.Success();
     }
@@ -262,6 +306,9 @@ internal sealed class Campaign
         return Result.Success();
     }
 }
+
+/// <summary>When a campaign is shown. Null for what is not chosen yet.</summary>
+internal sealed record CampaignDays(DateOnly? FirstDay, int? Days, DateOnly? LastDay);
 
 internal sealed class CampaignProduct
 {
