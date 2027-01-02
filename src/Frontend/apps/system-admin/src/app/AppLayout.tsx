@@ -1,6 +1,7 @@
 import { ConsoleShell, NavGroup, navLinkClass } from '@origin/ui'
 import {
   BellRing,
+  CalendarDays,
   ClipboardCheck,
   House,
   Megaphone,
@@ -61,6 +62,10 @@ const Menu = () => (
       <NavLink to="/campaigns" className={navLinkClass}>
         <Megaphone />
         แคมเปญ
+      </NavLink>
+      <NavLink to="/seasons" className={navLinkClass}>
+        <CalendarDays />
+        เทศกาล
       </NavLink>
       <NavLink to="/taxonomy" className={navLinkClass}>
         <Tags />

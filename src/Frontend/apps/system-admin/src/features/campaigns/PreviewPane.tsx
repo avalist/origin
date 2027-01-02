@@ -4,6 +4,7 @@ import { useIsWide } from '@origin/ui/use-is-wide'
 import { Monitor, Smartphone } from 'lucide-react'
 import { useState } from 'react'
 import { StorefrontFrame } from '../../shared/StorefrontFrame'
+import { formatDay } from '../../shared/time'
 import { productTitle } from './labels'
 import { coverUrl, imageUrl, type Campaign } from './queries'
 
@@ -45,7 +46,7 @@ export function PreviewPane({ campaign }: { campaign: Campaign }) {
 
 /** Undefined while there is too little to show. */
 function toView(campaign: Campaign): CampaignView | undefined {
-  const { type, brand, text, imageId, imageAlt, problems } = campaign
+  const { type, brand, text, imageId, imageAlt, problems, season } = campaign
   if (!brand) return undefined
   const products = campaign.products.flatMap((product) => {
     const { id, revisionId, category, taste, notes } = product
@@ -62,6 +63,12 @@ function toView(campaign: Campaign): CampaignView | undefined {
       : []
   })
   if (products.length === 0) return undefined
+  if (season)
+    return {
+      type,
+      products,
+      season: { name: season.name, text: season.text, lastDay: formatDay(season.lastDay) },
+    }
   if (type !== 'brand_spotlight') return { type, products }
   if (!imageId || problems.some(({ code }) => code === 'image_not_shown')) return undefined
   return {

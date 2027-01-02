@@ -10,6 +10,8 @@ import { FailedWorkPage } from '../features/failed-work/FailedWorkPage'
 import { ListingPage } from '../features/listings/ListingPage'
 import { ListingsPage } from '../features/listings/ListingsPage'
 import { NoticesPage } from '../features/notices/NoticesPage'
+import { NewSeasonPage, SeasonPage } from '../features/seasons/SeasonPage'
+import { SeasonsPage } from '../features/seasons/SeasonsPage'
 import { ActivityPage } from '../features/stage-controls/ActivityPage'
 import { BrandActivities } from '../features/stage-controls/BrandActivities'
 import { StorefrontPage } from '../features/storefront/StorefrontPage'
@@ -68,6 +70,9 @@ export function SessionGate() {
             />
             <Route path="campaigns" element={<CampaignsPage />} />
             <Route path="campaigns/:brandId/:id" element={<CampaignPage />} />
+            <Route path="seasons" element={<SeasonsPage />} />
+            <Route path="seasons/new" element={<NewSeasonPage />} />
+            <Route path="seasons/:id" element={<SeasonPage />} />
             <Route path="taxonomy/:category?/:field?" element={<TaxonomyPage />} />
             <Route path="setup" element={<Navigate to="/" replace />} />
             <Route path="*" element={<NotFoundPage />} />

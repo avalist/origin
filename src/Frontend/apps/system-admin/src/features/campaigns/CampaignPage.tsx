@@ -5,6 +5,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useParams } from 'react-router'
 import { isLost } from '../../shared/is-lost'
+import { placesText, seasonState } from '../../shared/season'
 import { formatTime } from '../../shared/time'
 import { DecisionForm } from './DecisionForm'
 import {
@@ -175,7 +176,8 @@ function Sections({
 }
 
 function CampaignFacts({ campaign }: { campaign: Campaign }) {
-  const { brandId, type, status, products, text, firstDay, lastDay, days, sharing } = campaign
+  const { brandId, type, status, products, text, firstDay, lastDay, days, sharing, season } =
+    campaign
   const state = campaignState(campaign)
   const items: [string, ReactNode][] = [
     [
@@ -209,9 +211,25 @@ function CampaignFacts({ campaign }: { campaign: Campaign }) {
           ] satisfies [string, ReactNode],
         ]
       : []),
+    ...(season
+      ? [
+          [
+            'เทศกาล',
+            <span key="season">
+              <Link to={`/seasons/${season.id}`} className="underline underline-offset-4">
+                {season.name}
+              </Link>
+              <span className="block text-sm text-muted-foreground">
+                {seasonState(season).name} {placesText(season)}
+              </span>
+            </span>,
+          ] satisfies [string, ReactNode],
+        ]
+      : []),
     ...(type === 'brand_spotlight' ? [['ข้อความ', text] satisfies [string, ReactNode]] : []),
     ['ช่วงวัน', `${formatDays(firstDay, lastDay)}${days ? ` (${days} วัน)` : ''}`],
-    ...(status === 'submitted' || status === 'approved'
+    // The products of a season are shown together, so they share nothing by turns.
+    ...(!season && (status === 'submitted' || status === 'approved')
       ? [['ใช้ตำแหน่งร่วมกัน', sharingText(sharing)] satisfies [string, ReactNode]]
       : []),
     ...(campaign.sentAt

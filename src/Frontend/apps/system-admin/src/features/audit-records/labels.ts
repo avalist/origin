@@ -55,6 +55,11 @@ const actions: Record<string, string> = {
   'campaign.taken_back': 'นำแคมเปญกลับมาแก้',
   'campaign.cancelled': 'ยกเลิกแคมเปญ',
   'campaign.decided': 'บันทึกผลการตรวจสอบแคมเปญ',
+  'season.created': 'สร้างเทศกาล',
+  'season.changed': 'แก้ไขเทศกาล',
+  'season.opened': 'เปิดรับคำขอของเทศกาล',
+  'season.closed': 'ปิดรับคำขอของเทศกาล',
+  'season.deleted': 'ลบเทศกาล',
   'enforcement.recorded': 'บันทึกมาตรการ',
   'enforcement.lifted': 'ยกเลิกมาตรการ',
   'stage.approved': 'อนุมัติกิจกรรม',
@@ -102,6 +107,7 @@ const things: Record<string, string> = {
   storefront_image: 'ภาพในคลังของหน้าร้าน',
   storefront_publication: 'คำขอเผยแพร่หน้าร้าน',
   campaign: 'แคมเปญ',
+  season: 'เทศกาล',
   enforcement_action: 'มาตรการ',
   activity: 'กิจกรรม',
   outbox_item: 'งานเบื้องหลัง',
@@ -128,6 +134,10 @@ const fields: Record<string, string> = {
   variant: 'รหัสขนาด',
   price: 'ราคา (บาท)',
   availability: 'สถานะขาย',
+  firstDay: 'วันแรก',
+  lastDay: 'วันสุดท้าย',
+  lastRequestDay: 'วันสุดท้ายที่รับคำขอ',
+  productLimit: 'จำนวนสินค้าที่อนุมัติได้',
 }
 
 export const actionCodes = Object.keys(actions)
@@ -147,6 +157,7 @@ export const targetTypes = [
   'storefront_image',
   'storefront_publication',
   'campaign',
+  'season',
   'enforcement_action',
   'activity',
   'outbox_item',

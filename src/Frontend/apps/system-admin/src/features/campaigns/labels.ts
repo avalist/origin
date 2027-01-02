@@ -6,6 +6,7 @@ const types: Record<string, string> = {
   product_launch: 'Product Launch',
   featured_product: 'Featured Product',
   brand_spotlight: 'Brand Spotlight',
+  seasonal_collection: 'Seasonal Collection',
 }
 
 // A value from a newer API is shown as it is, so that it is never hidden.
@@ -60,6 +61,8 @@ const problems: Record<string, string> = {
   image_not_shown: 'ลูกค้าไม่เห็นภาพของแคมเปญในหน้าร้านแล้ว',
   brand_not_shown: 'ลูกค้าไม่เห็นแบรนด์นี้ตอนนี้ จึงยังดูตัวอย่างไม่ได้',
   first_day_passed: 'ถึงวันเริ่มแล้ว แบรนด์ต้องเลือกวันใหม่',
+  season_full: 'เทศกาลนี้เต็มแล้ว คำขอรอต่อได้จนกว่าจะมีที่ว่าง หรือเพิ่มจำนวนสินค้าในหน้าเทศกาล',
+  season_over: 'เทศกาลนี้จบแล้ว',
 }
 
 export function problemText(problem: Problem, { products }: Campaign) {
@@ -75,8 +78,10 @@ export const campaignErrors: Record<string, string> = {
   activity_unavailable:
     'ตอนนี้อนุมัติไม่ได้ เพราะกิจกรรมแคมเปญไม่ได้เปิดให้แบรนด์นี้ แต่ผลอื่นยังบันทึกได้ ตรวจสอบได้ที่หน้าควบคุมกิจกรรม',
   campaign_unknown: 'ไม่พบแคมเปญนี้',
-  campaign_changed: 'คำขอหรือสินค้าเปลี่ยนไปหลังจากที่เปิดดู จึงยังไม่ได้บันทึก หน้านี้แสดงข้อมูลล่าสุดแล้ว',
+  campaign_changed: 'คำขอ สินค้า หรือเทศกาลเปลี่ยนไปหลังจากที่เปิดดู จึงยังไม่ได้บันทึก หน้านี้แสดงข้อมูลล่าสุดแล้ว',
   campaign_state_invalid:
     'สถานะของแคมเปญเปลี่ยนไปแล้ว อาจมีผู้ดูแลคนอื่นบันทึกก่อน แบรนด์นำกลับไปแก้หรือยกเลิก หรือครบทุกวันแล้ว จึงยังไม่ได้บันทึก',
-  campaign_not_showable: 'อนุมัติไม่ได้ เพราะมีสิ่งที่ลูกค้าไม่เห็นตอนนี้ หรือถึงวันเริ่มแล้ว ดูสาเหตุด้านล่าง',
+  campaign_not_showable: 'อนุมัติไม่ได้ เพราะมีสิ่งที่ลูกค้าไม่เห็นตอนนี้ ถึงวันเริ่มแล้ว หรือเทศกาลจบแล้ว ดูสาเหตุด้านล่าง',
+  season_full: 'อนุมัติไม่ได้ เพราะเทศกาลนี้เต็มแล้ว อาจมีผู้ดูแลคนอื่นอนุมัติที่สุดท้ายไปก่อน คำขอนี้ยังรออยู่',
+  season_unknown: 'ไม่พบเทศกาลนี้',
 }
