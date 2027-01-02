@@ -4,6 +4,8 @@ import { Link } from 'react-router'
 import {
   countSharing,
   hasStory,
+  isOver,
+  isSeasonal,
   lastDayOf,
   latestStart,
   longestText,
@@ -14,8 +16,8 @@ import {
   type Problems,
 } from './campaign-values'
 import { formatDay } from '../../shared/labels'
-import { typeDescription, typeName } from './labels'
-import { campaignImageUrl, type Campaign, type CampaignOptions } from './queries'
+import { formatDays, isFull, placesText, seasonText, typeDescription, typeName } from './labels'
+import { campaignImageUrl, type Campaign, type CampaignOptions, type Season } from './queries'
 
 /** Everything that the owner fills in. The rest follows once the type is chosen. */
 export function CampaignFields({
@@ -23,6 +25,7 @@ export function CampaignFields({
   values,
   problems,
   options,
+  season,
   onChange,
 }: {
   /** Absent before the first save. Afterwards the type cannot change. */
@@ -30,6 +33,8 @@ export function CampaignFields({
   values: CampaignValues
   problems: Problems
   options: CampaignOptions
+  /** The one that it joins, once it is chosen. */
+  season: Season | undefined
   onChange: (field: FieldName, next: CampaignValues) => void
 }) {
   const { type, text, firstDay, days } = values
@@ -51,11 +56,15 @@ export function CampaignFields({
           onChange={(next) => onChange('type', withType(values, next, options))}
           choices={options.types.map((option) => ({
             value: option.type,
+            isDisabled: isSeasonal(option.type) && options.seasons.length === 0,
             label: (
               <>
                 <span className="font-medium">{typeName(option.type)}</span>{' '}
                 <span className="block text-sm text-muted-foreground">
-                  {typeDescription(option.type)} นาน {option.periods.join(' หรือ ')} วัน
+                  {typeDescription(option.type)}{' '}
+                  {!isSeasonal(option.type)
+                    ? `นาน ${option.periods.join(' หรือ ')} วัน`
+                    : options.seasons.length === 0 && 'ตอนนี้ไม่มีเทศกาลที่เปิดรับคำขอ จึงเลือกไม่ได้'}
                 </span>
               </>
             ),
@@ -64,6 +73,9 @@ export function CampaignFields({
       )}
       {type && (
         <>
+          {isSeasonal(type) && (
+            <SeasonChoice {...{ campaign, values, problems, options, season, onChange }} />
+          )}
           <Products {...{ campaign, values, problems, options, onChange }} />
           {hasStory(type) && (
             <>
@@ -106,32 +118,135 @@ export function CampaignFields({
               }))}
             />
           )}
-          <div className="space-y-1">
-            <Field label="วันเริ่ม" error={problems.firstDay}>
-              {(control) => (
-                <Input
-                  {...control}
-                  type="date"
-                  value={firstDay}
-                  min={options.firstDay}
-                  max={latestStart(values, options)}
-                  onChange={({ target }) =>
-                    onChange('firstDay', { ...values, firstDay: target.value })
-                  }
-                />
-              )}
-            </Field>
-            <p className="text-sm text-muted-foreground">
-              {lastDay
-                ? `วันสุดท้าย ${formatDay(lastDay)} รวม ${days} วัน`
-                : `เริ่มได้ตั้งแต่ ${formatDay(options.firstDay)} และต้องจบภายใน ${formatDay(options.lastDay)}`}
-            </p>
-          </div>
-          <Sharing count={countSharing(values, options)} />
+          {isSeasonal(type) ? (
+            <p className="rounded-thumb bg-ivory-cream px-3 py-2 text-sm">{seasonText}</p>
+          ) : (
+            <>
+              <div className="space-y-1">
+                <Field label="วันเริ่ม" error={problems.firstDay}>
+                  {(control) => (
+                    <Input
+                      {...control}
+                      type="date"
+                      value={firstDay}
+                      min={options.firstDay}
+                      max={latestStart(values, options)}
+                      onChange={({ target }) =>
+                        onChange('firstDay', { ...values, firstDay: target.value })
+                      }
+                    />
+                  )}
+                </Field>
+                <p className="text-sm text-muted-foreground">
+                  {lastDay
+                    ? `วันสุดท้าย ${formatDay(lastDay)} รวม ${days} วัน`
+                    : `เริ่มได้ตั้งแต่ ${formatDay(options.firstDay)} และต้องจบภายใน ${formatDay(options.lastDay)}`}
+                </p>
+              </div>
+              <Sharing count={countSharing(values, options)} />
+            </>
+          )}
         </>
       )}
     </>
   )
+}
+
+/** The season, which cannot change after the first save, and whether the request can still join it. */
+function SeasonChoice({
+  campaign,
+  values,
+  problems,
+  options,
+  season,
+  onChange,
+}: PartProps & { season: Season | undefined }) {
+  const free = options.seasons.filter(({ campaignId }) => !campaignId)
+  const notes = season ? seasonNotes(season, campaign, options) : []
+  return (
+    <div className="space-y-2">
+      {campaign
+        ? season && (
+            <div>
+              <p className="font-medium">เทศกาล</p>
+              <SeasonFacts season={season} />
+            </div>
+          )
+        : options.seasons.length > 0 && (
+            <>
+              {free.length > 0 ? (
+                <Radios
+                  legend="เทศกาล (เปลี่ยนภายหลังไม่ได้)"
+                  value={values.seasonId}
+                  error={problems.seasonId}
+                  onChange={(seasonId) => onChange('seasonId', { ...values, seasonId })}
+                  choices={free.map((option) => ({
+                    value: option.id,
+                    label: <SeasonFacts season={option} />,
+                  }))}
+                />
+              ) : (
+                <p className="font-medium">เทศกาล</p>
+              )}
+              {options.seasons.map(
+                ({ id, name, campaignId }) =>
+                  campaignId && (
+                    <p key={id} className="wrap-anywhere">
+                      {name}: แบรนด์มีคำขอแล้ว{' '}
+                      <PageLink to={`/campaigns/${campaignId}`}>เปิดคำขอเดิม</PageLink>
+                    </p>
+                  ),
+              )}
+            </>
+          )}
+      {!campaign && free.length === 0 && (
+        <>
+          <p>ตอนนี้ไม่มีเทศกาลอื่นที่ขอเข้าร่วมได้</p>
+          {problems.seasonId && <FieldError id="no-seasons">{problems.seasonId}</FieldError>}
+        </>
+      )}
+      {notes.map((note) => (
+        <p key={note} className="rounded-thumb bg-status-wait-bg px-3 py-2 text-status-wait">
+          {note}
+        </p>
+      ))}
+    </div>
+  )
+}
+
+/** Inside a label, so it has only inline elements. */
+const SeasonFacts = ({ season }: { season: Season }) => (
+  <>
+    <span className="font-medium wrap-anywhere">{season.name}</span>{' '}
+    <span className="block text-sm text-muted-foreground">
+      {formatDays(season.firstDay, season.lastDay)}
+    </span>{' '}
+    <span className="block text-sm text-muted-foreground">
+      ส่งคำขอใหม่ได้ถึง {formatDay(season.lastRequestDay)}
+    </span>{' '}
+    <span className="block text-sm text-muted-foreground">
+      {placesText(season)}
+      {isFull(season) && ' ตอนนี้เต็มแล้ว'}
+    </span>
+  </>
+)
+
+/** What the owner should know before sending. The server decides again. */
+function seasonNotes(season: Season, campaign: Campaign | undefined, options: CampaignOptions) {
+  const wasSent = !!campaign?.sentAt
+  if (isOver(season, options))
+    return [`เทศกาลนี้จบแล้ว จึงส่งคำขอนี้ไม่ได้อีก ${wasSent ? 'ยกเลิกคำขอได้' : 'ลบแบบร่างได้'}`]
+  if (!season.takesRequests && !wasSent) return ['เทศกาลนี้ไม่รับคำขอใหม่แล้ว จึงส่งแบบร่างนี้ไม่ได้']
+  return [
+    ...(season.takesRequests
+      ? []
+      : ['เทศกาลนี้ไม่รับคำขอใหม่แล้ว แต่คำขอนี้เคยส่งแล้ว จึงแก้และส่งอีกครั้งได้จนถึงวันสุดท้ายของเทศกาล']),
+    ...(isFull(season)
+      ? [
+          `ตอนนี้เทศกาลนี้เต็มแล้ว ส่งคำขอไว้รอที่ว่างได้ ระหว่างรอ คำขอนี้นับรวมใน ${options.openLimit} แคมเปญที่แบรนด์มีได้พร้อมกัน`,
+        ]
+      : []),
+  ]
 }
 
 type PartProps = Pick<
@@ -280,7 +395,7 @@ function Radios({
   value: string
   error?: string
   isRow?: boolean
-  choices: { value: string; label: ReactNode }[]
+  choices: { value: string; label: ReactNode; isDisabled?: boolean }[]
   onChange: (value: string) => void
 }) {
   const name = useId()
@@ -291,13 +406,14 @@ function Radios({
         {choices.map((choice) => (
           <label
             key={choice.value}
-            className="flex min-h-9 cursor-pointer items-center gap-2.5 py-1 pointer-coarse:min-h-11"
+            className={`flex min-h-9 items-center gap-2.5 py-1 pointer-coarse:min-h-11 ${choice.isDisabled ? 'text-muted-foreground' : 'cursor-pointer'}`}
           >
             <input
               type="radio"
               name={name}
               value={choice.value}
               checked={choice.value === value}
+              disabled={choice.isDisabled}
               aria-invalid={error ? true : undefined}
               className="size-4 shrink-0"
               onChange={() => onChange(choice.value)}

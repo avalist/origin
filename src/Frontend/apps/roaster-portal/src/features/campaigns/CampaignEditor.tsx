@@ -9,7 +9,9 @@ import { SaveBar } from '../../shared/SaveBar'
 import {
   findProblems,
   isSame,
+  seasonOf,
   toContent,
+  toCreation,
   toValues,
   type CampaignValues,
   type Field,
@@ -79,7 +81,7 @@ export function CampaignEditor({
               path: { id: saved.id },
               body: { version: saved.version, ...content },
             })
-          : await api.post('/api/v1/brand/campaigns', { body: { type: values.type, ...content } })
+          : await api.post('/api/v1/brand/campaigns', { body: toCreation(values) })
         // Kept at once, because sending can still be refused.
         await keep(saved)
       }
@@ -121,7 +123,7 @@ export function CampaignEditor({
   const submit = (isSending: boolean) => {
     if (save.isPending || isStale || !options.isOpen) return
     save.reset()
-    const found = findProblems(values, options, isSending)
+    const found = findProblems(values, base, options, isSending)
     showProblems(found)
     if (Object.keys(found).length > 0) {
       setAnnouncement(isSending ? 'ยังส่งไม่ได้ มีช่องที่ต้องแก้ก่อน' : 'ยังบันทึกไม่ได้ มีช่องที่ต้องแก้ก่อน')
@@ -158,6 +160,8 @@ export function CampaignEditor({
       focusTop()
     })
 
+  // The newest known one, because a season can change while the request stays the same.
+  const season = seasonOf(values, campaign ?? base, options)
   const isFull = options.openCount >= options.openLimit
   const mayHaveArrived = !base && save.error instanceof ApiConnectionError
   return (
@@ -191,6 +195,7 @@ export function CampaignEditor({
               values={values}
               problems={problems}
               options={options}
+              season={season}
               onChange={change}
             />
           </fieldset>
@@ -236,7 +241,7 @@ export function CampaignEditor({
           </div>
         </form>
       </div>
-      {values.type && <PreviewPane values={values} options={options} />}
+      {values.type && <PreviewPane values={values} options={options} season={season} />}
       <ConfirmDialog {...guard.discard}>
         <p>สิ่งที่แก้ไขในคำขอนี้และยังไม่ได้บันทึกจะหายไป</p>
       </ConfirmDialog>
@@ -244,7 +249,15 @@ export function CampaignEditor({
   )
 }
 
-const fields: readonly Field[] = ['type', 'productIds', 'text', 'imageId', 'firstDay', 'days']
+const fields: readonly Field[] = [
+  'type',
+  'seasonId',
+  'productIds',
+  'text',
+  'imageId',
+  'firstDay',
+  'days',
+]
 
 function refusedFields(error: Error): Problems {
   if (!(error instanceof ProblemDetailsError)) return {}

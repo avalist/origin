@@ -1,10 +1,12 @@
 import { formatDay } from '../../shared/labels'
 import { fieldErrors } from './labels'
-import type { Campaign, CampaignOptions } from './queries'
+import type { Campaign, CampaignOptions, Season } from './queries'
 
 /** What is in the form. An empty text is a field that is not filled in yet. */
 export interface CampaignValues {
   type: string
+  /** Only for a Seasonal Collection. Like the type, it cannot change after the first save. */
+  seasonId: string
   /** The second one is only for a Brand Spotlight. */
   productIds: readonly [string, string]
   text: string
@@ -14,7 +16,7 @@ export interface CampaignValues {
 }
 
 /** The names that the API uses. */
-export type Field = 'type' | 'productIds' | 'text' | 'imageId' | 'firstDay' | 'days'
+export type Field = 'type' | 'seasonId' | 'productIds' | 'text' | 'imageId' | 'firstDay' | 'days'
 export type Problems = Partial<Record<Field, string>>
 
 const shortestText = 20
@@ -23,8 +25,12 @@ export const longestText = 200
 /** Whether the type also shows an image, a text and a second product. */
 export const hasStory = (type: string) => type === 'brand_spotlight'
 
+/** Whether the type joins a season, which also decides its days. */
+export const isSeasonal = (type: string) => type === 'seasonal_collection'
+
 export const toValues = (campaign: Campaign | undefined): CampaignValues => ({
   type: campaign?.type ?? '',
+  seasonId: campaign?.season?.id ?? '',
   productIds: [campaign?.products[0]?.id ?? '', campaign?.products[1]?.id ?? ''],
   text: campaign?.text ?? '',
   imageId: campaign?.imageId ?? '',
@@ -32,20 +38,40 @@ export const toValues = (campaign: Campaign | undefined): CampaignValues => ({
   days: campaign?.days ?? undefined,
 })
 
-/** What belongs to the type. Something chosen for another type is left out. */
+/** What belongs to the type and can change. Something chosen for another type is left out. */
 export function toContent({ type, productIds, text, imageId, firstDay, days }: CampaignValues) {
   const isStory = hasStory(type)
+  const hasOwnDays = !isSeasonal(type)
   return {
     productIds: productIds.slice(0, isStory ? 2 : 1).filter((id) => id),
     text: (isStory && text.trim()) || null,
     imageId: (isStory && imageId) || null,
-    firstDay: firstDay || null,
-    days: days ?? null,
+    firstDay: (hasOwnDays && firstDay) || null,
+    days: (hasOwnDays && days) || null,
   }
 }
 
+/** What the first save sends. */
+export const toCreation = (values: CampaignValues) => ({
+  type: values.type,
+  ...(isSeasonal(values.type) && { seasonId: values.seasonId }),
+  ...toContent(values),
+})
+
 export const isSame = (one: CampaignValues, other: CampaignValues) =>
-  one.type === other.type && JSON.stringify(toContent(one)) === JSON.stringify(toContent(other))
+  JSON.stringify(toCreation(one)) === JSON.stringify(toCreation(other))
+
+/** That of the request, or the chosen one before the first save. The options have only seasons that take requests. */
+export const seasonOf = (
+  { type, seasonId }: CampaignValues,
+  campaign: Campaign | undefined,
+  { seasons }: CampaignOptions,
+): Season | undefined =>
+  isSeasonal(type) ? (campaign?.season ?? seasons.find(({ id }) => id === seasonId)) : undefined
+
+/** Whether its last day has passed. The earliest first day of a campaign is always tomorrow. */
+export const isOver = ({ lastDay }: Season, options: CampaignOptions) =>
+  addDays(lastDay, 1) < options.firstDay
 
 export const periodsOf = (type: string, { types }: CampaignOptions) =>
   types.find((option) => option.type === type)?.periods ?? []
@@ -74,11 +100,19 @@ export const latestStart = ({ type, days }: CampaignValues, options: CampaignOpt
 /** What keeps the form from being saved or, with `isSending`, from being sent. The server checks everything again. */
 export function findProblems(
   values: CampaignValues,
+  /** Absent before the first save. */
+  campaign: Campaign | undefined,
   options: CampaignOptions,
   isSending: boolean,
 ): Problems {
   if (!values.type) return { type: 'เลือกประเภท' }
   const problems: Problems = {}
+  if (
+    isSeasonal(values.type) &&
+    !campaign &&
+    !options.seasons.some(({ id, campaignId }) => id === values.seasonId && !campaignId)
+  )
+    problems.seasonId = fieldErrors.campaign_season_invalid
   const { productIds, text, imageId, firstDay, days } = toContent(values)
   const latest = latestStart(values, options)
   if (firstDay && (firstDay < options.firstDay || firstDay > latest))
@@ -91,6 +125,7 @@ export function findProblems(
     if (!imageId) problems.imageId = 'เลือกภาพ'
     if (!text || text.length < shortestText) problems.text = fieldErrors.campaign_text_invalid
   }
+  if (isSeasonal(values.type)) return problems
   if (!days) problems.days = 'เลือกระยะเวลา'
   if (!firstDay) problems.firstDay = 'เลือกวันเริ่ม'
   return problems
