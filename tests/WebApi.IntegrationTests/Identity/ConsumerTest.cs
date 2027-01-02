@@ -38,6 +38,8 @@ public abstract partial class ConsumerTest(DatabaseFixture database) : OutboxTes
             UNION ALL SELECT 1 FROM notification.outbox_messages WHERE processed_at IS NULL AND failed_at IS NULL)
         """;
 
+    private protected const string CodesKey = "ConsumerEmailCodes:Enabled";
+
     // Mailpit is shared, so each test has its own addresses.
     protected string Run { get; } = Guid.NewGuid().ToString("N");
     private protected ConcurrentQueue<string> ApiLogs { get; } = new();
@@ -45,6 +47,9 @@ public abstract partial class ConsumerTest(DatabaseFixture database) : OutboxTes
     private protected AdminBrowser Operator { get; private set; } = null!;
 
     protected string Email => $"consumer-{Run}@example.test";
+
+    /// <summary>Whether codes by email are on. They are off unless a setting says otherwise.</summary>
+    private protected virtual bool EmailCodes => true;
 
     /// <summary>Settings of the API that only these tests need.</summary>
     private protected virtual void Configure(IWebHostBuilder builder)
@@ -58,6 +63,8 @@ public abstract partial class ConsumerTest(DatabaseFixture database) : OutboxTes
         {
             builder.UseSetting("Logging:LogLevel:Default", "Trace")
                 .ConfigureTestServices(services => services.AddSingleton<ILoggerProvider>(new LogCollector(ApiLogs)));
+            if (EmailCodes)
+                builder.UseSetting(CodesKey, "true");
             Configure(builder);
         });
         Operator = await Api.SignedInAsync(await Api.EnrolledAsync($"operator-{Run}@example.test"));

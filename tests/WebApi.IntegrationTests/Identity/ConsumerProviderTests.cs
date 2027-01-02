@@ -250,7 +250,8 @@ public sealed class ConsumerProviderTests(DatabaseFixture database) : ConsumerTe
     [InlineData("ConsumerProviders:Google:ClientSecret", "", "Development")]
     [InlineData(ApiSecurityExtensions.StorefrontOriginKey, "", "Development")]
     [InlineData("ConsumerProviders:Google:ClientId", "origin-test", "Staging")]
-    public async Task TheApiDoesNotStartWithAnUnsafeProvider(string key, string value, string environment)
+    [InlineData(CodesKey, "on", "Development")]
+    public async Task TheApiDoesNotStartWithUnsafeSettings(string key, string value, string environment)
     {
         await using var api = new AdminApi(Database.App, configure: builder =>
         {
@@ -259,7 +260,7 @@ public sealed class ConsumerProviderTests(DatabaseFixture database) : ConsumerTe
         });
 
         var exception = Assert.ThrowsAny<InvalidOperationException>(() => api.Services);
-        Assert.Contains("ConsumerProviders", exception.Message, StringComparison.Ordinal);
+        Assert.Contains(key == CodesKey ? key : "ConsumerProviders", exception.Message, StringComparison.Ordinal);
     }
 
     [Fact]

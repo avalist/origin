@@ -26,6 +26,7 @@ afterEach(() => vi.unstubAllGlobals())
 
 const guest: Schemas['ConsumerSignInResponse'] = {
   canOpenAccount: true,
+  emailCodes: true,
   providers: ['google', 'line'],
   code: null,
   pendingProvider: null,

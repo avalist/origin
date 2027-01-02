@@ -15,8 +15,9 @@ using Origin.Modules.Identity.Infrastructure.Persistence;
 namespace Origin.Modules.Identity.Features.GetConsumerSession;
 
 /// <param name="Providers">The connected providers.</param>
+/// <param name="EmailCodes">Whether codes by email are on. Otherwise the email cannot be changed, and is no way to sign in.</param>
 internal sealed record ConsumerSessionResponse(
-    string? Email, IReadOnlyList<string> Providers, bool IsFresh, DateTimeOffset FreshUntil)
+    string? Email, IReadOnlyList<string> Providers, bool EmailCodes, bool IsFresh, DateTimeOffset FreshUntil)
 {
     // The generated text of a record would put the address into logs.
     public override string ToString() => nameof(ConsumerSessionResponse);
@@ -24,7 +25,8 @@ internal sealed record ConsumerSessionResponse(
 
 internal sealed record GetConsumerSessionQuery : IQuery<Result<ConsumerSessionResponse>>;
 
-internal sealed class GetConsumerSessionQueryHandler(IdentityDbContext context, ConsumerSessions sessions, TimeProvider time)
+internal sealed class GetConsumerSessionQueryHandler(
+    IdentityDbContext context, ConsumerSessions sessions, ConsumerEmailCodes emailCodes, TimeProvider time)
     : IQueryHandler<GetConsumerSessionQuery, Result<ConsumerSessionResponse>>
 {
     public async Task<Result<ConsumerSessionResponse>> Handle(GetConsumerSessionQuery request, CancellationToken cancellationToken)
@@ -39,7 +41,7 @@ internal sealed class GetConsumerSessionQueryHandler(IdentityDbContext context, 
         var connected = await context.ConsumerLogins.Where(row => row.ConsumerId == consumer.Id)
             .Select(row => row.Provider).ToListAsync(cancellationToken);
         return new ConsumerSessionResponse(consumer.Email, [.. ConsumerProvider.All.Where(connected.Contains)],
-            session.IsFresh(time.GetUtcNow()), session.FreshUntil);
+            emailCodes.Enabled, session.IsFresh(time.GetUtcNow()), session.FreshUntil);
     }
 }
 

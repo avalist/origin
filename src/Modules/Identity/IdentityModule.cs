@@ -50,6 +50,8 @@ public sealed class IdentityModule : IModule
         builder.Services.AddScoped<IOperatorAdministration, OperatorAdministration>();
         builder.Services.AddScoped<IOperatorDirectory, OperatorDirectory>();
         builder.Services.AddScoped<IBrandAccounts, BrandAccounts>();
+        // Created now, so that a wrong value stops the host.
+        builder.Services.AddSingleton(new ConsumerEmailCodes(builder.Configuration));
         builder.Services.AddSingleton<ConsumerCodes>();
         builder.Services.AddScoped<ConsumerAddressHashes>();
         builder.Services.AddScoped<ConsumerCodeSteps>();

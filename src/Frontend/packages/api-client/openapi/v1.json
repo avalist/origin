@@ -759,9 +759,35 @@
           "Consumer"
         ],
         "operationId": "OpenConsumerAccount",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/OpenConsumerAccountCommand"
+                  }
+                ]
+              }
+            }
+          }
+        },
         "responses": {
           "201": {
             "description": "Created"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
           },
           "403": {
             "description": "Forbidden",
@@ -14069,6 +14095,7 @@
         "required": [
           "email",
           "providers",
+          "emailCodes",
           "isFresh",
           "freshUntil"
         ],
@@ -14085,6 +14112,9 @@
             "items": {
               "type": "string"
             }
+          },
+          "emailCodes": {
+            "type": "boolean"
           },
           "isFresh": {
             "type": "boolean"
@@ -14113,6 +14143,7 @@
       "ConsumerSignInResponse": {
         "required": [
           "canOpenAccount",
+          "emailCodes",
           "providers",
           "code",
           "pendingProvider"
@@ -14120,6 +14151,9 @@
         "type": "object",
         "properties": {
           "canOpenAccount": {
+            "type": "boolean"
+          },
+          "emailCodes": {
             "type": "boolean"
           },
           "providers": {
@@ -15888,6 +15922,15 @@
           "id": {
             "type": "string",
             "format": "uuid"
+          }
+        }
+      },
+      "OpenConsumerAccountCommand": {
+        "type": "object",
+        "properties": {
+          "withoutEmail": {
+            "type": "boolean",
+            "default": false
           }
         }
       },

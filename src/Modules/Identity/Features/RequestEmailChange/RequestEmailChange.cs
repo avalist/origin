@@ -71,6 +71,7 @@ internal sealed class RequestEmailChangeEndpoint : IEndpoint
                     }))
             .RequireConsumer()
             .RequireRateLimiting(AuthenticationSetup.ConsumerLimit)
+            .RequireEmailCodes()
             .Produces(StatusCodes.Status202Accepted)
             .ProducesProblems(StatusCodes.Status400BadRequest, StatusCodes.Status401Unauthorized,
                 StatusCodes.Status403Forbidden, StatusCodes.Status429TooManyRequests)

@@ -15,7 +15,10 @@ using Origin.Modules.Identity.Infrastructure.Persistence;
 
 namespace Origin.Modules.Identity.Features.OpenConsumerAccount;
 
-internal sealed record OpenConsumerAccountCommand : ICommand<Result<OpenedAccount>>;
+/// <param name="WithoutEmail">
+/// Opens the account without the email that the provider confirmed, such as because that one already has an account.
+/// </param>
+internal sealed record OpenConsumerAccountCommand(bool WithoutEmail = false) : ICommand<Result<OpenedAccount>>;
 
 /// <summary>A class, so that no generated text shows the token.</summary>
 internal sealed class OpenedAccount(string token)
@@ -40,11 +43,12 @@ internal sealed class OpenConsumerAccountCommandHandler(
 
         var now = time.GetUtcNow();
         var id = Guid.CreateVersion7(now);
+        var email = request.WithoutEmail ? null : account.Email;
         // A failure leaves the transaction without a commit, so no account stays behind.
         await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
         if (await context.Database.ExecuteSqlAsync(
                 $"""
-                INSERT INTO identity.consumers (id, email, created_at) VALUES ({id}, {account.Email}, {now})
+                INSERT INTO identity.consumers (id, email, created_at) VALUES ({id}, {email}, {now})
                 ON CONFLICT (email) DO NOTHING
                 """, cancellationToken) == 0)
             return ConsumerError.EmailTaken();
@@ -65,8 +69,8 @@ internal sealed class OpenConsumerAccountEndpoint : IEndpoint
 {
     public static void MapEndpoint(IEndpointRouteBuilder endpoints) =>
         endpoints.MapPost($"{ConsumerEndpoints.Path}/accounts",
-                async (ISender sender, HttpContext context, CancellationToken cancellationToken) =>
-                    (await sender.Send(new OpenConsumerAccountCommand(), cancellationToken)).ToHttpResult(opened =>
+                async (OpenConsumerAccountCommand? command, ISender sender, HttpContext context, CancellationToken cancellationToken) =>
+                    (await sender.Send(command ?? new OpenConsumerAccountCommand(), cancellationToken)).ToHttpResult(opened =>
                     {
                         ConsumerCookie.Session.Write(context.Response, opened.Token);
                         ConsumerCookie.Provider.Delete(context.Response);
@@ -75,7 +79,8 @@ internal sealed class OpenConsumerAccountEndpoint : IEndpoint
             .AllowAnonymous()
             .RequireRateLimiting(AuthenticationSetup.ConsumerLimit)
             .Produces(StatusCodes.Status201Created)
-            .ProducesProblems(StatusCodes.Status403Forbidden, StatusCodes.Status409Conflict, StatusCodes.Status429TooManyRequests)
+            .ProducesProblems(StatusCodes.Status400BadRequest, StatusCodes.Status403Forbidden, StatusCodes.Status409Conflict,
+                StatusCodes.Status429TooManyRequests)
             .WithName("OpenConsumerAccount")
             .WithTags(ConsumerEndpoints.Tag);
 }

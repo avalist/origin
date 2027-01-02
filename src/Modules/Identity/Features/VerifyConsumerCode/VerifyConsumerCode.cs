@@ -108,6 +108,7 @@ internal sealed class VerifyConsumerCodeEndpoint : IEndpoint
                     }))
             .AllowAnonymous()
             .RequireRateLimiting(AuthenticationSetup.ConsumerLimit)
+            .RequireEmailCodes()
             .Produces<ConsumerSignedInResponse>()
             .ProducesProblems(StatusCodes.Status400BadRequest, StatusCodes.Status403Forbidden, StatusCodes.Status429TooManyRequests)
             .WithName("VerifyConsumerCode")

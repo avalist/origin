@@ -14,14 +14,16 @@ using Origin.Modules.Identity.Infrastructure.Persistence;
 namespace Origin.Modules.Identity.Features.GetConsumerSignIn;
 
 /// <param name="CanOpenAccount">Whether new accounts can be opened now. Signing in to an existing one always works.</param>
-/// <param name="Providers">The providers that are set up.</param>
+/// <param name="EmailCodes">Whether codes by email are on.</param>
+/// <param name="Providers">The providers that are set up, in the order in which people see them.</param>
 /// <param name="Code">The code that this browser waits for, if there is one.</param>
 /// <param name="PendingProvider">The provider with which this browser came back, until the person decides.</param>
 internal sealed record ConsumerSignInResponse(
-    bool CanOpenAccount, IReadOnlyList<string> Providers, SentCodeResponse? Code, PendingProviderResponse? PendingProvider);
+    bool CanOpenAccount, bool EmailCodes, IReadOnlyList<string> Providers, SentCodeResponse? Code,
+    PendingProviderResponse? PendingProvider);
 
 /// <param name="Email">Null unless the provider says that it checked the address.</param>
-/// <param name="EmailHasAccount">Then no second account can be opened. The person signs in to that one first.</param>
+/// <param name="EmailHasAccount">Then no second account can be opened with this email. The person signs in to that one first, or opens one without an email.</param>
 internal sealed record PendingProviderResponse(string Provider, string? Email, bool EmailHasAccount)
 {
     // The generated text of a record would put the address into logs.
@@ -40,14 +42,14 @@ internal sealed record SentCodeResponse(string SentTo, string Purpose, DateTimeO
 internal sealed record GetConsumerSignInQuery : IQuery<Result<ConsumerSignInResponse>>;
 
 internal sealed class GetConsumerSignInQueryHandler(
-    IdentityDbContext context, ConsumerProviders providers, PendingProviders pendings, IActivityGate activities,
-    IHttpContextAccessor accessor, TimeProvider time)
+    IdentityDbContext context, ConsumerProviders providers, PendingProviders pendings, ConsumerEmailCodes emailCodes,
+    IActivityGate activities, IHttpContextAccessor accessor, TimeProvider time)
     : IQueryHandler<GetConsumerSignInQuery, Result<ConsumerSignInResponse>>
 {
     public async Task<Result<ConsumerSignInResponse>> Handle(GetConsumerSignInQuery request, CancellationToken cancellationToken)
     {
         var allowed = await activities.CheckAsync(Activity.ConsumerAccounts, brandId: null, cancellationToken);
-        var browser = ConsumerCookie.Code.ReadHash(accessor.HttpContext!.Request);
+        var browser = emailCodes.Enabled ? ConsumerCookie.Code.ReadHash(accessor.HttpContext!.Request) : null;
         var code = browser is null
             ? null
             : await context.ConsumerCodes.AsNoTracking().SingleOrDefaultAsync(row => row.BrowserHash == browser, cancellationToken);
@@ -55,7 +57,7 @@ internal sealed class GetConsumerSignInQueryHandler(
         var pending = pendings.Find();
         var emailHasAccount = pending?.Email is not null
             && await context.Consumers.AnyAsync(row => row.Email == pending.Email, cancellationToken);
-        return new ConsumerSignInResponse(allowed.IsSuccess, providers.Names,
+        return new ConsumerSignInResponse(allowed.IsSuccess, emailCodes.Enabled, providers.Names,
             code?.IsUsable(time.GetUtcNow()) == true ? new SentCodeResponse(code.Email, code.Purpose, code.ExpiresAt) : null,
             pending is null ? null : new PendingProviderResponse(pending.Provider, pending.Email, emailHasAccount));
     }

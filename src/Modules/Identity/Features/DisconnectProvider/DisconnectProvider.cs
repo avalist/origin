@@ -18,7 +18,8 @@ internal sealed record DisconnectProviderCommand(string Provider) : ICommand<Res
 
 /// <summary>Works also while no account can be opened.</summary>
 internal sealed class DisconnectProviderCommandHandler(
-    IdentityDbContext context, ConsumerSessions sessions, ConsumerProviders providers, TimeProvider time)
+    IdentityDbContext context, ConsumerSessions sessions, ConsumerProviders providers, ConsumerEmailCodes emailCodes,
+    TimeProvider time)
     : ICommandHandler<DisconnectProviderCommand, Result>
 {
     public async Task<Result> Handle(DisconnectProviderCommand request, CancellationToken cancellationToken)
@@ -38,8 +39,9 @@ internal sealed class DisconnectProviderCommandHandler(
         // Already disconnected, such as by pressing the button twice.
         if (!connected.Contains(request.Provider))
             return Result.Success();
+        // An email is a way in only while codes can be sent to it.
         if (connected.Count == 1
-            && !await context.Consumers.AnyAsync(row => row.Id == session.ConsumerId && row.Email != null, cancellationToken))
+            && !(emailCodes.Enabled && await context.Consumers.AnyAsync(row => row.Id == session.ConsumerId && row.Email != null, cancellationToken)))
             return Result.Failure(ConsumerError.LastWayIn());
 
         await context.ConsumerLogins

@@ -2643,6 +2643,7 @@ export interface components {
         ConsumerSessionResponse: {
             email: null | string;
             providers: string[];
+            emailCodes: boolean;
             isFresh: boolean;
             /** Format: date-time */
             freshUntil: string;
@@ -2653,6 +2654,7 @@ export interface components {
         };
         ConsumerSignInResponse: {
             canOpenAccount: boolean;
+            emailCodes: boolean;
             providers: string[];
             code: null | components["schemas"]["SentCodeResponse"];
             pendingProvider: null | components["schemas"]["PendingProviderResponse"];
@@ -3114,6 +3116,10 @@ export interface components {
             kind: string;
             /** Format: uuid */
             id: string;
+        };
+        OpenConsumerAccountCommand: {
+            /** @default false */
+            withoutEmail: boolean;
         };
         OpenedInvitationResponse: {
             brandName: string;
@@ -4707,7 +4713,11 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": null | components["schemas"]["OpenConsumerAccountCommand"];
+            };
+        };
         responses: {
             /** @description Created */
             201: {
@@ -4715,6 +4725,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
             };
             /** @description Forbidden */
             403: {

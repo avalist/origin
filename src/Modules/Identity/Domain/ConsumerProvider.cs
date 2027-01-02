@@ -9,5 +9,5 @@ internal static class ConsumerProvider
     public const string Microsoft = "microsoft";
 
     /// <summary>In the order in which people see them.</summary>
-    public static IReadOnlyList<string> All { get; } = [Google, Line, Facebook, Microsoft];
+    public static IReadOnlyList<string> All { get; } = [Line, Facebook, Google, Microsoft];
 }

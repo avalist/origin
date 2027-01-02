@@ -86,6 +86,7 @@ internal sealed class ChangeConsumerEmailEndpoint : IEndpoint
                     }))
             .RequireConsumer()
             .RequireRateLimiting(AuthenticationSetup.ConsumerLimit)
+            .RequireEmailCodes()
             .Produces(StatusCodes.Status204NoContent)
             .ProducesProblems(StatusCodes.Status400BadRequest, StatusCodes.Status401Unauthorized,
                 StatusCodes.Status403Forbidden, StatusCodes.Status409Conflict, StatusCodes.Status429TooManyRequests)
